@@ -38,6 +38,10 @@ export function App() {
     setLocaleState(next);
   };
 
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  }, [locale]);
+
   if (app.phase === "boot") {
     return <BootSkeleton />;
   }

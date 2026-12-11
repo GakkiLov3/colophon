@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { getLocale, setLocale, t, type Locale } from "../lib/i18n";
+import { useEffect, useState, type ReactNode } from "react";
+import { t, type Locale } from "../lib/i18n";
+import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
 
 interface Props {
@@ -22,30 +23,77 @@ const STAGE_LABEL = {
 
 const STAGE_WIDTH = { queued: 12, building: 50, deploying: 82, done: 100, failed: 100, cancelled: 100 };
 
+function ModeIcon({ mode }: { mode: Mode }) {
+  if (mode === "dark") {
+    return (
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (mode === "light") {
+    return (
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12 4.5v13" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 21h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Layout({ app, route, go, locale, onLocale, children }: Props) {
   const root = route.split("/")[0] ?? "";
   const tab =
     root === "" ? "overview" : root === "profile" ? "profile" : root === "posts" ? "posts" : root === "theme" ? "theme" : "projects";
   const { state, pending, progress, busy, error, clearError, site } = app;
 
+  const [mode, setModeState] = useState<Mode>(getMode());
+  useEffect(() => {
+    applyMode();
+    return watchSystem(() => setModeState(getMode()));
+  }, []);
+
+  const cycleMode = () => {
+    const next = NEXT_MODE[mode];
+    setMode(next);
+    setModeState(next);
+  };
+
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
-          <span className="dot" />
+        <a className="brand" href="#/">
+          <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" />
+          </svg>
           Colophon
-        </div>
-        <div className="spacer" />
+        </a>
         {site && (
-          <a className="small muted" href={site.url} target="_blank" rel="noreferrer">
+          <a className="site-link" href={site.url} target="_blank" rel="noreferrer">
             {site.url.replace("https://", "")}
           </a>
         )}
-        <button className="btn btn-sm btn-ghost" onClick={() => onLocale(locale === "zh" ? "en" : "zh")}>
+        <span className="spacer" />
+        <button
+          className="icon-btn"
+          onClick={cycleMode}
+          aria-label={`${t("mode.label")}: ${t(`mode.${mode}`)}`}
+          title={`${t("mode.label")}: ${t(`mode.${mode}`)}`}
+        >
+          <ModeIcon mode={mode} />
+        </button>
+        <button className="icon-btn" style={{ width: "auto", padding: "0 8px", fontSize: 13, fontWeight: 600 }} onClick={() => onLocale(locale === "zh" ? "en" : "zh")}>
           {locale === "zh" ? "EN" : "中文"}
         </button>
         <span className="who">{app.user?.login}</span>
-        <button className="btn btn-sm btn-ghost" onClick={app.logout}>
+        <button className="btn btn--secondary btn--sm" onClick={app.logout}>
           {t("nav.logout")}
         </button>
       </header>
@@ -74,9 +122,9 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
         <main className="main">
           {error && (
             <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
-              <div className="row">
+              <div className="row row--between">
                 <span className="grow">{error}</span>
-                <button className="btn btn-sm btn-ghost" onClick={clearError}>
+                <button className="btn btn--sm btn--ghost" onClick={clearError}>
                   ×
                 </button>
               </div>
@@ -102,7 +150,7 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
                 <>
                   <span className="badge pending">{t("overview.pending", { n: pending.length })}</span>
                   <span className="grow" />
-                  <button className="btn btn-primary" onClick={app.publishNow} disabled={busy !== ""}>
+                  <button className="btn btn--primary" onClick={app.publishNow} disabled={busy !== ""}>
                     {busy === "publish" ? t("overview.publishing") : t("overview.publish")}
                   </button>
                 </>
@@ -114,9 +162,3 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
     </div>
   );
 }
-
-export function useLocaleLabel(locale: Locale): string {
-  return locale === "zh" ? "EN" : "中文";
-}
-
-export { getLocale, setLocale };

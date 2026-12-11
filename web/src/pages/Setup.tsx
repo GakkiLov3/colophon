@@ -16,7 +16,7 @@ export function Setup({ app }: { app: AppApi }) {
 
   useEffect(() => {
     void app.ensureThemes();
-  }, [app]);
+  }, [app.ensureThemes]);
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -130,39 +130,29 @@ export function Setup({ app }: { app: AppApi }) {
           )}
 
           <div className="field">
-            <label>主题</label>
-            <div className="list">
+            <label>{t("nav.theme")}</label>
+            <div className="theme-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
               {app.themes.map((theme) => (
-                <label
-                  className="item"
+                <button
                   key={theme.id}
-                  style={{ cursor: "pointer", borderColor: themeId === theme.id ? "var(--accent)" : undefined }}
+                  type="button"
+                  className={`theme-card ${themeId === theme.id ? "is-current" : ""}`}
+                  aria-pressed={themeId === theme.id}
+                  onClick={() => setThemeId(theme.id)}
                 >
-                  <input
-                    type="radio"
-                    name="theme"
-                    checked={themeId === theme.id}
-                    onChange={() => setThemeId(theme.id)}
-                  />
-                  <div className="grow">
-                    <div className="title">{theme.name}</div>
-                    {theme.description && <div className="meta">{theme.description}</div>}
-                  </div>
-                  {theme.demo && (
-                    <a
-                      className="small"
-                      href={theme.demo}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      演示 ↗
-                    </a>
+                  {theme.thumb ? (
+                    <img src={theme.thumb} alt={`${theme.name} ${t("theme.preview")}`} />
+                  ) : (
+                    <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
                   )}
-                </label>
+                  <div className="body">
+                    <div className="name">{theme.name}</div>
+                    {theme.description && <div className="desc">{theme.description}</div>}
+                  </div>
+                </button>
               ))}
             </div>
-            {app.themes.length === 0 && <span className="hint">主题列表没加载出来，刷新一下。</span>}
+            {app.themes.length === 0 && <span className="hint">{t("theme.loadingThemes")}</span>}
           </div>
 
           <button

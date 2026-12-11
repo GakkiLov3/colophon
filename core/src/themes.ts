@@ -6,6 +6,8 @@ export interface ThemeInfo {
   name: string;
   description?: string;
   demo?: string;
+  /** 主题缩略图的公开地址 */
+  thumb?: string;
   /** 主题目录，例如 themes/fuwari */
   dir: string;
 }

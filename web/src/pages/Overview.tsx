@@ -1,88 +1,110 @@
+import { useEffect } from "react";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
 export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
-  const { site, state, pending, progress } = app;
+  const { site, state, pending } = app;
+
+  useEffect(() => {
+    void app.ensureThemes();
+  }, [app.ensureThemes]);
+
   if (!site) return null;
 
-  const last = progress?.run ?? state?.lastRun ?? null;
+  const last = app.progress?.run ?? state?.lastRun ?? null;
   const lastFailed = last?.conclusion === "failure";
+  const profile = state?.profile;
+  const currentTheme = site.manifest.id ?? "";
+  const themes = app.themes.length > 0 ? app.themes : [];
 
   return (
-    <>
-      <h1>{t("overview.title")}</h1>
-      <p className="lede">{t("overview.tip")}</p>
+    <div className="studio">
+      <div>
+        <p className="eyebrow">{t("overview.eyebrow")}</p>
+        <h1>{profile?.name || site.url.replace("https://", "")}</h1>
+        <p className="lede">{profile?.tagline || t("overview.tip")}</p>
 
-      <section className="card">
-        <h2>{t("overview.site")}</h2>
-        <div className="row">
-          <span className="mono grow" style={{ fontSize: 15 }}>
-            {site.url}
-          </span>
-          <a className="btn btn-accent btn-sm" href={site.url} target="_blank" rel="noreferrer">
-            {t("overview.openSite")} ↗
-          </a>
-        </div>
-        <hr />
-        <div className="row small muted">
-          <span>
-            {t("overview.theme")}: <b style={{ color: "var(--ink)" }}>{site.manifest.name}</b>
-          </span>
-          <span className="grow" />
-          <a
-            className="small"
-            href={`https://github.com/${site.owner}/${site.repo}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("overview.repo")} ↗
-          </a>
-          <a
-            className="small"
-            href={`https://github.com/${site.owner}/${site.repo}/actions`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("overview.actions")} ↗
-          </a>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>{t("overview.last")}</h2>
-        {last ? (
-          <div className="row">
-            <span className={`badge ${lastFailed ? "bad" : last.conclusion === "success" ? "ok" : ""}`}>
-              {last.conclusion ?? last.status}
+        <figure className="browser">
+          <div className="browser__bar">
+            <span className="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
             </span>
-            <span className="muted small">{new Date(last.updatedAt).toLocaleString()}</span>
+            <span className="mono muted">{site.url.replace("https://", "")}</span>
             <span className="grow" />
-            <a className="small" href={last.url} target="_blank" rel="noreferrer">
-              {t("overview.actions")} ↗
+            <a className="small muted" href={site.url} target="_blank" rel="noreferrer">
+              {t("overview.openSite")} ↗
             </a>
           </div>
-        ) : (
-          <p className="muted">{t("overview.never")}</p>
-        )}
-      </section>
+          <div className="browser__view">
+            <iframe src={site.url} title={t("overview.preview")} loading="lazy" />
+          </div>
+        </figure>
+      </div>
 
-      <section className="card">
-        <h2>{t("nav.posts")}</h2>
-        <div className="row">
-          <span className="muted grow">
-            {state?.posts.length ?? 0} · {state?.projects.length ?? 0}
-          </span>
-          <button className="btn btn-sm" onClick={() => go("posts/new")}>
+      <aside className="inspect" aria-label={t("overview.inspect")}>
+        <section>
+          <p className="label">{t("overview.last")}</p>
+          <div className="row">
+            <span className={`badge ${lastFailed ? "bad" : "ok"}`}>
+              <span className="dot" />
+              {last ? (last.conclusion ?? last.status) : t("overview.never")}
+            </span>
+            {last && <span className="small muted">{new Date(last.updatedAt).toLocaleString()}</span>}
+          </div>
+          {pending.length > 0 && (
+            <div className="progress" style={{ margin: "12px 0 8px" }}>
+              <span style={{ width: "30%" }} />
+            </div>
+          )}
+          {last && (
+            <div className="row row--between" style={{ marginTop: 10 }}>
+              <span className="small muted">{t("overview.tip").split("；")[0]}</span>
+              <a className="small muted" href={last.url} target="_blank" rel="noreferrer">
+                {t("overview.actions")} ↗
+              </a>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <p className="label">{t("nav.theme")}</p>
+          <div className="thumbs">
+            {themes.slice(0, 3).map((theme) => (
+              <button
+                key={theme.id}
+                className={`thumb ${theme.id === currentTheme ? "is-current" : ""}`}
+                onClick={() => go("theme")}
+                title={theme.name}
+              >
+                {theme.thumb ? <img src={theme.thumb} alt={theme.name} /> : <span style={{ aspectRatio: "4/3", display: "block" }} />}
+                <span>{theme.name.replace("Astro ", "")}</span>
+              </button>
+            ))}
+          </div>
+          <button className="btn btn--secondary" style={{ width: "100%" }} onClick={() => go("theme")}>
+            {t("nav.theme")}
+          </button>
+        </section>
+
+        <section>
+          <p className="label">{t("nav.posts")}</p>
+          <div className="row" style={{ margin: "0 0 12px", gap: 18 }}>
+            <span>
+              <span className="stat">{state?.posts.length ?? 0}</span>{" "}
+              <span className="muted small">{t("nav.posts").toLowerCase()}</span>
+            </span>
+            <span>
+              <span className="stat">{state?.projects.length ?? 0}</span>{" "}
+              <span className="muted small">{t("nav.projects").toLowerCase()}</span>
+            </span>
+          </div>
+          <button className="btn btn--secondary" style={{ width: "100%" }} onClick={() => go("posts/new")}>
             {t("posts.new")}
           </button>
-        </div>
-      </section>
-
-      {pending.length > 0 && (
-        <p className="hint" style={{ marginTop: 14 }}>
-          {t("overview.pending", { n: pending.length })}
-        </p>
-      )}
-    </>
+        </section>
+      </aside>
+    </div>
   );
 }
