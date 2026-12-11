@@ -195,7 +195,7 @@ Colophon/
 ### core 函数面（≈ MCP tool schema）
 
 ```ts
-createSite(gh, { templateOwner, templateRepo, repoName })
+createSite(gh, { skeleton, themes, themeId, repoName })
 connectSite(gh, owner, repo)
 getSite(gh, site)
 publish(gh, site, changes)
