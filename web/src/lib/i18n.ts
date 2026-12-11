@@ -144,6 +144,12 @@ const dict = {
   "run.failure": ["失败", "Failed"],
   "run.cancelled": ["已取消", "Cancelled"],
   "run.running": ["进行中", "Running"],
+  "analytics.title": ["访问", "Visits"],
+  "analytics.today": ["今天", "Today"],
+  "analytics.week": ["7 天", "7 days"],
+  "analytics.total": ["总计", "Total"],
+  "analytics.empty": ["还没有人访问，发出去就有了。", "No visits yet. Share your site."],
+  "analytics.top": ["看得最多的页面", "Most visited"],
 
   "common.save": ["保存", "Save"],
   "common.cancel": ["取消", "Cancel"],

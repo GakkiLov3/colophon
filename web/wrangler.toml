@@ -1,0 +1,8 @@
+name = "colophonapp"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "colophon-analytics"
+database_id = "6c87cbf8-1b58-4773-a61b-9e9381d0bd9d"

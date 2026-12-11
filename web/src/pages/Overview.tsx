@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { fetchStats, type SiteStats } from "../lib/analytics";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -23,6 +24,17 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           ? t("run.cancelled")
           : t("run.running");
   const profile = state?.profile;
+  const [stats, setStats] = useState<SiteStats | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchStats(site.url).then((value) => {
+      if (alive) setStats(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [site.url]);
   const currentTheme = site.manifest.id ?? "";
   const themes = app.themes.length > 0 ? app.themes : [];
 
@@ -72,6 +84,37 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
                 {t("overview.actions")} ↗
               </a>
             </div>
+          )}
+        </section>
+
+        <section>
+          <p className="label">{t("analytics.title")}</p>
+          {stats && stats.total > 0 ? (
+            <>
+              <div className="row" style={{ gap: 18, margin: "0 0 12px" }}>
+                <span>
+                  <span className="stat">{stats.today}</span>{" "}
+                  <span className="muted small">{t("analytics.today")}</span>
+                </span>
+                <span>
+                  <span className="stat">{stats.week}</span>{" "}
+                  <span className="muted small">{t("analytics.week")}</span>
+                </span>
+                <span>
+                  <span className="stat">{stats.total}</span>{" "}
+                  <span className="muted small">{t("analytics.total")}</span>
+                </span>
+              </div>
+              {stats.top[0] && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  {t("analytics.top")}: <span className="mono">{stats.top[0].path}</span>
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t("analytics.empty")}
+            </p>
           )}
         </section>
 

@@ -413,3 +413,35 @@ npx wrangler pages deploy dist --project-name colophonapp
 - 放弃 A（纯卡片后台）和 B（只换配色）：用户反馈"像后台、截图没有网感"
 - C 和 D 都做了 demo，用户选 C：预览为主、检查器在右
 - 概览用 iframe 而不是截图：学生看到的是真实站点，代价是首次加载多一次请求
+
+---
+
+## 15. 0.2.7 访问统计（已完成，2026-12-11）
+
+学生不需要理解任何统计原理，打开应用就能看到「今天 / 7 天 / 总计」。
+
+### 实现
+
+| 层 | 做法 |
+|---|---|
+| 存储 | Cloudflare D1 `colophon-analytics`（id `6c87cbf8-1b58-4773-a61b-9e9381d0bd9d`），表 `hits(site, day, path, count)`，主键 `(site, day, path)` |
+| 上报 | `POST /api/hit`，`INSERT … ON CONFLICT DO UPDATE count = count + 1`；尊重 `DNT` / `Sec-GPC`；不存 IP、不用 cookie |
+| 读取 | `GET /api/stats?site=host/base`，返回 today / week / total / top paths |
+| 主题 | 三套主题的 layout 末尾各加一个 `<script is:inline define:vars={{ base: import.meta.env.BASE_URL }}>`，用 `hostname + base` 作为站点 key |
+| 界面 | 概览右侧「访问」：今天 / 7 天 / 总计 + 看得最多的页面；0 次时显示「还没有人访问，发出去就有了」 |
+
+### 实测
+
+```
+POST /api/hit  {"site":"gakkilov3.github.io/colophon-v2","path":"/probe"}  → {"ok":true}
+GET  /api/stats?site=gakkilov3.github.io/colophon-v2
+     → {"today":2,"week":2,"total":2,"top":[{"path":"/probe","count":1},{"path":"/colophon-v2/","count":1}]}
+```
+
+浏览器打开 `colophon-v2` 后计数 +1；应用概览显示「2 今天 · 2 7 天 · 2 总计」。
+
+### 已知限制
+
+- 计数是粗略的：同一人多刷新会多算，没有 UV 去重（刻意不做，避免 cookie 和指纹）
+- 只统计启用新主题布局的站点；已有站点要重新应用一次主题
+- 按 UTC 日期分天，不按本地时区
