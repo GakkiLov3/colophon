@@ -23,7 +23,9 @@ export class GitHub {
     this.token = options.token;
     this.baseUrl = (options.baseUrl ?? "https://api.github.com").replace(/\/+$/, "");
     this.userAgent = options.userAgent ?? "Colophon/0.1";
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // 浏览器的 window.fetch 必须以 window 为 this 调用，否则 Illegal invocation。
+    // Node 的 fetch 不挑，但 bind 一下两边都安全。
+    this.fetchImpl = (options.fetchImpl ?? fetch).bind(globalThis);
   }
 
   async user(): Promise<GitHubUser> {
@@ -40,7 +42,9 @@ export class GitHub {
     };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
-    const init: RequestInit = { method, headers };
+    // no-store：GitHub 的 API 响应会带 cache-control，浏览器会缓存 GET，
+    // 导致发布后轮询构建时一直看到发布前的旧列表。
+    const init: RequestInit = { method, headers, cache: "no-store" };
     if (body !== undefined) init.body = JSON.stringify(body);
 
     let response: Response;

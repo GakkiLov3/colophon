@@ -1,0 +1,24 @@
+import { t } from "../lib/i18n";
+import type { AppApi } from "../lib/useApp";
+
+export function Login({ app }: { app: AppApi }) {
+  return (
+    <div className="center">
+      <div className="card auth-card">
+        <h1>{t("login.title")}</h1>
+        <p>{t("login.lede")}</p>
+        <button className="btn btn-primary btn-lg" style={{ width: "100%" }} onClick={app.login} disabled={app.busy !== ""}>
+          {app.busy === "boot" ? t("login.exchanging") : t("login.button")}
+        </button>
+        <p className="hint" style={{ marginTop: 14 }}>
+          {t("login.note")}
+        </p>
+        {app.error && (
+          <div className="banner bad" role="alert" style={{ marginTop: 14 }}>
+            {app.error}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { validatePost, type Issue, type Post } from "@colophon/core";
+import { t } from "../lib/i18n";
+import type { AppApi } from "../lib/useApp";
+
+interface Props {
+  app: AppApi;
+  slug: string | null;
+  go: (path: string) => void;
+}
+
+export function PostEditor({ app, slug, go }: Props) {
+  const existing = slug ? app.state?.posts.find((post) => post.slug === slug) : undefined;
+  const [post, setPost] = useState<Post>(existing ?? blankPost());
+  const [tagsText, setTagsText] = useState(existing?.tags.join(", ") ?? "");
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
+
+  const set = <K extends keyof Post>(key: K, value: Post[K]) => setPost((prev) => ({ ...prev, [key]: value }));
+
+  const save = () => {
+    const tags = tagsText
+      .split(/[,，]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    const candidate: Post = {
+      ...post,
+      slug: (draftSlug || slug || makeSlug(post.published)).trim(),
+      tags,
+    };
+    const found = validatePost(candidate);
+    setIssues(found);
+    if (found.some((issue) => issue.level === "error")) return;
+    app.savePost(candidate);
+    go("posts");
+  };
+
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 6 }}>
+        <h1 className="grow" style={{ margin: 0 }}>
+          {slug ? t("editor.edit") : t("editor.new")}
+        </h1>
+        <button className="btn btn-sm" onClick={() => go("posts")}>
+          {t("editor.cancel")}
+        </button>
+      </div>
+      <p className="lede">{t("overview.tip")}</p>
+
+      <section className="card stack">
+        <div className="field">
+          <label htmlFor="title">{t("editor.title")}</label>
+          <input id="title" className="input" value={post.title} onChange={(e) => set("title", e.target.value)} />
+        </div>
+
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="field grow">
+            <label htmlFor="slug">{t("editor.slug")}</label>
+            <input
+              id="slug"
+              className="input mono"
+              value={draftSlug}
+              placeholder={makeSlug(post.published)}
+              onChange={(e) => setDraftSlug(e.target.value.toLowerCase())}
+            />
+            <span className="hint">{t("editor.slugHint")}</span>
+          </div>
+          <div className="field">
+            <label htmlFor="date">{t("editor.date")}</label>
+            <input
+              id="date"
+              className="input"
+              type="date"
+              value={post.published}
+              onChange={(e) => set("published", e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="desc">{t("editor.desc")}</label>
+          <input
+            id="desc"
+            className="input"
+            value={post.description}
+            onChange={(e) => set("description", e.target.value)}
+          />
+        </div>
+
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="field grow">
+            <label htmlFor="tags">{t("editor.tags")}</label>
+            <input
+              id="tags"
+              className="input"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="随笔, 生活"
+            />
+            <span className="hint">{t("editor.tagsHint")}</span>
+          </div>
+          <div className="field grow">
+            <label htmlFor="cover">{t("editor.cover")}</label>
+            <input
+              id="cover"
+              className="input"
+              value={post.cover}
+              placeholder="https://…"
+              onChange={(e) => set("cover", e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="body">{t("editor.body")}</label>
+          <textarea
+            id="body"
+            className="textarea"
+            value={post.body}
+            onChange={(e) => set("body", e.target.value)}
+            placeholder={"## 标题\n\n正文…"}
+          />
+        </div>
+      </section>
+
+      {issues.length > 0 && (
+        <div className="banner bad" style={{ marginTop: 14 }}>
+          {issues.map((issue, index) => (
+            <div key={index}>
+              · {issue.message}
+              {issue.hint ? <span className="hint"> — {issue.hint}</span> : null}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="row" style={{ marginTop: 16 }}>
+        <button className="btn btn-primary" onClick={save}>
+          {t("editor.save")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function blankPost(): Post {
+  const today = new Date().toISOString().slice(0, 10);
+  return { slug: "", title: "", published: today, description: "", tags: [], cover: "", body: "" };
+}
+
+function makeSlug(date: string): string {
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `post-${date.replace(/-/g, "")}-${suffix}`;
+}

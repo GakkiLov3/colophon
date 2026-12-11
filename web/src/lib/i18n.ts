@@ -1,0 +1,145 @@
+export type Locale = "zh" | "en";
+
+/** 每条：[中文, English] */
+const dict = {
+  "app.name": ["Colophon", "Colophon"],
+  "nav.overview": ["概览", "Overview"],
+  "nav.profile": ["资料", "Profile"],
+  "nav.posts": ["文章", "Posts"],
+  "nav.projects": ["作品", "Projects"],
+  "nav.logout": ["退出", "Sign out"],
+  "nav.openSite": ["打开网站", "Open site"],
+
+  "login.title": ["你的网站，从这里开始", "Your site starts here"],
+  "login.lede": [
+    "用 GitHub 登录，写点东西，点发布。网站会出现在你自己的域名下。",
+    "Sign in with GitHub, write something, hit publish. Your site goes live on your own address.",
+  ],
+  "login.button": ["使用 GitHub 登录", "Sign in with GitHub"],
+  "login.note": [
+    "只会读写你公开仓库里的内容文件，不碰代码。",
+    "Only content files in your public repo are touched. Never your code.",
+  ],
+  "login.exchanging": ["正在登录…", "Signing in…"],
+  "login.failed": ["登录失败", "Sign-in failed"],
+
+  "setup.title": ["给你的网站取个地址", "Pick an address for your site"],
+  "setup.lede": [
+    "先检查名字，再创建仓库。创建过程约 10 秒。",
+    "We check the name first, then create the repo. About 10 seconds.",
+  ],
+  "setup.rootLabel": ["根地址", "Root address"],
+  "setup.rootNote": ["最好记，但每个账号只有一个。", "The nicest one, but each account has only one."],
+  "setup.subLabel": ["子路径", "Sub-path"],
+  "setup.subNote": ["永远可用，地址会多一段。", "Always available, with an extra path segment."],
+  "setup.free": ["可以用", "Available"],
+  "setup.taken": ["已被占用", "Taken"],
+  "setup.checking": ["检查中…", "Checking…"],
+  "setup.repoName": ["仓库名", "Repository name"],
+  "setup.create": ["创建网站", "Create site"],
+  "setup.creating": ["正在创建仓库、开启 Pages…", "Creating the repo and enabling Pages…"],
+  "setup.renameHint": [
+    "如果那是旧仓库，可以在 GitHub 里给它改名，旧站不会消失，只会移到 /旧名/。",
+    "If that is an old repo, rename it on GitHub. The old site does not vanish, it moves to /old-name/.",
+  ],
+  "setup.openSettings": ["去 GitHub 改名", "Rename on GitHub"],
+  "setup.connect": ["连接这个已有站点", "Connect this existing site"],
+  "setup.url": ["网站地址", "Site address"],
+
+  "overview.title": ["概览", "Overview"],
+  "overview.site": ["你的网站", "Your site"],
+  "overview.theme": ["主题", "Theme"],
+  "overview.last": ["最近一次发布", "Last publish"],
+  "overview.never": ["还没有发布过", "Not published yet"],
+  "overview.pending": ["{n} 处改动待发布", "{n} changes waiting"],
+  "overview.nothing": ["没有未发布的改动", "No unpublished changes"],
+  "overview.publish": ["发布", "Publish"],
+  "overview.publishing": ["发布中…", "Publishing…"],
+  "overview.openSite": ["打开网站", "Open site"],
+  "overview.repo": ["仓库", "Repository"],
+  "overview.actions": ["构建记录", "Build history"],
+  "overview.tip": [
+    "发布后大约 1 分钟生效；GitHub 的 CDN 可能缓存 10 分钟。",
+    "Live in about a minute; GitHub's CDN may cache for 10 minutes.",
+  ],
+  "stage.queued": ["排队中", "Queued"],
+  "stage.building": ["构建中", "Building"],
+  "stage.deploying": ["部署中", "Deploying"],
+  "stage.done": ["完成", "Done"],
+  "stage.failed": ["失败", "Failed"],
+  "stage.cancelled": ["已取消", "Cancelled"],
+
+  "profile.title": ["资料", "Profile"],
+  "profile.name": ["名字", "Name"],
+  "profile.tagline": ["一句话介绍", "One-line intro"],
+  "profile.avatar": ["头像链接", "Avatar URL"],
+  "profile.bio": ["自我介绍", "About you"],
+  "profile.email": ["邮箱（可选）", "Email (optional)"],
+  "profile.social": ["社交链接", "Social links"],
+  "profile.addLink": ["添加链接", "Add link"],
+  "profile.linkName": ["名称", "Name"],
+  "profile.linkUrl": ["链接", "URL"],
+
+  "posts.title": ["文章", "Posts"],
+  "posts.new": ["写新文章", "New post"],
+  "posts.empty": ["还没有文章。", "No posts yet."],
+  "posts.untitled": ["未命名", "Untitled"],
+  "posts.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
+
+  "editor.new": ["新文章", "New post"],
+  "editor.edit": ["编辑文章", "Edit post"],
+  "editor.slug": ["链接名", "Slug"],
+  "editor.slugHint": ["英文小写、数字、连字符，会出现在网址里。", "Lowercase letters, numbers, hyphens. Appears in the URL."],
+  "editor.title": ["标题", "Title"],
+  "editor.date": ["日期", "Date"],
+  "editor.desc": ["摘要", "Summary"],
+  "editor.tags": ["标签", "Tags"],
+  "editor.tagsHint": ["用逗号分隔", "Comma separated"],
+  "editor.cover": ["封面链接（可选）", "Cover URL (optional)"],
+  "editor.body": ["正文（Markdown）", "Body (Markdown)"],
+  "editor.save": ["保存到待发布", "Save as draft change"],
+  "editor.staged": ["已保存到待发布", "Saved as draft change"],
+  "editor.cancel": ["取消", "Cancel"],
+
+  "projects.title": ["作品", "Projects"],
+  "projects.new": ["添加作品", "New project"],
+  "projects.empty": ["还没有作品。", "No projects yet."],
+  "projects.link": ["项目链接", "Project link"],
+  "projects.order": ["排序（小的在前）", "Order (lower first)"],
+  "projects.desc": ["一句话描述", "One-line description"],
+  "projects.cover": ["封面链接（可选）", "Cover URL (optional)"],
+  "projects.body": ["详情（Markdown，可选）", "Details (Markdown, optional)"],
+  "projects.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
+
+  "common.save": ["保存", "Save"],
+  "common.cancel": ["取消", "Cancel"],
+  "common.delete": ["删除", "Delete"],
+  "common.loading": ["加载中…", "Loading…"],
+  "common.retry": ["重试", "Retry"],
+  "common.error": ["出错了", "Something went wrong"],
+  "common.edit": ["编辑", "Edit"],
+  "common.required": ["必填", "Required"],
+} as const;
+
+export type MessageKey = keyof typeof dict;
+
+let locale: Locale = (localStorage.getItem("colophon.locale") as Locale) || "zh";
+
+export function getLocale(): Locale {
+  return locale;
+}
+
+export function setLocale(next: Locale): void {
+  locale = next;
+  localStorage.setItem("colophon.locale", next);
+  document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
+}
+
+export function t(key: MessageKey, vars?: Record<string, string | number>): string {
+  const entry = dict[key];
+  let text: string = entry[locale === "zh" ? 0 : 1];
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) text = text.replace(`{${name}}`, String(value));
+  }
+  return text;
+}

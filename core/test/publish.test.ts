@@ -76,3 +76,18 @@ describe("publish", () => {
     expect(patches).toBe(2);
   });
 });
+
+describe("network", () => {
+  it("bypasses the browser cache", async () => {
+    const seen: RequestInit[] = [];
+    const gh = new (await import("../src/github")).GitHub({
+      token: "t",
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        seen.push(init ?? {});
+        return new Response("{}", { status: 200 });
+      }) as typeof fetch,
+    });
+    await gh.request("GET", "/user");
+    expect(seen[0]?.cache).toBe("no-store");
+  });
+});

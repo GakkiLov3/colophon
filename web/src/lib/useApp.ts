@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CoreError,
+  GitHub,
+  connectSite,
+  createSite,
+  getRepo,
+  getRun,
+  getRunForCommit,
+  getRunJobs,
+  getSite,
+  postChange,
+  profileChange,
+  projectChange,
+  publish,
+  removePostChange,
+  removeProjectChange,
+  runStage,
+  type Change,
+  type GitHubUser,
+  type RunInfo,
+  type RunStage,
+  type Site,
+  type SiteState,
+  type Post,
+  type Profile,
+  type Project,
+} from "@colophon/core";
+import { SUGGESTED_REPO, TEMPLATE, userSiteRepo } from "./config";
+import { clearToken, getToken, handleCallback, startLogin } from "./session";
+
+export type Phase = "boot" | "login" | "setup" | "ready";
+
+export interface SetupInfo {
+  login: string;
+  userSiteExists: boolean;
+  userSiteIsColophon: boolean;
+}
+
+export interface PublishProgress {
+  stage: RunStage;
+  run: RunInfo | null;
+}
+
+export interface AppApi {
+  phase: Phase;
+  user: GitHubUser | null;
+  site: Site | null;
+  state: SiteState | null;
+  setup: SetupInfo | null;
+  pending: Change[];
+  busy: string;
+  error: string | null;
+  progress: PublishProgress | null;
+  refresh: () => Promise<void>;
+  login: () => void;
+  logout: () => void;
+  create: (repoName: string) => Promise<boolean>;
+  connect: (repoName: string) => Promise<void>;
+  checkRepo: (repoName: string) => Promise<boolean>;
+  saveProfile: (profile: Profile) => void;
+  savePost: (post: Post) => void;
+  deletePost: (slug: string) => void;
+  saveProject: (project: Project) => void;
+  deleteProject: (slug: string) => void;
+  publishNow: () => Promise<void>;
+  clearError: () => void;
+}
+
+const SITE_KEY = "colophon.site";
+
+function rememberSite(site: Site): void {
+  localStorage.setItem(SITE_KEY, `${site.owner}/${site.repo}`);
+}
+
+function rememberedSite(): { owner: string; repo: string } | null {
+  const raw = localStorage.getItem(SITE_KEY);
+  if (!raw) return null;
+  const [owner, repo] = raw.split("/");
+  return owner && repo ? { owner, repo } : null;
+}
+
+export function useApp(): AppApi {
+  const [phase, setPhase] = useState<Phase>("boot");
+  const [user, setUser] = useState<GitHubUser | null>(null);
+  const [site, setSite] = useState<Site | null>(null);
+  const [state, setState] = useState<SiteState | null>(null);
+  const [setup, setSetup] = useState<SetupInfo | null>(null);
+  const [pending, setPending] = useState<Change[]>([]);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<PublishProgress | null>(null);
+
+  const ghRef = useRef<GitHub | null>(null);
+
+  const gh = useCallback((): GitHub => {
+    if (!ghRef.current) throw new Error("not signed in");
+    return ghRef.current;
+  }, []);
+
+  const fail = useCallback((e: unknown) => {
+    (globalThis as unknown as { __lastError?: unknown }).__lastError = e;
+    console.error("[colophon]", e);
+    if (e instanceof CoreError) setError(e.message);
+    else if (e instanceof Error) setError(e.message);
+    else setError(String(e));
+  }, []);
+
+  const loadState = useCallback(async (target: Site) => {
+    const next = await getSite(gh(), target);
+    setState(next);
+    setPending([]);
+    return next;
+  }, [gh]);
+
+  const locate = useCallback(async (client: GitHub, login: string) => {
+    // 先回到上次用的站点：项目站的地址不是 <login>.github.io，只靠探测根仓库会找不到
+    const remembered = rememberedSite();
+    if (remembered && remembered.owner.toLowerCase() === login.toLowerCase()) {
+      try {
+        const connected = await connectSite(client, remembered.owner, remembered.repo);
+        setSite(connected);
+        await loadState(connected);
+        setPhase("ready");
+        return;
+      } catch {
+        localStorage.removeItem(SITE_KEY);
+      }
+    }
+
+    const rootRepo = userSiteRepo(login);
+    const exists = await getRepo(client, login, rootRepo);
+
+    if (exists) {
+      try {
+        const connected = await connectSite(client, login, rootRepo);
+        rememberSite(connected);
+        setSite(connected);
+        await loadState(connected);
+        setPhase("ready");
+        return;
+      } catch (e) {
+        if (!(e instanceof CoreError) || e.code !== "not_colophon_site") throw e;
+        setSetup({ login, userSiteExists: true, userSiteIsColophon: false });
+        setPhase("setup");
+        return;
+      }
+    }
+
+    // 根地址不是 Colophon 站时，再看看默认的项目站名字
+    try {
+      const suggested = await connectSite(client, login, SUGGESTED_REPO);
+      rememberSite(suggested);
+      setSite(suggested);
+      await loadState(suggested);
+      setPhase("ready");
+      return;
+    } catch {
+      // 没有就是没有，继续走建站
+    }
+
+    setSetup({ login, userSiteExists: false, userSiteIsColophon: false });
+    setPhase("setup");
+  }, [loadState]);
+
+  const boot = useCallback(async () => {
+    setBusy("boot");
+    try {
+      const token = await handleCallback();
+      const current = token ?? getToken();
+      if (!current) {
+        setPhase("login");
+        return;
+      }
+      const client = new GitHub({ token: current });
+      ghRef.current = client;
+      const me = await client.user();
+      setUser(me);
+      await locate(client, me.login);
+    } catch (e) {
+      clearToken();
+      setPhase("login");
+      fail(e);
+    } finally {
+      setBusy("");
+    }
+  }, [fail, locate]);
+
+  useEffect(() => {
+    void boot();
+  }, [boot]);
+
+  const login = useCallback(() => startLogin(), []);
+
+  const logout = useCallback(() => {
+    clearToken();
+    ghRef.current = null;
+    setUser(null);
+    setSite(null);
+    setState(null);
+    setSetup(null);
+    setPending([]);
+    setPhase("login");
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!site) return;
+    setBusy("refresh");
+    try {
+      await loadState(site);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy("");
+    }
+  }, [site, loadState, fail]);
+
+  const create = useCallback(async (repoName: string): Promise<boolean> => {
+    setBusy("create");
+    setError(null);
+    try {
+      const created = await createSite(gh(), {
+        templateOwner: TEMPLATE.owner,
+        templateRepo: TEMPLATE.repo,
+        repoName,
+      });
+      rememberSite(created);
+      setSite(created);
+      await loadState(created);
+      setPhase("ready");
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }, [gh, loadState, fail]);
+
+  const connect = useCallback(async (repoName: string) => {
+    if (!user) return;
+    setBusy("connect");
+    setError(null);
+    try {
+      const connected = await connectSite(gh(), user.login, repoName);
+      rememberSite(connected);
+      setSite(connected);
+      await loadState(connected);
+      setPhase("ready");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy("");
+    }
+  }, [gh, user, loadState, fail]);
+
+  const checkRepo = useCallback(async (repoName: string) => {
+    if (!user) return false;
+    const repo = await getRepo(gh(), user.login, repoName);
+    return repo !== null;
+  }, [gh, user]);
+
+  const stage = useCallback((change: Change) => {
+    setPending((prev) => [...prev.filter((item) => item.path !== change.path), change]);
+  }, []);
+
+  const saveProfile = useCallback((profile: Profile) => {
+    if (!site) return;
+    stage(profileChange(site.manifest, profile));
+    setState((prev) => (prev ? { ...prev, profile } : prev));
+  }, [site, stage]);
+
+  const savePost = useCallback((post: Post) => {
+    if (!site) return;
+    stage(postChange(site.manifest, post));
+    setState((prev) => {
+      if (!prev) return prev;
+      const posts = prev.posts.filter((item) => item.slug !== post.slug);
+      return { ...prev, posts: [...posts, post].sort((a, b) => b.published.localeCompare(a.published)) };
+    });
+  }, [site, stage]);
+
+  const deletePost = useCallback((slug: string) => {
+    if (!site) return;
+    stage(removePostChange(site.manifest, slug));
+    setState((prev) => (prev ? { ...prev, posts: prev.posts.filter((item) => item.slug !== slug) } : prev));
+  }, [site, stage]);
+
+  const saveProject = useCallback((project: Project) => {
+    if (!site) return;
+    stage(projectChange(site.manifest, project));
+    setState((prev) => {
+      if (!prev) return prev;
+      const projects = prev.projects.filter((item) => item.slug !== project.slug);
+      return {
+        ...prev,
+        projects: [...projects, project].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
+      };
+    });
+  }, [site, stage]);
+
+  const deleteProject = useCallback((slug: string) => {
+    if (!site) return;
+    stage(removeProjectChange(site.manifest, slug));
+    setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
+  }, [site, stage]);
+
+  const publishNow = useCallback(async () => {
+    if (!site || pending.length === 0) return;
+    setBusy("publish");
+    setError(null);
+    setProgress({ stage: "queued", run: null });
+    try {
+      const result = await publish(gh(), site, pending);
+      if (!result) {
+        setPending([]);
+        setProgress(null);
+        return;
+      }
+      setPending([]);
+
+      const deadline = Date.now() + 60_000;
+      let run: RunInfo | null = null;
+      while (!run && Date.now() < deadline) {
+        run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha);
+        if (!run) await sleep(1500);
+      }
+      if (!run) throw new Error("提交成功，但没等到构建开始。");
+
+      while (run.status !== "completed") {
+        const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
+        setProgress({ stage: runStage(run, jobs), run });
+        await sleep(2500);
+        run = await getRun(gh(), site.owner, site.repo, run.id);
+      }
+      const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
+      setProgress({ stage: runStage(run, jobs), run });
+      await loadState(site);
+      setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
+    } catch (e) {
+      fail(e);
+      setProgress(null);
+    } finally {
+      setBusy("");
+    }
+  }, [site, pending, gh, loadState, fail]);
+
+  return {
+    phase,
+    user,
+    site,
+    state,
+    setup,
+    pending,
+    busy,
+    error,
+    progress,
+    refresh,
+    login,
+    logout,
+    create,
+    connect,
+    checkRepo,
+    saveProfile,
+    savePost,
+    deletePost,
+    saveProject,
+    deleteProject,
+    publishNow,
+    clearError: () => setError(null),
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

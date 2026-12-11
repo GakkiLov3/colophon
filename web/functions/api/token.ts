@@ -19,7 +19,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: NO_STORE });
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost = async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
   // 只接受同源请求：这个端点只服务于我们自己的页面。
   const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
   if (!sameOrigin) return json({ error: "origin_not_allowed" }, 403);
