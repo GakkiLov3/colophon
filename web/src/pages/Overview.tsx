@@ -76,26 +76,6 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
         </section>
 
         <section>
-          <p className="label">{t("nav.theme")}</p>
-          <div className="thumbs">
-            {themes.slice(0, 3).map((theme) => (
-              <button
-                key={theme.id}
-                className={`thumb ${theme.id === currentTheme ? "is-current" : ""}`}
-                onClick={() => go("theme")}
-                title={theme.name}
-              >
-                {theme.thumb ? <img src={theme.thumb} alt={theme.name} /> : <span style={{ aspectRatio: "4/3", display: "block" }} />}
-                <span>{theme.name.replace("Astro ", "")}</span>
-              </button>
-            ))}
-          </div>
-          <button className="btn btn--secondary" style={{ width: "100%" }} onClick={() => go("theme")}>
-            {t("nav.theme")}
-          </button>
-        </section>
-
-        <section>
           <p className="label">{t("nav.posts")}</p>
           <div className="row" style={{ margin: "0 0 12px", gap: 18 }}>
             <span>
