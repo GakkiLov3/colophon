@@ -7,6 +7,21 @@ export interface PublishResult {
   files: number;
 }
 
+export interface RepoTarget {
+  owner: string;
+  repo: string;
+  branch: string;
+}
+
+/** 文本按 UTF-8 编码；二进制（图片、字体）直接给 base64，避免被当文本解码 */
+export type FileContent = string | { base64: string };
+
+export interface FileChange {
+  path: string;
+  /** null 表示删除 */
+  content: FileContent | null;
+}
+
 interface RefResponse {
   object: { sha: string };
 }
@@ -30,46 +45,54 @@ export async function publish(gh: GitHub, site: Site, changes: Change[]): Promis
 
   for (const change of effective) assertAllowedPath(site, change.path);
 
-  const message = buildMessage(effective);
+  return commitChanges(gh, site, effective, buildMessage(effective));
+}
+
+/** 底层：把任意文件集合写成一个 commit（建站时复制主题也走这里） */
+export async function commitChanges(
+  gh: GitHub,
+  target: RepoTarget,
+  changes: FileChange[],
+  message: string,
+): Promise<PublishResult> {
+  const effective = dedupe(changes);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await commitOnce(gh, site, effective, message);
+      return await commitOnce(gh, target, effective, message);
     } catch (error) {
       const retryable = error instanceof CoreError && (error.status === 409 || error.status === 422);
       if (!retryable) throw error;
       if (attempt === 1) {
-        throw new CoreError("commit_conflict", "仓库刚被改动过，再点一次发布就好。", { details: error.details });
+        throw new CoreError("commit_conflict", "仓库刚被改动过，再试一次就好。", { details: error.details });
       }
     }
   }
-  return null;
+  throw new CoreError("commit_conflict");
 }
 
 async function commitOnce(
   gh: GitHub,
-  site: Site,
-  changes: Change[],
+  target: RepoTarget,
+  changes: FileChange[],
   message: string,
 ): Promise<PublishResult> {
-  const base = `/repos/${site.owner}/${site.repo}`;
+  const base = `/repos/${target.owner}/${target.repo}`;
 
-  const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${site.branch}`);
+  const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${target.branch}`);
   const parentSha = ref.object.sha;
   const parent = await gh.request<CommitResponse>("GET", `${base}/git/commits/${parentSha}`);
 
-  const entries = await Promise.all(
-    changes.map(async (change) => {
-      if (change.content === null) {
-        return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: null };
-      }
-      const blob = await gh.request<{ sha: string }>("POST", `${base}/git/blobs`, {
-        content: toBase64(change.content),
-        encoding: "base64",
-      });
-      return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: blob.sha };
-    }),
-  );
+  const entries = await mapLimit(changes, 6, async (change) => {
+    if (change.content === null) {
+      return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: null };
+    }
+    const blob = await gh.request<{ sha: string }>("POST", `${base}/git/blobs`, {
+      content: typeof change.content === "string" ? toBase64(change.content) : change.content.base64,
+      encoding: "base64",
+    });
+    return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: blob.sha };
+  });
 
   const tree = await gh.request<TreeResponse>("POST", `${base}/git/trees`, {
     base_tree: parent.tree.sha,
@@ -82,7 +105,7 @@ async function commitOnce(
     parents: [parentSha],
   });
 
-  await gh.request("PATCH", `${base}/git/refs/heads/${site.branch}`, {
+  await gh.request("PATCH", `${base}/git/refs/heads/${target.branch}`, {
     sha: commit.sha,
     force: false,
   });
@@ -98,8 +121,8 @@ function buildMessage(changes: Change[]): string {
   return `colophon: update ${changes.length} (${parts.join(", ")})`;
 }
 
-function dedupe(changes: Change[]): Change[] {
-  const map = new Map<string, Change>();
+function dedupe<T extends { path: string }>(changes: T[]): T[] {
+  const map = new Map<string, T>();
   for (const change of changes) map.set(change.path, change);
   return [...map.values()];
 }
@@ -119,4 +142,20 @@ function assertAllowedPath(site: Site, path: string): void {
   if (!allowed) {
     throw new CoreError("invalid_input", `Colophon 只改内容文件，不碰 ${path}。`);
   }
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      const item = items[index];
+      if (item === undefined) continue;
+      results[index] = await fn(item);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }

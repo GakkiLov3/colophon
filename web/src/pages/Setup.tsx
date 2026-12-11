@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { t } from "../lib/i18n";
-import { SUGGESTED_REPO, userSiteRepo } from "../lib/config";
+import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
 import type { AppApi } from "../lib/useApp";
 
 export function Setup({ app }: { app: AppApi }) {
@@ -11,6 +11,7 @@ export function Setup({ app }: { app: AppApi }) {
   const rootAvailable = !app.setup?.userSiteExists && !rootBlocked;
   const [mode, setMode] = useState<"root" | "sub">(rootAvailable ? "root" : "sub");
   const [name, setName] = useState(SUGGESTED_REPO);
+  const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -123,11 +124,47 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           )}
 
+          <div className="field">
+            <label>主题</label>
+            <div className="list">
+              {app.themes.map((theme) => (
+                <label
+                  className="item"
+                  key={theme.id}
+                  style={{ cursor: "pointer", borderColor: themeId === theme.id ? "var(--accent)" : undefined }}
+                >
+                  <input
+                    type="radio"
+                    name="theme"
+                    checked={themeId === theme.id}
+                    onChange={() => setThemeId(theme.id)}
+                  />
+                  <div className="grow">
+                    <div className="title">{theme.name}</div>
+                    {theme.description && <div className="meta">{theme.description}</div>}
+                  </div>
+                  {theme.demo && (
+                    <a
+                      className="small"
+                      href={theme.demo}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      演示 ↗
+                    </a>
+                  )}
+                </label>
+              ))}
+            </div>
+            {app.themes.length === 0 && <span className="hint">主题列表没加载出来，刷新一下。</span>}
+          </div>
+
           <button
             className="btn btn-primary btn-lg"
             disabled={!canCreate}
             onClick={async () => {
-              const ok = await app.create(mode === "root" ? rootRepo : cleanName);
+              const ok = await app.create(mode === "root" ? rootRepo : cleanName, themeId);
               if (!ok && mode === "root") {
                 setRootBlocked(true);
                 setMode("sub");

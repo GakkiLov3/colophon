@@ -54,7 +54,16 @@ describe("runs", () => {
 });
 
 describe("runStage", () => {
-  const base = run("abc01");
+  const info = (over: Partial<import("../src/types").RunInfo> = {}) => ({
+    id: 1,
+    status: "completed" as const,
+    conclusion: "success" as const,
+    createdAt: "",
+    updatedAt: "",
+    url: "",
+    branch: "main",
+    ...over,
+  });
   const job = (name: string, status: string, conclusion: string | null = null) => ({
     name,
     status: status as never,
@@ -65,12 +74,17 @@ describe("runStage", () => {
 
   it("maps jobs to a student-readable stage", async () => {
     const { runStage } = await import("../src/runs");
-    expect(runStage({ ...base, status: "queued" }, [])).toBe("queued");
-    expect(runStage({ ...base, status: "in_progress" }, [job("build", "in_progress")])).toBe("building");
+    expect(runStage(info({ status: "queued", conclusion: null }), [])).toBe("queued");
+    expect(runStage(info({ status: "in_progress", conclusion: null }), [job("build", "in_progress")])).toBe("building");
     expect(
-      runStage({ ...base, status: "queued" }, [job("build", "completed", "success"), job("deploy", "in_progress")]),
+      runStage(info({ status: "queued", conclusion: null }), [
+        job("build", "completed", "success"),
+        job("deploy", "in_progress"),
+      ]),
     ).toBe("deploying");
-    expect(runStage(base, [job("build", "completed", "success"), job("deploy", "completed", "success")])).toBe("done");
-    expect(runStage({ ...base, conclusion: "failure" }, [job("build", "completed", "failure")])).toBe("failed");
+    expect(
+      runStage(info(), [job("build", "completed", "success"), job("deploy", "completed", "success")]),
+    ).toBe("done");
+    expect(runStage(info({ conclusion: "failure" }), [job("build", "completed", "failure")])).toBe("failed");
   });
 });

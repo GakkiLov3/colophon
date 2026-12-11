@@ -6,3 +6,4 @@ export * from "./validate";
 export * from "./site";
 export * from "./publish";
 export * from "./runs";
+export * from "./themes";

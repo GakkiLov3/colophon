@@ -25,8 +25,10 @@ import {
   type Post,
   type Profile,
   type Project,
+  type ThemeInfo,
+  getThemeRegistry,
 } from "@colophon/core";
-import { SUGGESTED_REPO, TEMPLATE, userSiteRepo } from "./config";
+import { DEFAULT_THEME, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
 
 export type Phase = "boot" | "login" | "setup" | "ready";
@@ -48,6 +50,7 @@ export interface AppApi {
   site: Site | null;
   state: SiteState | null;
   setup: SetupInfo | null;
+  themes: ThemeInfo[];
   pending: Change[];
   busy: string;
   error: string | null;
@@ -55,7 +58,7 @@ export interface AppApi {
   refresh: () => Promise<void>;
   login: () => void;
   logout: () => void;
-  create: (repoName: string) => Promise<boolean>;
+  create: (repoName: string, themeId: string) => Promise<boolean>;
   connect: (repoName: string) => Promise<void>;
   checkRepo: (repoName: string) => Promise<boolean>;
   saveProfile: (profile: Profile) => void;
@@ -86,6 +89,7 @@ export function useApp(): AppApi {
   const [site, setSite] = useState<Site | null>(null);
   const [state, setState] = useState<SiteState | null>(null);
   const [setup, setSetup] = useState<SetupInfo | null>(null);
+  const [themes, setThemes] = useState<ThemeInfo[]>([]);
   const [pending, setPending] = useState<Change[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +180,7 @@ export function useApp(): AppApi {
       ghRef.current = client;
       const me = await client.user();
       setUser(me);
+      setThemes(await getThemeRegistry(client, THEMES.owner, THEMES.repo).catch(() => []));
       await locate(client, me.login);
     } catch (e) {
       clearToken();
@@ -215,13 +220,14 @@ export function useApp(): AppApi {
     }
   }, [site, loadState, fail]);
 
-  const create = useCallback(async (repoName: string): Promise<boolean> => {
+  const create = useCallback(async (repoName: string, themeId: string): Promise<boolean> => {
     setBusy("create");
     setError(null);
     try {
       const created = await createSite(gh(), {
-        templateOwner: TEMPLATE.owner,
-        templateRepo: TEMPLATE.repo,
+        skeleton: SKELETON,
+        themes: THEMES,
+        themeId: themeId || DEFAULT_THEME,
         repoName,
       });
       rememberSite(created);
@@ -351,6 +357,7 @@ export function useApp(): AppApi {
     site,
     state,
     setup,
+    themes,
     pending,
     busy,
     error,

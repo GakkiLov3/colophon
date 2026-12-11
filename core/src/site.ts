@@ -2,6 +2,8 @@ import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
 import { parsePost, parseProfile, parseProject, profilePath } from "./content";
 import { getLatestRun } from "./runs";
+import { commitChanges } from "./publish";
+import { getThemeFiles, getThemeRegistry } from "./themes";
 import type { Site, SiteManifest, SiteState } from "./types";
 
 interface RepoInfo {
@@ -21,8 +23,11 @@ interface ContentEntry {
 }
 
 export interface CreateSiteOptions {
-  templateOwner: string;
-  templateRepo: string;
+  /** 骨架仓：只放通用 workflow 和脚本 */
+  skeleton: { owner: string; repo: string };
+  /** 主题集合仓：一套主题一个目录 */
+  themes: { owner: string; repo: string };
+  themeId: string;
   repoName: string;
   description?: string;
 }
@@ -46,7 +51,7 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   }
 
   try {
-    await gh.request("POST", `/repos/${options.templateOwner}/${options.templateRepo}/generate`, {
+    await gh.request("POST", `/repos/${options.skeleton.owner}/${options.skeleton.repo}/generate`, {
       owner: user.login,
       name: options.repoName,
       description: options.description ?? "用 Colophon 发布的个人网站",
@@ -62,6 +67,22 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   }
 
   const repo = await waitForRepo(gh, user.login, options.repoName);
+
+  // 主题不在骨架仓里：从主题集合仓把选中的目录复制进新仓库，一个 commit 完成
+  const themes = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
+  const theme = themes.find((item) => item.id === options.themeId);
+  if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
+
+  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  if (files.length === 0) throw new CoreError("template_unavailable", `主题 ${theme.id} 是空的。`);
+
+  await commitChanges(
+    gh,
+    { owner: user.login, repo: options.repoName, branch: repo.default_branch },
+    files,
+    `colophon: apply theme ${theme.id}`,
+  );
+
   await enablePages(gh, user.login, options.repoName);
 
   const manifest = await readManifest(gh, user.login, options.repoName);
