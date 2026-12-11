@@ -1,0 +1,62 @@
+# @colophon/core
+
+Colophon 的唯一实现。不依赖 DOM、React 或环境变量，浏览器和 Node 都能跑。
+
+## 两种测试
+
+### 1. 单测（秒级，随便跑）
+
+```bash
+cd core
+pnpm test          # 32 个用例，覆盖序列化 / 校验 / 单次提交 / 构建匹配
+pnpm typecheck
+```
+
+在仓库根目录也可以：
+
+```bash
+pnpm --filter @colophon/core test
+```
+
+单测里 GitHub 是假的（`test/helpers.ts` 里的 stub），不联网、不碰你的账号。
+
+### 2. 冒烟测试（真实 GitHub，读你的仓库）
+
+```bash
+cd core
+pnpm smoke                       # 只读
+pnpm smoke -- --publish          # 读写（会真的提交两次）
+```
+
+`pnpm smoke` 做的事情：
+
+- 用 `gh auth token` 登录（也可以自己 `export GH_TOKEN=...`）
+- 读 `.site.json`、profile、文章、作品
+- 跑一遍校验并打印问题
+- 取最近一次构建，把 build/deploy 压成阶段
+
+默认目标是 `GakkiLov3/colophon-theme-fuwari`，换站点：
+
+```bash
+pnpm smoke -- --owner <用户名> --repo <仓库名>
+```
+
+`--publish` 会：改 profile 的 tagline → 发布（一个 commit）→ 等构建结束 → 再发布一次还原。
+**会产生两个真实 commit，只在演示仓上跑，不要指向学生的正式站。**
+
+## 目录
+
+| 文件 | 职责 |
+|---|---|
+| `src/github.ts` | REST 客户端：错误码、限流、base64 |
+| `src/site.ts` | 建站、连接已有站、读整站 |
+| `src/content.ts` | 解析 / 序列化 / 路径 / 变更对象 |
+| `src/validate.ts` | 中文校验提示 |
+| `src/publish.ts` | 单次 commit + 冲突重试 |
+| `src/runs.ts` | 按 commit 找构建、轮询、阶段映射 |
+
+## 约定
+
+- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`，路径越界直接抛错。
+- 发布永远是**一个 commit**；逐文件写会触发 N 次构建。
+- 错误一律是 `CoreError`，带 `code`（UI/MCP 按它本地化）和中文 `message`。
