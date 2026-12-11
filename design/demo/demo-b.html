@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN" data-radius="soft" data-buttons="solid" data-type="software">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Colophon · 概览（B）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/system.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+:root {
+  --p-bg: #eef0f3; --p-surface: #e2e5ea; --p-ink: #0b0c0e; --p-muted: #5d6470;
+  --p-accent: #1f2de6; --p-accent-ink: #ffffff; --p-action: #1f2de6; --p-action-ink: #ffffff;
+  --p-inv-bg: #0b0c0e; --p-inv-surface: #17181a; --p-inv-ink: #eef0f3; --p-inv-muted: #8e8f92;
+  --p-inv-accent: #eef0f3; --p-inv-accent-ink: #0b0c0e; --p-inv-action: #eef0f3; --p-inv-action-ink: #0b0c0e;
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="mark" data-mark="arc" aria-hidden="true"></span>Colophon</a>
+    <span class="site">gakkilov3.github.io/colophon-v2/</span>
+    <span class="spacer"></span>
+    <span class="who">GakkiLov3</span>
+    <button class="btn btn--secondary" style="height:36px;padding:0 16px;font-size:14px">退出</button>
+  </header>
+
+  <div class="shell">
+    <nav class="rail">
+      <a class="is-active" href="#" aria-current="page">概览</a>
+      <a href="#">资料</a>
+      <a href="#">文章 <span class="count">2</span></a>
+      <a href="#">作品 <span class="count">1</span></a>
+      <a href="#">主题</a>
+      <div class="rail__foot">
+        <a class="btn btn--secondary" href="#" style="width:100%;justify-content:center">打开网站 ↗</a>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div class="main__head">
+        <h1>概览</h1>
+        <p class="lede">发布后大约 1 分钟生效；GitHub 的 CDN 可能缓存 10 分钟。</p>
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <p class="card__label">你的网站</p>
+          <p class="site-url">gakkilov3.github.io/colophon-v2/</p>
+          <div class="row" style="margin-top: var(--s-5)">
+            <a class="btn btn--primary" href="#">打开网站</a>
+            <span class="chip"><span class="dot"></span>已上线</span>
+          </div>
+          <div class="site-meta">
+            <span>主题 Fuwari</span>
+            <a href="#">仓库 ↗</a>
+            <a href="#">构建记录 ↗</a>
+          </div>
+        </section>
+
+        <section class="card">
+          <p class="card__label">最近一次发布</p>
+          <div class="row row--between">
+            <span class="chip chip--ok"><span class="dot"></span>成功</span>
+            <span class="meta-time">今天 14:32</span>
+          </div>
+          <div class="progress" style="margin: var(--s-5) 0 var(--s-4)"><span></span></div>
+          <div class="row row--between">
+            <span class="meta-time">构建 25 秒 · 部署 9 秒</span>
+            <a href="#" style="font-size:14px;text-decoration:underline;text-underline-offset:3px">日志 ↗</a>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack" style="margin-top: var(--s-4)">
+        <section class="card">
+          <p class="card__label">内容</p>
+          <div class="row row--between">
+            <div class="row" style="gap: var(--s-6)">
+              <span><span class="count-big">2</span> <span class="muted" style="font-size:14px">篇文章</span></span>
+              <span><span class="count-big">1</span> <span class="muted" style="font-size:14px">个作品</span></span>
+            </div>
+            <a class="btn btn--secondary" href="#">写新文章</a>
+          </div>
+        </section>
+
+        <section class="card">
+          <p class="card__label">主题</p>
+          <div class="row row--between">
+            <div>
+              <p style="margin:0;font-weight:500">Fuwari</p>
+              <p class="muted" style="margin:2px 0 0;font-size:14px">侧栏卡片式，适合作品集 + 随笔。</p>
+            </div>
+            <a class="btn btn--secondary" href="#">换主题</a>
+          </div>
+        </section>
+      </div>
+
+      <div class="publishbar">
+        <span class="chip"><span class="dot"></span>2 处改动待发布</span>
+        <span class="spacer"></span>
+        <button class="btn btn--primary">发布</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

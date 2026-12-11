@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN" data-radius="soft" data-buttons="solid">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Colophon · Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/system.css" />
+<style>
+:root {
+  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
+  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
+  --font-display: "Urbanist", system-ui, sans-serif;
+  --font-text: "Urbanist", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Menlo, monospace;
+  --display-weight: 500;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--p-bg); color: var(--p-ink); font: 400 16px/1.55 var(--font-text); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+.mono { font-family: var(--font-mono); font-size: 12.5px; }
+.muted { color: var(--p-muted); }
+.line { border-color: color-mix(in oklab, var(--p-ink) 12%, transparent); }
+
+.bar { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 20px; border-bottom: 1px solid color-mix(in oklab, var(--p-ink) 12%, transparent); }
+.brand { display: flex; align-items: center; gap: 9px; font: 500 19px/1 var(--font-display); letter-spacing: -0.02em; }
+.brand .mark { width: 20px; height: 20px; }
+.site { color: var(--p-muted); }
+.spacer { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--p-ink) 14%, transparent); }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border-radius: 9px; border: 0; font-size: 15px; font-weight: 500; cursor: pointer; }
+.btn--primary { background: var(--p-action); color: var(--p-action-ink); }
+.btn--primary:hover { background: color-mix(in oklab, var(--p-action) 88%, var(--p-ink)); }
+.btn--secondary { background: transparent; color: var(--p-ink); border: 1px solid color-mix(in oklab, var(--p-ink) 20%, transparent); }
+.btn--secondary:hover { border-color: color-mix(in oklab, var(--p-ink) 36%, transparent); }
+.btn:active { transform: translateY(1px); }
+
+.body { display: grid; grid-template-columns: 196px minmax(0, 1fr) 296px; height: calc(100% - 56px); }
+.rail { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px; border-right: 1px solid color-mix(in oklab, var(--p-ink) 12%, transparent); }
+.rail a { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 8px; color: var(--p-muted); font-size: 15px; }
+.rail a:hover { background: color-mix(in oklab, var(--p-ink) 6%, transparent); color: var(--p-ink); }
+.rail a.is-active { color: var(--p-ink); font-weight: 500; box-shadow: inset 2px 0 0 var(--p-accent); border-radius: 0 8px 8px 0; }
+.rail .n { margin-left: auto; font-size: 13px; }
+.rail .foot { margin-top: auto; }
+
+.canvas { padding: 28px 32px; overflow: auto; }
+.eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--p-muted); }
+h1 { margin: 0 0 6px; font: 500 34px/1.1 var(--font-display); letter-spacing: -0.025em; }
+.lede { margin: 0 0 22px; color: var(--p-muted); font-size: 15px; }
+
+.browser { margin: 0; border: 1px solid color-mix(in oklab, var(--p-ink) 14%, transparent); border-radius: 14px; overflow: hidden; background: #fff; transition: transform 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms; }
+.browser:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--p-ink) 24%, transparent); }
+.browser__bar { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: color-mix(in oklab, var(--p-ink) 4%, #fff); border-bottom: 1px solid color-mix(in oklab, var(--p-ink) 10%, transparent); }
+.dots { display: inline-flex; gap: 5px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in oklab, var(--p-ink) 18%, transparent); }
+.browser__bar .mono { color: var(--p-muted); }
+.browser__view { max-height: 62vh; overflow: hidden; }
+.browser__view img { display: block; width: 100%; }
+
+.inspect { border-left: 1px solid color-mix(in oklab, var(--p-ink) 12%, transparent); padding: 22px 20px; overflow: auto; }
+.inspect section + section { margin-top: 22px; padding-top: 20px; border-top: 1px solid color-mix(in oklab, var(--p-ink) 10%, transparent); }
+.label { margin: 0 0 10px; font-size: 12.5px; font-weight: 500; color: var(--p-muted); }
+.row { display: flex; align-items: center; gap: 10px; }
+.time { font-size: 13px; color: var(--p-muted); }
+.progress { height: 4px; border-radius: 999px; background: color-mix(in oklab, var(--p-ink) 10%, transparent); overflow: hidden; margin: 12px 0 8px; }
+.progress > span { display: block; height: 100%; width: 100%; background: var(--p-accent); }
+
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.thumb { padding: 0; border: 1px solid color-mix(in oklab, var(--p-ink) 14%, transparent); border-radius: 9px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; }
+.thumb img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; object-position: top; }
+.thumb span { display: block; padding: 5px 7px; font-size: 11.5px; color: var(--p-muted); }
+.thumb.is-current { border-color: var(--p-ink); box-shadow: 0 0 0 1px var(--p-ink); }
+.thumb.is-current span { color: var(--p-ink); font-weight: 500; }
+.thumb:hover { border-color: color-mix(in oklab, var(--p-ink) 32%, transparent); }
+
+.stat { font: 500 24px/1 var(--font-display); letter-spacing: -0.02em; }
+.small { font-size: 13px; color: var(--p-muted); text-decoration: underline; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="#"><span class="mark" data-mark="arc" aria-hidden="true"></span>Colophon</a>
+    <span class="site mono">gakkilov3.github.io/colophon-v2/</span>
+    <span class="spacer"></span>
+    <span class="chip"><span class="dot"></span>2 处改动待发布</span>
+    <button class="btn btn--primary">发布</button>
+  </header>
+
+  <div class="body">
+    <nav class="rail">
+      <a class="is-active" href="#" aria-current="page">概览</a>
+      <a href="#">资料</a>
+      <a href="#">文章 <span class="n">2</span></a>
+      <a href="#">作品 <span class="n">1</span></a>
+      <a href="#">主题</a>
+      <div class="foot"><a class="small" href="#">打开网站 ↗</a></div>
+    </nav>
+
+    <main class="canvas">
+      <p class="eyebrow">你的网站</p>
+      <h1>你的名字</h1>
+      <p class="lede">发布后大约 1 分钟生效。今天还没有发布过。</p>
+      <figure class="browser">
+        <div class="browser__bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="mono">gakkilov3.github.io/colophon-v2/</span>
+        </div>
+        <div class="browser__view"><img src="shots/site.png" alt="你的网站在浏览器里的样子" /></div>
+      </figure>
+    </main>
+
+    <aside class="inspect">
+      <section>
+        <p class="label">最近一次发布</p>
+        <div class="row"><span class="chip"><span class="dot"></span>成功</span><span class="time">今天 14:32</span></div>
+        <div class="progress"><span></span></div>
+        <div class="row" style="justify-content: space-between"><span class="small" style="text-decoration:none">构建 25 秒</span><a class="small" href="#">日志 ↗</a></div>
+      </section>
+
+      <section>
+        <p class="label">主题</p>
+        <div class="thumbs">
+          <button class="thumb is-current" aria-pressed="true"><img src="shots/site.png" alt="Fuwari 预览" /><span>Fuwari</span></button>
+          <button class="thumb" aria-pressed="false"><img src="shots/theme-sphere.png" alt="Astro Sphere 预览" /><span>Sphere</span></button>
+          <button class="thumb" aria-pressed="false"><img src="shots/theme-cactus.png" alt="Astro Cactus 预览" /><span>Cactus</span></button>
+        </div>
+        <a class="btn btn--secondary" href="#" style="width:100%">换主题</a>
+      </section>
+
+      <section>
+        <p class="label">内容</p>
+        <p style="margin: 0 0 12px"><span class="stat">2</span> <span class="muted" style="font-size:13px">篇文章</span>　<span class="stat">1</span> <span class="muted" style="font-size:13px">个作品</span></p>
+        <a class="btn btn--secondary" href="#" style="width:100%">写新文章</a>
+      </section>
+    </aside>
+  </div>
+</body>
+</html>
