@@ -119,7 +119,7 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
           </button>
         </nav>
 
-        <main className="main">
+        <main className={route === "" ? "main main--wide" : "main"}>
           {error && (
             <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
               <div className="row row--between">
