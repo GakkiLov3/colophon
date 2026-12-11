@@ -110,7 +110,7 @@
 | 站点选项 | ✅ 主题色 hue 写入 `src/data/site.json`，页面渲染读它 |
 | 连接已有站点 | ✅ 0.1.1 已做 |
 | 请求治本（9 次 → 2–3 次） | ✅ 一次 GraphQL 拿用户/站点/全部内容，Actions 并发查询 |
-| 3–5 套主题 | ⬜ 目前 2 套 |
+| 3 套主题 | ✅ Fuwari / Astro Sphere / Astro Cactus |
 
 #### 真实浏览器验证（colophon-v2）
 
@@ -121,11 +121,15 @@
 - 冷启动（清空快照）用 performance entries 量：**2 个请求、1.7 秒**（`/graphql` 1256ms + `/actions/runs` 757ms 并发）
 - 有缓存打开：**432ms**
 
+- 第三套主题 Astro Cactus（Astro 7 + Tailwind 4 + pagefind）：建站 30 秒、构建成功，首页、`/projects/` 都以 `/colophon-cactus/` 子路径正常渲染；应用的主题页同时列出三套主题
+- 0.2 结束时的主题目录：`themes.json` 三行，加第四套只需要再放一个目录
+
 #### 0.2 踩到的坑
 
 1. **换主题不会删旧主题的文件**：fuwari 的 `src/pages/posts/[...slug].astro` 留在 sphere 仓库里，导致 Rollup 找不到 `astro-icon`。修法是按"所有主题的文件并集 − 新主题文件 − 内容目录"删除，并且只删仓库里真实存在的路径（否则 422 BadObjectState）。
 2. **sphere 的 projects 要求 `published`**：Colophon 契约里项目没有日期，迁移后 `Invalid date`。改成 optional，并给排序、卡片、文章页加空值保护。
 3. **旧站点仍用旧 workflow**：colophon-demo 是旧模型建的，换主题后还是 pnpm-only 的 workflow。已迁移到骨架仓的通用 workflow。
+4. **主题没声明 pnpm 版本**：cactus 的 package.json 没有 `packageManager`，`pnpm/action-setup` 直接报 "No pnpm version is specified"。已补上 `pnpm@11.28.5`；这是上架主题的硬性要求。
 
 ### 3.3 v0.3 —— Agent 契约（约 1–2 周）
 
