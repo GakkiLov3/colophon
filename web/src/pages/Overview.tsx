@@ -13,6 +13,15 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
 
   const last = app.progress?.run ?? state?.lastRun ?? null;
   const lastFailed = last?.conclusion === "failure";
+  const runLabel = !last
+    ? t("overview.never")
+    : last.conclusion === "success"
+      ? t("run.success")
+      : last.conclusion === "failure"
+        ? t("run.failure")
+        : last.conclusion === "cancelled"
+          ? t("run.cancelled")
+          : t("run.running");
   const profile = state?.profile;
   const currentTheme = site.manifest.id ?? "";
   const themes = app.themes.length > 0 ? app.themes : [];
@@ -47,7 +56,7 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           <div className="row">
             <span className={`badge ${lastFailed ? "bad" : "ok"}`}>
               <span className="dot" />
-              {last ? (last.conclusion ?? last.status) : t("overview.never")}
+              {runLabel}
             </span>
             {last && <span className="small muted">{new Date(last.updatedAt).toLocaleString()}</span>}
           </div>

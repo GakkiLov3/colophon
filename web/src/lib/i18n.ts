@@ -140,6 +140,10 @@ const dict = {
   "overview.preview": ["实时预览", "Live preview"],
   "overview.noPreview": ["发布后这里会显示你的网站。", "Your site appears here after you publish."],
   "overview.inspect": ["发布与主题", "Publish and theme"],
+  "run.success": ["成功", "Success"],
+  "run.failure": ["失败", "Failed"],
+  "run.cancelled": ["已取消", "Cancelled"],
+  "run.running": ["进行中", "Running"],
 
   "common.save": ["保存", "Save"],
   "common.cancel": ["取消", "Cancel"],
