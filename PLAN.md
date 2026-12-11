@@ -382,3 +382,34 @@ cd web && pnpm build
 export CLOUDFLARE_API_TOKEN=$(grep -E '^oauth_token' ~/Library/Preferences/.wrangler/config/default.toml | sed -E 's/.*"(.*)"/\1/')
 npx wrangler pages deploy dist --project-name colophonapp
 ```
+
+---
+
+## 14. 0.2.5 UI —— Studio（已完成，2026-12-11）
+
+方向 C「Studio」：预览是工作区的一部分，而不是一排后台卡片。
+
+### 已实现
+
+| 项 | 说明 |
+|---|---|
+| 布局 | 左 196px 分区 + 中间网站预览（iframe 真实站点，带地址栏）+ 右侧检查器（发布 / 主题缩略图 / 内容） |
+| 明暗 | `light / dark / system` 三态，`data-theme` 切换；`index.html` 里的预渲染脚本防止闪白；跟随系统时监听 `matchMedia` 实时变 |
+| 语言 | zh / en 全量字典；默认跟随浏览器，顶栏切换并持久化；`<html lang>` 同步 |
+| 主题缩略图 | `themes.json` 的 `thumb` 指向 `colophon-themes/previews/*.png`；建站页和主题页都是三张卡片，当前主题描边 |
+| 按钮/组件 | 一套 token：Urbanist + DM Mono，16px 正文，38/44px 控件，薄荷色只做状态与进度，暗色下主按钮变成薄荷 |
+
+### 真实浏览器验收
+
+- 日间：`data-theme=light`，概览右侧 3 张主题缩略图，iframe 显示真实站点
+- 夜间：`body` 背景 `rgb(23,23,22)`、文字 `rgb(242,240,234)`，对比度正常
+- 英文：顶栏与全部界面文案变英文（`Overview / Profile / Posts / Projects / Theme / Sign out`），资料内容保持学生自己的语言
+- 主题页：三张卡片（Fuwari / Astro Sphere / Astro Cactus）+ 当前徽标 + 演示链接 + 主题色滑块
+
+截图在 `design/demo/shots/app-*.png`（未入库），演示页在 `design/demo/`。
+
+### 取舍记录
+
+- 放弃 A（纯卡片后台）和 B（只换配色）：用户反馈"像后台、截图没有网感"
+- C 和 D 都做了 demo，用户选 C：预览为主、检查器在右
+- 概览用 iframe 而不是截图：学生看到的是真实站点，代价是首次加载多一次请求
