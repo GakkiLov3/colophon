@@ -463,3 +463,42 @@ const addBase = (p) => (p === base || p.startsWith(prefix) ? p : base + p);
 
 - `.site.json` 的正式 schema 要加 `build.rewriteBase`，`AGENTS.md` 里的示例需要同步（等你确认后再改决策文件）。
 - `astro check` 放进 build 会让构建慢几秒，且主题里无关的类型错误会直接让发布失败——要不要在模板里去掉？
+
+---
+
+## 12. 0.1 core（已实现，2026-12-11）
+
+### 模块
+
+| 文件 | 职责 | 行数 |
+|---|---|---|
+| `core/src/github.ts` | 薄 REST 客户端：统一错误码、限流识别、base64 | ~130 |
+| `core/src/site.ts` | 建站（模板生成 + 开 Pages）、连接已有站、读整站状态 | ~230 |
+| `core/src/content.ts` | 三个内容区的解析 / 序列化 / 路径 / 变更对象 | ~230 |
+| `core/src/validate.ts` | 与学生实际会犯的错一一对应，中文提示 + 改法 | ~170 |
+| `core/src/publish.ts` | 单次 commit（blob → tree → commit → ref）+ 冲突重试 | ~140 |
+| `core/src/runs.ts` | 按 commit 找构建、轮询、把 build/deploy 压成阶段 | ~170 |
+
+core 不 import DOM、不碰 React、不读环境变量，浏览器和 Node 都能跑。
+
+### 已验证（不是单测，是真实仓库）
+
+对 `GakkiLov3/colophon-theme-fuwari` 跑了真实读写：
+
+- `connectSite` 读 `.site.json` → 主题名、内容目录、分支全部正确
+- `getSite` 读出 profile、1 篇文章、1 个作品、最近一次构建
+- `publish` 改 profile → **一次 commit** → 轮到构建成功 **54 秒**（排队→构建→部署）
+- 再 publish 一次恢复原样，同样成功
+- 31 个单测 + 1 个阶段映射测试全绿；`tsc --noEmit` 无错
+
+### 三个真实教训（已写进代码）
+
+1. **不能只看顶层 `run.status`**：build 完成、deploy 排队时它会从 `in_progress` 退回 `queued`。必须看 jobs，`runStage()` 负责这件事。
+2. **日期必须区分时区**：`Mar 18 2024` 用本地日期，带时间的用 UTC，`YYYY-MM-DD` 原样返回。否则东八区会整体差一天。
+3. **发布必须按 commit sha 找构建**：刚提交时 `runs?per_page=1` 还是上一次的 run，会误报"成功"。`waitForCommitRun()` 先等 run 出现，再等它结束。
+
+### 还没做的 0.1
+
+- `web/` 的编辑界面（现在只有一个登录验证页）
+- 站点命名与冲突的三选一界面（规则见 2.4）
+- 首次引导、失败态文案、zh/en 字典
