@@ -99,39 +99,31 @@
 
 验收：有缓存 ≤ 1 秒（✅ 487ms）；无缓存仍是 10–15 秒，0.2 治本。
 
-### 3.2 v0.2 —— 主题与内容（约 2–3 周）
+### 3.2 v0.2 —— 主题与内容（进行中，2026-12-11）
 
-| 任务 | 说明 | 估时 |
-|---|---|---|
-| 请求治本 | `git/trees` 一次拿全树 + 按需读文件，或 GraphQL 一个查询拿全站；目标 9 次 → 2–3 次 | 1 天 |
-| 主题选择器 | 主题清单（每套 `.site.json` 的 `demo` 字段），iframe 演示站 | 2–3 天 |
-| 3–5 套主题 | 每套约半天改造 + 字段映射 + 浏览器验收 | 2–3 天 |
-| 切换主题不丢内容 | 只换主题文件，内容区不动；切换前跑一次全量校验 | 1 天 |
-| 图片上传 | 走 Contents API 提交二进制到 `public/`，或让学生填外链（0.1 已支持外链） | 2 天 |
-| 站点选项 | `.site.json` 的 `options`（主题色等）写回仓库 | 1 天 |
-| 连接已有站点 | 输入 `owner/repo` 直接接管 | 0.5 天 |
+| 任务 | 状态 |
+|---|---|
+| 主题选择器（建站时） | ✅ 读 `themes.json`，带演示站链接 |
+| 换主题（建站后） | ✅ 主题文件替换 + 内容迁移到新主题的目录 |
+| 切换不丢内容 | ✅ fuwari ⇄ sphere 双向验证，文章、作品、资料都在 |
+| 图片上传 | ✅ 头像/封面上传到 `public/uploads/`，返回站内路径 |
+| 站点选项 | ✅ 主题色 hue 写入 `src/data/site.json`，页面渲染读它 |
+| 连接已有站点 | ✅ 0.1.1 已做 |
+| 请求治本（9 次 → 2–3 次） | ⬜ 未做 |
+| 3–5 套主题 | ⬜ 目前 2 套 |
 
-**主题仓库模型（已定，2026-12-11 落地）**
+#### 真实浏览器验证（colophon-v2）
 
-不再"一套主题一个模板仓"。现在只有两个仓库：
+- 在应用里从 Fuwari 切到 Astro Sphere：构建成功，文章 `hello-world` 与作品都还在，站点标题变成 `Home | Astro Sphere`
+- 再切回 Fuwari：构建成功，文章出现在 `/posts/hello-world/`，标题变回「你的名字」
+- 上传一张 64×64 PNG：仓库多出 `public/uploads/mxil492h-4v9mv.png`（站点上 200，7853 字节），profile 的 avatar 变成 `/uploads/...`
+- 主题色设为 345：`src/data/site.json` 变成 `{"themeColorHue":345}`，页面计算样式 `--hue: 345`、`--primary: oklch(.7 .14 345)`
 
-```
-colophon-template/     骨架：一份通用 workflow（读 .site.json 决定包管理器、Node 版本、构建命令、产物目录）
-colophon-themes/       themes.json + themes/fuwari/ + themes/sphere/ + …
-```
+#### 0.2 踩到的坑
 
-建站流程变成：
-
-1. 从骨架仓生成新仓库（1 次调用）
-2. 从主题集合仓读 `themes/<id>/` 的整棵树，逐个读 blob
-3. 一个 commit 把所有主题文件写进去（二进制按 base64 原样搬运）
-4. 开 Pages
-
-实测：**建站 36 秒，首次构建成功，总耗时 94 秒**。
-加一套主题 = 在 `colophon-themes` 加一个目录 + 在 `themes.json` 登记一行，**不需要新建仓库**。
-换主题 = 把另一个目录的文件提交进学生仓库，内容区不动。
-
-代价：主题不再保留上游 fork 的独立历史（升级靠手动 diff），换来仓库数量从 N+1 降到 2。
+1. **换主题不会删旧主题的文件**：fuwari 的 `src/pages/posts/[...slug].astro` 留在 sphere 仓库里，导致 Rollup 找不到 `astro-icon`。修法是按"所有主题的文件并集 − 新主题文件 − 内容目录"删除，并且只删仓库里真实存在的路径（否则 422 BadObjectState）。
+2. **sphere 的 projects 要求 `published`**：Colophon 契约里项目没有日期，迁移后 `Invalid date`。改成 optional，并给排序、卡片、文章页加空值保护。
+3. **旧站点仍用旧 workflow**：colophon-demo 是旧模型建的，换主题后还是 pnpm-only 的 workflow。已迁移到骨架仓的通用 workflow。
 
 ### 3.3 v0.3 —— Agent 契约（约 1–2 周）
 
