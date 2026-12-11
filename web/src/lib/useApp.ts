@@ -29,6 +29,7 @@ import {
   getThemeRegistry,
 } from "@colophon/core";
 import { DEFAULT_THEME, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
+import { readCache, writeCache } from "./cache";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
 
 export type Phase = "boot" | "login" | "setup" | "ready";
@@ -113,6 +114,7 @@ export function useApp(): AppApi {
   const loadState = useCallback(async (target: Site) => {
     const next = await getSite(gh(), target);
     setState(next);
+    writeCache(target, next);
     setPending([]);
     return next;
   }, [gh]);
@@ -178,12 +180,30 @@ export function useApp(): AppApi {
       }
       const client = new GitHub({ token: current });
       ghRef.current = client;
+
+      // 先用上一次的快照渲染，网络请求在后台跑
+      const remembered = rememberedSite();
+      const cached = remembered ? readCache(remembered.owner, remembered.repo) : null;
+      if (cached) {
+        setSite(cached.site);
+        setState(cached.state);
+        setPhase("ready");
+      }
+
       const me = await client.user();
       setUser(me);
       setThemes(await getThemeRegistry(client, THEMES.owner, THEMES.repo).catch(() => []));
-      await locate(client, me.login);
+
+      if (cached) {
+        // 刷新失败就继续用缓存，不把用户踢回登录页
+        await locate(client, me.login).catch((error) => console.warn("[colophon] refresh failed", error));
+      } else {
+        await locate(client, me.login);
+      }
     } catch (e) {
-      clearToken();
+      // 只有权限真的失效才登出；网络抖一下不应该把人踢回登录页
+      const unauthorized = e instanceof CoreError && (e.code === "unauthorized" || e.code === "forbidden");
+      if (unauthorized) clearToken();
       setPhase("login");
       fail(e);
     } finally {

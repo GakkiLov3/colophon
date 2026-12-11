@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, type Locale } from "./lib/i18n";
 import { useApp } from "./lib/useApp";
@@ -37,11 +38,7 @@ export function App() {
   };
 
   if (app.phase === "boot") {
-    return (
-      <div className="center">
-        <span className="muted">Loading…</span>
-      </div>
-    );
+    return <BootSkeleton />;
   }
 
   if (app.phase === "login") {

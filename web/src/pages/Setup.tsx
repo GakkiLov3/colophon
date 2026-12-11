@@ -12,6 +12,7 @@ export function Setup({ app }: { app: AppApi }) {
   const [mode, setMode] = useState<"root" | "sub">(rootAvailable ? "root" : "sub");
   const [name, setName] = useState(SUGGESTED_REPO);
   const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
+  const [existing, setExisting] = useState("");
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -173,6 +174,26 @@ export function Setup({ app }: { app: AppApi }) {
           >
             {app.busy === "create" ? t("setup.creating") : t("setup.create")}
           </button>
+
+          <div className="field">
+            <label>{t("setup.connect")}</label>
+            <div className="row">
+              <input
+                className="input grow"
+                placeholder="my-site"
+                value={existing}
+                onChange={(event) => setExisting(event.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
+                autoComplete="off"
+              />
+              <button
+                className="btn"
+                disabled={!existing.trim() || app.busy !== ""}
+                onClick={() => app.connect(existing.trim())}
+              >
+                {t("setup.connect")}
+              </button>
+            </div>
+          </div>
 
           {app.error && (
             <div className="banner bad" role="alert">
