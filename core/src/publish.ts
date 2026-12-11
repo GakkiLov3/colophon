@@ -159,3 +159,32 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
+
+const IMAGE_EXT = /^(png|jpe?g|gif|webp|svg|avif)$/i;
+
+export interface UploadImageOptions {
+  /** 原始文件名，只用它的扩展名 */
+  name: string;
+  base64: string;
+}
+
+/** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
+export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOptions): Promise<string> {
+  const ext = options.name.split(".").pop() ?? "";
+  if (!IMAGE_EXT.test(ext)) throw new CoreError("invalid_input", "只支持 png / jpg / gif / webp / svg / avif。");
+
+  const bytes = options.base64.replace(/\s+/g, "");
+  if (bytes.length > 7_000_000) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
+
+  const file = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext.toLowerCase()}`;
+  const path = `public/uploads/${file}`;
+
+  await commitChanges(
+    gh,
+    { owner: site.owner, repo: site.repo, branch: site.branch },
+    [{ path, content: { base64: bytes } }],
+    `colophon: upload ${file}`,
+  );
+
+  return `/uploads/${file}`;
+}

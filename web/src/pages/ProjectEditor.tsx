@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
+import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -94,13 +95,16 @@ export function ProjectEditor({ app, slug, go }: Props) {
           </div>
           <div className="field grow">
             <label htmlFor="cover">{t("projects.cover")}</label>
-            <input
-              id="cover"
-              className="input"
-              value={project.cover}
-              placeholder="https://…"
-              onChange={(e) => set("cover", e.target.value)}
-            />
+            <div className="row">
+              <input
+                id="cover"
+                className="input grow"
+                value={project.cover}
+                placeholder="https://…"
+                onChange={(e) => set("cover", e.target.value)}
+              />
+              <UploadButton onUpload={app.uploadImage} onDone={(path) => set("cover", path)} />
+            </div>
           </div>
         </div>
 

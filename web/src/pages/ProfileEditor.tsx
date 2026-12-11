@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validateProfile, type Issue, type Profile } from "@colophon/core";
+import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -45,13 +46,16 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         </div>
         <div className="field">
           <label htmlFor="avatar">{t("profile.avatar")}</label>
-          <input
-            id="avatar"
-            className="input"
-            value={profile.avatar}
-            placeholder="https://…"
-            onChange={(e) => set("avatar", e.target.value)}
-          />
+          <div className="row">
+            <input
+              id="avatar"
+              className="input grow"
+              value={profile.avatar}
+              placeholder="https://…"
+              onChange={(e) => set("avatar", e.target.value)}
+            />
+            <UploadButton onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
+          </div>
         </div>
         <div className="field">
           <label htmlFor="bio">{t("profile.bio")}</label>

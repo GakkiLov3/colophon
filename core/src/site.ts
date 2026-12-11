@@ -1,9 +1,9 @@
 import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
-import { parsePost, parseProfile, parseProject, profilePath } from "./content";
+import { parsePost, parseProfile, parseProject, serializePost, serializeProfile, serializeProject, profilePath } from "./content";
 import { getLatestRun } from "./runs";
-import { commitChanges } from "./publish";
-import { getThemeFiles, getThemeRegistry } from "./themes";
+import { commitChanges, type FileChange } from "./publish";
+import { getThemeFiles, getThemePaths, getThemeRegistry } from "./themes";
 import type { Site, SiteManifest, SiteState } from "./types";
 
 interface RepoInfo {
@@ -89,6 +89,103 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   return toSite(user.login, options.repoName, repo.default_branch, manifest);
 }
 
+export interface ApplyThemeOptions {
+  themes: { owner: string; repo: string };
+  themeId: string;
+}
+
+/**
+ * 换主题 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
+ * fuwari 的 posts 和 sphere 的 blog 不是同一个路径，不搬就会丢文章。
+ */
+export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOptions): Promise<Site> {
+  const registry = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
+  const theme = registry.find((item) => item.id === options.themeId);
+  if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
+
+  const state = await getSite(gh, site);
+  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+
+  const manifestFile = files.find((file) => file.path === ".site.json");
+  if (!manifestFile) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
+
+  let target: SiteManifest;
+  try {
+    target = JSON.parse(fromBase64(manifestFile.content.base64)) as SiteManifest;
+  } catch {
+    throw new CoreError("invalid_manifest", "目标主题的 .site.json 不是合法 JSON。");
+  }
+
+  const contentRoots = [
+    target.content.posts,
+    target.content.projects,
+    site.manifest.content.posts,
+    site.manifest.content.projects,
+  ].map(trimSlash);
+  const isContent = (path: string) =>
+    path === trimSlash(target.content.profile) ||
+    path === trimSlash(site.manifest.content.profile) ||
+    contentRoots.some((root) => path === root || path.startsWith(`${root}/`));
+
+  const changes: FileChange[] = files
+    .filter((file) => !isContent(file.path))
+    .map((file) => ({ path: file.path, content: file.content }));
+
+  // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
+  const tree = await gh.request<{ tree: { path: string; type: string }[] }>(
+    "GET",
+    `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(site.branch)}?recursive=1`,
+  );
+  const existing = new Set(tree.tree.filter((entry) => entry.type === "blob").map((entry) => entry.path));
+  const targetPaths = new Set(files.map((file) => file.path));
+  const keepPath = (path: string) =>
+    targetPaths.has(path) ||
+    isContent(path) ||
+    path.startsWith("src/content/spec/") ||
+    path === "_site.json";
+
+  for (const item of registry) {
+    if (item.id === theme.id) continue;
+    const stale = await getThemePaths(gh, options.themes.owner, options.themes.repo, item.dir);
+    for (const path of stale) {
+      if (!keepPath(path) && existing.has(path)) changes.push({ path, content: null });
+    }
+  }
+
+  const oldPosts = trimSlash(site.manifest.content.posts);
+  const oldProjects = trimSlash(site.manifest.content.projects);
+  const oldProfile = trimSlash(site.manifest.content.profile);
+
+  for (const post of state.posts) {
+    changes.push({ path: `${trimSlash(target.content.posts)}/${post.slug}.md`, content: serializePost(post) });
+  }
+  for (const project of state.projects) {
+    changes.push({ path: `${trimSlash(target.content.projects)}/${project.slug}.md`, content: serializeProject(project) });
+  }
+  changes.push({ path: trimSlash(target.content.profile), content: serializeProfile(state.profile) });
+
+  // 旧路径不是新路径时，删掉搬家前的文件；相同路径会被 dedupe 覆盖，不会误删
+  if (oldPosts !== trimSlash(target.content.posts)) {
+    for (const post of state.posts) changes.push({ path: `${oldPosts}/${post.slug}.md`, content: null });
+  }
+  if (oldProjects !== trimSlash(target.content.projects)) {
+    for (const project of state.projects) changes.push({ path: `${oldProjects}/${project.slug}.md`, content: null });
+  }
+  if (oldProfile !== trimSlash(target.content.profile)) {
+    changes.push({ path: oldProfile, content: null });
+  }
+
+  await commitChanges(
+    gh,
+    { owner: site.owner, repo: site.repo, branch: site.branch },
+    changes,
+    `colophon: switch theme to ${theme.id}`,
+  );
+
+  const manifest = await readManifest(gh, site.owner, site.repo);
+  return toSite(site.owner, site.repo, site.branch, manifest);
+}
+
 export async function connectSite(gh: GitHub, owner: string, repo: string): Promise<Site> {
   const info = await getRepo(gh, owner, repo);
   if (!info) throw new CoreError("not_found");
@@ -96,9 +193,47 @@ export async function connectSite(gh: GitHub, owner: string, repo: string): Prom
   return toSite(owner, repo, info.default_branch, manifest);
 }
 
+const OPTIONS_PATH = "src/data/site.json";
+
+function parseOptions(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 站点选项（主题色等）写进主题约定的 src/data/site.json */
+export async function updateOptions(
+  gh: GitHub,
+  site: Site,
+  options: Record<string, string | number | boolean>,
+): Promise<void> {
+  const current = await readFile(gh, site, OPTIONS_PATH);
+  let data: Record<string, unknown> = {};
+  if (current) {
+    try {
+      const parsed = JSON.parse(current) as unknown;
+      if (parsed && typeof parsed === "object") data = parsed as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
+  }
+  const merged = { ...data, ...options };
+  await commitChanges(
+    gh,
+    { owner: site.owner, repo: site.repo, branch: site.branch },
+    [{ path: OPTIONS_PATH, content: `${JSON.stringify(merged, null, 2)}\n` }],
+    "colophon: update site options",
+  );
+}
+
 export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
-  const [profileRaw, postFiles, projectFiles] = await Promise.all([
+  const [profileRaw, optionsRaw, postFiles, projectFiles] = await Promise.all([
     readFile(gh, site, profilePath(site.manifest)),
+    readFile(gh, site, OPTIONS_PATH),
     listMarkdown(gh, site, site.manifest.content.posts),
     listMarkdown(gh, site, site.manifest.content.projects),
   ]);
@@ -120,6 +255,7 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     profile: parseProfile(profileRaw ?? "{}"),
     posts: posts.sort((a, b) => b.published.localeCompare(a.published)),
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
+    options: parseOptions(optionsRaw),
     lastRun,
   };
 }
@@ -222,6 +358,10 @@ async function waitForRepo(gh: GitHub, owner: string, repo: string): Promise<Rep
     await sleep(1000);
   }
   throw new CoreError("unknown", "仓库建好了但一直没就绪，刷新页面重试。", { details: last });
+}
+
+function trimSlash(path: string): string {
+  return path.replace(/^\/+|\/+$/g, "");
 }
 
 function slugOf(fileName: string): string {

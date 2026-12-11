@@ -7,6 +7,7 @@ const dict = {
   "nav.profile": ["资料", "Profile"],
   "nav.posts": ["文章", "Posts"],
   "nav.projects": ["作品", "Projects"],
+  "nav.theme": ["主题", "Theme"],
   "nav.logout": ["退出", "Sign out"],
   "nav.openSite": ["打开网站", "Open site"],
 
@@ -99,6 +100,8 @@ const dict = {
   "editor.body": ["正文（Markdown）", "Body (Markdown)"],
   "editor.save": ["保存到待发布", "Save as draft change"],
   "editor.staged": ["已保存到待发布", "Saved as draft change"],
+  "editor.upload": ["上传图片", "Upload image"],
+  "editor.uploading": ["上传中…", "Uploading…"],
   "editor.cancel": ["取消", "Cancel"],
 
   "projects.title": ["作品", "Projects"],
@@ -110,6 +113,22 @@ const dict = {
   "projects.cover": ["封面链接（可选）", "Cover URL (optional)"],
   "projects.body": ["详情（Markdown，可选）", "Details (Markdown, optional)"],
   "projects.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
+
+  "theme.title": ["主题", "Theme"],
+  "theme.lede": [
+    "换主题会替换主题文件，你的文章和资料会原样保留。",
+    "Switching replaces the theme files; your posts and profile stay as they are.",
+  ],
+  "theme.current": ["当前", "Current"],
+  "theme.use": ["使用", "Use"],
+  "theme.switching": ["正在换主题…", "Switching…"],
+  "theme.demo": ["演示", "Demo"],
+  "theme.done": ["已切换，约一分钟后生效。", "Switched. Live in about a minute."],
+  "theme.options": ["外观", "Appearance"],
+  "theme.hue": ["主题色", "Accent colour"],
+  "theme.apply": ["应用", "Apply"],
+  "theme.applying": ["应用中…", "Applying…"],
+  "theme.applied": ["已应用，约一分钟后生效。", "Applied. Live in about a minute."],
 
   "common.save": ["保存", "Save"],
   "common.cancel": ["取消", "Cancel"],

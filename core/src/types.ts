@@ -39,6 +39,8 @@ export interface Profile {
 
 /** 主题仓里的 .site.json */
 export interface SiteManifest {
+  /** 主题 id，与 colophon-themes/themes.json 对应；老站点可能没有 */
+  id?: string;
   name: string;
   demo?: string;
   build: {
@@ -92,6 +94,8 @@ export interface SiteState {
   profile: Profile;
   posts: Post[];
   projects: Project[];
+  /** src/data/site.json 里的主题选项 */
+  options: Record<string, unknown>;
   lastRun: RunInfo | null;
 }
 

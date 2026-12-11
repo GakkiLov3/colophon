@@ -11,6 +11,7 @@ import { ProfileEditor } from "./pages/ProfileEditor";
 import { ProjectEditor } from "./pages/ProjectEditor";
 import { Projects } from "./pages/Projects";
 import { Setup } from "./pages/Setup";
+import { Theme } from "./pages/Theme";
 
 function useRoute(): string {
   const read = () => location.hash.replace(/^#\/?/, "").replace(/\/+$/, "");
@@ -65,6 +66,8 @@ function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string 
     if (!second) return <Posts app={app} go={go} />;
     return <PostEditor app={app} key={second} slug={second === "new" ? null : second} go={go} />;
   }
+
+  if (first === "theme") return <Theme app={app} />;
 
   if (first === "projects") {
     if (!second) return <Projects app={app} go={go} />;

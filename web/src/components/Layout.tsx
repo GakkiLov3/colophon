@@ -24,7 +24,8 @@ const STAGE_WIDTH = { queued: 12, building: 50, deploying: 82, done: 100, failed
 
 export function Layout({ app, route, go, locale, onLocale, children }: Props) {
   const root = route.split("/")[0] ?? "";
-  const tab = root === "" ? "overview" : root === "profile" ? "profile" : root === "posts" ? "posts" : "projects";
+  const tab =
+    root === "" ? "overview" : root === "profile" ? "profile" : root === "posts" ? "posts" : root === "theme" ? "theme" : "projects";
   const { state, pending, progress, busy, error, clearError, site } = app;
 
   return (
@@ -64,6 +65,9 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
           <button aria-current={tab === "projects" ? "page" : undefined} onClick={() => go("projects")}>
             {t("nav.projects")}
             <span className="count">{state?.projects.length ?? 0}</span>
+          </button>
+          <button aria-current={tab === "theme" ? "page" : undefined} onClick={() => go("theme")}>
+            {t("nav.theme")}
           </button>
         </nav>
 

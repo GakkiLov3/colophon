@@ -27,6 +27,9 @@ import {
   type Project,
   type ThemeInfo,
   getThemeRegistry,
+  applyTheme,
+  uploadImage as uploadImageToRepo,
+  updateOptions as updateOptionsInRepo,
 } from "@colophon/core";
 import { DEFAULT_THEME, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
 import { readCache, writeCache } from "./cache";
@@ -67,6 +70,9 @@ export interface AppApi {
   deletePost: (slug: string) => void;
   saveProject: (project: Project) => void;
   deleteProject: (slug: string) => void;
+  switchTheme: (themeId: string) => Promise<boolean>;
+  uploadImage: (file: File) => Promise<string | null>;
+  updateOptions: (options: Record<string, string | number | boolean>) => Promise<boolean>;
   publishNow: () => Promise<void>;
   clearError: () => void;
 }
@@ -331,6 +337,56 @@ export function useApp(): AppApi {
     setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
   }, [site, stage]);
 
+  const switchTheme = useCallback(async (themeId: string): Promise<boolean> => {
+    if (!site) return false;
+    setBusy("theme");
+    setError(null);
+    try {
+      const next = await applyTheme(gh(), site, { themes: THEMES, themeId });
+      setSite(next);
+      await loadState(next);
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }, [site, gh, loadState, fail]);
+
+  const uploadImage = useCallback(async (file: File): Promise<string | null> => {
+    if (!site) return null;
+    setBusy("upload");
+    setError(null);
+    try {
+      const base64 = await fileToBase64(file);
+      const path = await uploadImageToRepo(gh(), site, { name: file.name, base64 });
+      await loadState(site);
+      return path;
+    } catch (e) {
+      fail(e);
+      return null;
+    } finally {
+      setBusy("");
+    }
+  }, [site, gh, loadState, fail]);
+
+  const updateOptions = useCallback(async (options: Record<string, string | number | boolean>): Promise<boolean> => {
+    if (!site) return false;
+    setBusy("options");
+    setError(null);
+    try {
+      await updateOptionsInRepo(gh(), site, options);
+      await loadState(site);
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }, [site, gh, loadState, fail]);
+
   const publishNow = useCallback(async () => {
     if (!site || pending.length === 0) return;
     setBusy("publish");
@@ -393,6 +449,9 @@ export function useApp(): AppApi {
     deletePost,
     saveProject,
     deleteProject,
+    switchTheme,
+    uploadImage,
+    updateOptions,
     publishNow,
     clearError: () => setError(null),
   };
@@ -400,4 +459,16 @@ export function useApp(): AppApi {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      resolve(result.includes(",") ? result.slice(result.indexOf(",") + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
 }

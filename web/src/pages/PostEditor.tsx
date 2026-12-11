@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
+import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -101,13 +102,16 @@ export function PostEditor({ app, slug, go }: Props) {
           </div>
           <div className="field grow">
             <label htmlFor="cover">{t("editor.cover")}</label>
-            <input
-              id="cover"
-              className="input"
-              value={post.cover}
-              placeholder="https://…"
-              onChange={(e) => set("cover", e.target.value)}
-            />
+            <div className="row">
+              <input
+                id="cover"
+                className="input grow"
+                value={post.cover}
+                placeholder="https://…"
+                onChange={(e) => set("cover", e.target.value)}
+              />
+              <UploadButton onUpload={app.uploadImage} onDone={(path) => set("cover", path)} />
+            </div>
           </div>
         </div>
 

@@ -87,3 +87,22 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
+
+/** 只列路径，不读内容——用来清理旧主题留下的文件 */
+export async function getThemePaths(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  dir: string,
+  branch = "main",
+): Promise<string[]> {
+  const prefix = dir.replace(/\/+$/, "") + "/";
+  const tree = await gh.request<{ tree: TreeEntry[] }>(
+    "GET",
+    `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+  );
+  return tree.tree
+    .filter((entry) => entry.type === "blob" && entry.path.startsWith(prefix))
+    .map((entry) => entry.path.slice(prefix.length))
+    .filter((path) => !SKIP.some((pattern) => pattern.test(path)));
+}

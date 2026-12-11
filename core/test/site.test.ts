@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSite, siteUrl } from "../src/site";
+import { applyTheme, createSite, siteUrl } from "../src/site";
 import { CoreError } from "../src/errors";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
@@ -122,5 +122,119 @@ describe("createSite", () => {
         repoName: "student.github.io",
       }),
     ).rejects.toEqual(expect.objectContaining({ code: "template_unavailable" }));
+  });
+});
+
+describe("applyTheme", () => {
+  const sphereManifest = {
+    name: "Astro Sphere",
+    build: { packageManager: "npm" as const, node: "20", command: "npm run build", output: "dist", rewriteBase: true },
+    content: {
+      posts: "src/content/blog",
+      projects: "src/content/projects",
+      profile: "src/data/profile.json",
+    },
+    postFields: ["title", "published", "description", "tags", "cover"],
+  };
+
+  const profile = { name: "Student", tagline: "", avatar: "", bio: "", email: "", social: [] };
+  const post = "---\ntitle: \"Hello\"\npublished: 2026-01-01\ndescription: \"\"\ntags: []\ncover: \"\"\n---\n\nBody\n";
+
+  function server() {
+    return (call: { method: string; path: string; body: unknown }) => {
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/profile.json")) {
+        return { body: { content: btoa(JSON.stringify(profile)), type: "file" } };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/posts")) {
+        if (call.path.includes("hello.md")) return { body: { content: btoa(post), type: "file" } };
+        return { body: [{ name: "hello.md", path: "src/content/posts/hello.md", type: "file" }] };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/projects")) {
+        return { body: [] };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/actions/runs")) {
+        return { body: { workflow_runs: [] } };
+      }
+      if (call.path.startsWith("/repos/themes/themes/contents/themes.json")) {
+        return {
+          body: {
+            content: btoa(JSON.stringify({ themes: [{ id: "sphere", name: "Astro Sphere", dir: "themes/sphere" }] })),
+            type: "file",
+          },
+        };
+      }
+      if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
+        return {
+          body: {
+            tree: [
+              { path: "themes/sphere/.site.json", type: "blob", sha: "m" },
+              { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },
+              { path: "themes/sphere/src/content/blog/sample.md", type: "blob", sha: "s" },
+              { path: "themes/sphere/src/data/profile.json", type: "blob", sha: "p" },
+            ],
+          },
+        };
+      }
+      if (call.path === "/repos/themes/themes/git/blobs/m")
+        return { body: { content: btoa(JSON.stringify(sphereManifest)) } };
+      if (call.path === "/repos/themes/themes/git/blobs/a") return { body: { content: btoa("export default {}") } };
+      if (call.path === "/repos/themes/themes/git/blobs/s") return { body: { content: btoa("sample") } };
+      if (call.path === "/repos/themes/themes/git/blobs/p") return { body: { content: btoa("{}") } };
+      if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
+        return {
+          body: {
+            tree: [
+              { path: ".site.json", type: "blob" },
+              { path: "astro.config.mjs", type: "blob" },
+              { path: "src/content/posts/hello.md", type: "blob" },
+              { path: "src/data/profile.json", type: "blob" },
+            ],
+          },
+        };
+      }
+      if (call.path === "/repos/student/student.github.io/git/ref/heads/main") return { body: { object: { sha: "p1" } } };
+      if (call.path === "/repos/student/student.github.io/git/commits/p1")
+        return { body: { sha: "p1", tree: { sha: "t0" } } };
+      if (call.path === "/repos/student/student.github.io/git/blobs") return { body: { sha: "blob" } };
+      if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "t1" } };
+      if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "c1" } };
+      if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
+      if (call.path.startsWith("/repos/student/student.github.io/contents/.site.json"))
+        return { body: { content: btoa(JSON.stringify(sphereManifest)), type: "file" } };
+      return { status: 404, body: { message: "not found" } };
+    };
+  }
+
+  it("moves content to the new theme's directories and drops the old ones", async () => {
+    const { gh, calls } = makeGitHub(server());
+    const next = await applyTheme(
+      gh,
+      {
+        owner: "student",
+        repo: "student.github.io",
+        branch: "main",
+        manifest: {
+          name: "Fuwari",
+          build: { packageManager: "pnpm", node: "22", command: "pnpm build", output: "dist" },
+          content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+          postFields: ["title", "published", "description", "tags", "cover"],
+        },
+        url: "https://student.github.io/",
+        isUserSite: true,
+      },
+      { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+    );
+
+    expect(next.manifest.name).toBe("Astro Sphere");
+
+    const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
+    const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const byPath = new Map(entries.map((entry) => [entry.path, entry.sha]));
+
+    expect(byPath.get("src/content/blog/hello.md")).not.toBeNull();
+    expect(byPath.get("src/content/posts/hello.md")).toBeNull();
+    expect(byPath.has("themes/sphere/src/content/blog/sample.md")).toBe(false);
+    expect(byPath.has("src/content/blog/sample.md")).toBe(false);
+    expect(byPath.get(".site.json")).not.toBeNull();
   });
 });
