@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { publish } from "../src/publish";
+import { CoreError } from "../src/errors";
+import { makeGitHub, site } from "./helpers";
+
+const API = "/repos/student/student.github.io";
+
+describe("publish", () => {
+  it("writes every change in one commit", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path === `${API}/git/ref/heads/main`) return { body: { object: { sha: "parent" } } };
+      if (call.path === `${API}/git/commits/parent`) return { body: { sha: "parent", tree: { sha: "base-tree" } } };
+      if (call.path === `${API}/git/blobs`) return { body: { sha: `blob-${calls.length}` } };
+      if (call.path === `${API}/git/trees`) return { body: { sha: "new-tree" } };
+      if (call.path === `${API}/git/commits`) return { body: { sha: "new-commit" } };
+      if (call.path === `${API}/git/refs/heads/main`) return { body: {} };
+      return { status: 404, body: { message: "not found" } };
+    });
+
+    const result = await publish(gh, site, [
+      { path: "src/content/posts/a.md", content: "---\ntitle: a\n---\n" },
+      { path: "src/content/posts/b.md", content: "---\ntitle: b\n---\n" },
+      { path: "src/content/posts/old.md", content: null },
+      { path: "src/data/profile.json", content: "{}\n" },
+    ]);
+
+    expect(result).toEqual({ commitSha: "new-commit", files: 4 });
+
+    const tree = calls.find((call) => call.path === `${API}/git/trees`);
+    const body = tree?.body as { base_tree: string; tree: { path: string; sha: string | null }[] };
+    expect(body.base_tree).toBe("base-tree");
+    expect(body.tree.map((entry) => entry.path)).toEqual([
+      "src/content/posts/a.md",
+      "src/content/posts/b.md",
+      "src/content/posts/old.md",
+      "src/data/profile.json",
+    ]);
+    expect(body.tree[2]?.sha).toBeNull();
+
+    const commit = calls.find((call) => call.method === "POST" && call.path === `${API}/git/commits`);
+    expect((commit?.body as { parents: string[] }).parents).toEqual(["parent"]);
+
+    const patched = calls.find((call) => call.method === "PATCH");
+    expect(patched?.body).toMatchObject({ sha: "new-commit", force: false });
+  });
+
+  it("does nothing when there are no changes", async () => {
+    const { gh } = makeGitHub(() => ({ status: 500 }));
+    expect(await publish(gh, site, [])).toBeNull();
+  });
+
+  it("refuses to touch theme files", async () => {
+    const { gh } = makeGitHub(() => ({ status: 500 }));
+    await expect(
+      publish(gh, site, [{ path: "astro.config.mjs", content: "hack" }]),
+    ).rejects.toBeInstanceOf(CoreError);
+  });
+
+  it("retries once on a ref conflict", async () => {
+    let patches = 0;
+    const { gh } = makeGitHub((call) => {
+      if (call.path === `${API}/git/ref/heads/main`) return { body: { object: { sha: "parent" } } };
+      if (call.path === `${API}/git/commits/parent`) return { body: { sha: "parent", tree: { sha: "base-tree" } } };
+      if (call.path === `${API}/git/blobs`) return { body: { sha: "blob" } };
+      if (call.path === `${API}/git/trees`) return { body: { sha: "new-tree" } };
+      if (call.path === `${API}/git/commits`) return { body: { sha: "new-commit" } };
+      if (call.path === `${API}/git/refs/heads/main`) {
+        patches += 1;
+        return patches === 1 ? { status: 422, body: { message: "Update is not a fast forward" } } : { body: {} };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const result = await publish(gh, site, [{ path: "src/content/posts/a.md", content: "x" }]);
+    expect(result?.commitSha).toBe("new-commit");
+    expect(patches).toBe(2);
+  });
+});

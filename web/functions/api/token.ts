@@ -1,0 +1,67 @@
+/**
+ * GitHub OAuth code → access_token 交换。
+ *
+ * 这是 Colophon 唯一的服务端逻辑：无数据库、无会话、不落盘。
+ * client_secret 只存在 Cloudflare 的环境变量里，永不进入静态产物。
+ */
+
+interface Env {
+  GITHUB_CLIENT_ID: string;
+  GITHUB_CLIENT_SECRET: string;
+}
+
+const NO_STORE = {
+  "Cache-Control": "no-store",
+  "Content-Type": "application/json; charset=utf-8",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: NO_STORE });
+}
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  // 只接受同源请求：这个端点只服务于我们自己的页面。
+  const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
+  if (!sameOrigin) return json({ error: "origin_not_allowed" }, 403);
+
+  let code: unknown;
+  try {
+    ({ code } = (await request.json()) as { code?: unknown });
+  } catch {
+    return json({ error: "invalid_body" }, 400);
+  }
+  if (typeof code !== "string" || code.length === 0 || code.length > 512) {
+    return json({ error: "missing_code" }, 400);
+  }
+
+  const upstream = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body: new URLSearchParams({
+      client_id: env.GITHUB_CLIENT_ID,
+      client_secret: env.GITHUB_CLIENT_SECRET,
+      code,
+    }),
+  });
+
+  const data = (await upstream.json()) as {
+    access_token?: string;
+    token_type?: string;
+    scope?: string;
+    error?: string;
+    error_description?: string;
+  };
+
+  if (!data.access_token) {
+    return json(
+      { error: data.error ?? "exchange_failed", description: data.error_description },
+      400,
+    );
+  }
+
+  return json({
+    access_token: data.access_token,
+    scope: data.scope,
+    token_type: data.token_type,
+  });
+};

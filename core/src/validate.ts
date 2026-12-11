@@ -1,0 +1,138 @@
+import { isValidSlug } from "./content";
+import type { Issue, Profile, Project, Post, SiteManifest } from "./types";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function validatePost(post: Post): Issue[] {
+  const issues: Issue[] = [];
+  const at = (field: string) => `posts/${post.slug || "(未命名)"}.md#${field}`;
+
+  if (!isValidSlug(post.slug)) {
+    issues.push({
+      level: "error",
+      path: at("slug"),
+      code: "slug_invalid",
+      message: "文章的链接名只能用英文小写、数字和连字符。",
+      hint: "例如 hello-world；中文标题也可以，链接名另取一个。",
+    });
+  }
+  if (!post.title.trim()) {
+    issues.push({ level: "error", path: at("title"), code: "title_required", message: "标题不能为空。" });
+  } else if (post.title.length > 120) {
+    issues.push({ level: "warning", path: at("title"), code: "title_long", message: "标题超过 120 个字，列表里会被截断。" });
+  }
+  if (!DATE.test(post.published) || Number.isNaN(new Date(post.published).getTime())) {
+    issues.push({
+      level: "error",
+      path: at("published"),
+      code: "date_invalid",
+      message: "发布日期必须是 YYYY-MM-DD。",
+      hint: "例如 2026-12-11。",
+    });
+  }
+  if (post.description.length > 200) {
+    issues.push({ level: "warning", path: at("description"), code: "description_long", message: "摘要超过 200 字，卡片上放不下。" });
+  }
+  if (post.tags.length > 10) {
+    issues.push({ level: "warning", path: at("tags"), code: "tags_many", message: "标签超过 10 个，建议精简。" });
+  }
+  for (const tag of post.tags) {
+    if (tag.trim() === "" || tag.length > 30) {
+      issues.push({ level: "warning", path: at("tags"), code: "tag_invalid", message: `标签「${tag}」为空或太长。` });
+    }
+  }
+  issues.push(...checkImage(post.cover, at("cover"), "封面"));
+  return issues;
+}
+
+export function validateProject(project: Project): Issue[] {
+  const issues: Issue[] = [];
+  const at = (field: string) => `projects/${project.slug || "(未命名)"}.md#${field}`;
+
+  if (!isValidSlug(project.slug)) {
+    issues.push({
+      level: "error",
+      path: at("slug"),
+      code: "slug_invalid",
+      message: "作品的链接名只能用英文小写、数字和连字符。",
+    });
+  }
+  if (!project.title.trim()) {
+    issues.push({ level: "error", path: at("title"), code: "title_required", message: "作品标题不能为空。" });
+  }
+  if (!Number.isFinite(project.order)) {
+    issues.push({ level: "error", path: at("order"), code: "order_invalid", message: "排序必须是数字。" });
+  }
+  if (project.link && !isHttpUrl(project.link)) {
+    issues.push({
+      level: "error",
+      path: at("link"),
+      code: "link_invalid",
+      message: "作品链接必须是 http(s) 地址。",
+      hint: "没有线上地址就留空。",
+    });
+  }
+  issues.push(...checkImage(project.cover, at("cover"), "封面"));
+  return issues;
+}
+
+export function validateProfile(profile: Profile): Issue[] {
+  const issues: Issue[] = [];
+  if (!profile.name.trim()) {
+    issues.push({ level: "error", path: "profile.name", code: "name_required", message: "名字不能为空。" });
+  }
+  if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) {
+    issues.push({ level: "warning", path: "profile.email", code: "email_invalid", message: "邮箱看起来不太对。" });
+  }
+  profile.social.forEach((link, index) => {
+    if (!link.name.trim()) {
+      issues.push({ level: "warning", path: `profile.social[${index}].name`, code: "social_name", message: "社交链接缺少名称。" });
+    }
+    if (link.url && !isHttpUrl(link.url)) {
+      issues.push({
+        level: "error",
+        path: `profile.social[${index}].url`,
+        code: "social_url",
+        message: "社交链接必须是 http(s) 地址。",
+      });
+    }
+  });
+  issues.push(...checkImage(profile.avatar, "profile.avatar", "头像"));
+  return issues;
+}
+
+export function validateManifest(manifest: SiteManifest): Issue[] {
+  const issues: Issue[] = [];
+  const need = (ok: boolean, path: string, message: string) => {
+    if (!ok) issues.push({ level: "error", path, code: "manifest_invalid", message });
+  };
+  need(typeof manifest.name === "string" && manifest.name !== "", ".site.json#name", "缺少主题名称 name。");
+  need(!!manifest.build, ".site.json#build", "缺少 build 配置。");
+  need(!!manifest.content?.posts, ".site.json#content.posts", "缺少文章目录。");
+  need(!!manifest.content?.projects, ".site.json#content.projects", "缺少作品目录。");
+  need(!!manifest.content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
+  need(Array.isArray(manifest.postFields) && manifest.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
+  return issues;
+}
+
+function checkImage(value: string, path: string, label: string): Issue[] {
+  if (!value) return [];
+  if (isHttpUrl(value) || value.startsWith("/")) return [];
+  return [
+    {
+      level: "error",
+      path,
+      code: "image_invalid",
+      message: `${label}必须是 https 链接，或者以 / 开头的站内路径。`,
+    },
+  ];
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
