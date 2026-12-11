@@ -13,6 +13,10 @@ export function Setup({ app }: { app: AppApi }) {
   const [name, setName] = useState(SUGGESTED_REPO);
   const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
   const [existing, setExisting] = useState("");
+
+  useEffect(() => {
+    void app.ensureThemes();
+  }, [app]);
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
 

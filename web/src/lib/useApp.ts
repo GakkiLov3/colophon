@@ -28,6 +28,7 @@ import {
   type ThemeInfo,
   getThemeRegistry,
   applyTheme,
+  loadSiteState,
   uploadImage as uploadImageToRepo,
   updateOptions as updateOptionsInRepo,
 } from "@colophon/core";
@@ -55,6 +56,7 @@ export interface AppApi {
   state: SiteState | null;
   setup: SetupInfo | null;
   themes: ThemeInfo[];
+  ensureThemes: () => Promise<void>;
   pending: Change[];
   busy: string;
   error: string | null;
@@ -196,9 +198,25 @@ export function useApp(): AppApi {
         setPhase("ready");
       }
 
+      // 记得上次的站点时，一次 GraphQL 就能拿到用户、站点和全部内容
+      if (remembered) {
+        try {
+          const loaded = await loadSiteState(client, remembered.owner, remembered.repo);
+          if (loaded) {
+            setUser(loaded.user);
+            setSite(loaded.site);
+            setState(loaded.state);
+            writeCache(loaded.site, loaded.state);
+            setPhase("ready");
+            return;
+          }
+        } catch (error) {
+          console.warn("[colophon] fast boot failed", error);
+        }
+      }
+
       const me = await client.user();
       setUser(me);
-      setThemes(await getThemeRegistry(client, THEMES.owner, THEMES.repo).catch(() => []));
 
       if (cached) {
         // 刷新失败就继续用缓存，不把用户踢回登录页
@@ -220,6 +238,15 @@ export function useApp(): AppApi {
   useEffect(() => {
     void boot();
   }, [boot]);
+
+  const ensureThemes = useCallback(async () => {
+    if (themes.length > 0) return;
+    try {
+      setThemes(await getThemeRegistry(gh(), THEMES.owner, THEMES.repo));
+    } catch {
+      // 主题列表加载失败不影响建站以外的功能
+    }
+  }, [themes.length, gh]);
 
   const login = useCallback(() => startLogin(), []);
 
@@ -434,6 +461,7 @@ export function useApp(): AppApi {
     state,
     setup,
     themes,
+    ensureThemes,
     pending,
     busy,
     error,

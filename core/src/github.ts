@@ -32,6 +32,19 @@ export class GitHub {
     return this.request<GitHubUser>("GET", "/user");
   }
 
+  /** GraphQL：一次拿一整棵内容树，替代 N 次 REST 读文件 */
+  async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const data = await this.request<{ data?: T; errors?: { message: string }[] }>("POST", "/graphql", {
+      query,
+      variables,
+    });
+    if (data.errors?.length) {
+      throw new CoreError("unknown", data.errors[0]?.message ?? "GraphQL 查询失败", { details: data.errors });
+    }
+    if (!data.data) throw new CoreError("unknown", "GraphQL 没有返回数据");
+    return data.data;
+  }
+
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const url = path.startsWith("http") ? path : `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {

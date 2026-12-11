@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -6,6 +6,10 @@ export function Theme({ app }: { app: AppApi }) {
   const [done, setDone] = useState(false);
   const [applied, setApplied] = useState(false);
   const currentId = app.site?.manifest.id ?? "";
+
+  useEffect(() => {
+    void app.ensureThemes();
+  }, [app]);
   const hueOption = app.site?.manifest.options?.find((option) => option.key === "themeColorHue");
   const [hue, setHue] = useState<number>(() => {
     const stored = app.state?.options?.themeColorHue;

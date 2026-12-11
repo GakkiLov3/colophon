@@ -4,6 +4,7 @@ import { parsePost, parseProfile, parseProject, serializePost, serializeProfile,
 import { getLatestRun } from "./runs";
 import { commitChanges, type FileChange } from "./publish";
 import { getThemeFiles, getThemePaths, getThemeRegistry } from "./themes";
+import { getSiteStateGraphQL } from "./graphql-site";
 import type { Site, SiteManifest, SiteState } from "./types";
 
 interface RepoInfo {
@@ -231,6 +232,12 @@ export async function updateOptions(
 }
 
 export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
+  const lastRun = await getLatestRun(gh, site.owner, site.repo, site.branch).catch(() => null);
+
+  // 一次 GraphQL 拿全部内容；失败再退回逐文件 REST
+  const fast = await getSiteStateGraphQL(gh, site, lastRun);
+  if (fast) return fast;
+
   const [profileRaw, optionsRaw, postFiles, projectFiles] = await Promise.all([
     readFile(gh, site, profilePath(site.manifest)),
     readFile(gh, site, OPTIONS_PATH),
@@ -247,8 +254,6 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     const raw = await readFile(gh, site, entry.path);
     return parseProject(slugOf(entry.name), raw ?? "");
   });
-
-  const lastRun = await getLatestRun(gh, site.owner, site.repo, site.branch).catch(() => null);
 
   return {
     site,
