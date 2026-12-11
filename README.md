@@ -61,3 +61,7 @@ npx wrangler pages deploy dist --project-name colophonapp
 - core 的错误都是 `CoreError`，带 `code` 和中文 `message`
 - 主题里禁止跨文件 `@apply`（在 Actions 上偶发解析失败）
 - 只改内容区的文件，路径越界直接抛错
+
+## License
+
+MIT（见 [LICENSE](./LICENSE)）。主题是各自上游项目的 fork，同样以 MIT 发布；你写的站点内容归你自己。
