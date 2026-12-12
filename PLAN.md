@@ -638,3 +638,4 @@ npx wrangler pages deploy dist --project-name colophonapp
 7. 换主题要删除旧主题文件，否则两个主题的页面共存。
 8. 主题必须声明 `packageManager`，否则 `pnpm/action-setup` 报版本缺失。
 9. 主题的 projects 不要强制日期（契约里没有）。
+10. **curl 到 0 字节或半截响应，不能当证据**：今天有一次抓文章页拿到不完整 HTML，据此以为 KaTeX 开关坏了，重试后完全正常。验收脚本要么检查 `%{http_code}` 和字节数，要么重试到 `200` + 合理长度再下结论。
