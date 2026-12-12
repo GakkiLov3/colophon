@@ -4,7 +4,8 @@ import type { AppApi } from "../lib/useApp";
 export function Login({ app }: { app: AppApi }) {
   return (
     <div className="center">
-      <div className="card auth-card">
+      <div className="card auth-card auth-card--split">
+        <img className="auth-art" src="/login.svg" alt="" width="420" height="320" />
         <h1>{t("login.title")}</h1>
         <p>{t("login.lede")}</p>
         <button className="btn btn-primary btn-lg" style={{ width: "100%" }} onClick={app.login} disabled={app.busy !== ""}>

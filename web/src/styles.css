@@ -580,3 +580,24 @@ img { max-width: 100%; }
   font-size: 12px;
   overflow: auto;
 }
+
+/* 登录页：左边文案，右边一张纸/笔/印章的小图 */
+.auth-card--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: 28px;
+  max-width: 720px;
+}
+.auth-card--split > *:not(.auth-art) { grid-column: 1; }
+.auth-art {
+  grid-column: 2;
+  grid-row: 1 / span 6;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+@media (max-width: 720px) {
+  .auth-card--split { grid-template-columns: 1fr; }
+  .auth-art { display: none; }
+}
