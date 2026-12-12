@@ -1,0 +1,11 @@
+{
+ "page": "dist/index.html",
+ "url": null,
+ "root": "dist",
+ "kind": "software",
+ "category": "学生个人网站生成器",
+ "primary": "用 GitHub 登录",
+ "rounds": 3,
+ "start": "2026-12-12T10:50:18.522Z",
+ "by": "gate.mjs --start"
+}

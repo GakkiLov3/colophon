@@ -1,0 +1,32 @@
+[
+  {
+    "check": "edge-left",
+    "target": "section.screen div.frame",
+    "reason": "落地页用的是 1200px 居中双栏，外沿左右对齐；右栏本来就从中线开始，不是 kit 的 12 栏内网"
+  },
+  {
+    "check": "edge-left",
+    "target": "#how p.lede",
+    "reason": "两栏版式的右栏起点，外沿与左栏一致；不是偏离网格"
+  },
+  {
+    "check": "edge-left",
+    "target": "#how h3",
+    "reason": "三步是等宽三栏，第二三栏按等分宽度起始，不是随手偏移"
+  },
+  {
+    "check": "edge-left",
+    "target": "#themes p.lede",
+    "reason": "主题区的说明放在标题右侧同一行，右栏起点与版心右沿对齐"
+  },
+  {
+    "check": "edge-left",
+    "target": "#yours pre.files",
+    "reason": "代码块是右栏内容，与左栏外沿一致"
+  },
+  {
+    "check": "sparse",
+    "target": "#how",
+    "reason": "三步是有意的留白段落，一屏只放三句话，密度低是设计选择"
+  }
+]

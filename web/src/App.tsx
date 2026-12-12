@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, type Locale } from "./lib/i18n";
@@ -41,6 +41,17 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
   }, [locale]);
+
+  // 落地页的按钮带 ?signin=1 过来：不用再点一次，直接去 GitHub
+  const signinStarted = useRef(false);
+  useEffect(() => {
+    if (app.phase !== "login" || signinStarted.current) return;
+    const wants = new URLSearchParams(location.search).get("signin") === "1";
+    if (!wants) return;
+    signinStarted.current = true;
+    history.replaceState({}, "", location.pathname + location.hash);
+    app.login();
+  }, [app.phase, app.login]);
 
   if (app.phase === "boot") {
     return <BootSkeleton />;

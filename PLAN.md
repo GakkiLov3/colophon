@@ -105,6 +105,7 @@
 | **PWA 三件套** | `manifest.webmanifest` + 图标 192/512/maskable + apple-touch-icon 180 + `theme-color` | `AGENTS.md` 把外壳定为「浏览器 + PWA」，但**现在没有 manifest，应用装不到桌面** |
 | **OG / 社交分享卡** | 1200×630，贴链接到微信、X、Discord 时显示卡片 | 现在分享出去是白板 |
 | **登录页插画** | 一张，表达"你的网站，署你自己的名字" | 现在登录页是纯文字卡片，没有视觉落点 |
+| **落地页 + 入口挪到 `/app/`**（已交付） | `colophonapp.pages.dev/` 是给人看的落地页；应用在 `/app/`；两个按钮直达 GitHub 授权 | 之前根地址直接就是登录框，发给不熟的人看不懂这是什么 |
 
 #### 统计对接：GoatCounter（已定，随下线一次做完）
 
@@ -127,6 +128,19 @@
 **不做的**：GA4 / Cloudflare Web Analytics（要 OAuth 换 token 或 CORS 不可用）。契约保留 `provider` 字段、界面不显示下拉，以后加第二家不破坏老站点。
 
 **开工前 1 小时实测两处 CORS**：`/api/v0/*` 不通就往概览放"打开报表"的链接；`/counter/*.json` 不通就退回 `<img>` 计数图。**都不允许加服务端代理**——加了就等于又回到代持数据。
+
+#### 落地页与入口（已交付，2026-12-12）
+
+| 项 | 结果 |
+|---|---|
+| `/` | 静态落地页：首屏、三步、编辑器、三套主题、内容归你、收尾。深色，与 app 同一套字体与绿 |
+| `/app/` | 原来的 Studio，hash 路由不变（`/app/#/posts`） |
+| 登录 | 落地页按钮 → `/app/?signin=1` → 自动跳 GitHub；回调仍是 `/`，落地页把 `?code=` 转发给 `/app/`（OAuth App 的 callback 不用改） |
+| 老链接 | `/#/posts` 自动转 `/app/#/posts` |
+| 截图 | 真实产品界面（light 模式），存在 `web/public/landing/`，共 5 张 656K |
+| 检查 | copy-lint `0 FAIL, 0 WARN`；1440/1024/768/390 无横向溢出；可点元素均 ≥44px；六段在 1440 下各 900px |
+
+已知与 kit 检查器的差异（`web/.taste-skill/waivers.json`）：`edge-left` 报的是 1200px 居中双栏的右栏起点，不是偏离网格；`sparse` 报的是刻意留白的三步区。
 
 ### 素材原则（不要重新发明）
 
