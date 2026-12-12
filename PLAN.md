@@ -432,7 +432,9 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | Cactus + 英文 | `html lang=en`；导航「Posts」；「文章」消失 |
 | Cactus + 验证码 + 关收录 | head 出现 `google-site-verification=gtest123`、`msvalidate.01=btest456`、`robots=noindex`；`robots.txt` 变 `Disallow: /` |
 | Cactus 恢复 | 回到 `zh-CN`、meta 清空、`robots.txt` 恢复 `Allow: /` |
-| Sphere | `html lang=zh-CN`（之前写死 `en`，已修）；GoatCounter 在位；页脚 `© 2026 测试页脚` |
+| Sphere + 中文 | `html lang=zh-CN`（之前写死 `en`，已修）；中文导航「首页」；GoatCounter 在位；页脚 `© 2026 测试页脚`；`robots.txt` 的 Sitemap 带 `/colophon-v2/` |
+| **Sphere + 英文 + 验证码 + 关收录** | `html lang=en`；导航 `Home / Work / Blog / Projects`（「首页」消失）；`google-site-verification=gtest123`；`msvalidate.01=btest456`；`<meta name="robots" content="noindex">`；`robots.txt = Disallow: /` |
+| **Sphere 恢复** | `lang=zh-CN`；两个 meta 清空；中文导航回来；`robots.txt` 恢复 `Allow: /` + 带 base 的 Sitemap |
 | 切回 Fuwari | 导航「主页/作品」；`html lang=zh-CN`；分页到 `/2/` 仍在；GoatCounter 在位 |
 
 **本轮抓到的真 bug（都记下来，别重复踩）**
@@ -441,7 +443,8 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 2. **Sphere 两次 `is not defined`**：`siteIdentity`、`siteLang` 用了却没 import。修完都补上。（`beebc52`、`92d43a3`）
 3. **Cactus 的 robots.txt 被 `astro-robots-txt` 覆盖**：自己写的 `src/pages/robots.txt.ts` 不生效，改成给集成传 policy。
 4. **Cactus/Sphere 的 `<html lang>` 写死**：Cactus 写死 `zh-CN`、Sphere 写死 `en`，都不跟站点语言。改成读 `site.json#lang`。
-5. **验收脚本的半截响应误报**：`curl` 拿到 6.8KB 的不完整页面（应有 12KB），差点判成"中文导航丢了"。规则升级：**必须 `</html>` 收尾才算拿到完整页面**。
+5. **Sphere 的 robots Sitemap 少了子路径**：写成 `https://gakkilov3.github.io/sitemap-index.xml`，正确应是 `/colophon-v2/sitemap-index.xml`。修：拼 `BASE_URL`。（`f1668ae`）
+6. **验收脚本的半截响应误报**：`curl` 拿到 6.8KB 的不完整页面（应有 12KB），差点判成"中文导航丢了"。规则升级：**必须 `</html>` 收尾才算拿到完整页面**。
 
 
 
