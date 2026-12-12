@@ -195,24 +195,57 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | 交付 | 位置 |
 |---|---|
 | CodeMirror 6 编辑器（行号、高亮、自动换行、Tab 缩进） | `web/src/components/MarkdownEditor.tsx` |
-| 工具栏 B / I / H2 / • / 1. / ❝ / `</>` / ↗ + `⌘B` `⌘I` | 同上 |
+| 第一排按钮：**B** 加粗、*I* 斜体、删除线、下划线、荧光笔 + `⌘B` `⌘I` | 同上 |
+| 第二排（「⋯」展开）：H1/H2/H3、无序/有序/任务列表、引用、行内代码、代码块、链接、表格、分割线、行内公式、块级公式、脚注 | 同上 |
+| 文字颜色（8 色）与字号（14/16/20/24/32） | 同上，写进正文的是 `<span style>` |
+| Emoji 选择器（30 个常用） | 同上 |
 | 粘贴或拖入图片 → 自动上传 → 自动插入 `![](/uploads/…)` | 同上，复用 `app.uploadImage` |
-| 阅读预览（marked + DOMPurify，防自家 token 被注入脚本偷走） | `web/src/components/MarkdownField.tsx` |
+| 阅读预览：marked + KaTeX + 脚注 + DOMPurify | `web/src/components/MarkdownField.tsx` |
 | 标签块：回车 / `,` `，` `、` / 粘贴 / 失焦成块，点 × 删除，`isComposing` 时回车不提交 | `web/src/components/TagInput.tsx` |
 | 文章与作品共用同一个编辑器 | `PostEditor.tsx`、`ProjectEditor.tsx` |
-| 懒加载：编辑器单独成块，不进首屏 | 主包 402.9 kB（+5.6 kB），编辑器 622.6 kB 仅在打开编辑页时下载 |
+| 懒加载：编辑器单独成块，不进首屏 | 主包 408 kB，编辑器 623 kB 仅在打开编辑页时下载 |
 
-**实测**（2026-12-12，真实账号 + 真站）：
+**为什么这些功能不用改主题**：Fuwari 的 markdown 管线本来就渲染删除线、下划线（`<u>`）、荧光笔（`<mark>`）、内联 `<span style>`、表格、任务列表、脚注、KaTeX、代码块。缺的从来不是渲染，是**按钮**。这也正是"文档就是 Markdown"这条架构换来的好处——加一种格式 = 往正文插几个字符，不用碰主题。
 
-| 项 | 结果 |
+**验收（2026-12-12，真实账号 + 真站 `gakkilov3.github.io/colophon-v2/`）**
+
+| 功能 | 编辑区点按钮后写进 .md 的字符 | 发布后站上的渲染（`/`、`/en/`、`/ko/` 三份都查） |
+|---|---|---|
+| 加粗 | `**字**` | `<strong>` |
+| 斜体 | `*字*` | `<em>` |
+| 删除线 | `~~字~~` | `<del>` ✅ |
+| 下划线 | `<u>字</u>` | `<u>` ✅ |
+| 荧光笔 | `<mark>字</mark>` | `<mark>`（黄色）✅ |
+| 文字颜色 | `<span style="color:#1a5276">字</span>` | `color: rgb(26, 82, 118)` ✅ |
+| 字号 | `<span style="font-size:24px">字</span>` | `font-size: 24px` ✅ |
+| H1/H2/H3 | `# `/`## `/`### ` | 对应标题 |
+| 无序/有序/任务列表 | `- ` / `1. ` / `- [ ] ` | `<ul>`/`<ol>`/`<input type=checkbox>` ×2 ✅ |
+| 引用 | `> ` | `<blockquote>` |
+| 行内代码 / 代码块 | `` ` `` / ```` ```js ```` | `<code>` / expressive-code 块（带 JS 标签）✅ |
+| 链接 | `[字](https://)` | `<a>` |
+| 表格 | 3×3 骨架 | `<table>`，4 个单元格 ✅ |
+| 分割线 | `---` | `<hr>` |
+| 行内/块级公式 | `$…$` / `$$…$$` | `.katex` ×2 ✅ |
+| 脚注 | `[^1]` + `[^1]: …` | footnote-ref + 脚注区 ✅ |
+| Emoji | 插入字符 | 原样显示 |
+| 粘贴图片 | `![](/uploads/…)` | `<img>` 加载成功 |
+| 阅读预览 | — | KaTeX、脚注、表格、任务列表、`<u>`/`<mark>`/颜色/字号 全部渲染 |
+
+发布 → 部署：**51 秒**（`07:59:28 → 08:00:19`）。
+
+**与 Gridea Pro 编辑器对照**（只列差异，来源：其 `frontend/src/components/editor`）
+
+| Gridea Pro 有 | 我们的处理 |
 |---|---|
-| 工具栏加粗选中文字 | 正文变成 `**唯一加粗验证词**`，发布后站上是 `<strong>` |
-| 中文输入法回车 | compositionstart 期间按回车 → 不生成标签；compositionend 后回车 → 生成 |
-| 粘贴截图 | 自动上传 `public/uploads/…` 并插入路径，站上 `<img>` 加载成功（720×240） |
-| 阅读预览 | h2 / ul / strong / blockquote / code / link 全部渲染 |
-| 发布 → 四种语言 | 四份外壳都渲染出同一篇新正文，用时 101 秒 |
+| 颜色（含渐变）、字号、下划线、荧光笔、删除线、下标/上标 | 颜色/字号/下划线/荧光笔/删除线 **已做**；下标上标 <sub><sup> 留到 0.2.9b |
+| 表格增删行列、合并单元格 | 只能插入骨架，改表格要碰源码。**0.2.9b 再评估**（源码编辑器里做表格 UI 很贵） |
+| 对齐（左中右） | 不做：只能靠 HTML，主题不一定支持 |
+| Mermaid / 折叠面板 / RawHTML / Script | 不做：Fuwari 没有对应渲染，且 RawHTML、Script 与"内容可携带"冲突 |
+| AI 润色、AI 摘要 | 不做：`AGENTS.md` 明确不内置 AI |
+| 拖拽排序块、Slash 菜单、气泡菜单、快捷键面板 | Slash 菜单与快捷键面板可做（0.2.9c），拖拽排序不做（源码视图里无意义） |
+| 富文本 / 源码双模式 | 我们只有源码 + 阅读预览，这是 0.2.9 的架构决定 |
 
-**顺手修掉的 bug**：正文里的图片/站内链接写的是 `/uploads/x.png`，Astro 不会补 base，项目站上直接 404。现在构建时按语言补前缀（`/colophon-v2/en/uploads/x.png`），也顺带让站内链接跟着当前语言走。
+
 
 **0.2.9b —— 好看（2–4 天，未开始）**
 
