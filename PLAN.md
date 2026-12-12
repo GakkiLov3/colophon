@@ -411,7 +411,39 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 
 风险：**这是"主题数 × 功能数"的乘法**。每套主题要单独接；应用只展示该主题声明支持的选项（`.site.json.options`），不支持的显示"该主题未提供"。
 
-### 3.3.1 v0.3.1 —— 设置重组 + 三套主题补齐（计划，待开工）
+### 3.3.1 v0.3.1 —— 设置重组 + 三套主题补齐（已交付，2026-12-12）
+
+**交付（全部线上验过）**
+
+| 批次 | 结果 | 证据 |
+|---|---|---|
+| 0.3.1a 设置重组 | ✅ | 左侧导航变成 `概览 / 资料 / 文章 / 作品 / 站点 / 主题`；`#/site` 有「站点身份 / 自定义菜单 / 默认语言 / 搜索引擎 / 访问」；`#/theme` 只剩「主题设置」 |
+| 0.3.1b 控件统一 | ✅ | 主题色回到 0–360 色带（预览色块 + 数值 240）；RSS/KaTeX/收录/阅读数四个开关都在标签**右侧** |
+| 0.3.1c 站点功能下沉 | ✅ | Cactus、Sphere 都能渲染 `google-site-verification` / `msvalidate.01` / `noindex`；Cactus 用 `astro-robots-txt` 的 policy 开关，Sphere 改成读 `site.json` |
+| 0.3.1d Cactus i18n | ✅ | 新增 `src/i18n.ts`（zh_CN/en），替换 12 处文案；中文站 `>文章<`，英文站 `>Posts<` |
+| 0.3.1e Sphere i18n | ✅ | 新增 `src/i18n.ts`，导航默认文案 + 页脚（回到顶部 / 一切正常 / 条款 / 隐私）跟随语言 |
+| 0.3.1f 真机验收 | ✅ | 见下表 |
+
+**线上验收记录（`colophon-v2`，2026-12-12 23:22–23:24）**
+
+| 场景 | 结果 |
+|---|---|
+| Cactus + 中文 | `html lang=zh-CN`；导航「文章」；`robots.txt` 为 `Allow: /` + Sitemap；无验证 meta；GoatCounter 在位 |
+| Cactus + 英文 | `html lang=en`；导航「Posts」；「文章」消失 |
+| Cactus + 验证码 + 关收录 | head 出现 `google-site-verification=gtest123`、`msvalidate.01=btest456`、`robots=noindex`；`robots.txt` 变 `Disallow: /` |
+| Cactus 恢复 | 回到 `zh-CN`、meta 清空、`robots.txt` 恢复 `Allow: /` |
+| Sphere | `html lang=zh-CN`（之前写死 `en`，已修）；GoatCounter 在位；页脚 `© 2026 测试页脚` |
+| 切回 Fuwari | 导航「主页/作品」；`html lang=zh-CN`；分页到 `/2/` 仍在；GoatCounter 在位 |
+
+**本轮抓到的真 bug（都记下来，别重复踩）**
+
+1. **Cactus 换主题必然构建失败**：`collectionDateSort` 读 `publishDate`，而契约字段是 `published` → `Cannot read properties of undefined (reading 'getTime')`。修：读 `published`。（`7446b5b`）
+2. **Sphere 两次 `is not defined`**：`siteIdentity`、`siteLang` 用了却没 import。修完都补上。（`beebc52`、`92d43a3`）
+3. **Cactus 的 robots.txt 被 `astro-robots-txt` 覆盖**：自己写的 `src/pages/robots.txt.ts` 不生效，改成给集成传 policy。
+4. **Cactus/Sphere 的 `<html lang>` 写死**：Cactus 写死 `zh-CN`、Sphere 写死 `en`，都不跟站点语言。改成读 `site.json#lang`。
+5. **验收脚本的半截响应误报**：`curl` 拿到 6.8KB 的不完整页面（应有 12KB），差点判成"中文导航丢了"。规则升级：**必须 `</html>` 收尾才算拿到完整页面**。
+
+
 
 由 2026-12-12 的四条反馈引出。**结论先写，方案在后。**
 
