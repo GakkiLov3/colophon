@@ -309,13 +309,23 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | 任务 | 说明 | 依赖 |
 |---|---|---|
 | 站点身份 | logo、favicon、icon、页脚文字；图片走已有上传 | 选项 + 主题 |
-| 主题选项 | 每页文章数、RSS 开关、KaTeX、构建时 WebP、主题色 | 主题逐个接 |
+| 主题选项 | 每页文章数、RSS 开关、KaTeX、主题色（**构建时 WebP 不做**，见下） | 主题逐个接 |
 | 标签反查 | 标签页聚合所有文章（已有 tags 字段）；Fuwari 侧栏的「分类」块换成标签 | 主题 |
 | 自定义菜单 | `site.json.menu[]`，主题渲染顶栏/侧栏 | 选项 + 主题 |
 | SEO / 分享 | title/description/OG/JSON-LD，统一在主题 head 生成 | 主题 |
 | 站长验证 / 索引 | meta 验证标签、robots | 选项 |
 | **统计换家** | 下线自建计数（应用 + 三套主题 + D1），改学生自接 GoatCounter | 应用 + 三套主题 |
 | **插队项并行** | PWA manifest 与图标、OG 卡、登录页插画 | 详见「插队清单」 |
+
+**构建时 WebP：不做（2026-12-12 决定）**
+
+理由三条：
+
+1. 主题里的 `public/uploads/*` 是**构建时不会经过 Astro 图像管线**的静态文件，要转就得在构建后遍历产物重写 URL。
+2. 重写 URL 等于**改学生自己写的 Markdown 里的图片路径**，和"内容是你的、可携带"直接冲突。
+3. 真正该做的地方是**上传时**（选图之后、提交之前转成 WebP），那时文件名还没被引用，不会破坏任何已有文章——但这是新功能，不是 0.3 的一部分。
+
+所以列在 §4 契约里的 `features.webp` 只是**预留字段**，当前三套主题都不读它。
 
 **范围：三套主题一次做全**（2026-12-12 决定）。Fuwari 全部支持；Sphere / Cactus 能接的都接，接不了的选项在界面标"该主题未提供"——但**不允许"只做一套主题"**。
 
@@ -345,6 +355,8 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | 每页文章数（本地） | 主题仓临时放 5 篇 + `postsPerPage: 2` → 构建出 `/2/`、`/3/`，每页 2 篇 |
 | **每页文章数（真站）** | studio 里新写 2 篇并发布（`post-20261212-ej93`、`post-20261212-um6w`）→ 真站首页**正好 2 篇**、`/colophon-v2/2/` **正好 1 篇**（`hello-world`）；切到 Sphere 再切回 Fuwari 后仍是 2 + 1 |
 | **内容零丢失** | 经 Cactus → Sphere → Fuwari 三次换主题后，`hello-world` 在真站逐项检查 **16/16 通过**：标题、首段、加粗、斜体、删除线、下划线、荧光笔、彩色文字、任务列表、表格、引用、公式 ×2、脚注、代码块、封面图、标签 |
+| **标签反查（真站）** | 两篇文章分别打 `随笔`+`分页`（B）和 `分页`（A）。首页标签云点 `随笔` → `/archive/?tag=随笔` 只列 **2 篇**（B 与 hello-world）；点 `分页` → 只列 **2 篇**（A 与 B）；不存在的标签 → **0 篇**（说明是真过滤，不是全量列出） |
+| 构建时 WebP | **不做**，理由与替代方案见 §3.3；契约里的 `features.webp` 标记为预留字段 |
 | KaTeX 关闭 | 关掉后文章页 `.katex` 数量为 0 |
 | **验证码 / robots / KaTeX（真站，关 → 开）** | 关：首页 `google-site-verification` 1 个、`msvalidate.01` 1 个；`robots.txt` = `User-agent: *` + `Disallow: /`；文章页 `.katex` **0**（正文里的 `行内公式` 仍是文字，说明内容在、只是没渲染）。开：两个 meta **0 个**；`robots.txt` 恢复 `Disallow: /_astro/` + `Sitemap`；文章页 `.katex` **7** |
 | canonical / JSON-LD | 真站首页 `<link rel="canonical">` 存在，`application/ld+json` 存在 |
@@ -428,7 +440,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
   "features": {                    // 0.3
     "rss": true,
     "katex": true,
-    "webp": true
+    "webp": true             // 预留字段：当前没有主题读它（构建时 WebP 不做，见 §3.3）
   },
   "analytics": {                   // 插队清单起：学生自己的账号
     "provider": "none",            // none | goatcounter（目前只实现这家，字段保留给以后加第二家）
@@ -473,7 +485,8 @@ src/data/site.json          站点选项（见 §4）
 |---|---|---|---|
 | 站点语言 | 主题 + 选项 | ❌ | 0.2.8 |
 | Logo / Favicon / Icon / 页脚 | 选项 + public | ❌ | 0.3 |
-| 每页数 / RSS / KaTeX / WebP | 主题选项 | 主题自带未暴露 | 0.3 |
+| 每页数 / RSS / KaTeX | 主题选项 | 主题自带未暴露 | ✅ 0.3 |
+| 构建时 WebP | — | 不做 | **否决**（2026-12-12）：见 §3.3 的理由 |
 | 标签反查 | 主题页面 | 只有 tags 字段，没有聚合页 | 0.3 |
 | 分类 | — | 不做 | **否决**（2026-12-12） |
 | 自定义菜单 | 选项 + 主题 | ❌ | 0.3 |
