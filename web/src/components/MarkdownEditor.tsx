@@ -9,6 +9,10 @@ import { t } from "../lib/i18n";
 export interface MarkdownEditorHandle {
   wrap: (before: string, after?: string) => void;
   prefixLines: (prefix: string | ((index: number) => string)) => void;
+  /** 插入一段独立内容（前后各留一个空行），用于代码块、表格、分割线 */
+  insertBlock: (text: string) => void;
+  /** 在光标处插入，不额外留空行 */
+  insertText: (text: string) => void;
 }
 
 interface Props {
@@ -148,6 +152,25 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
       const instance = view.current;
       if (!instance) return;
       togglePrefix(instance, prefix);
+      instance.focus();
+    },
+    insertBlock: (text) => {
+      const instance = view.current;
+      if (!instance) return;
+      const { from } = instance.state.selection.main;
+      const before = instance.state.doc.sliceString(0, from);
+      const lead = before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+      const insert = `${lead}${text}\n`;
+      instance.dispatch({
+        changes: { from, insert },
+        selection: EditorSelection.cursor(from + insert.length),
+      });
+      instance.focus();
+    },
+    insertText: (text) => {
+      const instance = view.current;
+      if (!instance) return;
+      instance.dispatch(instance.state.replaceSelection(text));
       instance.focus();
     },
   }));
