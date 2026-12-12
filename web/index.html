@@ -257,7 +257,14 @@
         background: var(--panel);
         box-shadow: var(--shadow);
       }
-      .frame img { width: 100%; height: auto; transition: transform 600ms var(--ease); }
+      .frame img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: top center;
+        transition: transform 600ms var(--ease);
+      }
       .frame:hover img { transform: scale(1.02); }
 
       /* ---------- 三步 ---------- */
@@ -292,7 +299,14 @@
       }
       .theme-card .label b { font-size: 15px; }
       .theme-card .label span { font: 500 12px/1 var(--mono); color: var(--muted); }
-      .theme-card img { width: 100%; height: auto; transition: transform 500ms var(--ease); }
+      .theme-card img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: top center;
+        transition: transform 500ms var(--ease);
+      }
       .theme-card:hover img { transform: scale(1.02); }
 
       /* ---------- 归你 ---------- */
