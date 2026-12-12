@@ -1,6 +1,8 @@
+import { findTableAt, type TableModel } from "@colophon/core";
 import { Suspense, lazy, useRef, useState } from "react";
 import { t } from "../lib/i18n";
-import type { MarkdownEditorHandle } from "./MarkdownEditor";
+import { TableEditor } from "./TableEditor";
+import type { EditorContext, MarkdownEditorHandle } from "./MarkdownEditor";
 
 // CodeMirror 与 Markdown 渲染都压在懒加载里：打开应用时不下这个包
 const MarkdownEditor = lazy(() => import("./MarkdownEditor").then((module) => ({ default: module.MarkdownEditor })));
@@ -56,6 +58,31 @@ export function MarkdownField({ value, onChange, onUpload, placeholder }: Props)
   const [rendering, setRendering] = useState(false);
   const [panel, setPanel] = useState<Panel>("none");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [context, setContext] = useState<EditorContext>({ line: 1, inTable: false });
+  const [table, setTable] = useState<{ model: TableModel; line: number } | null>(null);
+  const [markers, setMarkers] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("colophon.markers") !== "show";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleMarkers = () => {
+    const next = !markers;
+    setMarkers(next);
+    try {
+      localStorage.setItem("colophon.markers", next ? "hide" : "show");
+    } catch {
+      // 存不了就算了，只影响下次进来时的默认值
+    }
+  };
+
+  const openTable = () => {
+    const found = findTableAt(value, context.line);
+    if (!found) return;
+    setTable({ model: found.model, line: found.startLine });
+  };
 
   const togglePreview = async () => {
     if (preview) {
@@ -153,6 +180,28 @@ export function MarkdownField({ value, onChange, onUpload, placeholder }: Props)
             </button>
             <button
               type="button"
+              className={`md-tool ${markers ? "" : "is-on"}`}
+              title={markers ? t("editor.showMarkers") : t("editor.hideMarkers")}
+              aria-label={markers ? t("editor.showMarkers") : t("editor.hideMarkers")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleMarkers}
+            >
+              ¶
+            </button>
+            {context.inTable && (
+              <button
+                type="button"
+                className="md-tool md-tool-wide"
+                title={t("editor.editTable")}
+                aria-label={t("editor.editTable")}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={openTable}
+              >
+                {t("editor.editTable")}
+              </button>
+            )}
+            <button
+              type="button"
               className={`md-tool ${panel === "emoji" ? "is-on" : ""}`}
               title={t("editor.emoji")}
               aria-label={t("editor.emoji")}
@@ -248,8 +297,27 @@ export function MarkdownField({ value, onChange, onUpload, placeholder }: Props)
         )
       ) : (
         <Suspense fallback={<div className="md-loading">{t("editor.loadingEditor")}</div>}>
-          <MarkdownEditor ref={editor} value={value} onChange={onChange} onUpload={onUpload} placeholder={placeholder} />
+          <MarkdownEditor
+            ref={editor}
+            value={value}
+            onChange={onChange}
+            onUpload={onUpload}
+            placeholder={placeholder}
+            hideMarkers={markers}
+            onContext={setContext}
+          />
         </Suspense>
+      )}
+
+      {table && (
+        <TableEditor
+          model={table.model}
+          onCancel={() => setTable(null)}
+          onSave={(model) => {
+            editor.current?.rewriteTable(model);
+            setTable(null);
+          }}
+        />
       )}
     </div>
   );

@@ -1,8 +1,23 @@
-import { basicSetup } from "codemirror";
+import {
+  crosshairCursor,
+  drawSelection,
+  dropCursor,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
+} from "@codemirror/view";
+import { indentOnInput } from "@codemirror/language";
+import { history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
+import { EditorView, placeholder as placeholderExt } from "@codemirror/view";
+import { Compartment } from "@codemirror/state";
+import { hideMarkersExtension } from "./editor-decorations";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
+import { findTableAt, serializeTable, type TableModel } from "@colophon/core";
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { t } from "../lib/i18n";
 
@@ -13,6 +28,15 @@ export interface MarkdownEditorHandle {
   insertBlock: (text: string) => void;
   /** 在光标处插入，不额外留空行 */
   insertText: (text: string) => void;
+  /** 光标所在行；用于表格编辑等依赖位置的操作 */
+  currentLine: () => number;
+  /** 用新的模型重写光标所在的表格；不在表格里返回 false */
+  rewriteTable: (model: TableModel) => boolean;
+}
+
+export interface EditorContext {
+  line: number;
+  inTable: boolean;
 }
 
 interface Props {
@@ -21,7 +45,13 @@ interface Props {
   /** 上传一张图片，返回站内路径；返回 null 表示失败 */
   onUpload?: (file: File) => Promise<string | null>;
   placeholder?: string;
+  /** 每次光标移动或文档变化都会回调，用来决定工具栏显示什么 */
+  onContext?: (context: EditorContext) => void;
+  /** 是否把 ### ** 这类标记藏起来 */
+  hideMarkers?: boolean;
 }
+
+const markerHiding = new Compartment();
 
 const theme = EditorView.theme({
   "&": {
@@ -48,7 +78,7 @@ const theme = EditorView.theme({
 });
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function MarkdownEditor(
-  { value, onChange, onUpload, placeholder },
+  { value, onChange, onUpload, placeholder, onContext, hideMarkers = true },
   ref,
 ) {
   const host = useRef<HTMLDivElement | null>(null);
@@ -56,8 +86,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
   const change = useRef(onChange);
   const upload = useRef(onUpload);
   const [uploading, setUploading] = useState(0);
+  const context = useRef(onContext);
   change.current = onChange;
   upload.current = onUpload;
+  context.current = onContext;
 
   // 新建一次 CodeMirror；父组件的 value 变化走下面的 effect 同步，避免每次按键重建
   useEffect(() => {
@@ -67,11 +99,23 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
       state: EditorState.create({
         doc: value,
         extensions: [
-          basicSetup,
+          // 自己配：不要 basicSetup 里的折叠箭头和自动补全，正文里用不上还碍事
+          lineNumbers(),
+          highlightActiveLineGutter(),
+          highlightSpecialChars(),
+          history(),
+          drawSelection(),
+          dropCursor(),
+          EditorState.allowMultipleSelections.of(true),
+          indentOnInput(),
+          rectangularSelection(),
+          crosshairCursor(),
+          highlightActiveLine(),
           markdown(),
           placeholderExt(placeholder ?? ""),
           EditorView.lineWrapping,
           theme,
+          markerHiding.of(hideMarkers ? [hideMarkersExtension] : []),
           keymap.of([
             ...defaultKeymap,
             indentWithTab,
@@ -86,6 +130,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
           ]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) change.current(update.state.doc.toString());
+            if ((update.docChanged || update.selectionSet) && context.current) {
+              const line = update.state.doc.lineAt(update.state.selection.main.head);
+              const inTable = findTableAt(update.state.doc.toString(), line.number) !== null;
+              context.current({ line: line.number, inTable });
+            }
           }),
           EditorView.domEventHandlers({
             paste: (event, target) => handleFiles(event, target),
@@ -133,6 +182,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 打开/关闭"隐藏标记"时只换装饰层，文档一个字都不动
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: markerHiding.reconfigure(hideMarkers ? [hideMarkersExtension] : []),
+    });
+  }, [hideMarkers]);
+
   // 外部值变（例如切到别的文章、切换到阅读模式再回来）时同步，但不打断用户正在输入的选区
   useEffect(() => {
     const instance = view.current;
@@ -172,6 +228,24 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
       if (!instance) return;
       instance.dispatch(instance.state.replaceSelection(text));
       instance.focus();
+    },
+    currentLine: () => {
+      const instance = view.current;
+      if (!instance) return 1;
+      return instance.state.doc.lineAt(instance.state.selection.main.head).number;
+    },
+    rewriteTable: (model) => {
+      const instance = view.current;
+      if (!instance) return false;
+      const found = findTableAt(instance.state.doc.toString(), instance.state.doc.lineAt(instance.state.selection.main.head).number);
+      if (!found) return false;
+      const first = instance.state.doc.line(found.startLine);
+      const last = instance.state.doc.line(found.endLine);
+      instance.dispatch({
+        changes: { from: first.from, to: last.to, insert: serializeTable(model) },
+      });
+      instance.focus();
+      return true;
     },
   }));
 
