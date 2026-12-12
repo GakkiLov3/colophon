@@ -138,7 +138,10 @@
 | 登录 | 落地页按钮 → `/app/?signin=1` → 自动跳 GitHub；回调仍是 `/`，落地页把 `?code=` 转发给 `/app/`（OAuth App 的 callback 不用改） |
 | 老链接 | `/#/posts` 自动转 `/app/#/posts` |
 | 截图 | 真实产品界面（light 模式），存在 `web/public/landing/`，共 5 张 656K |
-| 检查 | copy-lint `0 FAIL, 0 WARN`；1440/1024/768/390 无横向溢出；可点元素均 ≥44px；六段在 1440 下各 900px |
+| 明暗 | 跟随系统，也可手动切；首屏前定好，不闪。**截图跟着主题换**：浅色下是浅色界面的真截图，深色下是深色界面的 |
+| 语言 | 中文 / English，默认跟浏览器，手动切换记在 `colophon.locale`；`<html lang>`、title、description 一起换 |
+| 与 app 共用偏好 | 落地页写的就是 app 读的两个键（`colophon.mode`、`colophon.locale`），所以落地页选英文/浅色，进 `/app/` 就是英文/浅色 |
+| 检查 | copy-lint `0 FAIL, 0 WARN`；1440/1024/768/390、浅色与深色都无横向溢出；可点元素均 ≥44px；六段在 1440 下各 900px |
 
 已知与 kit 检查器的差异（`web/.taste-skill/waivers.json`）：`edge-left` 报的是 1200px 居中双栏的右栏起点，不是偏离网格；`sparse` 报的是刻意留白的三步区。
 

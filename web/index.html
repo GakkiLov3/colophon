@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN" data-type="software" data-theme="dark">
+<html lang="zh-CN" data-type="software" data-theme="light" data-lang="zh">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>Colophon · 把你做的东西，变成一个自己的网站</title>
     <meta
       name="description"
@@ -20,7 +20,7 @@
     />
     <meta property="og:image" content="/landing/studio-overview-light.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#101312" />
+    <meta name="theme-color" content="#faf9f6" />
     <link rel="icon" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,21 +29,59 @@
       rel="stylesheet"
     />
     <script>
-      // GitHub 回调会带回 ?code=（老人还在用根地址做回调），交给 /app/ 处理
+      // 首屏前定好语言和明暗，避免闪一下；
+      // 登录回调把 ?code= 转给 /app/，老书签 /#/posts 也转到 /app/
       (function () {
         var search = location.search;
         if (/(^|[?&])(code|error)=/.test(search)) {
           location.replace("/app/" + search + location.hash);
           return;
         }
-        // 老书签是 /#/posts 这种 hash 路由，转到 /app/
         if (location.hash.indexOf("#/") === 0) {
           location.replace("/app/" + location.hash);
+          return;
         }
+
+        var root = document.documentElement;
+        var lang = null;
+        try {
+          lang = localStorage.getItem("colophon.locale");
+        } catch (e) {}
+        if (lang !== "zh" && lang !== "en") {
+          lang = (navigator.language || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+        }
+        root.dataset.lang = lang;
+        root.lang = lang === "zh" ? "zh-CN" : "en";
+
+        var mode = null;
+        try {
+          mode = localStorage.getItem("colophon.mode");
+        } catch (e) {}
+        var dark =
+          mode === "dark" ||
+          ((mode === "system" || !mode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.dataset.theme = dark ? "dark" : "light";
       })();
     </script>
     <style>
-      :root {
+      :root,
+      html[data-theme="light"] {
+        --bg: #f2f0ea;
+        --bg-soft: #e9e6dd;
+        --panel: #ffffff;
+        --ink: #161a18;
+        --muted: #5d6660;
+        --line: rgba(22, 26, 24, 0.12);
+        --line-strong: rgba(22, 26, 24, 0.26);
+        --accent: #2f6b57;
+        --accent-hover: #38806a;
+        --on-accent: #f7faf8;
+        --bar: rgba(242, 240, 234, 0.84);
+        --shadow: 0 24px 60px -40px rgba(22, 26, 24, 0.45);
+        --mark: rgba(47, 107, 87, 0.5);
+      }
+
+      html[data-theme="dark"] {
         --bg: #101312;
         --bg-soft: #151918;
         --panel: #1a1f1d;
@@ -52,7 +90,14 @@
         --line: rgba(244, 242, 236, 0.12);
         --line-strong: rgba(244, 242, 236, 0.24);
         --accent: #a1ffcb;
-        --deep: #2f6b57;
+        --accent-hover: #b6ffd8;
+        --on-accent: #10201a;
+        --bar: rgba(16, 19, 18, 0.72);
+        --shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+        --mark: rgba(161, 255, 203, 0.5);
+      }
+
+      :root {
         --wrap: 1200px;
         --pad: 24px;
         --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -68,16 +113,22 @@
         color: var(--ink);
         font: 400 17px/1.6 var(--font);
         -webkit-font-smoothing: antialiased;
+        transition: background 220ms var(--ease), color 220ms var(--ease);
       }
       img { max-width: 100%; display: block; }
       a { color: inherit; text-decoration: none; }
       h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; text-wrap: balance; }
       p { margin: 0; }
 
-      .wrap {
-        width: min(var(--wrap), 100% - var(--pad) * 2);
-        margin-inline: auto;
-      }
+      /* 语言：同一份 HTML，两种文案 */
+      html[data-lang="zh"] [data-l="en"] { display: none !important; }
+      html[data-lang="en"] [data-l="zh"] { display: none !important; }
+
+      /* 截图跟着主题换 */
+      html[data-theme="dark"] .only-light { display: none !important; }
+      html[data-theme="light"] .only-dark { display: none !important; }
+
+      .wrap { width: min(var(--wrap), 100% - var(--pad) * 2); margin-inline: auto; }
 
       .skip {
         position: absolute;
@@ -86,13 +137,12 @@
         padding: 10px 14px;
         border-radius: 10px;
         background: var(--accent);
-        color: #10201a;
+        color: var(--on-accent);
         font-weight: 600;
         z-index: 20;
         transition: top 160ms var(--ease);
       }
-      .skip:focus-visible { top: 12px; outline: 3px solid #fff; }
-
+      .skip:focus-visible { top: 12px; outline: 3px solid var(--ink); }
       :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
       /* ---------- 顶栏 ---------- */
@@ -103,15 +153,10 @@
         top: 0;
         z-index: 10;
         backdrop-filter: blur(14px);
-        background: rgba(16, 19, 18, 0.72);
+        background: var(--bar);
         border-bottom: 1px solid var(--line);
       }
-      .bar-in {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        height: 64px;
-      }
+      .bar-in { display: flex; align-items: center; gap: 18px; height: 64px; }
       .brand {
         display: inline-flex;
         align-items: center;
@@ -121,7 +166,7 @@
         letter-spacing: -0.01em;
       }
       .brand svg { width: 22px; height: 22px; }
-      .bar nav { display: flex; gap: 22px; margin-left: 12px; }
+      .bar nav { display: flex; gap: 20px; margin-left: 12px; }
       .bar nav a {
         display: inline-flex;
         align-items: center;
@@ -132,6 +177,24 @@
       }
       .bar nav a:hover { color: var(--ink); }
       .bar .grow { flex: 1; }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        height: 44px;
+        padding: 0 10px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--muted);
+        font: 600 13px/1 var(--font);
+        cursor: pointer;
+        transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
+      }
+      .icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+      .icon-btn svg { width: 18px; height: 18px; }
 
       /* ---------- 按钮 ---------- */
       .btn {
@@ -148,16 +211,10 @@
         transition: transform 180ms var(--ease), background 180ms var(--ease),
           border-color 180ms var(--ease), color 180ms var(--ease);
       }
-      .btn-primary {
-        background: var(--accent);
-        color: #10201a;
-      }
-      .btn-primary:hover { transform: translateY(-1px); background: #b6ffd8; }
-      .btn-primary:active { transform: translateY(0); background: #8ff0ba; }
-      .btn-ghost {
-        border-color: var(--line-strong);
-        color: var(--ink);
-      }
+      .btn-primary { background: var(--accent); color: var(--on-accent); }
+      .btn-primary:hover { transform: translateY(-1px); background: var(--accent-hover); }
+      .btn-primary:active { transform: translateY(0); }
+      .btn-ghost { border-color: var(--line-strong); color: var(--ink); }
       .btn-ghost:hover { transform: translateY(-1px); border-color: var(--ink); }
       .btn-ghost:active { transform: translateY(0); }
       .btn-sm { height: 44px; padding: 0 16px; border-radius: 10px; font-size: 14px; }
@@ -165,7 +222,6 @@
       /* ---------- 屏幕 ---------- */
       .screen {
         min-height: 100svh;
-        scroll-margin-top: 0;
         display: flex;
         align-items: center;
         padding: 72px 0;
@@ -183,36 +239,14 @@
       }
       h1 { font-size: clamp(36px, 3.9vw, 58px); max-width: 16ch; }
       h2 { font-size: clamp(30px, 3.2vw, 46px); max-width: 20ch; }
-      .lede {
-        margin-top: 22px;
-        font-size: clamp(16px, 1.3vw, 19px);
-        color: var(--muted);
-        max-width: 46ch;
-      }
+      .lede { margin-top: 22px; font-size: clamp(16px, 1.3vw, 19px); color: var(--muted); max-width: 46ch; }
 
       /* ---------- 英雄 ---------- */
-      .hero-grid {
-        display: grid;
-        grid-template-columns: 1fr 1.08fr;
-        gap: 48px;
-        align-items: center;
-      }
+      .hero-grid { display: grid; grid-template-columns: 1fr 1.08fr; gap: 48px; align-items: center; }
       .hero-grid > *, .owner-grid > *, .editor-head > *, .steps-head > * { min-width: 0; }
       .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-      .facts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 40px;
-        margin-top: 34px;
-        padding-top: 24px;
-        border-top: 1px solid var(--line);
-      }
-      .fact b {
-        display: block;
-        font: 500 26px/1 var(--mono);
-        letter-spacing: -0.02em;
-        color: var(--ink);
-      }
+      .facts { display: flex; flex-wrap: wrap; gap: 40px; margin-top: 34px; padding-top: 24px; border-top: 1px solid var(--line); }
+      .fact b { display: block; font: 500 26px/1 var(--mono); letter-spacing: -0.02em; color: var(--ink); }
       .fact span { font-size: 14px; color: var(--muted); }
 
       .frame {
@@ -221,36 +255,18 @@
         border-radius: 16px;
         overflow: hidden;
         background: var(--panel);
-        box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
-        transition: transform 300ms var(--ease);
+        box-shadow: var(--shadow);
       }
-      .frame img {
-        width: 100%;
-        height: auto;
-        transition: transform 600ms var(--ease);
-      }
+      .frame img { width: 100%; height: auto; transition: transform 600ms var(--ease); }
       .frame:hover img { transform: scale(1.02); }
 
       /* ---------- 三步 ---------- */
       .steps-head { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: end; }
-      .steps {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0;
-        margin-top: 56px;
-        border-top: 1px solid var(--line);
-      }
-      .step {
-        padding: 28px 32px 8px 0;
-        border-right: 1px solid var(--line);
-      }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 56px; border-top: 1px solid var(--line); }
+      .step { padding: 28px 32px 8px 0; border-right: 1px solid var(--line); }
       .step:last-child { border-right: none; padding-right: 0; }
       .step + .step { padding-left: 32px; }
-      .step .n {
-        font: 500 13px/1 var(--mono);
-        color: var(--accent);
-        letter-spacing: 0.06em;
-      }
+      .step .n { font: 500 13px/1 var(--mono); color: var(--accent); letter-spacing: 0.06em; }
       .step h3 { font-size: 21px; margin: 14px 0 10px; }
       .step p { color: var(--muted); font-size: 15.5px; max-width: 30ch; }
 
@@ -261,12 +277,7 @@
 
       /* ---------- 主题 ---------- */
       .themes-head { display: flex; align-items: end; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
-      .theme-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
-        margin-top: 44px;
-      }
+      .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
       .theme-card {
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -276,11 +287,8 @@
       }
       .theme-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
       .theme-card .label {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        padding: 14px 16px;
-        border-bottom: 1px solid var(--line);
+        display: flex; align-items: baseline; justify-content: space-between;
+        padding: 14px 16px; border-bottom: 1px solid var(--line);
       }
       .theme-card .label b { font-size: 15px; }
       .theme-card .label span { font: 500 12px/1 var(--mono); color: var(--muted); }
@@ -288,17 +296,10 @@
       .theme-card:hover img { transform: scale(1.02); }
 
       /* ---------- 归你 ---------- */
-      .owner-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 56px;
-        align-items: center;
-      }
+      .owner-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
       .files {
-        margin: 0;
-        padding: 22px 24px;
-        border: 1px solid var(--line);
-        border-radius: 14px;
+        margin: 0; padding: 22px 24px;
+        border: 1px solid var(--line); border-radius: 14px;
         background: var(--bg-soft);
         font: 400 13.5px/1.9 var(--mono);
         color: var(--muted);
@@ -307,43 +308,18 @@
       .files b { color: var(--ink); font-weight: 500; }
       .files .k { color: var(--accent); }
       .owner ul { margin: 26px 0 0; padding: 0; list-style: none; }
-      .owner li {
-        display: flex;
-        gap: 12px;
-        padding: 12px 0;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
-        font-size: 15.5px;
-      }
+      .owner li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 15.5px; }
       .owner li b { color: var(--ink); font-weight: 600; min-width: 6.5em; }
 
       /* ---------- 收尾 ---------- */
       .close { text-align: left; }
       .close-mark {
-        font-size: clamp(72px, 18vw, 240px);
-        font-weight: 700;
-        letter-spacing: -0.04em;
-        line-height: 0.9;
-        color: transparent;
-        -webkit-text-stroke: 1px var(--line-strong);
-        margin-bottom: 28px;
-        user-select: none;
+        font-size: clamp(72px, 18vw, 240px); font-weight: 700; letter-spacing: -0.04em; line-height: 0.9;
+        color: transparent; -webkit-text-stroke: 1px var(--line-strong); margin-bottom: 28px; user-select: none;
       }
-      .close h2 { max-width: 24ch; font-size: clamp(34px, 3.8vw, 54px); }
-      .close .hero-actions { margin-top: 34px; }
 
-      footer {
-        padding: 28px 0 40px;
-        color: var(--muted);
-        font-size: 13.5px;
-      }
-      footer .wrap {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 22px;
-        align-items: center;
-        justify-content: space-between;
-      }
+      footer { padding: 28px 0 40px; color: var(--muted); font-size: 13.5px; }
+      footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; }
       footer a { display: inline-flex; align-items: center; min-height: 44px; }
       footer a:hover { color: var(--ink); }
 
@@ -360,15 +336,10 @@
         *, *::before, *::after { animation: none !important; transition: none !important; }
       }
 
-      /* ---------- 窄屏 ---------- */
       @media (max-width: 900px) {
         .hero-grid, .steps-head, .editor-head, .owner-grid { grid-template-columns: 1fr; gap: 36px; }
         .steps { grid-template-columns: 1fr; }
-        .step, .step + .step {
-          padding: 22px 0;
-          border-right: none;
-          border-bottom: 1px solid var(--line);
-        }
+        .step, .step + .step { padding: 22px 0; border-right: none; border-bottom: 1px solid var(--line); }
         .step:last-child { border-bottom: none; }
         .theme-grid { grid-template-columns: 1fr; }
         .bar nav { display: none; }
@@ -387,24 +358,44 @@
     </style>
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main" data-l="zh">跳到正文</a>
+    <a class="skip" href="#main" data-l="en">Skip to content</a>
 
     <header class="bar">
       <div class="wrap bar-in">
-        <a class="brand" href="/" aria-label="Colophon 首页">
+        <a class="brand" href="/" aria-label="Colophon">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <rect width="32" height="32" rx="8" fill="#2f6b57" />
             <path d="M11 22c0-6 3-10 10-11v8c0 3-3 5-10 3z" fill="#faf9f6" />
           </svg>
           Colophon
         </a>
-        <nav aria-label="页面">
-          <a href="#how">怎么用</a>
-          <a href="#editor">编辑器</a>
-          <a href="#themes">主题</a>
+        <nav aria-label="Page">
+          <a href="#how" data-l="zh">怎么用</a>
+          <a href="#how" data-l="en">How it works</a>
+          <a href="#editor" data-l="zh">编辑器</a>
+          <a href="#editor" data-l="en">Editor</a>
+          <a href="#themes" data-l="zh">主题</a>
+          <a href="#themes" data-l="en">Themes</a>
         </nav>
         <span class="grow"></span>
-        <a class="btn btn-primary btn-sm" href="/app/?signin=1">用 GitHub 登录</a>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换深浅色">
+          <svg class="only-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="only-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="lang-toggle" type="button" aria-label="Switch language">
+          <span data-l="zh">EN</span>
+          <span data-l="en">中文</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="/app/?signin=1">
+          <span data-l="zh">用 GitHub 登录</span>
+          <span data-l="en">Sign in</span>
+        </a>
       </div>
     </header>
 
@@ -412,26 +403,46 @@
       <section class="screen" data-enter>
         <div class="wrap hero-grid">
           <div>
-            <p class="kicker">开源 · 免费 · 内容归你</p>
-            <h1>把你做的东西，变成一个自己的网站。</h1>
-            <p class="lede">
+            <p class="kicker" data-l="zh">开源 · 免费 · 内容归你</p>
+            <p class="kicker" data-l="en">Open source · Free · Your content</p>
+            <h1 data-l="zh">把你做的东西，变成一个自己的网站。</h1>
+            <h1 data-l="en">Turn what you make into a site of your own.</h1>
+            <p class="lede" data-l="zh">
               用 GitHub 登录，选一套主题，写点东西，点发布。网站出现在你自己的地址下，内容是你自己的
               Markdown，存在你自己的仓库里。
             </p>
+            <p class="lede" data-l="en">
+              Sign in with GitHub, pick a theme, write something, hit publish. Your site appears at your
+              own address, and your content stays as Markdown in your own repository.
+            </p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="/app/?signin=1">用 GitHub 登录，开始建站</a>
+              <a class="btn btn-primary" href="/app/?signin=1">
+                <span data-l="zh">用 GitHub 登录，开始建站</span>
+                <span data-l="en">Sign in with GitHub</span>
+              </a>
               <a class="btn btn-ghost" href="https://gakkilov3.github.io/colophon-v2/" target="_blank" rel="noreferrer">
-                先看看做出来的站
+                <span data-l="zh">先看看做出来的站</span>
+                <span data-l="en">See a finished site</span>
               </a>
             </div>
             <div class="facts">
-              <div class="fact"><b>3 分钟</b><span>从登录到网站上线</span></div>
-              <div class="fact"><b>47 秒</b><span>改一篇文章到生效</span></div>
-              <div class="fact"><b>0 行</b><span>需要记住的命令</span></div>
+              <div class="fact">
+                <b data-l="zh">3 分钟</b><b data-l="en">3 min</b>
+                <span data-l="zh">从登录到网站上线</span><span data-l="en">from sign-in to live</span>
+              </div>
+              <div class="fact">
+                <b data-l="zh">47 秒</b><b data-l="en">47 s</b>
+                <span data-l="zh">改一篇文章到生效</span><span data-l="en">from an edit to live</span>
+              </div>
+              <div class="fact">
+                <b data-l="zh">0 行</b><b data-l="en">0 lines</b>
+                <span data-l="zh">需要记住的命令</span><span data-l="en">of commands to remember</span>
+              </div>
             </div>
           </div>
           <div class="frame">
-            <img src="/landing/studio-overview-light.png" alt="Colophon 后台：左边是文章、作品、主题，中间是网站实时预览，右边是发布状态和访问数字" width="1440" height="900" />
+            <img class="only-light" src="/landing/studio-overview-light.png" alt="Colophon studio: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" />
+            <img class="only-dark" src="/landing/studio-dark.png" alt="Colophon studio in dark mode: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" />
           </div>
         </div>
       </section>
@@ -440,25 +451,33 @@
         <div class="wrap">
           <div class="steps-head">
             <div>
-              <h2>三步，然后它就在那儿了。</h2>
+              <h2 data-l="zh">三步，然后它就在那儿了。</h2>
+              <h2 data-l="en">Three steps, then it is there.</h2>
             </div>
-            <p class="lede">没有安装，没有配置文件，没有构建命令。你做的每一步都在浏览器里完成。</p>
+            <p class="lede" data-l="zh">没有安装，没有配置文件，没有构建命令。你做的每一步都在浏览器里完成。</p>
+            <p class="lede" data-l="en">No installs, no config files, no build commands. Everything happens in the browser.</p>
           </div>
           <div class="steps">
             <div class="step">
               <div class="n">01</div>
-              <h3>登录</h3>
-              <p>用你已有的 GitHub 账号登录一次。我们不碰你的代码，只读写内容文件。</p>
+              <h3 data-l="zh">登录</h3>
+              <h3 data-l="en">Sign in</h3>
+              <p data-l="zh">用你已有的 GitHub 账号登录一次。我们不碰你的代码，只读写内容文件。</p>
+              <p data-l="en">One sign-in with the GitHub account you already have. We never touch your code, only content files.</p>
             </div>
             <div class="step">
               <div class="n">02</div>
-              <h3>选主题</h3>
-              <p>三套现成的主题，随时可以换。换主题不会丢文章。</p>
+              <h3 data-l="zh">选主题</h3>
+              <h3 data-l="en">Pick a theme</h3>
+              <p data-l="zh">三套现成的主题，随时可以换。换主题不会丢文章。</p>
+              <p data-l="en">Three ready themes, swappable any time. Switching never loses a post.</p>
             </div>
             <div class="step">
               <div class="n">03</div>
-              <h3>写，然后发布</h3>
-              <p>标题、摘要、正文。点发布，大约一分钟后别人就能打开你的地址。</p>
+              <h3 data-l="zh">写，然后发布</h3>
+              <h3 data-l="en">Write, then publish</h3>
+              <p data-l="zh">标题、摘要、正文。点发布，大约一分钟后别人就能打开你的地址。</p>
+              <p data-l="en">Title, summary, body. Hit publish and about a minute later anyone can open your address.</p>
             </div>
           </div>
         </div>
@@ -468,16 +487,23 @@
         <div class="wrap">
           <div class="editor-head">
             <div>
-              <p class="kicker">编辑器</p>
-              <h2>不用会 Markdown。</h2>
+              <p class="kicker" data-l="zh">编辑器</p>
+              <p class="kicker" data-l="en">Editor</p>
+              <h2 data-l="zh">不用会 Markdown。</h2>
+              <h2 data-l="en">You do not need to know Markdown.</h2>
             </div>
-            <p class="lede">
+            <p class="lede" data-l="zh">
               加粗、标题、列表、引用、表格都是按钮。截图直接粘贴，自动上传并插到光标处。标记默认藏起来，
               想改结构时点一下「¶」就露出来。
             </p>
+            <p class="lede" data-l="en">
+              Bold, headings, lists, quotes and tables are buttons. Paste a screenshot and it uploads
+              itself, right where the cursor is. Markup stays hidden until you press ¶.
+            </p>
           </div>
           <div class="frame editor-shot">
-            <img src="/landing/editor-light.png" alt="编辑器：工具栏有加粗、斜体、删除线、下划线、荧光笔、更多格式、文字颜色、标记开关，正文里标题已经放大、任务列表是勾选框" width="1440" height="900" />
+            <img class="only-light" src="/landing/editor-light.png" alt="The editor: a toolbar with bold, italic, strikethrough, underline, highlight, more formats, text colour and a markup toggle; the body already shows a heading and task list" width="1440" height="900" />
+            <img class="only-dark" src="/landing/editor-dark.png" alt="The editor in dark mode: the same toolbar and a body with a heading and task list" width="1440" height="900" />
           </div>
         </div>
       </section>
@@ -486,28 +512,39 @@
         <div class="wrap">
           <div class="themes-head">
             <div>
-              <h2>三套现成的，随时能换。</h2>
+              <h2 data-l="zh">三套现成的，随时能换。</h2>
+              <h2 data-l="en">Three ready themes, switch any time.</h2>
             </div>
-            <p class="lede" style="max-width: 34ch">每一套都是完整的站点：首页、归档、分类、标签、搜索、RSS、暗色模式。</p>
+            <p class="lede" style="max-width: 34ch" data-l="zh">每一套都是完整的站点：首页、归档、分类、标签、搜索、RSS、暗色模式。</p>
+            <p class="lede" style="max-width: 34ch" data-l="en">Each is a complete site: home, archive, categories, tags, search, RSS, dark mode.</p>
           </div>
           <div class="theme-grid">
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-v2/" target="_blank" rel="noreferrer">
-              <span class="label"><b>Fuwari</b><span>侧栏卡片</span></span>
-              <img src="/landing/theme-fuwari.png" alt="Fuwari 主题的英文首页：左侧个人卡片，右侧文章卡片列表" width="2056" height="1214" />
+              <span class="label"><b>Fuwari</b><span data-l="zh">侧栏卡片</span><span data-l="en">Sidebar cards</span></span>
+              <img src="/landing/theme-fuwari.png" alt="The Fuwari theme: a profile card on the left, a list of post cards on the right" width="1440" height="900" />
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-theme-sphere/" target="_blank" rel="noreferrer">
-              <span class="label"><b>Astro Sphere</b><span>大标题首页</span></span>
-              <img src="/landing/theme-sphere.png" alt="Astro Sphere 主题首页：大标题、单页叙事的排版" width="2056" height="1214" />
+              <span class="label"><b>Astro Sphere</b><span data-l="zh">大标题首页</span><span data-l="en">Big-type home</span></span>
+              <img src="/landing/theme-sphere.png" alt="The Astro Sphere theme: a large title over a single-page narrative layout" width="1440" height="900" />
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-cactus/" target="_blank" rel="noreferrer">
-              <span class="label"><b>Astro Cactus</b><span>极简单栏</span></span>
-              <img src="/landing/theme-cactus.png" alt="Astro Cactus 主题首页：极简单栏，纯文字排版" width="2056" height="1214" />
+              <span class="label"><b>Astro Cactus</b><span data-l="zh">极简单栏</span><span data-l="en">Minimal one column</span></span>
+              <img src="/landing/theme-cactus.png" alt="The Astro Cactus theme: a minimal single column of text" width="1440" height="900" />
             </a>
           </div>
           <div class="facts" style="margin-top: 40px">
-            <div class="fact"><b>4</b><span>种界面语言，访客自动匹配</span></div>
-            <div class="fact"><b>0 次</b><span>换主题时丢文章</span></div>
-            <div class="fact"><b>自带</b><span>归档、分类、标签、搜索、RSS</span></div>
+            <div class="fact">
+              <b>4</b>
+              <span data-l="zh">种界面语言，访客自动匹配</span><span data-l="en">interface languages, matched for each visitor</span>
+            </div>
+            <div class="fact">
+              <b>0</b>
+              <span data-l="zh">次换主题时丢文章</span><span data-l="en">posts lost when switching themes</span>
+            </div>
+            <div class="fact">
+              <b data-l="zh">自带</b><b data-l="en">Built in</b>
+              <span data-l="zh">归档、分类、标签、搜索、RSS</span><span data-l="en">archive, categories, tags, search, RSS</span>
+            </div>
           </div>
         </div>
       </section>
@@ -515,12 +552,29 @@
       <section class="screen" id="yours">
         <div class="wrap owner-grid">
           <div class="owner">
-            <h2>文章是文件，文件在你自己的仓库里。</h2>
+            <h2 data-l="zh">文章是文件，文件在你自己的仓库里。</h2>
+            <h2 data-l="en">Posts are files, and the files are in your repository.</h2>
             <ul>
-              <li><b>纯 Markdown</b>换工具、换主题、毕业以后，整包带走。</li>
-              <li><b>你自己的仓库</b>我们只是替你提交，仓库的所有人一直是你。</li>
-              <li><b>公开、可查</b>每次发布是一条 commit，历史留得住。</li>
-              <li><b>随时能走</b>不想用了，把仓库 clone 下来就是全部。</li>
+              <li>
+                <b data-l="zh">纯 Markdown</b><b data-l="en">Plain Markdown</b>
+                <span data-l="zh">换工具、换主题、毕业以后，整包带走。</span>
+                <span data-l="en">Change tools, change themes, leave with the whole folder.</span>
+              </li>
+              <li>
+                <b data-l="zh">你自己的仓库</b><b data-l="en">Your own repo</b>
+                <span data-l="zh">我们只是替你提交，仓库的所有人一直是你。</span>
+                <span data-l="en">We only commit for you; the repository is always yours.</span>
+              </li>
+              <li>
+                <b data-l="zh">公开、可查</b><b data-l="en">Public, traceable</b>
+                <span data-l="zh">每次发布是一条 commit，历史留得住。</span>
+                <span data-l="en">Every publish is one commit, so the history stays.</span>
+              </li>
+              <li>
+                <b data-l="zh">随时能走</b><b data-l="en">Leave any time</b>
+                <span data-l="zh">不想用了，把仓库 clone 下来就是全部。</span>
+                <span data-l="en">Stop using it and a clone of the repo is everything.</span>
+              </li>
             </ul>
           </div>
           <pre class="files"><b>src/content/posts/</b>
@@ -546,16 +600,24 @@ tags: [<span class="k">"随笔"</span>]
       <section class="screen close">
         <div class="wrap">
           <div class="close-mark" aria-hidden="true">Colophon</div>
-          <h2>现在就把你的东西放上去。</h2>
+          <h2 data-l="zh">现在就把你的东西放上去。</h2>
+          <h2 data-l="en">Put your work up there now.</h2>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="/app/?signin=1">用 GitHub 登录，开始建站</a>
+            <a class="btn btn-primary" href="/app/?signin=1">
+              <span data-l="zh">用 GitHub 登录，开始建站</span>
+              <span data-l="en">Sign in with GitHub</span>
+            </a>
             <a class="btn btn-ghost" href="https://github.com/GakkiLov3/colophon" target="_blank" rel="noreferrer">
-              在 GitHub 上看源码
+              <span data-l="zh">在 GitHub 上看源码</span>
+              <span data-l="en">Read the source</span>
             </a>
           </div>
-          <p class="lede" style="max-width: 42ch">
-            不需要装任何东西。我们只会读写你公开仓库里的内容文件，不碰你的代码，也不存你的
-            token。
+          <p class="lede" style="max-width: 42ch" data-l="zh">
+            不需要装任何东西。我们只会读写你公开仓库里的内容文件，不碰你的代码，也不存你的 token。
+          </p>
+          <p class="lede" style="max-width: 42ch" data-l="en">
+            Nothing to install. We only read and write content files in your public repository — never
+            your code, and never your token.
           </p>
         </div>
       </section>
@@ -563,13 +625,72 @@ tags: [<span class="k">"随笔"</span>]
 
     <footer>
       <div class="wrap">
-        <span>Colophon · MIT 开源 · 用 GitHub Pages 托管你自己的站</span>
+        <span data-l="zh">Colophon · MIT 开源 · 用 GitHub Pages 托管你自己的站</span>
+        <span data-l="en">Colophon · MIT licensed · your site is hosted by GitHub Pages</span>
         <span>
-          <a href="https://github.com/GakkiLov3/colophon" target="_blank" rel="noreferrer">源码</a>
+          <a href="https://github.com/GakkiLov3/colophon" target="_blank" rel="noreferrer" data-l="zh">源码</a>
+          <a href="https://github.com/GakkiLov3/colophon" target="_blank" rel="noreferrer" data-l="en">Source</a>
           ·
-          <a href="/app/?signin=1">登录</a>
+          <a href="/app/?signin=1" data-l="zh">登录</a>
+          <a href="/app/?signin=1" data-l="en">Sign in</a>
         </span>
       </div>
     </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var META = {
+          zh: {
+            title: "Colophon · 把你做的东西，变成一个自己的网站",
+            desc: "用 GitHub 登录，选一套主题，写点东西，点发布。网站出现在你自己的地址下，内容是你自己的 Markdown，存在你自己的仓库里。",
+          },
+          en: {
+            title: "Colophon · Turn what you make into a site of your own",
+            desc: "Sign in with GitHub, pick a theme, write something, hit publish. Your content stays as Markdown in your own repository.",
+          },
+        };
+
+        function applyLang(next) {
+          root.dataset.lang = next;
+          root.lang = next === "zh" ? "zh-CN" : "en";
+          document.title = META[next].title;
+          var meta = document.querySelector('meta[name="description"]');
+          if (meta) meta.setAttribute("content", META[next].desc);
+          try {
+            localStorage.setItem("colophon.locale", next);
+          } catch (e) {}
+        }
+
+        function applyTheme(next) {
+          root.dataset.theme = next;
+          try {
+            localStorage.setItem("colophon.mode", next);
+          } catch (e) {}
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", next === "dark" ? "#101312" : "#faf9f6");
+        }
+
+        applyLang(root.dataset.lang === "en" ? "en" : "zh");
+
+        document.getElementById("lang-toggle").addEventListener("click", function () {
+          applyLang(root.dataset.lang === "zh" ? "en" : "zh");
+        });
+
+        document.getElementById("theme-toggle").addEventListener("click", function () {
+          applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
+        });
+
+        // 系统在"跟随系统"时切换，页面跟着变（用户手动选过就不覆盖）
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (event) {
+          var stored = null;
+          try {
+            stored = localStorage.getItem("colophon.mode");
+          } catch (e) {}
+          if (stored === "light" || stored === "dark") return;
+          root.dataset.theme = event.matches ? "dark" : "light";
+        });
+      })();
+    </script>
   </body>
 </html>
