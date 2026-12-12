@@ -278,4 +278,5 @@ describe("applyTheme", () => {
     // 学生设的 300 要留下，新主题带来的 lang 要补上
     expect(written).toEqual({ themeColorHue: 300, lang: "zh_CN" });
   });
+
 });

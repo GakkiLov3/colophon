@@ -1,5 +1,5 @@
 import { fromBase64, GitHub } from "./github";
-import { writeOption } from "./options";
+import { pruneMenu, writeOption } from "./options";
 import { CoreError } from "./errors";
 import { parsePost, parseProfile, parseProject, serializePost, serializeProfile, serializeProject, profilePath } from "./content";
 import { getLatestRun } from "./runs";
@@ -144,7 +144,15 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     } catch {
       defaults = {};
     }
-    const merged = { ...defaults, ...(state.options ?? {}) };
+    const merged = { ...defaults, ...(state.options ?? {}) } as Record<string, unknown>;
+
+    // 换主题后，旧菜单里指向新主题没有的页面会被剪掉，避免死链接
+    if (merged.menu !== undefined) {
+      const kept = pruneMenu(merged.menu, target.routes);
+      if (kept.length === 0) delete merged.menu;
+      else merged.menu = kept;
+    }
+
     changes[optionsIndex] = { path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` };
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   optionValue,
+  pruneMenu,
   readOption,
   validateIdentityAndMenu,
   validateOptions,
@@ -103,5 +104,28 @@ describe("site options", () => {
     expect(validateIdentityAndMenu({ identity: { logo: 42 } }, manifest)[0]!.code).toBe("identity_invalid");
     expect(validateIdentityAndMenu({ identity: "nope" }, manifest)[0]!.code).toBe("identity_invalid");
     expect(validateIdentityAndMenu({ identity: { logo: "/uploads/a.png", footer: "© 2026" } }, manifest)).toEqual([]);
+  });
+});
+
+describe("pruneMenu", () => {
+  const routes = [{ path: "/" }, { path: "/about/" }, { path: "/posts/" }];
+
+  it("keeps links the new theme can serve", () => {
+    expect(pruneMenu([{ label: "关于", href: "/about/" }], routes)).toEqual([{ label: "关于", href: "/about/" }]);
+  });
+
+  it("drops links the new theme cannot serve", () => {
+    expect(pruneMenu([{ label: "关于", href: "/about/" }, { label: "归档", href: "/archive/" }], routes)).toEqual([
+      { label: "关于", href: "/about/" },
+    ]);
+  });
+
+  it("returns nothing when every link is gone", () => {
+    expect(pruneMenu([{ label: "归档", href: "/archive/" }], routes)).toEqual([]);
+  });
+
+  it("leaves the menu alone when the theme declares no routes", () => {
+    const menu = [{ label: "随便", href: "/whatever/" }];
+    expect(pruneMenu(menu, [])).toEqual(menu);
   });
 });

@@ -166,3 +166,17 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
 
   return issues;
 }
+
+/**
+ * 换主题时剪掉指向新主题没有的页面的菜单项。
+ * 返回剪过的菜单；全被剪掉时返回空数组（调用方决定要不要删掉 menu 字段）。
+ */
+export function pruneMenu(menu: unknown, routes: { path: string }[] | undefined): unknown[] {
+  if (!Array.isArray(menu)) return [];
+  const allowed = new Set((routes ?? []).map((route) => route.path));
+  if (allowed.size === 0) return menu;
+  return menu.filter((item) => {
+    const href = (item as { href?: unknown })?.href;
+    return typeof href === "string" && allowed.has(href);
+  });
+}
