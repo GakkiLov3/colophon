@@ -6,6 +6,7 @@ import {
   type SiteOption,
 } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
+import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
@@ -53,6 +54,16 @@ export function Theme({ app }: { app: AppApi }) {
   const [lang, setLang] = useState<string>("zh_CN");
   const [savedAt, setSavedAt] = useState(false);
   const [switched, setSwitched] = useState(false);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [keySaved, setKeySaved] = useState(false);
+
+  useEffect(() => {
+    void app.ensureThemes();
+  }, [app.ensureThemes]);
+
+  useEffect(() => {
+    setKeyDraft(getAnalyticsKey());
+  }, []);
 
   // 换主题、重新加载后把已存的值填回表单
   useEffect(() => {
@@ -350,6 +361,63 @@ export function Theme({ app }: { app: AppApi }) {
           </div>
         </section>
       )}
+
+      {(() => {
+        const code = String(values["analytics.id"] ?? "");
+        return (
+          <section className="card stack" style={{ marginTop: 20 }}>
+            <div>
+              <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
+              <span className="hint">{t("analytics.keyHint")}</span>
+            </div>
+            <div className="field">
+              <label htmlFor="gc-key">{t("analytics.key")}</label>
+              <div className="row">
+                <input
+                  id="gc-key"
+                  className="input grow mono"
+                  type="password"
+                  value={keyDraft}
+                  placeholder="read-only key"
+                  onChange={(event) => {
+                    setKeyDraft(event.target.value);
+                    setKeySaved(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setAnalyticsKey(keyDraft);
+                    setKeySaved(true);
+                  }}
+                >
+                  {t("analytics.keySave")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setAnalyticsKey("");
+                    setKeyDraft("");
+                    setKeySaved(true);
+                  }}
+                >
+                  {t("analytics.keyClear")}
+                </button>
+              </div>
+              {keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}
+            </div>
+            {code && (
+              <p className="small muted" style={{ margin: 0 }}>
+                <a href={dashboardUrl(code)} target="_blank" rel="noreferrer">
+                  {t("analytics.open")} ↗
+                </a>
+              </p>
+            )}
+          </section>
+        );
+      })()}
 
       <div className="row" style={{ marginTop: 20 }}>
         <button className="btn btn-primary" disabled={app.busy !== ""} onClick={saveAll}>

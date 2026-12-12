@@ -1,22 +1,68 @@
+/**
+ * 访问统计走学生自己的 GoatCounter：我们只存只读 key 到 sessionStorage，
+ * 请求从浏览器直连，服务端不接触、不落库。
+ */
 export interface SiteStats {
   today: number;
   week: number;
   total: number;
-  top: { path: string; count: number }[];
 }
 
-const ENDPOINT = "https://colophonapp.pages.dev/api/stats";
+const KEY = "colophon.goatkey";
 
-/** 站点 key 与主题里上报的格式一致：host + base，去掉协议和末尾斜杠 */
-export function statsKey(siteUrl: string): string {
-  return siteUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+export function getAnalyticsKey(): string {
+  return sessionStorage.getItem(KEY) ?? "";
 }
 
-export async function fetchStats(siteUrl: string): Promise<SiteStats | null> {
+export function setAnalyticsKey(value: string): void {
+  if (value.trim() === "") sessionStorage.removeItem(KEY);
+  else sessionStorage.setItem(KEY, value.trim());
+}
+
+export function hasAnalyticsKey(): boolean {
+  return getAnalyticsKey() !== "";
+}
+
+export function dashboardUrl(code: string): string {
+  return `https://${code}.goatcounter.com`;
+}
+
+function day(offset: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function totalOf(payload: unknown): number | null {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  const total = record.total;
+  if (typeof total === "number") return total;
+  if (Array.isArray(total) && total.length > 0) {
+    const first = total[0] as Record<string, unknown>;
+    if (typeof first.count === "number") return first.count;
+  }
+  if (typeof record.count === "number") return record.count;
+  return null;
+}
+
+async function get(code: string, key: string, start?: string): Promise<number | null> {
+  const url = new URL(`https://${code}.goatcounter.com/api/v0/stats/total`);
+  if (start) url.searchParams.set("start", start);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) return null;
+  return totalOf(await response.json());
+}
+
+export async function fetchStats(code: string, key: string): Promise<SiteStats | null> {
+  if (!code || !key) return null;
   try {
-    const res = await fetch(`${ENDPOINT}?site=${encodeURIComponent(statsKey(siteUrl))}`, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as SiteStats;
+    const [today, week, total] = await Promise.all([get(code, key, day(0)), get(code, key, day(-6)), get(code, key)]);
+    if (today === null && week === null && total === null) return null;
+    return { today: today ?? 0, week: week ?? 0, total: total ?? 0 };
   } catch {
     return null;
   }

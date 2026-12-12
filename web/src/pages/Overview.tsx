@@ -1,14 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchStats, type SiteStats } from "../lib/analytics";
+import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
 export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
   const { site, state, pending } = app;
+  const [stats, setStats] = useState<SiteStats | null>(null);
 
   useEffect(() => {
     void app.ensureThemes();
   }, [app.ensureThemes]);
+
+  const analyticsCode = typeof state?.options?.analytics === "object" && state?.options?.analytics !== null
+    ? String((state.options.analytics as Record<string, unknown>).id ?? "")
+    : "";
+
+  useEffect(() => {
+    if (!analyticsCode) {
+      setStats(null);
+      return;
+    }
+    let alive = true;
+    void fetchStats(analyticsCode, getAnalyticsKey()).then((value) => {
+      if (alive) setStats(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [analyticsCode]);
 
   if (!site) return null;
 
@@ -24,17 +43,6 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           ? t("run.cancelled")
           : t("run.running");
   const profile = state?.profile;
-  const [stats, setStats] = useState<SiteStats | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    void fetchStats(site.url).then((value) => {
-      if (alive) setStats(value);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [site.url]);
   const currentTheme = site.manifest.id ?? "";
   const themes = app.themes.length > 0 ? app.themes : [];
 
@@ -105,11 +113,11 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
                   <span className="muted small">{t("analytics.total")}</span>
                 </span>
               </div>
-              {stats.top[0] && (
-                <p className="small muted" style={{ margin: 0 }}>
-                  {t("analytics.top")}: <span className="mono">{stats.top[0].path}</span>
-                </p>
-              )}
+              <p className="small muted" style={{ margin: 0 }}>
+                <a href={dashboardUrl(analyticsCode)} target="_blank" rel="noreferrer">
+                  {t("analytics.open")} ↗
+                </a>
+              </p>
             </>
           ) : (
             <p className="small muted" style={{ margin: 0 }}>

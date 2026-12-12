@@ -239,7 +239,19 @@ const dict = {
   "analytics.today": ["今天", "Today"],
   "analytics.week": ["7 天", "7 days"],
   "analytics.total": ["总计", "Total"],
-  "analytics.empty": ["还没有人访问，发出去就有了。", "No visits yet. Share your site."],
+  "analytics.empty": [
+    "填上 GoatCounter 的站点代码、再填一个只读 key，这里就会显示数字。",
+    "Add your GoatCounter code and a read-only key to see numbers here.",
+  ],
+  "analytics.open": ["打开完整报表", "Open the full report"],
+  "analytics.key": ["只读 API key（只存在这台电脑的这个标签页）", "Read-only API key (kept in this tab only)"],
+  "analytics.keyHint": [
+    "在 GoatCounter 的「设置 → API」里生成。不会写进仓库，刷新标签页就要重填。",
+    "Create it under GoatCounter settings → API. Never written to the repo; lost when the tab closes.",
+  ],
+  "analytics.keySave": ["记住到本标签页", "Keep for this tab"],
+  "analytics.keySaved": ["已记住", "Kept"],
+  "analytics.keyClear": ["忘记", "Forget"],
   "analytics.top": ["看得最多的页面", "Most visited"],
 
   "common.save": ["保存", "Save"],
