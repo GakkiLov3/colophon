@@ -325,13 +325,29 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 
 | 批次 | 内容 | 估时 |
 |---|---|---|
-| **0.3a** | 应用侧骨架：从 `.site.json#options` 自动生成选项表单、支持矩阵置灰、站点身份（logo/favicon/页脚）、自定义菜单（只允许指到主题已有路由） | 2–3 天 |
-| **0.3b** | 标签反查（标签页聚合全部文章）；Fuwari 侧栏把「分类」块换成标签 | 1–2 天 |
-| **0.3c** | SEO / 分享卡 / JSON-LD、站长验证与 robots、每页文章数 / RSS / KaTeX 开关 | 2 天 |
-| **0.3d** | **统计换家**：删 `/api/hit`、D1、概览统计卡；三套主题接 GoatCounter；应用里填 code + 只读 key | 1 天 |
+| **0.3a ✅** | 应用侧骨架：从 `.site.json#options` 自动生成选项表单（number / boolean / string / select，按 group 分组）、站点身份（logo/favicon/页脚）、自定义菜单（只允许指到主题已有路由） | 2–3 天 |
+| **0.3b ✅** | 标签反查；Fuwari 侧栏「分类」块与「未分类」chip 移除 | 1–2 天 |
+| **0.3c ✅** | canonical / JSON-LD / og:image（用封面）/ Google+Bing 验证码 / robots 开关 / 每页文章数 / RSS / KaTeX | 2 天 |
+| **0.3d ✅（Fuwari）** | 删 `/api/hit`、`/api/stats`、概览统计卡与 `analytics.ts` 的旧实现；Fuwari 接 GoatCounter（脚本 + 每页阅读数开关）；应用里填 code + 只读 key（sessionStorage） | 1 天 |
 | **0.3e** | 三套主题补齐 + 每套走一遍真机验收；并行项收尾（PWA、OG 卡、登录页插画） | 2–3 天 |
 
 0.3d 放在 0.3c 之后、0.3e 之前：统计要改三套主题，和 0.3e 的主题补齐一起验更省事，但**代码先落地**，避免"忘了它还活着"。
+
+**实测（2026-12-12，真账号 + 真站 `colophon-v2`）**
+
+| 项 | 证据 |
+|---|---|
+| 选项表单自动生成 | `.site.json#options` 的 9 项全部出现；分组「外观 / 内容 / 功能」；控件类型分别为 number / text / checkbox |
+| 保存写入仓库 | `src/data/site.json` 出现 `postsPerPage: 2`、`features.rss: false`、`identity.footer`、`menu: [我的归档, 关于我]`、`analytics: { id: demo, showOnSite: true }` |
+| 菜单生效 | 真站导航变成 `我的归档` / `关于我`，href 带 base（`/colophon-v2/archive/`） |
+| 页脚生效 | 真站页脚出现 `© 2026 测试页脚` |
+| RSS 关闭 | 真站首页 `rss.xml` 引用数为 0；`dist/rss.xml` 里 `<item>` 数为 0 |
+| 每页文章数 | 主题仓临时放 5 篇 + `postsPerPage: 2` → 构建出 `/2/`、`/3/` 三页，每页 2 篇 |
+| KaTeX 关闭 | 关掉后文章页 `.katex` 数量为 0 |
+| 验证码 / robots | 填入测试码后首页出现 `google-site-verification` 与 `msvalidate.01`；关掉收录后 `robots.txt` 变成 `Disallow: /` |
+| canonical / JSON-LD | 真站首页 `<link rel="canonical">` 存在，`application/ld+json` 存在 |
+| 统计换家 | 真站文章页含 `data-goatcounter="https://demo.goatcounter.com/count"` 与 `gc-views` 计数位；**`colophonapp.pages.dev/api/hit` 引用数为 0**；`/api/hit`、`/api/stats` 的 POST 返回 405（函数已删） |
+| 单测 | core **63 passed**（新增 options 模块 12 项） |
 
 
 （统计对接不在这里做，已在「插队清单」里随自建计数下线一起交付。）
