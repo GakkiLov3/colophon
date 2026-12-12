@@ -67,9 +67,11 @@ const HUES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 
 /** 主题色用色阶，而不是让人去猜一个 0–360 的数字 */
 function HueSwatches({ value, onChange }: { value: number; onChange: (next: number) => void }) {
+  // 老站点的色相可能不在 30 度的格子上（比如 250），把它单独显示出来，别让选择变成"没有选中"
+  const swatches = HUES.includes(value) ? HUES : [value, ...HUES];
   return (
     <div className="hue-row" role="radiogroup" aria-label="主题色">
-      {HUES.map((hue) => (
+      {swatches.map((hue) => (
         <button
           key={hue}
           type="button"
@@ -616,7 +618,9 @@ function OptionControl({
     <div className="field">
       <label htmlFor={id}>
         {label}
-        {option.type === "number" && <span className="mono muted"> {String(value)}</span>}
+        {option.type === "number" && option.key !== "themeColorHue" && (
+          <span className="mono muted"> {String(value)}</span>
+        )}
       </label>
 
       {option.type === "number" && option.key === "themeColorHue" ? (

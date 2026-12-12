@@ -190,7 +190,7 @@ const dict = {
   "theme.applied": ["已应用，约一分钟后生效。", "Applied. Live in about a minute."],
   "theme.update": ["更新主题文件", "Update theme files"],
   "theme.updated": ["已更新，约一分钟后生效。", "Updated. Live in about a minute."],
-  "theme.settings": ["站点设置", "Site settings"],
+  "theme.settings": ["主题设置", "Theme settings"],
   "theme.settingsLede": [
     "这里只显示这套主题声明支持的项。没有的项，说明主题不读取它。",
     "Only what this theme declares it reads. Missing items are ones the theme ignores.",
