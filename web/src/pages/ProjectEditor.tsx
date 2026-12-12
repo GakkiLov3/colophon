@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
+import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
@@ -109,13 +110,12 @@ export function ProjectEditor({ app, slug, go }: Props) {
         </div>
 
         <div className="field">
-          <label htmlFor="body">{t("projects.body")}</label>
-          <textarea
-            id="body"
-            className="textarea"
-            style={{ minHeight: 160 }}
+          <label>{t("projects.body")}</label>
+          <MarkdownField
             value={project.body}
-            onChange={(e) => set("body", e.target.value)}
+            onChange={(body) => set("body", body)}
+            onUpload={app.uploadImage}
+            placeholder={t("editor.bodyPlaceholder")}
           />
         </div>
       </section>

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
+import { MarkdownField } from "../components/MarkdownField";
+import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
@@ -13,21 +15,15 @@ interface Props {
 export function PostEditor({ app, slug, go }: Props) {
   const existing = slug ? app.state?.posts.find((post) => post.slug === slug) : undefined;
   const [post, setPost] = useState<Post>(existing ?? blankPost());
-  const [tagsText, setTagsText] = useState(existing?.tags.join(", ") ?? "");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
 
   const set = <K extends keyof Post>(key: K, value: Post[K]) => setPost((prev) => ({ ...prev, [key]: value }));
 
   const save = () => {
-    const tags = tagsText
-      .split(/[,，]/)
-      .map((tag) => tag.trim())
-      .filter(Boolean);
     const candidate: Post = {
       ...post,
       slug: (draftSlug || slug || makeSlug(post.published)).trim(),
-      tags,
     };
     const found = validatePost(candidate);
     setIssues(found);
@@ -90,14 +86,8 @@ export function PostEditor({ app, slug, go }: Props) {
 
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
-            <label htmlFor="tags">{t("editor.tags")}</label>
-            <input
-              id="tags"
-              className="input"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
-              placeholder="随笔, 生活"
-            />
+            <label htmlFor="tag-entry">{t("editor.tags")}</label>
+            <TagInput value={post.tags} onChange={(tags) => set("tags", tags)} />
             <span className="hint">{t("editor.tagsHint")}</span>
           </div>
           <div className="field grow">
@@ -116,13 +106,12 @@ export function PostEditor({ app, slug, go }: Props) {
         </div>
 
         <div className="field">
-          <label htmlFor="body">{t("editor.body")}</label>
-          <textarea
-            id="body"
-            className="textarea"
+          <label>{t("editor.body")}</label>
+          <MarkdownField
             value={post.body}
-            onChange={(e) => set("body", e.target.value)}
-            placeholder={"## 标题\n\n正文…"}
+            onChange={(body) => set("body", body)}
+            onUpload={app.uploadImage}
+            placeholder={t("editor.bodyPlaceholder")}
           />
         </div>
       </section>
