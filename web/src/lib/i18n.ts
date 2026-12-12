@@ -133,10 +133,10 @@ const dict = {
   "theme.applied": ["已应用，约一分钟后生效。", "Applied. Live in about a minute."],
   "theme.update": ["更新主题文件", "Update theme files"],
   "theme.updated": ["已更新，约一分钟后生效。", "Updated. Live in about a minute."],
-  "theme.language": ["站点语言", "Site language"],
+  "theme.language": ["默认语言", "Default language"],
   "theme.languageHint": [
-    "访客看到的语言：导航、页脚、RSS。不会翻译你的文章。",
-    "The language visitors see: navigation, footer, RSS. Your posts are left alone.",
+    "访客的浏览器语言匹配时自动切换；没匹配到就用这个。不会翻译你的文章。",
+    "Visitors get the copy their browser asks for; this is the fallback. Your posts are never translated.",
   ],
   "theme.languageOnlyZh": ["这套主题只提供中文界面。", "This theme only ships a Chinese interface."],
 
