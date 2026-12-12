@@ -329,7 +329,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | **0.3b ✅** | 标签反查；Fuwari 侧栏「分类」块与「未分类」chip 移除 | 1–2 天 |
 | **0.3c ✅** | canonical / JSON-LD / og:image（用封面）/ Google+Bing 验证码 / robots 开关 / 每页文章数 / RSS / KaTeX | 2 天 |
 | **0.3d ✅（Fuwari）** | 删 `/api/hit`、`/api/stats`、概览统计卡与 `analytics.ts` 的旧实现；Fuwari 接 GoatCounter（脚本 + 每页阅读数开关）；应用里填 code + 只读 key（sessionStorage） | 1 天 |
-| **0.3e** | 三套主题补齐 + 每套走一遍真机验收；并行项收尾（PWA、OG 卡、登录页插画） | 2–3 天 |
+| **0.3e（进行中）** | 三套主题补齐 + 每套真机验收；并行项（PWA、OG 卡、登录页插画）。已完成：**PWA**（manifest + 192/512/maskable + apple-touch，浏览器实测可解析、图标可加载）；**Cactus / Sphere 接菜单、页脚、GoatCounter**（本地构建通过，真机切换验收待做）。未完成：**OG 分享卡**、**登录页插画** | 2–3 天 |
 
 0.3d 放在 0.3c 之后、0.3e 之前：统计要改三套主题，和 0.3e 的主题补齐一起验更省事，但**代码先落地**，避免"忘了它还活着"。
 
