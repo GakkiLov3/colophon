@@ -346,7 +346,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | **每页文章数（真站）** | studio 里新写 2 篇并发布（`post-20261212-ej93`、`post-20261212-um6w`）→ 真站首页**正好 2 篇**、`/colophon-v2/2/` **正好 1 篇**（`hello-world`）；切到 Sphere 再切回 Fuwari 后仍是 2 + 1 |
 | **内容零丢失** | 经 Cactus → Sphere → Fuwari 三次换主题后，`hello-world` 在真站逐项检查 **16/16 通过**：标题、首段、加粗、斜体、删除线、下划线、荧光笔、彩色文字、任务列表、表格、引用、公式 ×2、脚注、代码块、封面图、标签 |
 | KaTeX 关闭 | 关掉后文章页 `.katex` 数量为 0 |
-| 验证码 / robots | 填入测试码后首页出现 `google-site-verification` 与 `msvalidate.01`；关掉收录后 `robots.txt` 变成 `Disallow: /` |
+| **验证码 / robots / KaTeX（真站，关 → 开）** | 关：首页 `google-site-verification` 1 个、`msvalidate.01` 1 个；`robots.txt` = `User-agent: *` + `Disallow: /`；文章页 `.katex` **0**（正文里的 `行内公式` 仍是文字，说明内容在、只是没渲染）。开：两个 meta **0 个**；`robots.txt` 恢复 `Disallow: /_astro/` + `Sitemap`；文章页 `.katex` **7** |
 | canonical / JSON-LD | 真站首页 `<link rel="canonical">` 存在，`application/ld+json` 存在 |
 | 统计换家 | 真站文章页含 `data-goatcounter="https://demo.goatcounter.com/count"` 与 `gc-views` 计数位；**`colophonapp.pages.dev/api/hit` 引用数为 0**；`/api/hit`、`/api/stats` 的 POST 返回 405（函数已删） |
 | 单测 | core **67 passed**（options 12 项 + pruneMenu 4 项） |
@@ -359,7 +359,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | 切到 Astro Sphere | 真站变成 Sphere；自定义菜单被剪到空 → 回落到主题默认 `Home / Work / Blog / Projects`；`data-goatcounter` 存在；旧端点引用 **0**；**页脚显示 `© 2026 测试页脚`，主题原来的 `All rights reserved` 消失**（线上验证） |
 | 切回 Fuwari | 真站恢复 Fuwari 默认菜单；GoatCounter 仍在 |
 | 菜单剪枝 | 换主题时指向新主题不存在页面的菜单项被自动删掉（core `pruneMenu`，4 项单测） |
-| 站点图标 | 应用里填 `/uploads/…png` → 保存 → 真站导航出现 `<img>`，页脚仍是自定义文案 |
+| 站点图标 | Fuwari：真站导航出现 `<img>`，页脚仍是自定义文案。**Sphere**：真站首页出现 `<img src="/colophon-v2/uploads/mxk3vplt-5mqll.png" class="size-6 rounded object-contain">`（之前 Sphere 没接这个值，0.3 收尾时补上） |
 | 浏览器图标 | 应用里填 `/uploads/mxk3vplt-5mqll.png` → 构建 72 秒 → 首页与文章页 `href="/colophon-v2/uploads/…png"`、英文副本 `href="/colophon-v2/en/uploads/…png"`；图片 `200 image/png 194762B`；浏览器里 `link[rel=icon]` 的 fetch 也是 200 |
 | PWA | `manifest.webmanifest` 200 `application/manifest+json`；192 / 512 / maskable / apple-touch 四个图标全部 200；浏览器里 manifest 可解析、三个图标可加载 |
 | OG 卡 | `/og.png` 1200×630、126 KB；落地页与 `/app/` 都带 `og:image`、`og:image:width/height`、`twitter:image` |
