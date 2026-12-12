@@ -2,27 +2,22 @@
   {
     "check": "edge-left",
     "target": "section.screen div.frame",
-    "reason": "落地页用的是 1200px 居中双栏，外沿左右对齐；右栏本来就从中线开始，不是 kit 的 12 栏内网"
+    "reason": "1200px 居中双栏的右栏起点，外沿与左栏对齐；不是偏离 kit 的 12 栏内网"
   },
   {
     "check": "edge-left",
     "target": "#how p.lede",
-    "reason": "两栏版式的右栏起点，外沿与左栏一致；不是偏离网格"
+    "reason": "两栏版式的右栏起点，与左栏外沿一致，属设计而非偏移"
   },
   {
     "check": "edge-left",
     "target": "#how h3",
-    "reason": "三步是等宽三栏，第二三栏按等分宽度起始，不是随手偏移"
+    "reason": "三步为等宽三栏，第二三栏按等分宽度起始"
   },
   {
     "check": "edge-left",
     "target": "#themes p.lede",
-    "reason": "主题区的说明放在标题右侧同一行，右栏起点与版心右沿对齐"
-  },
-  {
-    "check": "edge-left",
-    "target": "#yours pre.files",
-    "reason": "代码块是右栏内容，与左栏外沿一致"
+    "reason": "主题区说明放在标题右侧同一行，右栏与版心右沿对齐"
   },
   {
     "check": "sparse",
