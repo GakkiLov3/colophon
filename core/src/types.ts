@@ -60,14 +60,53 @@ export interface SiteManifest {
   projectFields?: string[];
   /** 站点外壳能切换到的语言（如 "zh_CN"）；省略表示只有中文 */
   languages?: string[];
+  /** 这套主题已有的页面，供「自定义菜单」挑选（只允许指到这些路径） */
+  routes?: SiteRoute[];
   options?: SiteOption[];
 }
 
+export interface SiteRoute {
+  path: string;
+  label: string;
+  labelEn?: string;
+}
+
+export interface SiteOptionChoice {
+  value: string;
+  label: string;
+  labelEn?: string;
+}
+
 export interface SiteOption {
+  /** 支持点号路径，如 "features.rss"，写进 src/data/site.json 的嵌套位置 */
   key: string;
   label: string;
-  type: "number" | "string" | "boolean";
+  labelEn?: string;
+  type: "number" | "string" | "boolean" | "select";
   default: string | number | boolean;
+  choices?: SiteOptionChoice[];
+  min?: number;
+  max?: number;
+  step?: number;
+  /** 界面上分组，缺省是 "look" */
+  group?: SiteOptionGroup;
+  hint?: string;
+  hintEn?: string;
+}
+
+export type SiteOptionGroup = "look" | "content" | "features" | "identity" | "menu";
+
+/** 写进 src/data/site.json 的站点身份 */
+export interface SiteIdentity {
+  logo?: string;
+  favicon?: string;
+  footer?: string;
+}
+
+/** 写进 src/data/site.json 的自定义菜单项 */
+export interface SiteMenuLink {
+  label: string;
+  href: string;
 }
 
 export interface Site {

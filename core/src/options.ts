@@ -1,0 +1,168 @@
+import type { Issue, SiteManifest, SiteOption } from "./types";
+
+/**
+ * 站点选项住在 src/data/site.json 里，key 支持点号路径（"features.rss"）。
+ * 主题声明它能读哪些（.site.json#options），应用只渲染这些。
+ */
+
+function splitPath(path: string): string[] {
+  return path.split(".").filter(Boolean);
+}
+
+export function readOption(options: Record<string, unknown>, key: string): unknown {
+  let current: unknown = options;
+  for (const part of splitPath(key)) {
+    if (!current || typeof current !== "object") return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+export function writeOption(
+  options: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): Record<string, unknown> {
+  const parts = splitPath(key);
+  if (parts.length === 0) return options;
+  const root: Record<string, unknown> = { ...options };
+  let current = root;
+  for (const part of parts.slice(0, -1)) {
+    const next = current[part];
+    current[part] = next && typeof next === "object" ? { ...(next as Record<string, unknown>) } : {};
+    current = current[part] as Record<string, unknown>;
+  }
+  current[parts[parts.length - 1]!] = value;
+  return root;
+}
+
+/** 学生设过的值优先；没有就用主题声明的默认值 */
+export function optionValue(option: SiteOption, options: Record<string, unknown>): string | number | boolean {
+  const stored = readOption(options, option.key);
+  if (option.type === "number") {
+    if (typeof stored === "number" && Number.isFinite(stored)) return stored;
+    const fallback = typeof option.default === "number" ? option.default : Number(option.default);
+    return Number.isFinite(fallback) ? fallback : 0;
+  }
+  if (option.type === "boolean") {
+    return typeof stored === "boolean" ? stored : Boolean(option.default);
+  }
+  if (option.type === "select") {
+    const value = typeof stored === "string" ? stored : String(option.default ?? "");
+    const allowed = (option.choices ?? []).map((choice) => choice.value);
+    return allowed.length === 0 || allowed.includes(value) ? value : String(option.default ?? allowed[0] ?? "");
+  }
+  return typeof stored === "string" ? stored : String(option.default ?? "");
+}
+
+/** 学生设过的、且主题声明过的那部分，组成一份"当前生效值" */
+export function effectiveOptions(manifest: SiteManifest, options: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const option of manifest.options ?? []) {
+    result[option.key] = optionValue(option, options);
+  }
+  return result;
+}
+
+export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
+  const issues: Issue[] = [];
+  for (const option of manifest.options ?? []) {
+    const stored = readOption(options, option.key);
+    if (stored === undefined) continue;
+    const path = `site.json#${option.key}`;
+    if (option.type === "number" && (typeof stored !== "number" || !Number.isFinite(stored))) {
+      issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是数字。` });
+    }
+    if (option.type === "boolean" && typeof stored !== "boolean") {
+      issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是开或关。` });
+    }
+    if (option.type === "string" && typeof stored !== "string") {
+      issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是文字。` });
+    }
+    if (option.type === "select") {
+      const allowed = (option.choices ?? []).map((choice) => choice.value);
+      if (typeof stored !== "string" || (allowed.length > 0 && !allowed.includes(stored))) {
+        issues.push({
+          level: "error",
+          path,
+          code: "option_type",
+          message: `「${option.label}」的取值不在主题提供的范围里。`,
+        });
+      }
+    }
+  }
+  return issues;
+}
+
+const MENU_MAX = 8;
+
+/** identity / menu 这两个结构不是"主题偏好"，是站点内容，单独校验 */
+export function validateIdentityAndMenu(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
+  const issues: Issue[] = [];
+
+  const identity = options.identity;
+  if (identity !== undefined) {
+    if (!identity || typeof identity !== "object") {
+      issues.push({ level: "error", path: "site.json#identity", code: "identity_invalid", message: "站点身份格式不对。" });
+    } else {
+      for (const key of ["logo", "favicon", "footer"] as const) {
+        const value = (identity as Record<string, unknown>)[key];
+        if (value !== undefined && typeof value !== "string") {
+          issues.push({
+            level: "error",
+            path: `site.json#identity.${key}`,
+            code: "identity_invalid",
+            message: `站点身份里的 ${key} 应该是文字。`,
+          });
+        }
+      }
+    }
+  }
+
+  const menu = options.menu;
+  if (menu !== undefined) {
+    if (!Array.isArray(menu)) {
+      issues.push({ level: "error", path: "site.json#menu", code: "menu_invalid", message: "菜单应该是一个列表。" });
+    } else if (menu.length > MENU_MAX) {
+      issues.push({
+        level: "warning",
+        path: "site.json#menu",
+        code: "menu_long",
+        message: `菜单超过 ${MENU_MAX} 项，导航会放不下。`,
+      });
+    } else {
+      const allowed = new Set((manifest.routes ?? []).map((route) => route.path));
+      menu.forEach((item, index) => {
+        const link = item as Record<string, unknown>;
+        if (!link || typeof link.label !== "string" || link.label.trim() === "") {
+          issues.push({
+            level: "error",
+            path: `site.json#menu[${index}].label`,
+            code: "menu_invalid",
+            message: "菜单项缺少名字。",
+          });
+          return;
+        }
+        if (typeof link.href !== "string" || link.href.trim() === "") {
+          issues.push({
+            level: "error",
+            path: `site.json#menu[${index}].href`,
+            code: "menu_invalid",
+            message: `「${link.label}」没有选目标页面。`,
+          });
+          return;
+        }
+        if (allowed.size > 0 && !allowed.has(link.href)) {
+          issues.push({
+            level: "error",
+            path: `site.json#menu[${index}].href`,
+            code: "menu_target",
+            message: `「${link.label}」指向的页面这套主题没有。`,
+          });
+        }
+      });
+    }
+  }
+
+  return issues;
+}

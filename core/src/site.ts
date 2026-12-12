@@ -1,4 +1,5 @@
 import { fromBase64, GitHub } from "./github";
+import { writeOption } from "./options";
 import { CoreError } from "./errors";
 import { parsePost, parseProfile, parseProject, serializePost, serializeProfile, serializeProject, profilePath } from "./content";
 import { getLatestRun } from "./runs";
@@ -225,7 +226,7 @@ function parseOptions(raw: string | null): Record<string, unknown> {
 export async function updateOptions(
   gh: GitHub,
   site: Site,
-  options: Record<string, string | number | boolean>,
+  options: Record<string, unknown>,
 ): Promise<void> {
   const current = await readFile(gh, site, OPTIONS_PATH);
   let data: Record<string, unknown> = {};
@@ -237,7 +238,11 @@ export async function updateOptions(
       data = {};
     }
   }
-  const merged = { ...data, ...options };
+  // key 支持点号路径（"features.rss"），逐条写进嵌套结构
+  let merged = data;
+  for (const [key, value] of Object.entries(options)) {
+    merged = writeOption(merged, key, value);
+  }
   await commitChanges(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },

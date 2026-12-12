@@ -74,7 +74,7 @@ export interface AppApi {
   deleteProject: (slug: string) => void;
   switchTheme: (themeId: string) => Promise<boolean>;
   uploadImage: (file: File) => Promise<string | null>;
-  updateOptions: (options: Record<string, string | number | boolean>) => Promise<boolean>;
+  updateOptions: (options: Record<string, unknown>) => Promise<boolean>;
   publishNow: () => Promise<void>;
   clearError: () => void;
 }
@@ -398,7 +398,7 @@ export function useApp(): AppApi {
     }
   }, [site, gh, loadState, fail]);
 
-  const updateOptions = useCallback(async (options: Record<string, string | number | boolean>): Promise<boolean> => {
+  const updateOptions = useCallback(async (options: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
     setBusy("options");
     setError(null);
