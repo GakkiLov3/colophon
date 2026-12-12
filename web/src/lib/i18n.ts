@@ -243,6 +243,40 @@ const dict = {
     "填上 GoatCounter 的站点代码、再填一个只读 key，这里就会显示数字。",
     "Add your GoatCounter code and a read-only key to see numbers here.",
   ],
+  "seo.title": ["搜索引擎", "Search engines"],
+  "seo.lede": [
+    "让 Google 和 Bing 认识你的站。不填也能正常访问，只是搜不到。",
+    "So Google and Bing know your site exists. Skipping this only means search engines ignore it.",
+  ],
+  "seo.google": ["Google 验证码", "Google verification"],
+  "seo.googleHint": [
+    "在 Google Search Console 添加网站后，它会给你一段验证码，粘在这里。作用：证明这个站是你的，之后能看搜索数据、让它收录。",
+    "Search Console gives you a verification string after you add the site. Pasting it proves the site is yours, so you can see search data and ask Google to index it.",
+  ],
+  "seo.bing": ["Bing 验证码", "Bing verification"],
+  "seo.bingHint": [
+    "同上，Bing Webmaster Tools 里的验证码。国内用 Bing 的人比想象中多。",
+    "Same idea, from Bing Webmaster Tools. More Chinese readers use Bing than you would guess.",
+  ],
+  "seo.robots": ["允许搜索引擎收录", "Let search engines index the site"],
+  "seo.robotsHint": [
+    "关掉之后，搜索引擎不会再收录这个站，但已经收录的不会立刻消失。",
+    "Turning this off asks search engines to stop indexing. Pages already indexed take a while to disappear.",
+  ],
+  "analytics.code": ["GoatCounter 站点代码", "GoatCounter site code"],
+  "analytics.codeHint": [
+    "你在 GoatCounter 建站时填的那个名字，也就是 https://<代码>.goatcounter.com 里的代码。",
+    "The name you chose on GoatCounter, the <code> in https://<code>.goatcounter.com.",
+  ],
+  "analytics.siteHint": [
+    "访客数据存在你自己的 GoatCounter 账号里，不经过我们。",
+    "Visitor data lives in your own GoatCounter account, never with us.",
+  ],
+  "analytics.showOnSite": ["在文章页显示阅读数", "Show read counts on posts"],
+  "analytics.showOnSiteHint": [
+    "打开后每篇文章底部会显示「N 次阅读」。",
+    "When on, each post shows how many times it has been read.",
+  ],
   "analytics.open": ["打开完整报表", "Open the full report"],
   "analytics.key": ["只读 API key（只存在这台电脑的这个标签页）", "Read-only API key (kept in this tab only)"],
   "analytics.keyHint": [

@@ -33,6 +33,59 @@ const GROUP_ORDER = ["look", "content", "features"] as const;
 
 type Value = string | number | boolean;
 
+/** iOS 那种开关：一条轨道加一个滑钮，点击整行都能切 */
+function Switch({
+  id,
+  checked,
+  label,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  checked: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      id={id}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={`switch ${checked ? "is-on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="switch-knob" />
+    </button>
+  );
+}
+
+const HUES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+
+/** 主题色用色阶，而不是让人去猜一个 0–360 的数字 */
+function HueSwatches({ value, onChange }: { value: number; onChange: (next: number) => void }) {
+  return (
+    <div className="hue-row" role="radiogroup" aria-label="主题色">
+      {HUES.map((hue) => (
+        <button
+          key={hue}
+          type="button"
+          role="radio"
+          aria-checked={value === hue}
+          aria-label={`色相 ${hue}`}
+          title={`${hue}`}
+          className={`hue-dot ${value === hue ? "is-on" : ""}`}
+          style={{ background: `oklch(0.62 0.13 ${hue})` }}
+          onClick={() => onChange(hue)}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface Identity {
   logo: string;
   favicon: string;
@@ -49,6 +102,14 @@ export function Theme({ app }: { app: AppApi }) {
   const routes = useMemo(() => manifest?.routes ?? [], [manifest]);
 
   const [values, setValues] = useState<Record<string, Value>>({});
+  // 站点级设置：不属于某套主题的 options，所有主题共用同一份 site.json
+  const [site, setSite] = useState({
+    google: "",
+    bing: "",
+    robots: true,
+    analyticsId: "",
+    showOnSite: false,
+  });
   const [identity, setIdentity] = useState<Identity>({ logo: "", favicon: "", footer: "" });
   const [menu, setMenu] = useState<SiteMenuLink[]>([]);
   const [lang, setLang] = useState<string>("zh_CN");
@@ -84,6 +145,16 @@ export function Theme({ app }: { app: AppApi }) {
             .map((item) => ({ label: String(item.label), href: String(item.href ?? "") }))
         : [],
     );
+    const verification = (saved.verification ?? {}) as Record<string, unknown>;
+    const features = (saved.features ?? {}) as Record<string, unknown>;
+    const analytics = (saved.analytics ?? {}) as Record<string, unknown>;
+    setSite({
+      google: typeof verification.google === "string" ? verification.google : "",
+      bing: typeof verification.bing === "string" ? verification.bing : "",
+      robots: features.robots !== false,
+      analyticsId: typeof analytics.id === "string" ? analytics.id : "",
+      showOnSite: analytics.showOnSite === true,
+    });
     const storedLang = saved.lang;
     setLang(typeof storedLang === "string" ? storedLang : languages[0] ?? "zh_CN");
     setSavedAt(false);
@@ -96,6 +167,11 @@ export function Theme({ app }: { app: AppApi }) {
 
   const saveAll = async () => {
     const payload: Record<string, unknown> = { ...values };
+    payload["verification.google"] = site.google;
+    payload["verification.bing"] = site.bing;
+    payload["features.robots"] = site.robots;
+    payload["analytics.id"] = site.analyticsId;
+    payload["analytics.showOnSite"] = site.showOnSite;
     if (languages.length > 0) payload.lang = lang;
     if (identity.logo || identity.favicon || identity.footer) {
       payload.identity = {
@@ -362,62 +438,149 @@ export function Theme({ app }: { app: AppApi }) {
         </section>
       )}
 
-      {(() => {
-        const code = String(values["analytics.id"] ?? "");
-        return (
-          <section className="card stack" style={{ marginTop: 20 }}>
+      <section className="card stack" style={{ marginTop: 20 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>{t("seo.title")}</h2>
+          <span className="hint">{t("seo.lede")}</span>
+        </div>
+
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="field grow">
+            <label htmlFor="seo-google">{t("seo.google")}</label>
+            <input
+              id="seo-google"
+              className="input mono"
+              value={site.google}
+              placeholder={'<meta name="google-site-verification" content="…">'}
+              onChange={(event) => {
+                setSite({ ...site, google: event.target.value.trim() });
+                setSavedAt(false);
+              }}
+            />
+            <span className="hint">{t("seo.googleHint")}</span>
+          </div>
+          <div className="field grow">
+            <label htmlFor="seo-bing">{t("seo.bing")}</label>
+            <input
+              id="seo-bing"
+              className="input mono"
+              value={site.bing}
+              placeholder={'<meta name="msvalidate.01" content="…">'}
+              onChange={(event) => {
+                setSite({ ...site, bing: event.target.value.trim() });
+                setSavedAt(false);
+              }}
+            />
+            <span className="hint">{t("seo.bingHint")}</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="row-between">
             <div>
-              <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
-              <span className="hint">{t("analytics.keyHint")}</span>
+              <div className="field-label">{t("seo.robots")}</div>
+              <span className="hint">{t("seo.robotsHint")}</span>
             </div>
-            <div className="field">
-              <label htmlFor="gc-key">{t("analytics.key")}</label>
-              <div className="row">
-                <input
-                  id="gc-key"
-                  className="input grow mono"
-                  type="password"
-                  value={keyDraft}
-                  placeholder="read-only key"
-                  onChange={(event) => {
-                    setKeyDraft(event.target.value);
-                    setKeySaved(false);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setAnalyticsKey(keyDraft);
-                    setKeySaved(true);
-                  }}
-                >
-                  {t("analytics.keySave")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setAnalyticsKey("");
-                    setKeyDraft("");
-                    setKeySaved(true);
-                  }}
-                >
-                  {t("analytics.keyClear")}
-                </button>
-              </div>
-              {keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}
+            <Switch
+              id="seo-robots"
+              label={t("seo.robots")}
+              checked={site.robots}
+              onChange={(next) => {
+                setSite({ ...site, robots: next });
+                setSavedAt(false);
+              }}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="card stack" style={{ marginTop: 20 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
+          <span className="hint">{t("analytics.siteHint")}</span>
+        </div>
+
+        <div className="field">
+          <label htmlFor="gc-id">{t("analytics.code")}</label>
+          <input
+            id="gc-id"
+            className="input mono"
+            value={site.analyticsId}
+            placeholder="your-site"
+            onChange={(event) => {
+              setSite({ ...site, analyticsId: event.target.value.trim() });
+              setSavedAt(false);
+            }}
+          />
+          <span className="hint">{t("analytics.codeHint")}</span>
+        </div>
+
+        <div className="field">
+          <div className="row-between">
+            <div>
+              <div className="field-label">{t("analytics.showOnSite")}</div>
+              <span className="hint">{t("analytics.showOnSiteHint")}</span>
             </div>
-            {code && (
-              <p className="small muted" style={{ margin: 0 }}>
-                <a href={dashboardUrl(code)} target="_blank" rel="noreferrer">
-                  {t("analytics.open")} ↗
-                </a>
-              </p>
-            )}
-          </section>
-        );
-      })()}
+            <Switch
+              id="gc-show"
+              label={t("analytics.showOnSite")}
+              checked={site.showOnSite}
+              onChange={(next) => {
+                setSite({ ...site, showOnSite: next });
+                setSavedAt(false);
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="gc-key">{t("analytics.key")}</label>
+          <div className="row">
+            <input
+              id="gc-key"
+              className="input grow mono"
+              type="password"
+              value={keyDraft}
+              placeholder="read-only key"
+              onChange={(event) => {
+                setKeyDraft(event.target.value);
+                setKeySaved(false);
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setAnalyticsKey(keyDraft);
+                setKeySaved(true);
+              }}
+            >
+              {t("analytics.keySave")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setAnalyticsKey("");
+                setKeyDraft("");
+                setKeySaved(true);
+              }}
+            >
+              {t("analytics.keyClear")}
+            </button>
+          </div>
+          <span className="hint">{t("analytics.keyHint")}</span>
+          {keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}
+        </div>
+
+        {site.analyticsId && (
+          <p className="small muted" style={{ margin: 0 }}>
+            <a href={dashboardUrl(site.analyticsId)} target="_blank" rel="noreferrer">
+              {t("analytics.open")} ↗
+            </a>
+          </p>
+        )}
+      </section>
 
       <div className="row" style={{ marginTop: 20 }}>
         <button className="btn btn-primary" disabled={app.busy !== ""} onClick={saveAll}>
@@ -456,7 +619,9 @@ function OptionControl({
         {option.type === "number" && <span className="mono muted"> {String(value)}</span>}
       </label>
 
-      {option.type === "number" && (
+      {option.type === "number" && option.key === "themeColorHue" ? (
+        <HueSwatches value={Number(value)} onChange={onChange} />
+      ) : option.type === "number" ? (
         <input
           id={id}
           className="input"
@@ -467,18 +632,10 @@ function OptionControl({
           value={Number(value)}
           onChange={(event) => onChange(Number(event.target.value))}
         />
-      )}
+      ) : null}
 
       {option.type === "boolean" && (
-        <label className="row" style={{ gap: 8, cursor: "pointer" }}>
-          <input
-            id={id}
-            type="checkbox"
-            checked={Boolean(value)}
-            onChange={(event) => onChange(event.target.checked)}
-          />
-          <span className="hint">{Boolean(value) ? "开" : "关"}</span>
-        </label>
+        <Switch id={id} label={label} checked={Boolean(value)} onChange={onChange} />
       )}
 
       {option.type === "string" && (

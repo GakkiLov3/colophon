@@ -601,3 +601,53 @@ img { max-width: 100%; }
   .auth-card--split { grid-template-columns: 1fr; }
   .auth-art { display: none; }
 }
+
+/* iOS 风格开关 */
+.switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  cursor: pointer;
+  padding: 0;
+  transition: background 200ms var(--ease), border-color 200ms var(--ease);
+}
+.switch .switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: transform 200ms var(--ease), background 200ms var(--ease);
+}
+.switch.is-on { background: var(--accent); border-color: var(--accent); }
+.switch.is-on .switch-knob { transform: translateX(18px); background: #fff; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch:disabled { opacity: 0.5; cursor: default; }
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.field-label { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+
+/* 主题色色阶 */
+.hue-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hue-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 160ms var(--ease), border-color 160ms var(--ease);
+}
+.hue-dot:hover { transform: scale(1.08); }
+.hue-dot.is-on { border-color: var(--ink); }
