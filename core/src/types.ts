@@ -58,6 +58,8 @@ export interface SiteManifest {
   };
   postFields: string[];
   projectFields?: string[];
+  /** 站点外壳能切换到的语言（如 "zh_CN"）；省略表示只有中文 */
+  languages?: string[];
   options?: SiteOption[];
 }
 

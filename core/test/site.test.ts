@@ -145,6 +145,9 @@ describe("applyTheme", () => {
       if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/profile.json")) {
         return { body: { content: btoa(JSON.stringify(profile)), type: "file" } };
       }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/site.json")) {
+        return { body: { content: btoa(JSON.stringify({ themeColorHue: 300 })), type: "file" } };
+      }
       if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/posts")) {
         if (call.path.includes("hello.md")) return { body: { content: btoa(post), type: "file" } };
         return { body: [{ name: "hello.md", path: "src/content/posts/hello.md", type: "file" }] };
@@ -171,6 +174,7 @@ describe("applyTheme", () => {
               { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },
               { path: "themes/sphere/src/content/blog/sample.md", type: "blob", sha: "s" },
               { path: "themes/sphere/src/data/profile.json", type: "blob", sha: "p" },
+              { path: "themes/sphere/src/data/site.json", type: "blob", sha: "o" },
             ],
           },
         };
@@ -180,6 +184,8 @@ describe("applyTheme", () => {
       if (call.path === "/repos/themes/themes/git/blobs/a") return { body: { content: btoa("export default {}") } };
       if (call.path === "/repos/themes/themes/git/blobs/s") return { body: { content: btoa("sample") } };
       if (call.path === "/repos/themes/themes/git/blobs/p") return { body: { content: btoa("{}") } };
+      if (call.path === "/repos/themes/themes/git/blobs/o")
+        return { body: { content: btoa(JSON.stringify({ themeColorHue: 250, lang: "zh_CN" })) } };
       if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
         return {
           body: {
@@ -236,5 +242,40 @@ describe("applyTheme", () => {
     expect(byPath.has("themes/sphere/src/content/blog/sample.md")).toBe(false);
     expect(byPath.has("src/content/blog/sample.md")).toBe(false);
     expect(byPath.get(".site.json")).not.toBeNull();
+  });
+
+  it("keeps the student's site options over the new theme's defaults", async () => {
+    const { gh, calls } = makeGitHub(server());
+    await applyTheme(
+      gh,
+      {
+        owner: "student",
+        repo: "student.github.io",
+        branch: "main",
+        manifest: {
+          name: "Fuwari",
+          build: { packageManager: "pnpm", node: "22", command: "pnpm build", output: "dist" },
+          content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+          postFields: ["title", "published", "description", "tags", "cover"],
+        },
+        url: "https://student.github.io/",
+        isUserSite: true,
+      },
+      { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+    );
+
+    const written = calls
+      .filter((call) => call.path === "/repos/student/student.github.io/git/blobs")
+      .map((call) => {
+        try {
+          return JSON.parse(atob((call.body as { content: string }).content)) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .find((value) => value && Object.prototype.hasOwnProperty.call(value, "themeColorHue"));
+
+    // 学生设的 300 要留下，新主题带来的 lang 要补上
+    expect(written).toEqual({ themeColorHue: 300, lang: "zh_CN" });
   });
 });

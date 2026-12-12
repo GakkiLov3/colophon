@@ -112,6 +112,13 @@ export function validateManifest(manifest: SiteManifest): Issue[] {
   need(!!manifest.content?.projects, ".site.json#content.projects", "缺少作品目录。");
   need(!!manifest.content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
   need(Array.isArray(manifest.postFields) && manifest.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
+  if (manifest.languages !== undefined) {
+    need(
+      Array.isArray(manifest.languages) && manifest.languages.every((lang) => typeof lang === "string" && lang !== ""),
+      ".site.json#languages",
+      "languages 必须是非空字符串数组。",
+    );
+  }
   return issues;
 }
 

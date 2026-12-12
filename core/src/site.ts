@@ -132,6 +132,21 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     .filter((file) => !isContent(file.path))
     .map((file) => ({ path: file.path, content: file.content }));
 
+  // 主题自带的 src/data/site.json 是"新主题的默认值"；学生已经设置过的值必须留下，
+  // 否则换主题（或重新应用主题文件）会把主题色、站点语言清空。
+  const optionsSource = files.find((file) => file.path === "src/data/site.json");
+  const optionsIndex = changes.findIndex((change) => change.path === "src/data/site.json");
+  if (optionsSource && optionsIndex >= 0) {
+    let defaults: Record<string, unknown> = {};
+    try {
+      defaults = JSON.parse(fromBase64(optionsSource.content.base64)) as Record<string, unknown>;
+    } catch {
+      defaults = {};
+    }
+    const merged = { ...defaults, ...(state.options ?? {}) };
+    changes[optionsIndex] = { path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` };
+  }
+
   // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
   const tree = await gh.request<{ tree: { path: string; type: string }[] }>(
     "GET",
