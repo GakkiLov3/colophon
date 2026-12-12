@@ -361,7 +361,6 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | 菜单剪枝 | 换主题时指向新主题不存在页面的菜单项被自动删掉（core `pruneMenu`，4 项单测） |
 | 站点图标 | 应用里填 `/uploads/…png` → 保存 → 真站导航出现 `<img>`，页脚仍是自定义文案 |
 | 浏览器图标 | 应用里填 `/uploads/mxk3vplt-5mqll.png` → 构建 72 秒 → 首页与文章页 `href="/colophon-v2/uploads/…png"`、英文副本 `href="/colophon-v2/en/uploads/…png"`；图片 `200 image/png 194762B`；浏览器里 `link[rel=icon]` 的 fetch 也是 200 |
-| **浏览器图标（favicon）** | 应用里填 `/uploads/mxk3vplt-5mqll.png` → 保存 → 构建 72 秒成功 → 真站三处都换成它：首页、文章页 `href="/colophon-v2/uploads/…png"`，英文副本 `href="/colophon-v2/en/uploads/…png"`（各自带语言前缀）；图片本身 `200 image/png 194762B` |
 | PWA | `manifest.webmanifest` 200 `application/manifest+json`；192 / 512 / maskable / apple-touch 四个图标全部 200；浏览器里 manifest 可解析、三个图标可加载 |
 | OG 卡 | `/og.png` 1200×630、126 KB；落地页与 `/app/` 都带 `og:image`、`og:image:width/height`、`twitter:image` |
 | 登录页插画 | `/login.svg`（纸、笔、印章，品牌绿）加载成功；1440 下卡片 720px 双栏，插画 x=835、标题右沿 807，**不重叠**；≤720px 隐藏 |
