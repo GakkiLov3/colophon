@@ -329,7 +329,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | **0.3b ✅** | 标签反查；Fuwari 侧栏「分类」块与「未分类」chip 移除 | 1–2 天 |
 | **0.3c ✅** | canonical / JSON-LD / og:image（用封面）/ Google+Bing 验证码 / robots 开关 / 每页文章数 / RSS / KaTeX | 2 天 |
 | **0.3d ✅（Fuwari）** | 删 `/api/hit`、`/api/stats`、概览统计卡与 `analytics.ts` 的旧实现；Fuwari 接 GoatCounter（脚本 + 每页阅读数开关）；应用里填 code + 只读 key（sessionStorage） | 1 天 |
-| **0.3e（进行中）** | 三套主题补齐 + 每套真机验收；并行项（PWA、OG 卡、登录页插画）。已完成：**PWA**（manifest + 192/512/maskable + apple-touch，浏览器实测可解析、图标可加载）；**Cactus / Sphere 接菜单、页脚、GoatCounter**（本地构建通过，真机切换验收待做）。未完成：**OG 分享卡**、**登录页插画** | 2–3 天 |
+| **0.3e ✅** | 三套主题补齐 + 每套真机验收；并行项 PWA、OG 卡、登录页插画**全部完成** | 2–3 天 |
 
 0.3d 放在 0.3c 之后、0.3e 之前：统计要改三套主题，和 0.3e 的主题补齐一起验更省事，但**代码先落地**，避免"忘了它还活着"。
 
@@ -348,6 +348,25 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | canonical / JSON-LD | 真站首页 `<link rel="canonical">` 存在，`application/ld+json` 存在 |
 | 统计换家 | 真站文章页含 `data-goatcounter="https://demo.goatcounter.com/count"` 与 `gc-views` 计数位；**`colophonapp.pages.dev/api/hit` 引用数为 0**；`/api/hit`、`/api/stats` 的 POST 返回 405（函数已删） |
 | 单测 | core **63 passed**（新增 options 模块 12 项） |
+
+**0.3e 实测（2026-12-12）**
+
+| 项 | 证据 |
+|---|---|
+| 切到 Astro Cactus | 真站变成 Cactus；导航只剩 `关于我`（`/archive/` 被剪掉，因为 Cactus 没有这个页面）；页脚 `© 2026 测试页脚`；`data-goatcounter` 存在；旧端点引用 **0** |
+| 切到 Astro Sphere | 真站变成 Sphere；自定义菜单被剪到空 → 回落到主题默认 `Home / Work / Blog / Projects`；`data-goatcounter` 存在；旧端点引用 **0** |
+| 切回 Fuwari | 真站恢复 Fuwari 默认菜单；GoatCounter 仍在 |
+| 菜单剪枝 | 换主题时指向新主题不存在页面的菜单项被自动删掉（core `pruneMenu`，4 项单测） |
+| 站点图标 | 应用里填 `/uploads/…png` → 保存 → 真站导航出现 `<img>`，页脚仍是自定义文案 |
+| PWA | `manifest.webmanifest` 200 `application/manifest+json`；192 / 512 / maskable / apple-touch 四个图标全部 200；浏览器里 manifest 可解析、三个图标可加载 |
+| OG 卡 | `/og.png` 1200×630、126 KB；落地页与 `/app/` 都带 `og:image`、`og:image:width/height`、`twitter:image` |
+| 登录页插画 | `/login.svg`（纸、笔、印章，品牌绿）加载成功；1440 下卡片 720px 双栏，插画 x=835、标题右沿 807，**不重叠**；≤720px 隐藏 |
+
+**中途被 CI 拦下的两处真 bug**（本地能过、线上必炸）：
+1. Cactus 的 `[...page].astro` 用了 `siteOptions` 却没 import → `siteOptions is not defined`
+2. Sphere 的 `BaseHead.astro` 用了 `siteIdentity` 却没 import
+
+两处都在线上构建失败了，修完重新切换才通过。教训：**每套主题改完先本地 `pnpm build` 通过再推**，页面级错误只有构建时才暴露。
 
 
 （统计对接不在这里做，已在「插队清单」里随自建计数下线一起交付。）
