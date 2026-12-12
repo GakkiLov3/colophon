@@ -50,8 +50,9 @@
 | 外壳 | **浏览器 + PWA** | 零安装。桌面 App 要签名、要公证、要双平台测试，是最大的劝退点 |
 | 托管 | **GitHub Actions → Pages** | 免费、公开仓库即可、学生零配置 |
 | 登录 | **GitHub OAuth App + 一个 serverless 回调** | 不用 PAT。学生看不到 token |
+| 入口 | **根地址是落地页，应用在 `/app/`** | 根地址以前直接是登录框，陌生人打开不知道这是什么。详见第 10 节 |
 | 预览 | 见下方「预览的三段式」 | 这是唯一被明确接受的降级 |
-| AI | **不自建。走 MCP + 学生自带的 agent** | 不承担模型成本、不押注模型、不写提示词。详见第 11 节 |
+| AI | **不自建。走 MCP + 学生自带的 agent** | 不承担模型成本、不押注模型、不写提示词。详见第 12 节 |
 | 优先级 | **好看 > 速度** | 老师原话："好看比时间重要一点" |
 
 ### 被明确否决的选项
@@ -171,7 +172,7 @@ src/data/profile.json         个人    name, tagline, avatar, bio, social[], em
 - ❌ 微信小程序
 - ❌ 多租户托管（一人一站，站是学生自己的仓库）
 - ❌ 移动端适配（只保证笔记本；响应式是主题的事）
-- ❌ **应用内 LLM**：不接模型、不存 key、不做模型选择、不做聊天框（见第 11 节）
+- ❌ **应用内 LLM**：不接模型、不存 key、不做模型选择、不做聊天框（见第 12 节）
 - ❌ 替学生写内容并直接发布（AI 生成的东西必须学生看过、自己按发布）
 
 ---
@@ -247,7 +248,115 @@ src/data/profile.json         个人    name, tagline, avatar, bio, social[], em
 
 ---
 
-## 10. AI 策略：不自建 AI，只提供 MCP
+## 10. 落地页（`/`）与 studio（`/app/`）
+
+根地址以前直接就是登录框，陌生人打开不知道这是什么。现在：
+
+| 地址 | 是什么 |
+|---|---|
+| `colophonapp.pages.dev/` | 落地页。**一个静态 HTML 文件，不加载 React** |
+| `colophonapp.pages.dev/app/` | Studio，原来的应用，hash 路由不变（`/app/#/posts`） |
+
+### 10.1 路由与登录（改之前先读这一段）
+
+- GitHub OAuth App 注册的回调是 `https://colophonapp.pages.dev/`。**不要随手改 `redirectUri()`**——改了就得去 OAuth App 里加回调，否则登录直接报错。
+- 落地页开头有一段内联脚本，做三件事：把 `?code=` / `?error=` 原样转到 `/app/`；把老书签 `/#/posts` 转到 `/app/#/posts`；在首屏前定好语言和明暗。它在 `<head>` 里，**不要挪到 body 末尾**，否则会闪。
+- 登录按钮指向 `/app/?signin=1`，app 看到就自动跳 GitHub。不要改成直接连 GitHub——那会动到 OAuth 配置。
+
+### 10.2 文件在哪
+
+| 文件 | 作用 |
+|---|---|
+| `web/index.html` | 落地页全部内容（样式与脚本内联，不引构建产物） |
+| `web/app/index.html` | Studio 入口（挂 React） |
+| `web/vite.config.ts` | 两个页面的多页构建 |
+| `web/public/landing/*.png` | 落地页用的截图 |
+| `web/.taste-skill/waivers.json` | 版式检查里已判定为误报的项 |
+
+### 10.3 明暗：两套配色都要给
+
+- 默认跟随系统，顶栏可手动切；首屏前定好，**不能闪**。
+- 色值写在 `:root` 与 `html[data-theme="dark"]`；**新增区块两边都要写值**，只写一边就会有一半在另一种模式下看不清。
+- 手动选择写进 `localStorage["colophon.mode"]`，和 app 共用：落地页选深色，进 `/app/` 也是深色。
+- `prefers-reduced-motion` 下所有动效静止。
+- 主色只有两个：浅色的深绿 `#2f6b57`、深色的薄荷 `#a1ffcb`。**不加第三个主色，不用紫色。**
+
+### 10.4 截图：最容易出错的一条
+
+**产品截图（studio、编辑器）必须成对，明暗各一张**，并且：
+
+- 尺寸必须都是 **1440×900**（`page.screenshot` 输出的是 CSS 像素，与 `deviceScaleFactor` 无关）。
+- 文件名固定：`studio-overview-light.png` / `studio-dark.png`、`editor-light.png` / `editor-dark.png`。
+- 用 `<img class="only-light">` 与 `<img class="only-dark">` 并排放在同一个 `.frame` 里；CSS 已给 `.frame img` 固定 `aspect-ratio: 16/10`。
+- **切换明暗时页面不允许位移**：切换前后容器的 `width / height / top` 必须完全一致（曾经因为一张 2056×1214、一张 1440×900，切换像"错位"）。
+
+**主题预览图只有一张，不跟随明暗**：
+
+- 展示的是每个主题自己默认、最有代表性的样子（不是"访客模式下它会长什么样"）。
+- 抓图前先清掉那个 demo 站自己的偏好：进站 → `localStorage.clear()` → 重新加载。
+- 文件名 `theme-<id>.png`，同样 1440×900，卡片里 `object-fit: cover` 保证高度一致。
+
+重新抓一张图的步骤：
+
+1. 打开 `https://colophonapp.pages.dev/app/`，登录，连到要截的站（用测试站，不要用真实学生的站）。
+2. `Emulation.setDeviceMetricsOverride`：`1440×900`，`deviceScaleFactor: 2`。
+3. `Emulation.setEmulatedMedia`：`prefers-color-scheme` 设成 `light` 或 `dark`。
+4. 设 `localStorage["colophon.mode"] = light|dark` 再**重新加载**，否则 app 会沿用上次的选择。
+5. 截图覆盖对应文件。
+6. `sips -g pixelWidth -g pixelHeight <文件>` 确认是 1440×900。
+
+**截图里不能出现 token、真名、别人的仓库。** 正文内容用示例文章。
+
+### 10.5 中英双语
+
+- 每段文案两个节点：`data-l="zh"` 与 `data-l="en"`；CSS 按 `<html data-lang>` 只显示一个。**缺一个就是一片空白。**
+- `<title>` 和 `<meta name="description">` 在页面底部脚本的 `META` 表里，改文案要一起改。
+- 默认语言看浏览器；手动切换写进 `localStorage["colophon.locale"]`，和 app 共用。
+- 新增文案必须**中英同时写**。
+
+### 10.6 文案与数字
+
+- 首屏三个数字是实测值（`3 分钟` 从登录到上线、`47 秒` 改一篇到生效、`0 行` 要记的命令）。重新测过就同步改，**不要让页面说谎**。
+- 标题说清一件事，按钮是动词 + 对象；不写"最快/最好/颠覆"这类词。
+- 图片下**不加说明文字**，署名只放页脚一行。
+- 不做假评价、假用户数、假截图。
+
+### 10.7 版式与动效
+
+- 一屏一段：1440×900 下每段正好 900px；手机上段落随内容变长。
+- 左右内容沿同一个 1200px 版心；按钮和链接高度 **≥44px**。
+- 链接卡片 hover 抬起 1–2px，图片 hover 放大 1.02；首屏只入场一次。
+- 不做滚动动画、不做视差、不做自动轮播。
+
+### 10.8 改完必须跑的检查
+
+```bash
+cd web
+pnpm build
+node ~/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs dist/index.html --kind software
+node ~/.agents/skills/design-taste-frontend/assets/layout/check.mjs --url dist/index.html --profile .taste/chrome --sizes 1440x900
+npx wrangler pages deploy dist --project-name colophonapp
+```
+
+（全部在 `web/` 里跑；waivers 在仓库根的 `web/.taste-skill/waivers.json`。）
+
+- `copy-lint` 必须 **0 FAIL**；WARN 要么修掉，要么在交付说明里写清为什么留。
+- `check.mjs` 会**原样打印已知偏差**（它不读 waivers，只有 `gate.mjs` 读）。当前这两类是设计选择，不是回归：
+
+| 报的 id | 报的是什么 | 为什么留 |
+|---|---|---|
+| `edge-left` ×8 | 双栏/三栏里**右栏**的起点（x=552/721/941…） | 版心是 1200px 居中、外沿对齐；不是偏离网格 |
+| `sparse` ×1 | `#how` 三步区内容只占 28% | 刻意留白，一屏只放三句话 |
+
+  另外 `check.mjs` 的文本会把**两种语言的隐藏文案**一起算进去（"开源 · 免费 · 内容归你 Open source ·"），这是双语同页的必然结果，不是重复内容。
+
+- 已判定为误报的项写在 `web/.taste-skill/waivers.json`，每条要有理由；上限 5 条，超了说明该改设计而不是继续豁免。
+- 手工三件事：1440 / 768 / 390 三个宽度 × 明暗两种都要看；切明暗不位移；切语言没有空白。
+- 上线：`cd web && pnpm build && npx wrangler pages deploy dist --project-name colophonapp`。
+
+---
+
+## 11. AI 策略：不自建 AI，只提供 MCP
 
 **已定：Colophon 不内置任何模型。** 没有 API key、没有模型选择、没有聊天框、没有 token 账单。
 
@@ -314,7 +423,7 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 
 ---
 
-## 11. 一句话记住
+## 12. 一句话记住
 
 > 引擎是别人的，构建是 GitHub 干的，托管是 Pages 给的。
 > AI 是学生自己带的，我们只给一份契约和一个 MCP。
