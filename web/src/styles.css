@@ -171,7 +171,8 @@ img { max-width: 100%; }
 .badge.ok { color: var(--ink); border-color: color-mix(in oklab, var(--accent) 70%, var(--line)); }
 .badge.bad { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 35%, var(--line)); }
 .badge.pending { color: var(--ink); background: color-mix(in oklab, var(--accent) 26%, transparent); border-color: transparent; }
-.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.badge.ok .dot, .badge.pending .dot { background: var(--ok); }
 .badge.bad .dot { background: var(--danger); }
 
 .banner { border-radius: var(--r-md); padding: 12px 14px; font-size: 13.5px; border: 1px solid var(--line); background: var(--panel); }
@@ -687,7 +688,7 @@ img { max-width: 100%; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 26px;
+  height: 28px;
   min-width: 0;
 }
 .publish-head .badge { flex: none; white-space: nowrap; }
@@ -750,8 +751,11 @@ img { max-width: 100%; }
 .stage.is-bad .stage-mark,
 .stage.is-bad .stage-name,
 .stage.is-bad .stage-sub { color: var(--danger); }
-.stage.is-idle { opacity: 0.65; }
-.stage.is-dim { opacity: 0.42; }
+/* 保持 WCAG AA ≥4.5:1 对比度：用 --muted 弱化视觉层级，不叠低 opacity */
+.stage.is-idle .stage-name,
+.stage.is-dim .stage-name,
+.stages.has-failure .stage.is-ok .stage-name,
+.stages.has-failure .stage.is-ok .stage-mark { color: var(--muted); }
 
 .stage-foot {
   display: flex;
@@ -774,7 +778,9 @@ img { max-width: 100%; }
   white-space: nowrap;
 }
 .stage-toggle:hover { color: var(--ink); }
-.stage-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.stage-toggle:focus-visible,
+.stage-link:focus-visible,
+.stage-details:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; border-radius: 4px; }
 
 .stage-actions {
   display: inline-flex;
@@ -833,7 +839,6 @@ img { max-width: 100%; }
 .step.is-bad { color: var(--danger); }
 .step.is-bad .step-mark { color: var(--danger); }
 .step.is-run .step-mark { color: var(--ok); }
-.step.is-idle { opacity: 0.55; }
 
 .report-preview {
   max-height: 260px;

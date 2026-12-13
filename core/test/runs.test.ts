@@ -206,7 +206,7 @@ describe("summarizeRunStages", () => {
     expect(summary.failedStage).toBeNull();
   });
 
-  it("marks only the failing stage as bad and dims the other two stages", async () => {
+  it("keeps completed earlier stages ok, marks the failing stage bad, and dims unreached stages", async () => {
     const { summarizeRunStages } = await import("../src/runs");
     const jobs = [
       {
@@ -225,7 +225,7 @@ describe("summarizeRunStages", () => {
     ];
     const summary = summarizeRunStages(mkRun({ conclusion: "failure" }), jobs);
     expect(summary.stages).toEqual([
-      { id: "prepare", state: "dim" },
+      { id: "prepare", state: "ok" },
       { id: "render", state: "bad" },
       { id: "deploy", state: "dim" },
     ]);
@@ -234,7 +234,7 @@ describe("summarizeRunStages", () => {
     expect(summary.failureKind).toBe("build");
   });
 
-  it("handles in-progress transitions across prepare -> render -> deploy", async () => {
+  it("handles in-progress transitions and ignores queued deploy job while build is still running", async () => {
     const { summarizeRunStages } = await import("../src/runs");
     const running = mkRun({ status: "in_progress", conclusion: null });
 
@@ -256,6 +256,14 @@ describe("summarizeRunStages", () => {
             step(1, "Run actions/checkout@v4", "completed", "success"),
             step(2, "Build", "in_progress", null),
           ],
+        },
+        {
+          name: "deploy",
+          status: "queued",
+          conclusion: null,
+          startedAt: null,
+          completedAt: null,
+          steps: [],
         },
       ]).stages,
     ).toEqual([
@@ -282,7 +290,7 @@ describe("summarizeRunStages", () => {
     ]);
   });
 
-  it("classifies install failure, deploy failure, empty-jobs failure, and cancelled runs", async () => {
+  it("classifies install failure, deploy failure, empty-jobs failure, skipped, and cancelled runs accurately", async () => {
     const { summarizeRunStages } = await import("../src/runs");
 
     const installFail = summarizeRunStages(mkRun({ conclusion: "failure" }), [
@@ -305,7 +313,10 @@ describe("summarizeRunStages", () => {
         conclusion: "success",
         startedAt: null,
         completedAt: null,
-        steps: [step(1, "Build", "completed", "success")],
+        steps: [
+          step(1, "Run actions/checkout@v4", "completed", "success"),
+          step(2, "Build", "completed", "success"),
+        ],
       },
       {
         name: "deploy",
@@ -316,6 +327,11 @@ describe("summarizeRunStages", () => {
         steps: [step(1, "Run actions/deploy-pages@v4", "completed", "failure")],
       },
     ]);
+    expect(deployFail.stages).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "ok" },
+      { id: "deploy", state: "bad" },
+    ]);
     expect(deployFail.failedStage).toBe("deploy");
     expect(deployFail.failureKind).toBe("deploy");
 
@@ -325,25 +341,136 @@ describe("summarizeRunStages", () => {
       { id: "render", state: "dim" },
       { id: "deploy", state: "dim" },
     ]);
+    expect(emptyFail.failureKind).toBe("generic");
 
-    const cancelled = summarizeRunStages(mkRun({ conclusion: "cancelled" }), [
+    // Cancelled after upload-pages-artifact (before deploy-pages) must NOT report deploy as ok
+    const cancelledBeforeDeploy = summarizeRunStages(mkRun({ conclusion: "cancelled" }), [
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "success",
+        startedAt: null,
+        completedAt: null,
+        steps: [
+          step(1, "Run actions/checkout@v4", "completed", "success"),
+          step(2, "Build", "completed", "success"),
+          step(3, "Run actions/configure-pages@v5", "completed", "success"),
+          step(4, "Run actions/upload-pages-artifact@v3", "completed", "success"),
+        ],
+      },
+      {
+        name: "deploy",
+        status: "completed",
+        conclusion: "cancelled",
+        startedAt: null,
+        completedAt: null,
+        steps: [],
+      },
+    ]);
+    expect(cancelledBeforeDeploy.stages).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "ok" },
+      { id: "deploy", state: "dim" },
+    ]);
+
+    // Cancelled after Install with Build skipped must NOT report render as ok
+    const cancelledMidRender = summarizeRunStages(mkRun({ conclusion: "cancelled" }), [
       {
         name: "build",
         status: "completed",
         conclusion: "cancelled",
         startedAt: null,
         completedAt: null,
-        steps: [step(1, "Run actions/checkout@v4", "completed", "success"), step(2, "Build", "queued", null)],
+        steps: [
+          step(1, "Run actions/checkout@v4", "completed", "success"),
+          step(2, "Install", "completed", "success"),
+          step(3, "Build", "completed", "skipped"),
+        ],
       },
     ]);
-    expect(cancelled.stages).toEqual([
+    expect(cancelledMidRender.stages).toEqual([
       { id: "prepare", state: "ok" },
       { id: "render", state: "dim" },
       { id: "deploy", state: "dim" },
     ]);
+
+    // Skipped run is dimmed, not failed
+    const skippedRun = summarizeRunStages(mkRun({ conclusion: "skipped" }), []);
+    expect(skippedRun.stages).toEqual([
+      { id: "prepare", state: "dim" },
+      { id: "render", state: "dim" },
+      { id: "deploy", state: "dim" },
+    ]);
+    expect(skippedRun.failedStage).toBeNull();
   });
 
-  it("never exposes raw commands for unrecognized steps", async () => {
+  it("handles continue-on-error steps in success runs, reversed job ordering, and timed_out conclusions", async () => {
+    const { getRunJobs, runStage, summarizeRunStages } = await import("../src/runs");
+
+    // Success run with a continue-on-error failed step stays green
+    const continueOnError = summarizeRunStages(mkRun({ conclusion: "success" }), [
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "success",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Run optional-check", "completed", "failure")],
+      },
+    ]);
+    expect(continueOnError.stages).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "ok" },
+      { id: "deploy", state: "ok" },
+    ]);
+    expect(continueOnError.failedStage).toBeNull();
+
+    // Reversed [deploy, build] jobs still sort steps prepare -> render -> deploy
+    const reversed = summarizeRunStages(mkRun({ conclusion: "success" }), [
+      {
+        name: "deploy",
+        status: "completed",
+        conclusion: "success",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Run actions/deploy-pages@v4", "completed", "success")],
+      },
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "success",
+        startedAt: null,
+        completedAt: null,
+        steps: [
+          step(1, "Run actions/checkout@v4", "completed", "success"),
+          step(2, "Build", "completed", "success"),
+        ],
+      },
+    ]);
+    expect(reversed.steps.map((s) => s.stepKey)).toEqual(["checkout", "build", "deploy"]);
+
+    // timed_out & startup_failure normalize to failure in getRunJobs; skipped maps to cancelled in runStage
+    const { gh } = makeGitHub(() => ({
+      body: {
+        jobs: [
+          {
+            name: "deploy",
+            status: "completed",
+            conclusion: "timed_out",
+            started_at: null,
+            completed_at: null,
+            steps: [{ number: 1, name: "Run actions/deploy-pages@v4", status: "completed", conclusion: "timed_out" }],
+          },
+        ],
+      },
+    }));
+    const jobs = await getRunJobs(gh, "o", "r", 99);
+    expect(jobs[0]?.conclusion).toBe("failure");
+    expect(jobs[0]?.steps[0]?.conclusion).toBe("failure");
+    expect(runStage(mkRun({ conclusion: "skipped" }), [])).toBe("cancelled");
+  });
+
+  it("never exposes raw commands for unrecognized steps and keeps failed lifecycle steps", async () => {
     const { classifyRunStep } = await import("../src/runs");
     expect(classifyRunStep("build", "Run some-weird-shell --secret=$TOKEN")).toEqual({
       stage: "prepare",
@@ -351,6 +478,11 @@ describe("summarizeRunStages", () => {
     });
     expect(classifyRunStep("deploy", "Run custom-deploy-step")).toEqual({
       stage: "deploy",
+      stepKey: "other",
+    });
+    expect(classifyRunStep("build", "Set up job", false, false)).toBeNull();
+    expect(classifyRunStep("build", "Set up job", false, true)).toEqual({
+      stage: "prepare",
       stepKey: "other",
     });
   });

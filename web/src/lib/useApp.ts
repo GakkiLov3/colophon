@@ -89,6 +89,8 @@ export interface AppApi {
   clearError: () => void;
   /** 某次构建的 job 与 step（失败时用来定位哪一步炸了） */
   runJobs: (runId: number) => Promise<RunJobInfo[] | null>;
+  /** 仅刷新单次构建的状态并更新 lastRun，不清空待发布草稿 */
+  refreshRun: (runId: number) => Promise<RunInfo | null>;
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
@@ -484,6 +486,20 @@ export function useApp(): AppApi {
     [site, gh],
   );
 
+  const refreshRun = useCallback(
+    async (runId: number): Promise<RunInfo | null> => {
+      if (!site) return null;
+      try {
+        const next = await getRun(gh(), site.owner, site.repo, runId);
+        setState((prev) => (prev ? { ...prev, lastRun: next } : prev));
+        return next;
+      } catch {
+        return null;
+      }
+    },
+    [site, gh],
+  );
+
   const [history, setHistory] = useState<PublishEntry[]>([]);
 
   const loadHistory = useCallback(async () => {
@@ -617,6 +633,7 @@ export function useApp(): AppApi {
     publishNow,
     clearError: () => setError(null),
     runJobs,
+    refreshRun,
     history,
     loadHistory,
     rollbackPlan,

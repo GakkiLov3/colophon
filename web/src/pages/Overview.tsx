@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
-import { t } from "../lib/i18n";
+import { getLocale, t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
 import { RunSteps } from "../components/RunSteps";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
 
+function formatRunTime(iso: string): { short: string; full: string } {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return { short: "", full: "" };
+  const lang = getLocale() === "zh" ? "zh-CN" : "en-GB";
+  return {
+    short: date.toLocaleString(lang, {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }),
+    full: date.toLocaleString(lang),
+  };
+}
+
 export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
   const { site, state } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
-  const [jobs, setJobs] = useState<RunJob[]>([]);
-  const jobsRunId = useRef<number | null>(null);
+  const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
 
-  useEffect(() => {
-    void app.ensureThemes();
-  }, [app.ensureThemes]);
-
-  const analyticsCode = typeof state?.options?.analytics === "object" && state?.options?.analytics !== null
-    ? String((state.options.analytics as Record<string, unknown>).id ?? "")
-    : "";
+  const analyticsCode =
+    typeof state?.options?.analytics === "object" && state?.options?.analytics !== null
+      ? String((state.options.analytics as Record<string, unknown>).id ?? "")
+      : "";
 
   useEffect(() => {
     if (!analyticsCode) {
@@ -34,37 +46,33 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
     };
   }, [analyticsCode]);
 
-  const lastRunId = app.progress?.run?.id ?? state?.lastRun?.id ?? null;
   const lastRunStatus = app.progress?.run ?? state?.lastRun ?? null;
+  const lastRunId = lastRunStatus?.id ?? null;
 
   useEffect(() => {
     if (!lastRunId) {
-      jobsRunId.current = null;
-      setJobs([]);
+      setJobsState(null);
       return;
-    }
-    if (jobsRunId.current !== lastRunId) {
-      jobsRunId.current = lastRunId;
-      setJobs([]);
     }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let tries = 0;
 
     const load = async () => {
-      const next = await app.runJobs(lastRunId);
+      const needRunCheck = lastRunStatus?.status !== "completed";
+      const [next, latestRun] = await Promise.all([
+        app.runJobs(lastRunId),
+        needRunCheck ? app.refreshRun(lastRunId) : Promise.resolve(lastRunStatus),
+      ]);
       if (!alive) return;
       tries += 1;
-      if (next) setJobs(next);
-      // 空数组 / 请求失败都还没到终点，继续等；最多等 3 分钟
-      const finished = !!next && next.length > 0 && next.every((job) => job.status === "completed");
-      if (finished) {
-        if (tries > 1 || lastRunStatus?.status !== "completed") {
-          // 步骤跑完了，让"最近一次发布"的徽章也跟着更新
-          void app.refresh();
-        }
-        return;
-      }
+      setJobsState({ runId: lastRunId, jobs: next });
+
+      const effectiveRun = latestRun ?? lastRunStatus;
+      const runCompleted = effectiveRun?.status === "completed";
+      const allJobsDone = !!next && next.length > 0 && next.every((job) => job.status === "completed");
+
+      if (runCompleted && (allJobsDone || tries >= 3)) return;
       if (tries < 60) timer = setTimeout(load, 3000);
     };
 
@@ -73,24 +81,37 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
       alive = false;
       if (timer) clearTimeout(timer);
     };
-  }, [lastRunId, lastRunStatus?.status, app.runJobs]);
+  }, [lastRunId, lastRunStatus?.status, app.runJobs, app.refreshRun]);
 
   if (!site) return null;
 
-  const last = app.progress?.run ?? state?.lastRun ?? null;
-  const lastFailed = last?.conclusion === "failure";
+  const last = lastRunStatus;
+  const jobsLoaded = lastRunId !== null && jobsState?.runId === lastRunId;
+  const jobs = jobsLoaded ? (jobsState?.jobs ?? []) : [];
+
+  const isFailed = last?.status === "completed" && last.conclusion === "failure";
+  const isSuccess = last?.status === "completed" && last.conclusion === "success";
+  const isCancelled = last?.status === "completed" && last.conclusion === "cancelled";
+  const isSkipped = last?.status === "completed" && last.conclusion === "skipped";
+  const isRunning = !!last && last.status !== "completed";
+
+  const badgeClass = isFailed ? "bad" : isSuccess ? "ok" : isRunning ? "pending" : "";
   const runLabel = !last
     ? t("overview.never")
-    : last.conclusion === "success"
+    : isSuccess
       ? t("run.success")
-      : last.conclusion === "failure"
+      : isFailed
         ? t("run.failure")
-        : last.conclusion === "cancelled"
+        : isCancelled
           ? t("run.cancelled")
-          : t("run.running");
+          : isSkipped
+            ? t("run.skipped")
+            : isRunning
+              ? t("run.running")
+              : t("run.failure");
+
+  const time = last ? formatRunTime(last.updatedAt) : { short: "", full: "" };
   const profile = state?.profile;
-  const currentTheme = site.manifest.id ?? "";
-  const themes = app.themes.length > 0 ? app.themes : [];
 
   return (
     <div className="studio">
@@ -135,13 +156,13 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
         <section className="publish-section" data-section="publish">
           <p className="label">{t("overview.last")}</p>
           <div className="publish-head">
-            <span className={`badge ${lastFailed ? "bad" : "ok"}`}>
-              <span className="dot" />
+            <span className={`badge ${badgeClass}`.trim()}>
+              <span className="dot" aria-hidden="true" />
               {runLabel}
             </span>
-            {last && (
-              <span className="publish-time small muted" title={new Date(last.updatedAt).toLocaleString()}>
-                {new Date(last.updatedAt).toLocaleString()}
+            {time.short && (
+              <span className="publish-time small muted" title={time.full}>
+                {time.short}
               </span>
             )}
           </div>
@@ -150,8 +171,9 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
               key={last.id}
               run={last}
               jobs={jobs}
+              jobsLoaded={jobsLoaded}
               postCount={state?.posts.length ?? 0}
-              report={lastFailed && site ? <ReportIssue app={app} site={site} run={last} jobs={jobs} compact /> : null}
+              report={isFailed && site ? <ReportIssue app={app} site={site} run={last} jobs={jobs} compact /> : null}
             />
           )}
         </section>
@@ -207,7 +229,6 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
     </div>
   );
 }
-
 
 /** 用 1280px 的 iframe 渲染桌面版，再按容器宽度缩放，避免预览被挤成手机版。 */
 function PreviewFrame({ url, title }: { url: string; title: string }) {

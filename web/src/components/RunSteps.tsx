@@ -39,7 +39,14 @@ const HINT_KEY: Record<FailureKind, MessageKey> = {
   generic: "run.hintGeneric",
 };
 
-function stageSubtitle(id: StageId, state: StageState, postCount: number, failureHintText: string | null): string {
+function stageSubtitle(
+  id: StageId,
+  state: StageState,
+  postCount: number,
+  failureHintText: string | null,
+  loadingFailed: boolean,
+): string {
+  if (loadingFailed) return id === "prepare" ? t("run.loadingSteps") : t("run.stageSkipped");
   if (state === "bad") return failureHintText ?? t("run.hintGeneric");
   if (state === "dim") return t("run.stageSkipped");
   if (id === "prepare") {
@@ -60,29 +67,59 @@ function stageSrStatus(state: StageState): string {
   if (state === "ok") return t("run.stepDone");
   if (state === "bad") return t("run.stepFailed");
   if (state === "run") return t("run.stepRunning");
+  if (state === "dim") return t("run.stageSkipped");
   return t("run.stepPending");
 }
 
 interface RunStepsProps {
   run: RunInfo;
   jobs: RunJob[];
+  jobsLoaded?: boolean;
   postCount: number;
   report?: ReactNode;
 }
 
 /** 三阶段发布进度：准备 / 渲染 / 上线（成功即完成）；原始步骤收进「详情」折叠区 */
-export function RunSteps({ run, jobs, postCount, report }: RunStepsProps) {
+export function RunSteps({ run, jobs, jobsLoaded = true, postCount, report }: RunStepsProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  const loadingFailed = !jobsLoaded && run.status === "completed" && run.conclusion === "failure";
   const summary = summarizeRunStages(run, jobs);
   const hint = summary.failureKind ? t(HINT_KEY[summary.failureKind]) : null;
-  const hasDetails = summary.steps.length > 0 || summary.failedStage !== null;
+  const hasDetails = !loadingFailed && (summary.steps.length > 0 || summary.failedStage !== null);
+
+  const displayStages = loadingFailed
+    ? ([
+        { id: "prepare", state: "idle" },
+        { id: "render", state: "idle" },
+        { id: "deploy", state: "idle" },
+      ] as const)
+    : summary.stages;
+
+  const liveSummary = loadingFailed
+    ? t("run.loadingSteps")
+    : summary.failedStage
+      ? `${t("run.failedAt")}: ${summary.failedStepKey ? t(STEP_LABEL[summary.failedStepKey]) : t(STAGE_NAME[summary.failedStage])}. ${hint ?? ""}`
+      : run.status === "completed" && run.conclusion === "success"
+        ? t("run.deployOk")
+        : (() => {
+            const active = summary.stages.find((stage) => stage.state === "run");
+            return active ? `${t(STAGE_NAME[active.id])}: ${stageSubtitle(active.id, active.state, postCount, null, false)}` : "";
+          })();
 
   return (
     <div className="stage-box">
-      <ol className="stages">
-        {summary.stages.map((stage) => {
-          const subtitle = stageSubtitle(stage.id, stage.state, postCount, hint);
+      <div
+        className="sr-only"
+        role={!loadingFailed && summary.failedStage ? "alert" : "status"}
+        aria-live={!loadingFailed && summary.failedStage ? "assertive" : "polite"}
+      >
+        {liveSummary}
+      </div>
+
+      <ol className={!loadingFailed && summary.failedStage ? "stages has-failure" : "stages"}>
+        {displayStages.map((stage) => {
+          const subtitle = stageSubtitle(stage.id, stage.state, postCount, hint, loadingFailed);
           const mark =
             stage.state === "ok"
               ? "✓"
@@ -102,7 +139,7 @@ export function RunSteps({ run, jobs, postCount, report }: RunStepsProps) {
                   {subtitle}
                 </div>
               </div>
-              <span className="sr-only">{stageSrStatus(stage.state)}</span>
+              {stage.state !== "dim" && <span className="sr-only">{stageSrStatus(stage.state)}</span>}
             </li>
           );
         })}
@@ -131,9 +168,9 @@ export function RunSteps({ run, jobs, postCount, report }: RunStepsProps) {
       </div>
 
       {open && hasDetails && (
-        <div id={detailsId} className="stage-details">
+        <div id={detailsId} className="stage-details" tabIndex={0}>
           {summary.failedStage && (
-            <div className="stage-fail-note" role="alert">
+            <div className="stage-fail-note">
               <div>
                 {t("run.failedAt")}:{" "}
                 <b>
@@ -167,8 +204,9 @@ export function RunSteps({ run, jobs, postCount, report }: RunStepsProps) {
   );
 }
 
-/** 给问题报告用的失败步骤名（用友好名称，绝不透传原始 shell 命令） */
+/** 给问题报告用的失败步骤名（用友好名称，绝不透传原始 shell 命令；jobs 未拿到时返回 null） */
 export function failedStepName(run: RunInfo, jobs: RunJob[]): string | null {
+  if (jobs.length === 0) return null;
   const summary = summarizeRunStages(run, jobs);
   if (summary.failedStepKey) return t(STEP_LABEL[summary.failedStepKey]);
   if (summary.failedStage) return t(STAGE_NAME[summary.failedStage]);

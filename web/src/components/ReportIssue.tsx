@@ -15,6 +15,7 @@ interface Props {
 /** 失败时的「报告这个问题」：先给预览，学生确认后才用他自己的账号开 issue */
 export function ReportIssue({ app, site, run, jobs, compact }: Props) {
   const [open, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<IssueResult | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -32,7 +33,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     `- 主题：${theme}`,
     `- 失败步骤：${step}`,
     `- 构建记录：${run.url}`,
-    `- 时间：${new Date().toISOString()}`,
+    `- 时间：${openedAt || run.updatedAt || ""}`,
     ``,
     `<sub>由 Colophon 的「报告这个问题」按钮生成，不含任何 token。</sub>`,
   ].join("\n");
@@ -74,6 +75,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
         data-report-trigger
         onClick={() => {
           setResult(null);
+          setOpenedAt(new Date().toISOString());
           setOpen(true);
         }}
       >
