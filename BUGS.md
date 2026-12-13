@@ -1,0 +1,69 @@
+# Bug 登记表
+
+> 只记**已经确认是真问题**的条目：有症状、有根因、有修法（或明确的"不修"）。
+> 判断标准：能复现、能指出是哪段代码错了、修完能验证。
+> 纯属"还没做的功能"不算 bug，进 `PLAN.md`。
+
+状态：`已修` / `未修`。编号只增不改，方便以后引用。
+
+---
+
+## 一、代码缺陷（已修）
+
+| # | 症状 | 根因 | 修法 / 提交 |
+|---|---|---|---|
+| B1 | 切到 Astro Cactus 后线上构建必失败：`Cannot read properties of undefined (reading 'getTime')` | Cactus `collectionDateSort` 读 `publishDate`，而内容契约字段是 `published` | 改读 `published`（主题仓 `7446b5b`） |
+| B2 | Cactus 分页构建报 `siteOptions is not defined` | `[...page].astro` 用了 `siteOptions` 但没 import | 补 import（`c75cabd`） |
+| B3 | Sphere 构建报 `siteIdentity is not defined` | `BaseHead.astro` 用了 `siteIdentity` 但 import 没生效 | 补 import（`beebc52`） |
+| B4 | Sphere 构建报 `siteLang is not defined` | `PageLayout.astro` 的 import 列表没带 `siteLang` | 补 import（`92d43a3`） |
+| B5 | Cactus 的 `robots.txt` 永远 `Allow: /`，开关无效 | 自己写的 `src/pages/robots.txt.ts` 被 `astro-robots-txt` 集成覆盖 | 改成给集成传 `policy`（`a8b72f4`） |
+| B6 | Cactus / Sphere 的 `<html lang>` 不跟站点语言（Cactus 写死 `zh-CN`、Sphere 写死 `en`） | 主题里是硬编码字符串 | 读 `site.json#lang`（`ca7cd3c`） |
+| B7 | Sphere 的 `robots.txt` Sitemap 指向域名根，少了 `/colophon-v2/` | 拼 URL 时没带 `BASE_URL` | 拼 `BASE_URL`（`f1668ae`） |
+| B8 | `zh-TW` 访客被送到 `zh-CN` 副本 | 语言匹配只比主语言，`zh` 前缀先命中 `zh_CN` | 先精确匹配、再退主语言（`fa6e53e`） |
+| B9 | 换一次主题，站点主题色和语言被清空 | `applyTheme` 用主题自带的 `site.json` 整体覆盖，没保留学生已设的值 | 学生值优先合并 + 单测（应用仓 `943df02`） |
+| B10 | 正文里的 `/uploads/xxx.png` 在项目站上 404 | 根绝对路径不会被 Astro 自动加 `base` | 每种语言的构建产物内按各自 base 重写（`9fc9e46`） |
+| B11 | 表格编辑器里选中表头行时「删除本行」静默无效 | `removeRow` 没有边界检查，`row = -1` 时直接返回 | 加范围判断（0.2.9b） |
+| B12 | 引用块装饰把 `>` 后面一个字符藏掉，`>` 反而露出来 | 隐藏区间起点算错一位 | 区间改为 `line.from + len - 1` 起（0.2.9b） |
+| B13 | 标题行左侧莫名出现折叠箭头 | `basicSetup` 自带 `foldGutter` | 改成显式列扩展，去掉折叠（0.2.9b） |
+| B14 | 点「显示标记」后 `**` 仍不出现 | 装饰层存在 Compartment 里，但没 reconfigure | 加 `useEffect` 派发 reconfigure（0.2.9b） |
+| B15 | 阅读预览里公式和脚注不渲染，和真站不一致 | `marked` 默认没有 KaTeX / 脚注 | 接 `marked-katex-extension` + 最小脚注实现（`9065941`） |
+| B16 | 切明暗时落地页像"错位" | 浅色截图 1440×900、深色截图 2056×1214 | 四张统一 1440×900 + 固定 16:10（`af6bafa`） |
+| B17 | 主题预览图跟着访客明暗变化，主题样子忽明忽暗 | 预览图做成了明暗成对 | 每套主题固定一张"默认样子"（`af6bafa`） |
+| B18 | 本地构建后 `git status` 出现一堆临时目录 | 多语言构建的 `.build/` 没进 `.gitignore` | 补 `.gitignore`（`db2e3c3`） |
+| B19 | 类型检查报重复 i18n key（TS1117） | `table.save`、`editor.table` 各写了两次 | 删重复项（0.2.9 期间，两次） |
+| B20 | 概览页偶发 React hook 顺序告警 | `useState` 写在 `if (!site) return null` 之后 | 把 state 提到早返回之前（`c494aae` 期间） |
+| B21 | 切到英文外壳后，导航里的「作品」仍是中文 | Fuwari 的导航项写死了中文，而 i18n 依赖 config 会成环 | 用本地语言表映射（`63461e8`） |
+
+## 二、交互 / 信息架构问题（已修）
+
+| # | 症状 | 根因 | 修法 |
+|---|---|---|---|
+| B22 | 老站点永远拿不到新主题文件（没有升级入口） | 主题是复制进学生仓库的，没有回拉机制 | 主题卡片加「更新主题文件」（`943df02`） |
+| B23 | 搜索/统计设置只在 Fuwari 上有，换主题就消失 | 它们被当成"主题选项"声明 | 拆成站点级设置，所有主题都显示（`97e50f6`） |
+| B24 | 同一个页面里开关一会儿在右侧、一会儿在标签下方 | 站点设置用 `row-between`，主题选项还是旧布局 | 统一 `FieldRow`（`97e50f6`） |
+| B25 | 主题色只能用 12 个色点表达，250 这类值选不出来 | 我把 0–360 色带换成了色点 | 改回色带 + 数值 + 预览（`97e50f6`） |
+
+## 三、验收流程缺陷（已修）
+
+| # | 症状 | 根因 | 修法 |
+|---|---|---|---|
+| B26 | 差点把"KaTeX 没生效"当成线上 bug，实际是抓到了半截页面 | `curl` 拿到 6.8KB 的不完整响应（整页 12KB），只看字节数 > 1000 就采信 | 规则升级：**响应必须以 `</html>` 收尾才采纳**（`a0a5e16`） |
+
+## 四、未修
+
+| # | 症状 | 影响 | 计划 |
+|---|---|---|---|
+| B27 | 「保存到待发布」的改动只存在内存里，刷新或跳页就丢，且没有任何提示 | 学生会白写一段（实测：给文章 B 加标签后跳去编辑 A，B 的改动消失） | **0.4 之前修**，至少存 localStorage（记录于 `787b142`） |
+
+---
+
+## 统计
+
+- 代码缺陷：**21** 条（B1–B21），全部已修
+- 交互 / 信息架构：**4** 条（B22–B25），全部已修
+- 验收流程：**1** 条（B26），已修
+- 未修：**1** 条（B27）
+
+**合计 27 条，已修 26 条，未修 1 条。**
+
+其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。
