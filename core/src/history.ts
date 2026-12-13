@@ -37,6 +37,7 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
 
   if (rest.startsWith("switch theme")) return { kind: "theme", files: 0 };
   if (rest.startsWith("apply theme")) return { kind: "theme", files: 0 };
+  if (rest.startsWith("update theme")) return { kind: "theme", files: 0 };
   if (rest.startsWith("roll back to")) return { kind: "rollback", files: 0 };
   if (rest.startsWith("upload ")) return { kind: "publish", files: 1 };
   if (rest.startsWith("update site options")) return { kind: "settings", files: 1 };

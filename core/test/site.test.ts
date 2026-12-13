@@ -279,4 +279,137 @@ describe("applyTheme", () => {
     expect(written).toEqual({ themeColorHue: 300, lang: "zh_CN" });
   });
 
+  it("migrates an old Sphere site from src/content/blog to src/content/posts in one commit on theme update", async () => {
+    const newSphereManifest = {
+      id: "sphere",
+      name: "Astro Sphere",
+      build: { packageManager: "npm" as const, node: "20", command: "npm run build", output: "dist", rewriteBase: true },
+      content: {
+        posts: "src/content/posts",
+        projects: "src/content/projects",
+        profile: "src/data/profile.json",
+      },
+      postFields: ["title", "published", "description", "tags", "cover"],
+    };
+
+    const brokenPost = "---\ntitle: [unterminated\n---\n";
+    const nestedAsset = "PNGDATA";
+
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/profile.json")) {
+        return { body: { content: btoa(JSON.stringify(profile)), type: "file" } };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/site.json")) {
+        return { body: { content: btoa(JSON.stringify({ lang: "zh_CN" })), type: "file" } };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/blog")) {
+        if (call.path.includes("hello.md")) return { body: { content: btoa(post), type: "file" } };
+        if (call.path.includes("broken.md")) return { body: { content: btoa(brokenPost), type: "file" } };
+        return {
+          body: [
+            { name: "hello.md", path: "src/content/blog/hello.md", type: "file" },
+            { name: "broken.md", path: "src/content/blog/broken.md", type: "file" },
+          ],
+        };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/projects")) {
+        return { body: [] };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/actions/runs")) {
+        return { body: { workflow_runs: [] } };
+      }
+      if (call.path.startsWith("/repos/themes/themes/contents/themes.json")) {
+        return {
+          body: {
+            content: btoa(JSON.stringify({ themes: [{ id: "sphere", name: "Astro Sphere", dir: "themes/sphere" }] })),
+            type: "file",
+          },
+        };
+      }
+      if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
+        return {
+          body: {
+            tree: [
+              { path: "themes/sphere/.site.json", type: "blob", sha: "m2" },
+              { path: "themes/sphere/src/content/config.ts", type: "blob", sha: "cfg" },
+              { path: "themes/sphere/src/content/posts/sample.md", type: "blob", sha: "sample" },
+              { path: "themes/sphere/src/data/profile.json", type: "blob", sha: "p" },
+              { path: "themes/sphere/src/data/site.json", type: "blob", sha: "o" },
+            ],
+          },
+        };
+      }
+      if (call.path === "/repos/themes/themes/git/blobs/m2") return { body: { content: btoa(JSON.stringify(newSphereManifest)) } };
+      if (call.path === "/repos/themes/themes/git/blobs/cfg") return { body: { content: btoa("export const collections = {}") } };
+      if (call.path === "/repos/themes/themes/git/blobs/sample") return { body: { content: btoa("sample") } };
+      if (call.path === "/repos/themes/themes/git/blobs/p") return { body: { content: btoa("{}") } };
+      if (call.path === "/repos/themes/themes/git/blobs/o") return { body: { content: btoa(JSON.stringify({ lang: "zh_CN" })) } };
+      if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
+        return {
+          body: {
+            tree: [
+              { path: ".site.json", type: "blob", sha: "oldm" },
+              { path: "src/content/blog/hello.md", type: "blob", sha: "h1" },
+              { path: "src/content/blog/broken.md", type: "blob", sha: "b1" },
+              { path: "src/content/blog/nested/pic.png", type: "blob", sha: "n1" },
+              { path: "src/content/blog/conflict.md", type: "blob", sha: "c_old" },
+              { path: "src/content/posts/conflict.md", type: "blob", sha: "c_new" },
+              { path: "src/data/profile.json", type: "blob", sha: "pr" },
+            ],
+          },
+        };
+      }
+      if (call.path === "/repos/student/student.github.io/git/blobs/b1") return { body: { content: btoa(brokenPost) } };
+      if (call.path === "/repos/student/student.github.io/git/blobs/n1") return { body: { content: btoa(nestedAsset) } };
+      if (call.path === "/repos/student/student.github.io/git/ref/heads/main") return { body: { object: { sha: "p1" } } };
+      if (call.path === "/repos/student/student.github.io/git/commits/p1") return { body: { sha: "p1", tree: { sha: "t0" } } };
+      if (call.path === "/repos/student/student.github.io/git/blobs") return { body: { sha: "blob" } };
+      if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "t1" } };
+      if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "c1" } };
+      if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
+      if (call.path.startsWith("/repos/student/student.github.io/contents/.site.json")) {
+        return { body: { content: btoa(JSON.stringify(newSphereManifest)), type: "file" } };
+      }
+      return { status: 404, body: { message: "not found" } };
+    });
+
+    const next = await applyTheme(
+      gh,
+      {
+        owner: "student",
+        repo: "student.github.io",
+        branch: "main",
+        manifest: { ...sphereManifest, id: "sphere" },
+        url: "https://student.github.io/",
+        isUserSite: true,
+      },
+      { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+    );
+
+    expect(next.manifest.content.posts).toBe("src/content/posts");
+
+    // 必须是一次提交完成搬家与主题文件更新
+    const commits = calls.filter((call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/commits");
+    expect(commits).toHaveLength(1);
+    expect((commits[0]?.body as { message: string }).message).toBe("colophon: update theme sphere");
+
+    const tree = calls.find((call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/trees");
+    const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const byPath = new Map(entries.map((entry) => [entry.path, entry.sha]));
+
+    // 正常文章搬家且删除旧路径
+    expect(byPath.get("src/content/posts/hello.md")).not.toBeNull();
+    expect(byPath.get("src/content/blog/hello.md")).toBeNull();
+    // 损坏的文章与嵌套资源原样搬家，绝不静默丢弃
+    expect(byPath.get("src/content/posts/broken.md")).not.toBeNull();
+    expect(byPath.get("src/content/blog/broken.md")).toBeNull();
+    expect(byPath.get("src/content/posts/nested/pic.png")).not.toBeNull();
+    expect(byPath.get("src/content/blog/nested/pic.png")).toBeNull();
+    // 目标已有不同内容时既不覆盖也不删旧文件
+    expect(byPath.has("src/content/posts/conflict.md")).toBe(false);
+    expect(byPath.has("src/content/blog/conflict.md")).toBe(false);
+    // 主题示例文章不被写进学生仓库
+    expect(byPath.has("src/content/posts/sample.md")).toBe(false);
+  });
+
 });

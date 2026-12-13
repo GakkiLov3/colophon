@@ -60,8 +60,9 @@ describe("describeCommit on the shapes we actually write", () => {
     expect(describeCommit("colophon: update 3 (2 files, delete 1)")).toEqual({ kind: "publish", files: 2 });
   });
 
-  it("recognises the build-time apply theme message", () => {
+  it("recognises the build-time apply theme and update theme messages", () => {
     expect(describeCommit("colophon: apply theme fuwari")).toEqual({ kind: "theme", files: 0 });
+    expect(describeCommit("colophon: update theme sphere")).toEqual({ kind: "theme", files: 0 });
   });
 });
 
@@ -122,6 +123,26 @@ describe("planRollback", () => {
     };
     const { gh } = makeGitHub(server(sphereManifest, { "src/content/posts/a.md": "1" }, { "src/content/blog/a.md": "1" }));
     await expect(planRollback(gh, site, "abc1234")).rejects.toMatchObject({ code: "unknown" });
+  });
+
+  it("allows rolling back from a unified Sphere commit while on Fuwari", async () => {
+    const { planRollback } = await import("../src/history");
+    const unifiedSphereManifest = {
+      ...site.manifest,
+      id: "sphere",
+      name: "Astro Sphere",
+      content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+    };
+    const { gh } = makeGitHub(
+      server(
+        unifiedSphereManifest,
+        { "src/content/posts/a.md": "2", "src/content/posts/extra.md": "e" },
+        { "src/content/posts/a.md": "1" },
+      ),
+    );
+    const plan = await planRollback(gh, site, "abc1234");
+    expect(plan.write).toEqual([{ path: "src/content/posts/a.md", sha: "1" }]);
+    expect(plan.remove).toEqual(["src/content/posts/extra.md"]);
   });
 });
 

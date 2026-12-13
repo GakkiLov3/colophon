@@ -96,9 +96,97 @@ export interface ApplyThemeOptions {
   themeId: string;
 }
 
+export interface ExistingBlob {
+  path: string;
+  sha?: string | undefined;
+}
+
 /**
- * 换主题 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
- * fuwari 的 posts 和 sphere 的 blog 不是同一个路径，不搬就会丢文章。
+ * 换主题或「更新主题文件」时迁移内容：
+ * - 把已解析的 posts / projects / profile 写到目标目录
+ * - 若目标目录与当前目录不同，删掉旧目录文件，并把旧目录里未解析的剩余文件（如损坏的 .md、嵌套资源）原样搬过去
+ * 所有改动返回同一个 FileChange[]，由调用方在单次 commit 中提交。
+ */
+export async function migrateContentChanges(
+  gh: GitHub,
+  site: Site,
+  state: Pick<SiteState, "posts" | "projects" | "profile">,
+  targetContent: SiteManifest["content"],
+  existingBlobs: ExistingBlob[],
+): Promise<FileChange[]> {
+  const changes: FileChange[] = [];
+  const written = new Set<string>();
+  const deleted = new Set<string>();
+
+  const oldPosts = trimSlash(site.manifest.content.posts);
+  const newPosts = trimSlash(targetContent.posts);
+  const oldProjects = trimSlash(site.manifest.content.projects);
+  const newProjects = trimSlash(targetContent.projects);
+  const oldProfile = trimSlash(site.manifest.content.profile);
+  const newProfile = trimSlash(targetContent.profile);
+
+  const pushWrite = (path: string, content: FileChange["content"]) => {
+    written.add(path);
+    changes.push({ path, content });
+  };
+  const pushDelete = (path: string) => {
+    if (deleted.has(path) || written.has(path)) return;
+    deleted.add(path);
+    changes.push({ path, content: null });
+  };
+
+  for (const post of state.posts) {
+    pushWrite(`${newPosts}/${post.slug}.md`, serializePost(post));
+  }
+  for (const project of state.projects) {
+    pushWrite(`${newProjects}/${project.slug}.md`, serializeProject(project));
+  }
+  pushWrite(newProfile, serializeProfile(state.profile));
+
+  const existingByPath = new Map<string, string | undefined>(
+    existingBlobs.map((blob) => [blob.path, blob.sha]),
+  );
+
+  const moveDir = async (oldDir: string, newDir: string, slugs: string[]) => {
+    if (oldDir === newDir) return;
+    for (const slug of slugs) pushDelete(`${oldDir}/${slug}.md`);
+
+    const prefix = `${oldDir}/`;
+    const extras = existingBlobs.filter(
+      (blob) => blob.path.startsWith(prefix) && !deleted.has(blob.path),
+    );
+    await mapLimit(extras, 6, async (blob) => {
+      const rel = blob.path.slice(prefix.length);
+      const dest = `${newDir}/${rel}`;
+      if (written.has(dest)) {
+        pushDelete(blob.path);
+        return;
+      }
+      if (existingByPath.has(dest)) {
+        // 目标已有同名文件：仅当内容完全一致时才清理旧副本，绝不静默覆盖或丢数据
+        if (blob.sha && existingByPath.get(dest) === blob.sha) pushDelete(blob.path);
+        return;
+      }
+      if (!blob.sha) return;
+      const raw = await gh.request<{ content: string }>(
+        "GET",
+        `/repos/${site.owner}/${site.repo}/git/blobs/${blob.sha}`,
+      );
+      pushWrite(dest, { base64: raw.content.replace(/\s+/g, "") });
+      pushDelete(blob.path);
+    });
+  };
+
+  await moveDir(oldPosts, newPosts, state.posts.map((post) => post.slug));
+  await moveDir(oldProjects, newProjects, state.projects.map((project) => project.slug));
+  if (oldProfile !== newProfile) pushDelete(oldProfile);
+
+  return changes;
+}
+
+/**
+ * 换主题 / 更新主题文件 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
+ * 老站点（例如旧 Sphere 的 src/content/blog）在「更新主题文件」时会自动搬到 src/content/posts。
  */
 export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOptions): Promise<Site> {
   const registry = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
@@ -157,11 +245,17 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
   }
 
   // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
-  const tree = await gh.request<{ tree: { path: string; type: string }[] }>(
+  const tree = await gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
     "GET",
     `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(site.branch)}?recursive=1`,
   );
-  const existing = new Set(tree.tree.filter((entry) => entry.type === "blob").map((entry) => entry.path));
+  if (tree.truncated) {
+    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法更新主题。");
+  }
+  const existingBlobs: ExistingBlob[] = tree.tree
+    .filter((entry) => entry.type === "blob")
+    .map((entry) => ({ path: entry.path, sha: entry.sha }));
+  const existing = new Set(existingBlobs.map((entry) => entry.path));
   const targetPaths = new Set(files.map((file) => file.path));
   const keepPath = (path: string) =>
     targetPaths.has(path) ||
@@ -177,34 +271,15 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     }
   }
 
-  const oldPosts = trimSlash(site.manifest.content.posts);
-  const oldProjects = trimSlash(site.manifest.content.projects);
-  const oldProfile = trimSlash(site.manifest.content.profile);
+  const migrated = await migrateContentChanges(gh, site, state, target.content, existingBlobs);
+  changes.push(...migrated);
 
-  for (const post of state.posts) {
-    changes.push({ path: `${trimSlash(target.content.posts)}/${post.slug}.md`, content: serializePost(post) });
-  }
-  for (const project of state.projects) {
-    changes.push({ path: `${trimSlash(target.content.projects)}/${project.slug}.md`, content: serializeProject(project) });
-  }
-  changes.push({ path: trimSlash(target.content.profile), content: serializeProfile(state.profile) });
-
-  // 旧路径不是新路径时，删掉搬家前的文件；相同路径会被 dedupe 覆盖，不会误删
-  if (oldPosts !== trimSlash(target.content.posts)) {
-    for (const post of state.posts) changes.push({ path: `${oldPosts}/${post.slug}.md`, content: null });
-  }
-  if (oldProjects !== trimSlash(target.content.projects)) {
-    for (const project of state.projects) changes.push({ path: `${oldProjects}/${project.slug}.md`, content: null });
-  }
-  if (oldProfile !== trimSlash(target.content.profile)) {
-    changes.push({ path: oldProfile, content: null });
-  }
-
+  const sameTheme = site.manifest.id !== undefined && site.manifest.id === theme.id;
   await commitChanges(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
     changes,
-    `colophon: switch theme to ${theme.id}`,
+    sameTheme ? `colophon: update theme ${theme.id}` : `colophon: switch theme to ${theme.id}`,
   );
 
   const manifest = await readManifest(gh, site.owner, site.repo);
