@@ -487,7 +487,7 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 - 老站点要手动点一次「更新主题文件」才能拿到新主题文件。
 - 主题改动会影响已发布站点，改完必须在真站复验，不能只看本地构建。
 
-### 3.3.2 v0.3.2 —— 部署可观测性（计划，2026-12-13 提出）
+### 3.3.2 v0.3.2 —— 部署可观测性与回退（计划，2026-12-13 提出）
 
 **要解决的问题**：现在只有"发布中"那一刻有四段进度条，关掉标签页就没了；失败只给一句"失败"和一个 Actions 链接，学生看不懂，也不知道该不该来找我们。
 
@@ -512,6 +512,23 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 | **0.3.2a** 进度持久 | 概览页把「最近一次发布」升级成**按 commit sha 查进度**：读 `GET /actions/runs/{id}/jobs` 的 `steps`（Setup → Install → Build → Rewrite base → configure-pages → upload → deploy），逐项标 ✓ / 进行中 / ✗；刷新页面、换标签页都还在 | 0.5 天 |
 | **0.3.2b** 失败定位 | 失败时卡片显示**失败的步骤名**、一句可能的原因（按 step 名映射：Install → 依赖问题；Build → 内容或主题问题；deploy → 权限或额度），以及「查看完整日志 ↗」 | 0.5 天 |
 | **0.3.2c** 一键报告 | 失败卡片上「报告这个问题」→ 先弹预览：标题 `[deploy] <theme> · <repo> · <sha7>`，正文含仓库、commit、run 链接、失败步骤、站点 URL、时间、主题版本。学生可编辑、可取消，确认后用**他自己的 token** 提交到 `GakkiLov3/colophon` 的 issue；同一 sha 已有 issue 就只给链接，不重复开 | 1 天 |
+| **0.3.2d** 发布历史 | 新增「历史」页：列出所有 `colophon:` 开头的 commit（sha7、时间、改了几个文件——消息里已经写着，不用额外请求），点进去看这一版改了什么 | 0.5 天 |
+| **0.3.2e** 一键回退 | 每条历史右侧「回到这一版」→ 二次确认（说明"会新建一次发布，不删除历史"）→ 用**目标 commit 的内容覆盖当前内容**，生成一个新 commit `colophon: roll back to <sha7>`，走同一条构建链路并显示进度 | 1 天 |
+
+**回退怎么实现（不重写历史）**
+
+```
+rollbackTo(site, sha, mode = "content")
+  1. 读目标 commit 的内容区文件（posts / projects / profile / site.json）
+  2. 与当前仓库比：目标有而当前没有 → 写入；两边不同 → 覆盖；当前有而目标没有 → 删除
+  3. 交给现成的 commitChanges() 提交一次，消息写 `colophon: roll back to <sha7>`
+  4. 之后的构建、进度、失败提示完全复用发布那条链路
+```
+
+- **不 `git reset --hard`、不 force push**：回退是一次新提交，历史留得住（`AGENTS.md` 的硬约束）。
+- 默认只回退**内容**（文章、作品、资料、站点设置），不动主题代码——否则一次回退会把后来的主题升级也带走。
+- 「整站回退」如果以后要，作为高级选项单独确认，不放在默认路径上。
+- 回退本身也可以再被回退（就是再点一次），不需要特殊处理。
 
 **为什么可以这样做**
 
@@ -524,6 +541,8 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 2. 故意写坏 frontmatter 发布：卡片显示失败步骤（应为 Build），旧站仍在线上。
 3. 点「报告这个问题」：预览内容不含 token；确认后 `GakkiLov3/colophon` 出现一条格式正确的 issue，作者是学生账号；同一 sha 再点只跳转到已有 issue。
 4. 清理测试 issue（关掉并标注 test）。
+5. 历史页列出本轮两次发布；点「回到这一版」回到第一次的状态：`src/content/posts` 的文件与第一次发布后**逐字节一致**，站点重新构建成功，页面回到当时的标题。
+6. 回退之后 `git log` 是**新增一条** `colophon: roll back to …`，没有历史被改写（用 `git log --oneline` 的条数证明）。
 
 **风险**
 
