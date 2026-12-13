@@ -605,6 +605,24 @@ rollbackTo(site, sha, mode = "content")
 
 ---
 
+## 3.9 审计结论（2026-12-13）
+
+一次对照 `addyosmani/web-quality-skills@seo` 与 `vercel-labs/web-interface-guidelines` 的全量检查，
+报告在 [docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)：**1 条 P0、6 条 P1、9 条 P2、1 条 P3**。
+
+最划算的三件事（都不大）：
+
+1. **文章页没有 `<h1>`**（P0）——Fuwari 把标题渲染成 `<div>`，所有学生站都受影响，一处改动即可
+2. **Fuwari 没有默认 `og:image`**（P1）——没封面的文章分享出去是空白卡片
+3. **sitemap 没有 `lastmod`**（P1）——32 条 URL 全部缺更新时间
+
+顺手可做：侧栏导航从 `<button>` 改成 `<a>`、进度条补 `role="progressbar"`、上传按钮改为键盘可达。
+
+排期建议：并入 0.3.2（部署可观测性）之后的 **0.3.3 审计修复**，预计 1 天；P2 里的图片尺寸、lazy、
+外链字体可以并进同一批。
+
+---
+
 ## 4. 站点选项契约（0.2.8 起）
 
 统一写进 **`src/data/site.json`**，主题读取；应用只展示主题声明支持的项。
