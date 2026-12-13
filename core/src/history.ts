@@ -1,6 +1,6 @@
 import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
-import { commitChanges, type PublishResult } from "./publish";
+import { commitChangesDetailed, type CommitResult } from "./publish";
 import type { Site } from "./types";
 
 export type PublishKind = "publish" | "theme" | "rollback" | "settings" | "other";
@@ -74,11 +74,34 @@ export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise
 
 /** 回退只碰内容区；整站回退（含主题代码）不做，避免把可执行位等东西一并改掉 */
 
+export interface RollbackFile {
+  path: string;
+  sha: string;
+}
+
 export interface RollbackPlan {
-  /** 需要写入（或覆盖）的文件，按目标版本的 blob 内容 */
-  write: { path: string; sha: string }[];
+  /** 需要写入的文件（restore + overwrite 的合集，兼容旧调用方） */
+  write: RollbackFile[];
+  /** 目标版本有、当前没有 → 会恢复 */
+  restore: RollbackFile[];
+  /** 两边都有但内容不同 → 会覆盖 */
+  overwrite: RollbackFile[];
   /** 目标版本里没有、需要删掉的文件 */
   remove: string[];
+  /** 当前内容区文件总数（用来判断删除是否超过一半） */
+  currentCount: number;
+}
+
+export type RollbackResult = CommitResult;
+
+/** 删除 ≥3 个文件，或删除数量超过当前内容总数一半时，需要输入确认词才能执行 */
+export function requiresTypedRollbackConfirm(
+  plan: Pick<RollbackPlan, "remove" | "currentCount">,
+): boolean {
+  const removed = plan.remove.length;
+  if (removed === 0) return false;
+  if (removed >= 3) return true;
+  return plan.currentCount > 0 && removed * 2 > plan.currentCount;
 }
 
 interface TreeEntry {
@@ -100,20 +123,27 @@ export function contentRoots(site: Site): string[] {
   ];
 }
 
-/** 纯函数：比对两棵树的 sha，算出要写什么、删什么 */
+/** 纯函数：比对两棵树的 sha，算出要恢复、覆盖、删掉什么 */
 export function diffTrees(
   current: Map<string, string>,
   target: Map<string, string>,
 ): RollbackPlan {
-  const write: { path: string; sha: string }[] = [];
+  const restore: RollbackFile[] = [];
+  const overwrite: RollbackFile[] = [];
   const remove: string[] = [];
   for (const [path, sha] of target) {
-    if (current.get(path) !== sha) write.push({ path, sha });
+    const existing = current.get(path);
+    if (existing === undefined) restore.push({ path, sha });
+    else if (existing !== sha) overwrite.push({ path, sha });
   }
   for (const path of current.keys()) {
     if (!target.has(path)) remove.push(path);
   }
-  return { write, remove };
+  restore.sort((a, b) => a.path.localeCompare(b.path));
+  overwrite.sort((a, b) => a.path.localeCompare(b.path));
+  remove.sort((a, b) => a.localeCompare(b));
+  const write = [...overwrite, ...restore].sort((a, b) => a.path.localeCompare(b.path));
+  return { write, restore, overwrite, remove, currentCount: current.size };
 }
 
 async function readTree(gh: GitHub, site: Site, ref: string): Promise<Map<string, string>> {
@@ -197,7 +227,7 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
  * 回退 = 用目标版本的内容新建一次提交。
  * 不 reset、不 force push：历史留得住，被删掉的内容也能再退回来。
  */
-export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Promise<PublishResult> {
+export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Promise<RollbackResult> {
   const plan = await planRollback(gh, site, targetSha);
   if (plan.write.length === 0 && plan.remove.length === 0) {
     throw new CoreError("unknown", "这个版本和当前内容一样，不需要回退。");
@@ -213,7 +243,7 @@ export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Pro
     }),
   );
 
-  return commitChanges(
+  return commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
     [

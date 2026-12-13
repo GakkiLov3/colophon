@@ -262,9 +262,13 @@ const dict = {
   "history.kindSettings": ["设置", "Settings"],
   "history.kindOther": ["其他", "Other"],
   "history.planFailed": ["这一版没法直接回退（见上面的说明）。", "This version cannot be rolled back to directly — see the message above."],
+  "history.planning": ["正在比对…", "Checking…"],
   "history.confirmTitle": ["回到这一版？", "Go back to this version?"],
+  "history.willRestoreOnly": ["会恢复 {n} 个文件", "Restores {n} files"],
+  "history.willOverwrite": ["会覆盖 {n} 个文件", "Overwrites {n} files"],
   "history.willRestore": ["会恢复或覆盖 {n} 个文件", "Restores or overwrites {n} files"],
   "history.willDelete": ["会删除 {n} 个文件", "Deletes {n} files"],
+  "history.noChanges": ["这个版本和当前内容完全一致，不需要回退。", "This version matches the current content — nothing to roll back."],
   "history.confirmNote": [
     "删掉的文件不会真的消失：它们仍然在提交历史里，再回退一次就能拿回来。",
     "Deleted files are not gone: they stay in the commit history, so rolling back again brings them back.",
@@ -272,6 +276,24 @@ const dict = {
   "history.confirmCheck": [
     "我知道回退会删掉上面列出的文件，并且会重新发布一次。",
     "I understand this deletes the files listed above and triggers another publish.",
+  ],
+  "history.confirmCheckDelete": [
+    "我知道回退会删掉上面列出的 {n} 个文件，并且会重新发布一次。",
+    "I understand this deletes the {n} files listed above and triggers another publish.",
+  ],
+  "history.confirmCheckOverwrite": [
+    "我知道回退会用那一版覆盖上面列出的文件，并且会重新发布一次。",
+    "I understand this overwrites the files listed above and triggers another publish.",
+  ],
+  "history.deleteWord": ["删除", "DELETE"],
+  "history.typeConfirmLabel": [
+    "这次回退会删除 {n} 个文件（较多或超过当前内容一半）。请输入「{word}」才能继续：",
+    "This deletes {n} files (3 or more, or over half of your content). Type “{word}” to continue:",
+  ],
+  "history.typeConfirmPlaceholder": ["输入「{word}」", "Type “{word}”"],
+  "history.rolledBack": [
+    "已回退并发布。刚才那一版是 {sha}，随时可以退回来。",
+    "Rolled back and published. The previous version was {sha} — you can go back to it anytime.",
   ],
   "history.confirmGo": ["回退并发布", "Roll back and publish"],
   "history.rollingBack": ["正在回退…", "Rolling back…"],

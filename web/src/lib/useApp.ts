@@ -94,7 +94,7 @@ export interface AppApi {
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
-  rollback: (sha: string) => Promise<{ ok: boolean; error?: string }>;
+  rollback: (sha: string) => Promise<{ ok: boolean; previousSha?: string; commitSha?: string; error?: string }>;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
 }
@@ -524,7 +524,7 @@ export function useApp(): AppApi {
   );
 
   const rollback = useCallback(
-    async (sha: string): Promise<{ ok: boolean; error?: string }> => {
+    async (sha: string): Promise<{ ok: boolean; previousSha?: string; commitSha?: string; error?: string }> => {
       if (!site) return { ok: false, error: "no site" };
       setBusy("rollback");
       setError(null);
@@ -551,7 +551,7 @@ export function useApp(): AppApi {
         await loadState(site);
         await loadHistory();
         setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
-        return { ok: true };
+        return { ok: true, previousSha: result.previousSha, commitSha: result.commitSha };
       } catch (e) {
         setProgress(null);
         return { ok: false, error: e instanceof Error ? e.message : String(e) };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeGitHub } from "./helpers";
-import { describeCommit, diffTrees, contentRoots } from "../src/history";
+import { describeCommit, diffTrees, contentRoots, requiresTypedRollbackConfirm } from "../src/history";
 
 describe("describeCommit", () => {
   it("reads the file count out of a publish message", () => {
@@ -22,17 +22,40 @@ describe("describeCommit", () => {
 describe("diffTrees", () => {
   const tree = (entries: Record<string, string>) => new Map(Object.entries(entries));
 
-  it("writes files whose content changed or that only exist in the target", () => {
+  it("splits restored, overwritten and deleted files with currentCount", () => {
     const plan = diffTrees(tree({ "a.md": "1", "b.md": "1" }), tree({ "a.md": "2", "c.md": "1" }));
+    expect(plan.restore).toEqual([{ path: "c.md", sha: "1" }]);
+    expect(plan.overwrite).toEqual([{ path: "a.md", sha: "2" }]);
     expect(plan.write).toEqual([
       { path: "a.md", sha: "2" },
       { path: "c.md", sha: "1" },
     ]);
     expect(plan.remove).toEqual(["b.md"]);
+    expect(plan.currentCount).toBe(2);
   });
 
   it("does nothing when the trees match", () => {
-    expect(diffTrees(tree({ "a.md": "1" }), tree({ "a.md": "1" }))).toEqual({ write: [], remove: [] });
+    expect(diffTrees(tree({ "a.md": "1" }), tree({ "a.md": "1" }))).toEqual({
+      write: [],
+      restore: [],
+      overwrite: [],
+      remove: [],
+      currentCount: 1,
+    });
+  });
+});
+
+describe("requiresTypedRollbackConfirm", () => {
+  it("requires typed confirmation at >=3 deletions or >50% of current content", () => {
+    expect(requiresTypedRollbackConfirm({ remove: [], currentCount: 6 })).toBe(false);
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 6 })).toBe(false);
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md", "b.md"], currentCount: 6 })).toBe(false);
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md", "b.md"], currentCount: 4 })).toBe(false); // exactly 50%
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md", "b.md"], currentCount: 3 })).toBe(true); // >50%
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 1 })).toBe(true); // 100% > 50%
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 2 })).toBe(false); // 50%
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md", "b.md", "c.md"], currentCount: 20 })).toBe(true); // >=3
+    expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 0 })).toBe(false);
   });
 });
 
@@ -204,7 +227,7 @@ describe("rollbackTo", () => {
     const { fetchImpl, calls } = server(site.manifest);
 
     const result = await rollbackTo(new GitHub({ token: "t", fetchImpl }), site, "abc1234");
-    expect(result).toEqual({ commitSha: "c9", files: 2 });
+    expect(result).toEqual({ commitSha: "c9", previousSha: "p1", files: 2 });
 
     const commit = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/commits");
     expect((commit?.body as { message: string }).message).toBe("colophon: roll back to abc1234");

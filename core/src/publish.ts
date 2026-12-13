@@ -7,6 +7,11 @@ export interface PublishResult {
   files: number;
 }
 
+export interface CommitResult extends PublishResult {
+  /** 本次提交的父提交 sha（也就是提交之前分支的 HEAD） */
+  previousSha: string;
+}
+
 export interface RepoTarget {
   owner: string;
   repo: string;
@@ -55,6 +60,17 @@ export async function commitChanges(
   changes: FileChange[],
   message: string,
 ): Promise<PublishResult> {
+  const { commitSha, files } = await commitChangesDetailed(gh, target, changes, message);
+  return { commitSha, files };
+}
+
+/** 底层：同 commitChanges，同时返回提交前的 HEAD sha（给回退后的撤销提示用） */
+export async function commitChangesDetailed(
+  gh: GitHub,
+  target: RepoTarget,
+  changes: FileChange[],
+  message: string,
+): Promise<CommitResult> {
   const effective = dedupe(changes);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -76,7 +92,7 @@ async function commitOnce(
   target: RepoTarget,
   changes: FileChange[],
   message: string,
-): Promise<PublishResult> {
+): Promise<CommitResult> {
   const base = `/repos/${target.owner}/${target.repo}`;
 
   const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${target.branch}`);
@@ -110,7 +126,7 @@ async function commitOnce(
     force: false,
   });
 
-  return { commitSha: commit.sha, files: changes.length };
+  return { commitSha: commit.sha, previousSha: parentSha, files: changes.length };
 }
 
 function buildMessage(changes: Change[]): string {
