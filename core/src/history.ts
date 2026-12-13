@@ -79,7 +79,7 @@ export interface RollbackFile {
   sha: string;
 }
 
-export interface RollbackPlan {
+export interface TreeDiff {
   /** 需要写入的文件（restore + overwrite 的合集，兼容旧调用方） */
   write: RollbackFile[];
   /** 目标版本有、当前没有 → 会恢复 */
@@ -90,6 +90,16 @@ export interface RollbackPlan {
   remove: string[];
   /** 当前内容区文件总数（用来判断删除是否超过一半） */
   currentCount: number;
+}
+
+export interface RollbackPlan extends TreeDiff {
+  /** 比对时分支 HEAD 的不可变提交 sha（执行回退时校验未漂移，防止未确认删除） */
+  baseSha: string;
+}
+
+export interface RollbackOptions {
+  /** 来自确认弹窗的 baseSha；若执行前仓库已前进，则拒绝执行 */
+  expectedBaseSha?: string;
 }
 
 export type RollbackResult = CommitResult;
@@ -127,7 +137,7 @@ export function contentRoots(site: Site): string[] {
 export function diffTrees(
   current: Map<string, string>,
   target: Map<string, string>,
-): RollbackPlan {
+): TreeDiff {
   const restore: RollbackFile[] = [];
   const overwrite: RollbackFile[] = [];
   const remove: string[] = [];
@@ -181,7 +191,13 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<str
       "src/data/site.json",
     ].filter((item): item is string => typeof item === "string" && item.length > 0);
     return roots.map(trim);
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof CoreError &&
+      (error.code === "unauthorized" || error.code === "forbidden" || error.code === "rate_limited" || error.code === "network")
+    ) {
+      throw error;
+    }
     return null;
   }
 }
@@ -213,35 +229,66 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
 
   const keep = (path: string) => isContentPath(path, roots);
 
+  // 先锁定分支当前 HEAD 的不可变提交 sha，再读树，防止规划到执行之间仓库漂移
+  const ref = await gh.request<{ object: { sha: string } }>(
+    "GET",
+    `/repos/${site.owner}/${site.repo}/git/ref/heads/${encodeURIComponent(site.branch)}`,
+  );
+  const baseSha = ref.object.sha;
+
   const [currentAll, targetAll] = await Promise.all([
-    readTree(gh, site, site.branch),
+    readTree(gh, site, baseSha),
     readTree(gh, site, targetSha),
   ]);
 
   const current = new Map([...currentAll].filter(([path]) => keep(path)));
   const target = new Map([...targetAll].filter(([path]) => keep(path)));
-  return diffTrees(current, target);
+  return { ...diffTrees(current, target), baseSha };
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      const item = items[index];
+      if (item === undefined) continue;
+      results[index] = await fn(item);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 /**
  * 回退 = 用目标版本的内容新建一次提交。
  * 不 reset、不 force push：历史留得住，被删掉的内容也能再退回来。
  */
-export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Promise<RollbackResult> {
+export async function rollbackTo(
+  gh: GitHub,
+  site: Site,
+  targetSha: string,
+  options?: RollbackOptions,
+): Promise<RollbackResult> {
   const plan = await planRollback(gh, site, targetSha);
+  if (options?.expectedBaseSha && plan.baseSha !== options.expectedBaseSha) {
+    throw new CoreError("commit_conflict", "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。", {
+      details: { expectedBaseSha: options.expectedBaseSha, baseSha: plan.baseSha },
+    });
+  }
   if (plan.write.length === 0 && plan.remove.length === 0) {
     throw new CoreError("unknown", "这个版本和当前内容一样，不需要回退。");
   }
 
-  const blobs = await Promise.all(
-    plan.write.map(async (item) => {
-      const blob = await gh.request<{ content: string; encoding: string }>(
-        "GET",
-        `/repos/${site.owner}/${site.repo}/git/blobs/${item.sha}`,
-      );
-      return { path: item.path, content: { base64: blob.content.replace(/\s+/g, "") } };
-    }),
-  );
+  const blobs = await mapLimit(plan.write, 6, async (item) => {
+    const blob = await gh.request<{ content: string; encoding: string }>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/git/blobs/${item.sha}`,
+    );
+    return { path: item.path, content: { base64: blob.content.replace(/\s+/g, "") } };
+  });
 
   return commitChangesDetailed(
     gh,
@@ -251,5 +298,6 @@ export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Pro
       ...plan.remove.map((path) => ({ path, content: null })),
     ],
     `colophon: roll back to ${targetSha.slice(0, 7)}`,
+    { expectedParentSha: plan.baseSha },
   );
 }

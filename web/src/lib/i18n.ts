@@ -265,35 +265,57 @@ const dict = {
   "history.planning": ["正在比对…", "Checking…"],
   "history.confirmTitle": ["回到这一版？", "Go back to this version?"],
   "history.willRestoreOnly": ["会恢复 {n} 个文件", "Restores {n} files"],
+  "history.willRestoreOnlyOne": ["会恢复 1 个文件", "Restores 1 file"],
   "history.willOverwrite": ["会覆盖 {n} 个文件", "Overwrites {n} files"],
-  "history.willRestore": ["会恢复或覆盖 {n} 个文件", "Restores or overwrites {n} files"],
+  "history.willOverwriteOne": ["会覆盖 1 个文件", "Overwrites 1 file"],
   "history.willDelete": ["会删除 {n} 个文件", "Deletes {n} files"],
+  "history.willDeleteOne": ["会删除 1 个文件", "Deletes 1 file"],
   "history.noChanges": ["这个版本和当前内容完全一致，不需要回退。", "This version matches the current content — nothing to roll back."],
   "history.confirmNote": [
     "删掉的文件不会真的消失：它们仍然在提交历史里，再回退一次就能拿回来。",
     "Deleted files are not gone: they stay in the commit history, so rolling back again brings them back.",
   ],
-  "history.confirmCheck": [
-    "我知道回退会删掉上面列出的文件，并且会重新发布一次。",
-    "I understand this deletes the files listed above and triggers another publish.",
+  "history.pendingWarn": [
+    "注意：你还有 {n} 处未发布的本地草稿改动，执行回退后会丢弃这些未发布草稿。",
+    "Note: you have {n} unpublished local draft changes that will be discarded by rolling back.",
   ],
   "history.confirmCheckDelete": [
     "我知道回退会删掉上面列出的 {n} 个文件，并且会重新发布一次。",
     "I understand this deletes the {n} files listed above and triggers another publish.",
   ],
+  "history.confirmCheckDeleteOne": [
+    "我知道回退会删掉上面列出的 1 个文件，并且会重新发布一次。",
+    "I understand this deletes the 1 file listed above and triggers another publish.",
+  ],
   "history.confirmCheckOverwrite": [
     "我知道回退会用那一版覆盖上面列出的文件，并且会重新发布一次。",
     "I understand this overwrites the files listed above and triggers another publish.",
+  ],
+  "history.confirmCheckRestore": [
+    "我知道回退会恢复上面列出的文件，并且会重新发布一次。",
+    "I understand this restores the files listed above and triggers another publish.",
   ],
   "history.deleteWord": ["删除", "DELETE"],
   "history.typeConfirmLabel": [
     "这次回退会删除 {n} 个文件（较多或超过当前内容一半）。请输入「{word}」才能继续：",
     "This deletes {n} files (3 or more, or over half of your content). Type “{word}” to continue:",
   ],
+  "history.typeConfirmLabelOne": [
+    "这次回退会删除 1 个文件（超过当前内容一半）。请输入「{word}」才能继续：",
+    "This deletes 1 file (over half of your content). Type “{word}” to continue:",
+  ],
   "history.typeConfirmPlaceholder": ["输入「{word}」", "Type “{word}”"],
   "history.rolledBack": [
     "已回退并发布。刚才那一版是 {sha}，随时可以退回来。",
     "Rolled back and published. The previous version was {sha} — you can go back to it anytime.",
+  ],
+  "history.rolledBackBuildFailed": [
+    "回退提交已写入仓库，但本次构建未成功（请去概览查看日志）。刚才那一版是 {sha}，随时可以退回来。",
+    "Rollback commit created, but the build did not succeed (check Overview logs). The previous version was {sha} — you can go back to it anytime.",
+  ],
+  "history.rolledBackPendingCheck": [
+    "回退提交已写入仓库（稍后可在概览确认构建状态）。刚才那一版是 {sha}，随时可以退回来。",
+    "Rollback commit created (check Overview for build status). The previous version was {sha} — you can go back to it anytime.",
   ],
   "history.confirmGo": ["回退并发布", "Roll back and publish"],
   "history.rollingBack": ["正在回退…", "Rolling back…"],

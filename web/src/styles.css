@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #ffffff;
   --panel: #ffffff;
   --surface: #f4f4f4;
@@ -27,6 +28,7 @@
 }
 
 html[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #171716;
   --panel: #1d1c1a;
   --surface: #262523;
@@ -147,7 +149,7 @@ img { max-width: 100%; }
   border: 1px solid var(--line); background: var(--bg); color: var(--ink);
 }
 .input:focus, .textarea:focus, .select:focus {
-  outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent); outline-offset: 1px;
+  outline: 2px solid var(--ok); outline-offset: 1px;
 }
 .textarea { min-height: 240px; resize: vertical; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.65; }
 .hint { font-size: 12.5px; color: var(--muted); }
@@ -861,8 +863,10 @@ img { max-width: 100%; }
 }
 .history-main { min-width: 0; }
 .file-list { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+.file-list:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; border-radius: 4px; }
 .file-list li { margin-bottom: 2px; word-break: break-all; }
-.danger { color: var(--danger); }
+.field > label.danger, .danger { color: var(--danger); }
+.rollback-type-confirm .input:focus { outline-color: var(--danger); }
 
 .rollback-group {
   padding: 10px 12px;
@@ -879,6 +883,13 @@ img { max-width: 100%; }
   background: color-mix(in oklab, var(--ok) 8%, var(--panel));
   color: var(--ink);
 }
+.rollback-warn {
+  border-color: color-mix(in oklab, var(--warn) 45%, var(--line));
+  background: color-mix(in oklab, var(--warn) 10%, var(--panel));
+  color: var(--ink);
+}
+.rollback-success:focus, .rollback-warn:focus, .modal:focus { outline: none; }
+.rollback-success:focus-visible, .rollback-warn:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .btn-danger-solid {
   background: var(--danger);
   color: #ffffff;

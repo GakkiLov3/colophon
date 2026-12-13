@@ -94,7 +94,17 @@ export interface AppApi {
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
-  rollback: (sha: string) => Promise<{ ok: boolean; previousSha?: string; commitSha?: string; error?: string }>;
+  rollback: (
+    sha: string,
+    expectedBaseSha?: string,
+  ) => Promise<{
+    ok: boolean;
+    previousSha?: string;
+    commitSha?: string;
+    stage?: RunStage;
+    warning?: string;
+    error?: string;
+  }>;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
 }
@@ -523,39 +533,80 @@ export function useApp(): AppApi {
     [site, gh],
   );
 
+  const rollbackBusyRef = useRef(false);
+
   const rollback = useCallback(
-    async (sha: string): Promise<{ ok: boolean; previousSha?: string; commitSha?: string; error?: string }> => {
+    async (
+      sha: string,
+      expectedBaseSha?: string,
+    ): Promise<{
+      ok: boolean;
+      previousSha?: string;
+      commitSha?: string;
+      stage?: RunStage;
+      warning?: string;
+      error?: string;
+    }> => {
       if (!site) return { ok: false, error: "no site" };
+      if (rollbackBusyRef.current) return { ok: false, error: "rollback already in progress" };
+      rollbackBusyRef.current = true;
       setBusy("rollback");
       setError(null);
       setProgress({ stage: "queued", run: null });
       try {
-        const result = await rollbackTo(gh(), site, sha);
-        let run: RunInfo | null = null;
-        const deadline = Date.now() + 60_000;
-        while (!run && Date.now() < deadline) {
-          run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha);
-          if (!run) await sleep(1500);
+        let result: Awaited<ReturnType<typeof rollbackTo>>;
+        try {
+          result = await rollbackTo(gh(), site, sha, expectedBaseSha ? { expectedBaseSha } : undefined);
+        } catch (e) {
+          setProgress(null);
+          return { ok: false, error: e instanceof Error ? e.message : String(e) };
         }
-        if (run) {
-          const deadline = Date.now() + 300_000;
-          while (run.status !== "completed" && Date.now() < deadline) {
-            const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
-            setProgress({ stage: runStage(run, jobs), run });
-            await sleep(2500);
-            run = await getRun(gh(), site.owner, site.repo, run.id);
+
+        // 提交已成功写进仓库：之后的轮询或刷新失败绝不能吞掉 previousSha
+        let finalStage: RunStage | undefined;
+        let warning: string | undefined;
+        try {
+          let run: RunInfo | null = null;
+          const findDeadline = Date.now() + 60_000;
+          while (!run && Date.now() < findDeadline) {
+            run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha).catch(() => null);
+            if (!run) await sleep(1500);
           }
-          const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
-          setProgress({ stage: runStage(run, jobs), run });
+          if (run) {
+            let activeRun: RunInfo = run;
+            const pollDeadline = Date.now() + 300_000;
+            while (activeRun.status !== "completed" && Date.now() < pollDeadline) {
+              const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
+              finalStage = runStage(activeRun, jobs);
+              setProgress({ stage: finalStage, run: activeRun });
+              await sleep(2500);
+              const nextRun = await getRun(gh(), site.owner, site.repo, activeRun.id).catch(() => null);
+              if (nextRun) activeRun = nextRun;
+            }
+            const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
+            finalStage = runStage(activeRun, jobs);
+            setProgress({ stage: finalStage, run: activeRun });
+          } else {
+            warning = "no_run";
+          }
+        } catch {
+          warning = "poll_error";
         }
-        await loadState(site);
-        await loadHistory();
+
+        await loadState(site).catch(() => {
+          warning = warning ?? "reload_error";
+        });
+        await loadHistory().catch(() => {});
         setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
-        return { ok: true, previousSha: result.previousSha, commitSha: result.commitSha };
-      } catch (e) {
-        setProgress(null);
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+        return {
+          ok: true,
+          previousSha: result.previousSha,
+          commitSha: result.commitSha,
+          ...(finalStage ? { stage: finalStage } : {}),
+          ...(warning ? { warning } : {}),
+        };
       } finally {
+        rollbackBusyRef.current = false;
         setBusy("");
       }
     },

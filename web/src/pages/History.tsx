@@ -11,6 +11,11 @@ const KIND_LABEL: Record<PublishEntry["kind"], string> = {
   other: "history.kindOther",
 };
 
+interface RollbackNotice {
+  sha: string;
+  outcome: "ok" | "failed" | "warn";
+}
+
 export function History({ app }: { app: AppApi }) {
   const [plan, setPlan] = useState<{ entry: PublishEntry; files: RollbackPlan } | null>(null);
   const [planningSha, setPlanningSha] = useState<string | null>(null);
@@ -19,17 +24,40 @@ export function History({ app }: { app: AppApi }) {
   const [typed, setTyped] = useState("");
   const [working, setWorking] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [rolledBackFrom, setRolledBackFrom] = useState<string | null>(null);
+  const [notice, setNotice] = useState<RollbackNotice | null>(null);
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const planReqId = useRef(0);
+  const workingRef = useRef(false);
+  const composingRef = useRef(false);
   const titleId = useId();
   const confirmInputId = useId();
+
+  workingRef.current = working;
+
+  const deleteWord = t("history.deleteWord");
+
+  // 切换界面语言时清空已输入的旧语言确认词
+  useEffect(() => {
+    setTyped("");
+  }, [deleteWord]);
 
   useEffect(() => {
     void app.loadHistory();
   }, [app.loadHistory]);
+
+  const restoreFocus = () => {
+    requestAnimationFrame(() => {
+      if (trigger.current?.isConnected) {
+        trigger.current.focus();
+      } else {
+        headingRef.current?.focus();
+      }
+    });
+  };
 
   const openPlan = async (entry: PublishEntry) => {
     const reqId = ++planReqId.current;
@@ -48,26 +76,41 @@ export function History({ app }: { app: AppApi }) {
     setPlan({ entry, files: outcome.plan });
   };
 
-  // 弹窗打开时聚焦、捕获 Tab 焦点陷阱、Esc 关闭（执行中禁止关闭）
+  // 仅在弹窗打开时做一次初始聚焦与键盘陷阱绑定
   useEffect(() => {
     if (!plan) return;
     const node = dialog.current;
     const focusables = () =>
-      [...(node?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])') ?? [])];
-    focusables()[0]?.focus();
+      [
+        ...(node?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+        ) ?? []),
+      ];
+    (focusables()[0] ?? node)?.focus();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !working) {
+      if (event.key === "Escape") {
+        // 中文输入法候选态或正在执行回退时，不关闭弹窗
+        if (event.isComposing || event.keyCode === 229 || composingRef.current || workingRef.current) return;
         setPlan(null);
         setRunError(null);
-        requestAnimationFrame(() => trigger.current?.focus());
+        restoreFocus();
         return;
       }
       if (event.key === "Tab") {
         const list = focusables();
-        if (list.length === 0) return;
+        if (list.length === 0) {
+          event.preventDefault();
+          node?.focus();
+          return;
+        }
         const first = list[0]!;
         const last = list[list.length - 1]!;
+        if (!node?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();
@@ -79,16 +122,20 @@ export function History({ app }: { app: AppApi }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [plan]);
+
+  // 进入执行态时把焦点留在弹窗容器上，避免按钮禁用后焦点掉回背景
+  useEffect(() => {
+    if (plan && working) dialog.current?.focus();
   }, [plan, working]);
 
   const closePlan = () => {
-    if (working) return;
+    if (workingRef.current) return;
     setPlan(null);
     setRunError(null);
-    requestAnimationFrame(() => trigger.current?.focus());
+    restoreFocus();
   };
 
-  const deleteWord = t("history.deleteWord");
   const needsTyped = plan ? requiresTypedRollbackConfirm(plan.files) : false;
   const noChanges = plan
     ? plan.files.restore.length === 0 && plan.files.overwrite.length === 0 && plan.files.remove.length === 0
@@ -96,15 +143,24 @@ export function History({ app }: { app: AppApi }) {
   const canConfirm = !noChanges && (needsTyped ? typed.trim() === deleteWord : checked);
 
   const run = async () => {
-    if (!plan || !canConfirm) return;
+    if (!plan || !canConfirm || workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
     setRunError(null);
-    const outcome = await app.rollback(plan.entry.sha);
+    const outcome = await app.rollback(plan.entry.sha, plan.files.baseSha);
+    workingRef.current = false;
     setWorking(false);
     if (outcome.ok) {
       setPlan(null);
-      if (outcome.previousSha) setRolledBackFrom(outcome.previousSha.slice(0, 7));
-      requestAnimationFrame(() => trigger.current?.focus());
+      const prevShort = outcome.previousSha?.slice(0, 7) ?? plan.files.baseSha.slice(0, 7);
+      const kind: RollbackNotice["outcome"] =
+        outcome.stage === "failed" || outcome.stage === "cancelled"
+          ? "failed"
+          : outcome.warning
+            ? "warn"
+            : "ok";
+      setNotice({ sha: prevShort, outcome: kind });
+      requestAnimationFrame(() => noticeRef.current?.focus());
     } else {
       setRunError(outcome.error ?? t("history.planFailed"));
     }
@@ -112,23 +168,37 @@ export function History({ app }: { app: AppApi }) {
 
   return (
     <>
-      <h1>{t("history.title")}</h1>
+      <h1 ref={headingRef} tabIndex={-1}>{t("history.title")}</h1>
       <p className="lede">{t("history.lede")}</p>
 
-      {rolledBackFrom && (
-        <div className="banner rollback-success" role="status" style={{ marginBottom: 16 }}>
-          <div className="row row--between">
-            <span>{t("history.rolledBack", { sha: rolledBackFrom })}</span>
-            <button
-              type="button"
-              className="btn btn--sm btn--ghost"
-              onClick={() => setRolledBackFrom(null)}
-            >
-              {t("common.close")}
-            </button>
+      <div aria-live="polite">
+        {notice && (
+          <div
+            ref={noticeRef}
+            tabIndex={-1}
+            className={`banner ${notice.outcome === "ok" ? "rollback-success" : "rollback-warn"}`}
+            role="status"
+            style={{ marginBottom: 16 }}
+          >
+            <div className="row row--between">
+              <span>
+                {notice.outcome === "failed"
+                  ? t("history.rolledBackBuildFailed", { sha: notice.sha })
+                  : notice.outcome === "warn"
+                    ? t("history.rolledBackPendingCheck", { sha: notice.sha })
+                    : t("history.rolledBack", { sha: notice.sha })}
+              </span>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                onClick={() => setNotice(null)}
+              >
+                {t("common.close")}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {planError && (
         <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
@@ -172,7 +242,8 @@ export function History({ app }: { app: AppApi }) {
                   </a>
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn--secondary btn--sm"
+                    aria-label={`${t("history.rollback")} ${entry.short}`}
                     disabled={planning || working || app.busy !== ""}
                     onClick={(event) => {
                       trigger.current = event.currentTarget;
@@ -189,8 +260,16 @@ export function History({ app }: { app: AppApi }) {
       )}
 
       {plan && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-          <div className="modal" style={{ maxWidth: 620 }} ref={dialog}>
+        <div className="modal-backdrop">
+          <div
+            className="modal"
+            style={{ maxWidth: 620 }}
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+          >
             <h2 id={titleId} style={{ marginTop: 0 }}>{t("history.confirmTitle")}</h2>
             <p className="hint" style={{ margin: 0 }}>
               <span className="mono">{plan.entry.short}</span>
@@ -201,10 +280,20 @@ export function History({ app }: { app: AppApi }) {
               <p className="hint">{t("history.noChanges")}</p>
             ) : (
               <>
+                {app.pending.length > 0 && (
+                  <div className="banner warn" role="alert">
+                    {t("history.pendingWarn", { n: app.pending.length })}
+                  </div>
+                )}
+
                 {plan.files.restore.length > 0 && (
                   <div className="rollback-group" data-group="restore">
-                    <div className="field-label">{t("history.willRestoreOnly", { n: plan.files.restore.length })}</div>
-                    <ul className="file-list">
+                    <div className="field-label">
+                      {plan.files.restore.length === 1
+                        ? t("history.willRestoreOnlyOne")
+                        : t("history.willRestoreOnly", { n: plan.files.restore.length })}
+                    </div>
+                    <ul className="file-list" tabIndex={0}>
                       {plan.files.restore.map((item) => (
                         <li key={item.path} className="mono small">{item.path}</li>
                       ))}
@@ -214,8 +303,12 @@ export function History({ app }: { app: AppApi }) {
 
                 {plan.files.overwrite.length > 0 && (
                   <div className="rollback-group" data-group="overwrite">
-                    <div className="field-label">{t("history.willOverwrite", { n: plan.files.overwrite.length })}</div>
-                    <ul className="file-list">
+                    <div className="field-label">
+                      {plan.files.overwrite.length === 1
+                        ? t("history.willOverwriteOne")
+                        : t("history.willOverwrite", { n: plan.files.overwrite.length })}
+                    </div>
+                    <ul className="file-list" tabIndex={0}>
                       {plan.files.overwrite.map((item) => (
                         <li key={item.path} className="mono small">{item.path}</li>
                       ))}
@@ -225,8 +318,12 @@ export function History({ app }: { app: AppApi }) {
 
                 {plan.files.remove.length > 0 && (
                   <div className="rollback-group is-danger" data-group="remove">
-                    <div className="field-label danger">{t("history.willDelete", { n: plan.files.remove.length })}</div>
-                    <ul className="file-list">
+                    <div className="field-label danger">
+                      {plan.files.remove.length === 1
+                        ? t("history.willDeleteOne")
+                        : t("history.willDelete", { n: plan.files.remove.length })}
+                    </div>
+                    <ul className="file-list" tabIndex={0}>
                       {plan.files.remove.map((path) => (
                         <li key={path} className="mono small">{path}</li>
                       ))}
@@ -246,8 +343,10 @@ export function History({ app }: { app: AppApi }) {
 
                 {needsTyped ? (
                   <div className="field rollback-type-confirm">
-                    <label htmlFor={confirmInputId} className="danger" style={{ fontSize: 13, fontWeight: 500 }}>
-                      {t("history.typeConfirmLabel", { n: plan.files.remove.length, word: deleteWord })}
+                    <label htmlFor={confirmInputId} className="danger">
+                      {plan.files.remove.length === 1
+                        ? t("history.typeConfirmLabelOne", { word: deleteWord })
+                        : t("history.typeConfirmLabel", { n: plan.files.remove.length, word: deleteWord })}
                     </label>
                     <input
                       id={confirmInputId}
@@ -258,6 +357,12 @@ export function History({ app }: { app: AppApi }) {
                       autoComplete="off"
                       spellCheck={false}
                       placeholder={t("history.typeConfirmPlaceholder", { word: deleteWord })}
+                      onCompositionStart={() => {
+                        composingRef.current = true;
+                      }}
+                      onCompositionEnd={() => {
+                        composingRef.current = false;
+                      }}
                       onChange={(event) => setTyped(event.target.value)}
                     />
                   </div>
@@ -271,8 +376,12 @@ export function History({ app }: { app: AppApi }) {
                     />
                     <span className="small">
                       {plan.files.remove.length > 0
-                        ? t("history.confirmCheckDelete", { n: plan.files.remove.length })
-                        : t("history.confirmCheckOverwrite")}
+                        ? plan.files.remove.length === 1
+                          ? t("history.confirmCheckDeleteOne")
+                          : t("history.confirmCheckDelete", { n: plan.files.remove.length })
+                        : plan.files.overwrite.length > 0
+                          ? t("history.confirmCheckOverwrite")
+                          : t("history.confirmCheckRestore")}
                     </span>
                   </label>
                 )}
@@ -280,13 +389,13 @@ export function History({ app }: { app: AppApi }) {
             )}
 
             <div className="row row--between" style={{ marginTop: 6 }}>
-              <button type="button" className="btn btn-sm" onClick={closePlan} disabled={working}>
-                {t("common.cancel")}
+              <button type="button" className="btn btn--secondary btn--sm" onClick={closePlan} disabled={working}>
+                {noChanges ? t("common.close") : t("common.cancel")}
               </button>
               {!noChanges && (
                 <button
                   type="button"
-                  className={`btn btn-sm ${needsTyped ? "btn-danger-solid" : "btn-primary"}`}
+                  className={`btn btn--sm ${needsTyped ? "btn-danger-solid" : "btn--primary"}`}
                   disabled={!canConfirm || working || app.busy !== ""}
                   onClick={run}
                 >

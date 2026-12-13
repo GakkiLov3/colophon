@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publish } from "../src/publish";
+import { commitChangesDetailed, publish } from "../src/publish";
 import { CoreError } from "../src/errors";
 import { makeGitHub, site } from "./helpers";
 
@@ -74,6 +74,43 @@ describe("publish", () => {
     const result = await publish(gh, site, [{ path: "src/content/posts/a.md", content: "x" }]);
     expect(result?.commitSha).toBe("new-commit");
     expect(patches).toBe(2);
+  });
+
+  it("commitChangesDetailed returns previousSha and rejects stale expectedParentSha without retrying", async () => {
+    let patches = 0;
+    const { gh } = makeGitHub((call) => {
+      if (call.path === `${API}/git/ref/heads/main`) return { body: { object: { sha: "head-2" } } };
+      if (call.path === `${API}/git/commits/head-2`) return { body: { sha: "head-2", tree: { sha: "t2" } } };
+      if (call.path === `${API}/git/blobs`) return { body: { sha: "b1" } };
+      if (call.path === `${API}/git/trees`) return { body: { sha: "t3" } };
+      if (call.path === `${API}/git/commits`) return { body: { sha: "c3" } };
+      if (call.path === `${API}/git/refs/heads/main`) {
+        patches += 1;
+        return patches === 1 ? { status: 422, body: { message: "not fast forward" } } : { body: {} };
+      }
+      return { status: 404, body: {} };
+    });
+
+    await expect(
+      commitChangesDetailed(gh, site, [{ path: "src/content/posts/a.md", content: "x" }], "msg", {
+        expectedParentSha: "head-1",
+      }),
+    ).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(patches).toBe(0);
+
+    // When expectedParentSha matches GET ref but PATCH 422s concurrently, do NOT retry onto new HEAD
+    await expect(
+      commitChangesDetailed(gh, site, [{ path: "src/content/posts/a.md", content: "x" }], "msg", {
+        expectedParentSha: "head-2",
+      }),
+    ).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(patches).toBe(1);
+
+    // Without conflict, returns exact previousSha
+    const ok = await commitChangesDetailed(gh, site, [{ path: "src/content/posts/a.md", content: "x" }], "msg", {
+      expectedParentSha: "head-2",
+    });
+    expect(ok).toEqual({ commitSha: "c3", previousSha: "head-2", files: 1 });
   });
 });
 

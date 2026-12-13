@@ -22,16 +22,23 @@ describe("describeCommit", () => {
 describe("diffTrees", () => {
   const tree = (entries: Record<string, string>) => new Map(Object.entries(entries));
 
-  it("splits restored, overwritten and deleted files with currentCount", () => {
-    const plan = diffTrees(tree({ "a.md": "1", "b.md": "1" }), tree({ "a.md": "2", "c.md": "1" }));
-    expect(plan.restore).toEqual([{ path: "c.md", sha: "1" }]);
+  it("splits and sorts restored, overwritten and deleted files with currentCount", () => {
+    const plan = diffTrees(
+      tree({ "z.md": "1", "a.md": "1", "b.md": "1" }),
+      tree({ "m.md": "1", "a.md": "2", "c.md": "1" }),
+    );
+    expect(plan.restore).toEqual([
+      { path: "c.md", sha: "1" },
+      { path: "m.md", sha: "1" },
+    ]);
     expect(plan.overwrite).toEqual([{ path: "a.md", sha: "2" }]);
     expect(plan.write).toEqual([
       { path: "a.md", sha: "2" },
       { path: "c.md", sha: "1" },
+      { path: "m.md", sha: "1" },
     ]);
-    expect(plan.remove).toEqual(["b.md"]);
-    expect(plan.currentCount).toBe(2);
+    expect(plan.remove).toEqual(["b.md", "z.md"]);
+    expect(plan.currentCount).toBe(3);
   });
 
   it("does nothing when the trees match", () => {
@@ -105,39 +112,57 @@ describe("planRollback", () => {
   };
 
   const b64 = (text: string) => btoa(text);
-  const tree = (entries: Record<string, string>) => ({
-    body: { tree: Object.entries(entries).map(([path, sha]) => ({ path, sha, type: "blob" })) },
+  const tree = (entries: Record<string, string>, extra: { path: string; sha: string; type: string }[] = []) => ({
+    body: {
+      tree: [
+        ...Object.entries(entries).map(([path, sha]) => ({ path, sha, type: "blob" })),
+        ...extra,
+      ],
+    },
   });
 
-  function server(manifestAtTarget: unknown, current: Record<string, string>, target: Record<string, string>) {
+  function server(
+    manifestAtTarget: unknown,
+    current: Record<string, string>,
+    target: Record<string, string>,
+    extraCurrent: { path: string; sha: string; type: string }[] = [],
+  ) {
     return (call: { path: string }) => {
       if (call.path.startsWith("/repos/o/r/contents/.site.json")) {
         return { body: { content: b64(JSON.stringify(manifestAtTarget)), type: "file" } };
       }
-      if (call.path.startsWith("/repos/o/r/git/trees/main")) return tree(current);
+      if (call.path === "/repos/o/r/git/ref/heads/main") {
+        return { body: { object: { sha: "headsha" } } };
+      }
+      if (call.path.startsWith("/repos/o/r/git/trees/headsha")) return tree(current, extraCurrent);
       if (call.path.includes("/git/trees/")) return tree(target);
       return { status: 404, body: { message: "not found" } };
     };
   }
 
-  it("writes and deletes the right files inside the content roots", async () => {
+  it("writes and deletes the right files inside the content roots and ignores non-content/tree entries in currentCount", async () => {
     const { planRollback } = await import("../src/history");
     const { gh } = makeGitHub(
       server(
         site.manifest,
         { "src/content/posts/a.md": "1", "src/content/posts/gone.md": "x", "src/pages/index.astro": "p" },
         { "src/content/posts/a.md": "2", "src/content/posts/new.md": "y" },
+        [{ path: "src/content/posts", sha: "dirsha", type: "tree" }],
       ),
     );
     const plan = await planRollback(gh, site, "abc1234");
+    expect(plan.baseSha).toBe("headsha");
+    expect(plan.restore).toEqual([{ path: "src/content/posts/new.md", sha: "y" }]);
+    expect(plan.overwrite).toEqual([{ path: "src/content/posts/a.md", sha: "2" }]);
     expect(plan.write).toEqual([
       { path: "src/content/posts/a.md", sha: "2" },
       { path: "src/content/posts/new.md", sha: "y" },
     ]);
     expect(plan.remove).toEqual(["src/content/posts/gone.md"]);
+    expect(plan.currentCount).toBe(2);
   });
 
-  it("refuses when the target was published with a different content layout", async () => {
+  it("refuses when the target was published with a different content layout and explains switching themes", async () => {
     const { planRollback } = await import("../src/history");
     const sphereManifest = {
       ...site.manifest,
@@ -145,7 +170,10 @@ describe("planRollback", () => {
       content: { posts: "src/content/blog", projects: "src/content/projects", profile: "src/data/profile.json" },
     };
     const { gh } = makeGitHub(server(sphereManifest, { "src/content/posts/a.md": "1" }, { "src/content/blog/a.md": "1" }));
-    await expect(planRollback(gh, site, "abc1234")).rejects.toMatchObject({ code: "unknown" });
+    await expect(planRollback(gh, site, "abc1234")).rejects.toMatchObject({
+      code: "unknown",
+      message: expect.stringMatching(/切回那套主题/),
+    });
   });
 
   it("allows rolling back from a unified Sphere commit while on Fuwari", async () => {
@@ -203,11 +231,14 @@ describe("rollbackTo", () => {
       if (url.pathname === "/repos/o/r/contents/.site.json") {
         return manifest === null ? reply({ message: "Not Found" }, 404) : reply({ content: b64(JSON.stringify(manifest)), type: "file" });
       }
-      if (url.pathname.startsWith("/repos/o/r/git/trees/main")) {
+      if (url.pathname.startsWith("/repos/o/r/git/trees/p1")) {
         return reply(blobs({ "src/content/posts/a.md": "c1", "src/content/posts/gone.md": "c2" }).body);
       }
       if (url.pathname.startsWith("/repos/o/r/git/trees/abc1234")) {
         return reply(blobs({ "src/content/posts/a.md": "t1" }).body);
+      }
+      if (url.pathname.startsWith("/repos/o/r/git/trees/same123")) {
+        return reply(blobs({ "src/content/posts/a.md": "c1", "src/content/posts/gone.md": "c2" }).body);
       }
       if (url.pathname === "/repos/o/r/git/blobs/t1") return reply({ content: b64("new body"), encoding: "base64" });
       if (url.pathname === "/repos/o/r/git/ref/heads/main") return reply({ object: { sha: "p1" } });
@@ -252,5 +283,37 @@ describe("rollbackTo", () => {
       code: "unknown",
     });
     expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("refuses to roll back when HEAD moved since confirmation (TOCTOU guard) with zero writes", async () => {
+    const { rollbackTo } = await import("../src/history");
+    const { GitHub } = await import("../src/github");
+    const { fetchImpl, calls } = server(site.manifest);
+
+    await expect(
+      rollbackTo(new GitHub({ token: "t", fetchImpl }), site, "abc1234", { expectedBaseSha: "older-head" }),
+    ).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(calls.some((call) => call.method === "POST" || call.method === "PATCH")).toBe(false);
+  });
+
+  it("refuses identical-content and cross-theme rollbackTo with zero writes", async () => {
+    const { rollbackTo } = await import("../src/history");
+    const { GitHub } = await import("../src/github");
+
+    const same = server(site.manifest);
+    await expect(rollbackTo(new GitHub({ token: "t", fetchImpl: same.fetchImpl }), site, "same123")).rejects.toMatchObject({
+      code: "unknown",
+    });
+    expect(same.calls.some((call) => call.method === "POST")).toBe(false);
+
+    const cross = server({
+      ...site.manifest,
+      content: { posts: "src/content/blog", projects: "src/content/projects", profile: "src/data/profile.json" },
+    });
+    await expect(rollbackTo(new GitHub({ token: "t", fetchImpl: cross.fetchImpl }), site, "abc1234")).rejects.toMatchObject({
+      code: "unknown",
+      message: expect.stringMatching(/切回那套主题/),
+    });
+    expect(cross.calls.some((call) => call.method === "POST")).toBe(false);
   });
 });

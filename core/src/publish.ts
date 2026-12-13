@@ -53,6 +53,11 @@ export async function publish(gh: GitHub, site: Site, changes: Change[]): Promis
   return commitChanges(gh, site, effective, buildMessage(effective));
 }
 
+export interface CommitOptions {
+  /** 指定期望的父提交 sha；若分支已前进则拒绝提交且不重试（防止基于过期 diff 误删） */
+  expectedParentSha?: string;
+}
+
 /** 底层：把任意文件集合写成一个 commit（建站时复制主题也走这里） */
 export async function commitChanges(
   gh: GitHub,
@@ -70,16 +75,18 @@ export async function commitChangesDetailed(
   target: RepoTarget,
   changes: FileChange[],
   message: string,
+  options?: CommitOptions,
 ): Promise<CommitResult> {
   const effective = dedupe(changes);
+  const maxAttempts = options?.expectedParentSha ? 1 : 2;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
-      return await commitOnce(gh, target, effective, message);
+      return await commitOnce(gh, target, effective, message, options?.expectedParentSha);
     } catch (error) {
       const retryable = error instanceof CoreError && (error.status === 409 || error.status === 422);
       if (!retryable) throw error;
-      if (attempt === 1) {
+      if (attempt === maxAttempts - 1) {
         throw new CoreError("commit_conflict", "仓库刚被改动过，再试一次就好。", { details: error.details });
       }
     }
@@ -92,11 +99,17 @@ async function commitOnce(
   target: RepoTarget,
   changes: FileChange[],
   message: string,
+  expectedParentSha?: string,
 ): Promise<CommitResult> {
   const base = `/repos/${target.owner}/${target.repo}`;
 
   const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${target.branch}`);
   const parentSha = ref.object.sha;
+  if (expectedParentSha && parentSha !== expectedParentSha) {
+    throw new CoreError("commit_conflict", "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。", {
+      details: { expectedParentSha, parentSha },
+    });
+  }
   const parent = await gh.request<CommitResponse>("GET", `${base}/git/commits/${parentSha}`);
 
   const entries = await mapLimit(changes, 6, async (change) => {
