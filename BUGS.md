@@ -49,7 +49,34 @@
 |---|---|---|---|
 | B26 | 差点把"KaTeX 没生效"当成线上 bug，实际是抓到了半截页面 | `curl` 拿到 6.8KB 的不完整响应（整页 12KB），只看字节数 > 1000 就采信 | 规则升级：**响应必须以 `</html>` 收尾才采纳**（`a0a5e16`） |
 
-## 四、未修
+## 四、审计发现（2026-12-13，未修）
+
+来源：[docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)。
+这些是审计查出来的，**还没动手修**；修复时把状态改成"已修"并补提交号。
+
+| # | 症状 | 根因 / 位置 | 优先级 |
+|---|---|---|---|
+| B28 | 每篇文章页都没有 `<h1>`，大纲从 `<h2>` 开始 | Fuwari 把标题渲染成 `<div>`：`themes/fuwari/src/pages/posts/[...slug].astro:82` | P0 |
+| B29 | 文章没有封面时，分享出去是空白卡片 | Fuwari 只在有 cover 时输出 `og:image`：`themes/fuwari/src/layouts/Layout.astro:129`；Cactus / Sphere 都有默认图 | P1 |
+| B30 | sitemap 的 32 条 URL 都没有 `lastmod` | `@astrojs/sitemap` 没开 lastmod | P1 |
+| B31 | 侧栏导航用 `<button>`，不能中键 / ⌘+点击 / 右键新开 | `web/src/components/Layout.tsx:103–120` | P1 |
+| B32 | 发布进度条对屏幕阅读器静音 | `web/src/components/Layout.tsx:146` 缺 `role="progressbar"` 与 `aria-live` | P1 |
+| B33 | 上传图片只能用鼠标，键盘进不去 | `web/src/components/UploadButton.tsx:17` 用 `display:none` 藏 input | P1 |
+| B34 | 落地页点导航后标题被 64px 顶栏盖住 | `web/index.html` 的锚点缺 `scroll-margin-top` | P1 |
+| B35 | 两个 `<label>` 没绑定输入框 | `web/src/pages/Site.tsx:116`、`:147` | P2 |
+| B36 | 主题缩略图没有宽高，加载时高度会跳 | `web/src/pages/Theme.tsx:64` | P2 |
+| B37 | 表格编辑器里的输入框 Tab 进去看不出焦点 | `web/src/styles.css:552` 去掉 outline 后无替代 | P2 |
+| B38 | 表格编辑弹窗滚动会带动背后页面，Tab 会跑出去 | `TableEditor.tsx` 缺 `overscroll-behavior: contain` 与焦点陷阱 | P2 |
+| B39 | 改了内容没保存就关标签，一句话都不提醒 | 没有 `beforeunload`（与 B27 同源） | P2 |
+| B40 | 表单校验错误没和字段关联，读屏用户不知道错在哪 | 缺 `aria-invalid` / `aria-describedby` | P2 |
+| B41 | 工作台没有跳转到正文的 skip link | `Layout.tsx` 只有 `<nav>` 与 `<main>`，没有 skip link | P2 |
+| B42 | 学生正文图片没有 `width/height`、没有 lazy | 主题 markdown 输出未设尺寸 | P2 |
+| B43 | 落地页字体外链 Google Fonts，渲染阻塞 | `web/index.html` | P2 |
+| B44 | 落地页首屏图无 `fetchpriority`，下面四张无 `lazy` | `web/index.html:463–551` | P2 |
+
+## 五、未修（历史）
+
+
 
 | # | 症状 | 影响 | 计划 |
 |---|---|---|---|
@@ -62,8 +89,9 @@
 - 代码缺陷：**21** 条（B1–B21），全部已修
 - 交互 / 信息架构：**4** 条（B22–B25），全部已修
 - 验收流程：**1** 条（B26），已修
-- 未修：**1** 条（B27）
+- 功能缺陷：**1** 条（B27），未修
+- 审计发现：**17** 条（B28–B44），未修
 
-**合计 27 条，已修 26 条，未修 1 条。**
+**合计 44 条：已修 26 条，未修 18 条**（其中 B27 是功能缺陷，B28–B44 来自 2026-12-13 审计）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。

@@ -605,21 +605,48 @@ rollbackTo(site, sha, mode = "content")
 
 ---
 
-## 3.9 审计结论（2026-12-13）
+## 3.9 v0.3.3 —— 审计修复与 SEO 能力（计划，2026-12-13）
 
-一次对照 `addyosmani/web-quality-skills@seo` 与 `vercel-labs/web-interface-guidelines` 的全量检查，
-报告在 [docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)：**1 条 P0、6 条 P1、9 条 P2、1 条 P3**。
+一次对照 `addyosmani/web-quality-skills`（seo / accessibility / performance / core-web-vitals / best-practices）
+与 `vercel-labs/web-interface-guidelines` 的检查，报告在
+[docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)。
+缺陷已编号进 [BUGS.md](./BUGS.md)（B28–B44），这里只写**要做什么**。
 
-最划算的三件事（都不大）：
+### 分两条线
 
-1. **文章页没有 `<h1>`**（P0）——Fuwari 把标题渲染成 `<div>`，所有学生站都受影响，一处改动即可
-2. **Fuwari 没有默认 `og:image`**（P1）——没封面的文章分享出去是空白卡片
-3. **sitemap 没有 `lastmod`**（P1）——32 条 URL 全部缺更新时间
+**A. 修缺陷（约 1.5 天）**
 
-顺手可做：侧栏导航从 `<button>` 改成 `<a>`、进度条补 `role="progressbar"`、上传按钮改为键盘可达。
+| 批次 | 内容 | 对应 |
+|---|---|---|
+| 0.3.3a 主题 SEO 基础 | 文章/归档/关于页的标题改成 `<h1>`；Fuwari 加默认分享图；sitemap 打开 `lastmod`；正文图片补 `width/height` 与 `loading="lazy"` | B28、B29、B30、B42 |
+| 0.3.3b 工作台可达性 | 侧栏导航 `<button>` → `<a>`；进度条补 `role="progressbar"` + `aria-live`；上传控件改键盘可达；两个 label 绑定；缩略图补尺寸；表格输入框补焦点样式；弹窗补 `overscroll-behavior` 与焦点陷阱；加 skip link | B31–B38、B41 |
+| 0.3.3c 剩余打磨 | 落地页锚点 `scroll-margin-top`；首屏图 `fetchpriority`、下面四张 `lazy`；表单错误 `aria-invalid`/`aria-describedby`；`beforeunload` 提醒 | B34、B39、B40、B43、B44 |
 
-排期建议：并入 0.3.2（部署可观测性）之后的 **0.3.3 审计修复**，预计 1 天；P2 里的图片尺寸、lazy、
-外链字体可以并进同一批。
+**B. 补能力（约 2 天）**
+
+| 批次 | 能力 | 为什么必须做在应用里 |
+|---|---|---|
+| 0.3.3d 图片说得清 | 插入图片时问一句 alt（可跳过）；上传文件名从随机串改成"标题-日期" | 主题只能输出它拿到的东西，alt 和文件名是编辑器决定的 |
+| 0.3.3e 分享有图 | 站点级分享图上传（一次，所有文章默认用它）+ 分享卡片预览（标题/摘要/图） | 学生不会自己写 `og:` 标签，必须给一个上传口 |
+| 0.3.3f 搜索引擎入口 | 站点页加"去 Search Console 添加站点 ↗"与三步说明；Cactus / Sphere 补 JSON-LD；列表页补 `rel="prev"/"next"` | 验证码只解决"证明是我的"，不解决"怎么提交" |
+| 0.3.3g 发布前自检 | 发布前跑一遍：缺 title/描述过长/alt 为空/没有分享图 → **提示但不阻塞**，可一键跳去改 | 学生不知道自己做错了什么，这是最便宜的一次提醒 |
+
+### 验收（可复现）
+
+1. 线上文章页 `h1` 计数 = 1；归档/关于页同样。
+2. 没有封面的文章，`curl` 能看到 `og:image`。
+3. `sitemap-0.xml` 的每条 `<url>` 都有 `<lastmod>`。
+4. 工作台侧栏中键能新开标签；进度条在屏幕阅读器里能读出阶段（用 `aria-valuenow` 断言）。
+5. 上传按钮 Tab 可达并触发文件选择（浏览器里键盘走一遍）。
+6. 落地页点 `#editor`，标题不被顶栏遮住（截图或 `getBoundingClientRect().top >= 64`）。
+7. 插入图片时弹出 alt 输入；空 alt 发布时出现一条非阻塞提示。
+8. 站点设置里能上传分享图，分享卡片预览显示该图。
+
+### 不做 / 只记录
+
+- **内链辅助**：属于写作习惯，不做强制引导（LESSONS 里留个记录）。
+- **自定义 title 模板**：维持"固定规则"，不开放给学生（`AGENTS.md` 已锁定）。
+- **CSP**：会牵动 GitHub 头像等外链，等有真实需求再说。
 
 ---
 
