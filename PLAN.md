@@ -802,6 +802,62 @@ colophon-themes/
 5. 关于页确实读 `spec/about.md`（不允许写死文案）
 6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
 
+#### 能力模型：一个"地板"，一个"天花板"
+
+主题规范不是"所有主题必须一模一样"，而是**两层边界**：
+
+```
+        ┌──────────────── 天花板：能力目录（v1）────────────────┐
+        │  search · archive · tags · pagination · toc           │
+        │  readingTime · projects.detail · comments · notes     │
+        │  jsonld · shareImage · katex · themeColor …           │
+        ├──────────────── 地板：不可省略 ────────────────────────┤
+        │  内容路径 · / · /posts/<slug>/ · /projects/ · /about/  │
+        │  /404 · rss · robots · sitemap                        │
+        │  canonical · og · theme-color · zh_CN+en 文案          │
+        │  identity · menu · lang · analytics · 图片尺寸         │
+        └───────────────────────────────────────────────────────┘
+```
+
+- **地板**：应用会无条件依赖的东西。缺了就不是一个能用 Colophon 发布的主题（例如关于页读不到内容、没有 404、head 没有 canonical）。
+- **天花板**：平台**允许**但**不要求**的能力。每套主题用 `.site.json` 声明自己提供了哪些。
+- 一个"什么都支持"的主题是合法的——它就是声明了全部能力的主题。
+- 地板以外的一切，主题少给一点不算错；应用负责降级，不负责假装。
+
+**声明格式**（`.site.json`）
+
+```jsonc
+"capabilities": {
+  "catalog": 1,                    // 遵循的能力目录版本
+  "provides": ["archive", "tags", "search", "pagination",
+               "jsonld", "shareImage", "toc", "readingTime"]
+}
+```
+
+**选项与能力绑定**：每个 option 声明它依赖哪个能力，应用据此决定显示还是置灰。
+
+```jsonc
+{ "key": "postsPerPage", "label": "每页文章数", "type": "number",
+  "requires": "pagination" }
+```
+
+| 情况 | 应用的行为 |
+|---|---|
+| 主题声明了能力，选项也在 `options` 里 | 正常显示、可改、发布生效 |
+| 主题声明了能力，但没给选项 | 用主题默认值，界面不显示这一项 |
+| 主题没声明能力 | 相关选项**不显示**（不是置灰），主题卡片标注"未提供：archive" |
+| 主题声明了目录里没有的能力 | 应用忽略并记录日志；`check:theme` 报错 |
+
+**扩展流程（能力目录版本化）**
+
+1. 有人做出（或 fork 出）一套主题，需要目录里没有的能力 → **提一个能力**，不是自己发明一个字段。
+2. 新能力要有：`id`、数据契约（读哪个设置、输出什么路由/标签）、缺失时的降级、是否进地板。
+3. 加进目录时 `catalog` 版本 +1；老主题无需改动（它们不声明，就按"未提供"处理）。
+4. 如果某个能力反复被需要、并且是所有能力的基础（例如 `archive`），可以**升进地板**——那是一次显式的 BREAKING 变更，要写进 AGENTS 并迁移三套主题。
+5. `check:theme` 按同一份目录校验：声明了就必须真的实现，没声明就不许半实现。
+
+这套模型的用处：**边界可以长大，但不需要每次都重新定义架构。** 新主题超出天花板时，我们扩目录；主题少于地板时，检查器直接拒绝。
+
 #### 贡献流程
 
 - `colophon-theme-template`：一个最小可用的合规主题（只有首页 + 文章页 + 关于 + 归档 + 404），别人从它开始
