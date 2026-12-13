@@ -51,7 +51,12 @@ function ModeIcon({ mode }: { mode: Mode }) {
 export function Layout({ app, route, go, locale, onLocale, children }: Props) {
   const root = route.split("/")[0] ?? "";
   const tab =
-    root === "" ? "overview" : root === "profile" ? "profile" : root === "posts" ? "posts" : root === "theme" ? "theme" : "projects";
+    root === "" ? "overview"
+    : root === "profile" ? "profile"
+    : root === "posts" ? "posts"
+    : root === "site" ? "site"
+    : root === "theme" ? "theme"
+    : "projects";
   const { state, pending, progress, busy, error, clearError, site } = app;
 
   const [mode, setModeState] = useState<Mode>(getMode());
@@ -113,6 +118,9 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
           <button aria-current={tab === "projects" ? "page" : undefined} onClick={() => go("projects")}>
             {t("nav.projects")}
             <span className="count">{state?.projects.length ?? 0}</span>
+          </button>
+          <button aria-current={tab === "site" ? "page" : undefined} onClick={() => go("site")}>
+            {t("nav.site")}
           </button>
           <button aria-current={tab === "theme" ? "page" : undefined} onClick={() => go("theme")}>
             {t("nav.theme")}

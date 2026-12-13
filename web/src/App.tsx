@@ -11,6 +11,7 @@ import { ProfileEditor } from "./pages/ProfileEditor";
 import { ProjectEditor } from "./pages/ProjectEditor";
 import { Projects } from "./pages/Projects";
 import { Setup } from "./pages/Setup";
+import { Site } from "./pages/Site";
 import { Theme } from "./pages/Theme";
 
 function useRoute(): string {
@@ -83,6 +84,8 @@ function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string 
   }
 
   if (first === "theme") return <Theme app={app} />;
+
+  if (first === "site") return <Site app={app} />;
 
   if (first === "projects") {
     if (!second) return <Projects app={app} go={go} />;

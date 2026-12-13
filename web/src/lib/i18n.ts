@@ -7,6 +7,7 @@ const dict = {
   "nav.profile": ["资料", "Profile"],
   "nav.posts": ["文章", "Posts"],
   "nav.projects": ["作品", "Projects"],
+  "nav.site": ["站点", "Site"],
   "nav.theme": ["主题", "Theme"],
   "nav.logout": ["退出", "Sign out"],
   "nav.openSite": ["打开网站", "Open site"],
@@ -171,6 +172,11 @@ const dict = {
   "projects.body": ["详情（Markdown，可选）", "Details (Markdown, optional)"],
   "projects.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
 
+  "site.title": ["站点", "Site"],
+  "site.lede": [
+    "这些设置属于你的站，不属于某套主题。换主题不会丢。",
+    "These belong to your site, not to a theme. Switching themes keeps them.",
+  ],
   "theme.title": ["主题", "Theme"],
   "theme.lede": [
     "换主题会替换主题文件，你的文章和资料会原样保留。",
