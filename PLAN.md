@@ -1,6 +1,7 @@
 # Colophon 开发计划
 
 > `AGENTS.md` 定"为什么"和"不做什么"，本文定"先做什么、做到什么程度算完"。
+> 缺陷编号在 [BUGS.md](./BUGS.md)，踩过的坑在 [LESSONS.md](./LESSONS.md)，项目介绍在 [README.md](./README.md)。
 > 冲突时以 `AGENTS.md` 为准。
 
 修订：v1.0 · 2026-12-11 · 在 0.2.7 之后重排路线（站点能力优先于 Agent）
@@ -82,7 +83,7 @@
 | 无 OG 卡 | 链接分享出去是白板 | 插队清单 |
 | 登录页无视觉 | 纯文字卡片 | 插队清单（插画） |
 | 无 logo/favicon/页脚/菜单配置 | 站点不像"自己的" | 0.3 |
-| **待发布的内容只存在内存** | 保存到待发布之后，刷新页面或跳到别的页就没了（实测：给文章 B 加标签后跳去编辑 A，B 的改动消失） | **0.4 之前修**，至少要存到 localStorage |
+| **待发布的内容只存在内存**（[BUGS.md](./BUGS.md) B27） | 保存到待发布之后，刷新页面或跳到别的页就没了 | **0.4 之前修** |
 | 无标签页聚合 | 内容多了找不到 | 0.3（**分类不做**：一篇一个分类对个人站是多余的，标签已经够用） |
 | 无闪念 | 轻量记录无处放 | 0.4 |
 | **代持所有学生的流量数据** | 学生的访客数据存在我们的 D1 里：我们是控制者、我们担额度、我们担隐私 | 插队清单：下线并换 GoatCounter |
@@ -738,15 +739,7 @@ export CLOUDFLARE_API_TOKEN=$(grep -E '^oauth_token' ~/Library/Preferences/.wran
 npx wrangler pages deploy dist --project-name colophonapp
 ```
 
-### 教训（都写进了代码）
+### 踩过的坑
 
-1. 顶层 `run.status` 会在 build 完成、deploy 排队时退回 `queued`——必须看 jobs。
-2. 纯日期按本地、带时间按 UTC、`YYYY-MM-DD` 原样，否则东八区差一天。
-3. 发布后按 commit sha 找 run，最新 run 还是上一次的。
-4. 浏览器 `fetch` 必须 `bind(globalThis)`，否则 Illegal invocation。
-5. GitHub API 响应会被浏览器缓存，请求要 `cache: "no-store"`。
-6. 路径重写必须幂等（Astro 自己会给 `/_astro/` 加 base）。
-7. 换主题要删除旧主题文件，否则两个主题的页面共存。
-8. 主题必须声明 `packageManager`，否则 `pnpm/action-setup` 报版本缺失。
-9. 主题的 projects 不要强制日期（契约里没有）。
-10. **curl 到 0 字节或半截响应，不能当证据**：今天有一次抓文章页拿到不完整 HTML，据此以为 KaTeX 开关坏了，重试后完全正常。验收脚本要么检查 `%{http_code}` 和字节数，要么重试到 `200` + 合理长度再下结论。
+不在本文维护——见 [LESSONS.md](./LESSONS.md)（34 条，按 GitHub/构建、主题、编辑器、验收、工具分组）。
+本文只放**开发计划与交付状态**；缺陷编号与修复情况在 [BUGS.md](./BUGS.md)。
