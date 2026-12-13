@@ -74,6 +74,14 @@
 |---|---|---|---|
 | B54 | 建站页的三张主题卡被撑得很高：图只有 118px，卡片却有 408px，名称下方一大片空白，三张卡的名字还不在同一高度 | ① grid 默认 `align-items: stretch`，最高的那张（描述换行多）把所有卡片拉长；② 卡片是 `<button>`，内容在剩余空间里垂直居中；③ 描述没有行数限制 | `.theme-grid { align-items: start }`；卡片改 `display:flex; flex-direction:column`；描述 `-webkit-line-clamp: 2`。实测三张卡从 408px → **186px**，图片 118、名称距顶 119 完全一致 |
 
+## 三之四、0.3.4 独立复查发现（2026-12-13，已修）
+
+| # | 症状 | 根因 | 修法 / 提交 |
+|---|---|---|---|
+| B55 | 换主题或更新主题文件时：`draft: true` 被剥离导致草稿直接上线；Sphere 作品扩展字段丢失；老目录与目标目录存在同名冲突文件时已解析文章静默覆盖目标文件 | `migrateContentChanges` 无条件重新序列化所有文章/作品/资料，且已解析文章绕过 `existingByPath` 冲突检查 | 目录不变时不重写已有文件；目录变化时全部文件统一走原始 git blob 逐字节搬家 + 冲突保护（不同 SHA 不覆盖不删旧），补全单测（应用仓 `4fd2492`） |
+| B56 | 换主题后损坏 frontmatter 告警在工作台消失；`.site.json` 带尾斜杠（`"src/content/blog/"`）时快速启动读不到文章 | `getSiteStateGraphQL` 收集了 `broken` 但未返回；`loadSiteState` 只去前斜杠未去尾斜杠 | 返回 `broken`、统一首尾去斜杠、非标准目录回退 REST（应用仓 `4fd2492`） |
+| B57 | 新建 Sphere 站带上游嵌套 `.mdx` 教程（import `@components/Counter`），切到 Cactus 后构建必炸；单篇文章页上下篇指向自己；`rss.xml` 泄露草稿且无日期作品输出 `1970-01-01` | Sphere 保留了上游 6 篇嵌套示例与 4 个嵌套作品；`ArticleBottomLayout` 未判 `items.length > 1`；`rss.xml.ts` 未过滤 `draft` 且用 `new Date(0)` 兜底 | 换成与 Fuwari/Cactus 一致的扁平 `hello-world.md` + `sample-project.md`；上下篇按 `items.length > 1 && index >= 0` 保护并修 `Next` 右对齐；RSS 过滤草稿且缺日期时省略 `pubDate`（主题仓 `59cb568`） |
+
 ## 四、审计发现（2026-12-13，未修）
 
 来源：[docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)。
@@ -117,6 +125,6 @@
 - 功能缺陷：**1** 条（B27），未修
 - 审计发现：**17** 条（B28–B44），未修
 
-**合计 54 条：已修 36 条，未修 18 条**（B45–B54 都是这一轮抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
+**合计 57 条：已修 39 条，未修 18 条**（B45–B57 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。

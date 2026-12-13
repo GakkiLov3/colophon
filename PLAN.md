@@ -739,6 +739,14 @@ rollbackTo(site, sha, mode = "content")
 4. 三套主题：同一篇文章、同一份资料，在 `/posts/`、`/about/`、`/archive/`、`/tags/`、`/404`、`/rss.xml` 上都正常
 5. 换主题：内容不丢、URL 不变、`postsPerPage` 与语言切换都生效
 
+#### 0.3.4 交付证据（2026-12-13，逐阶段线上实测 + 独立复查）
+
+- **子阶段 C（Sphere 目录统一）✅**：
+  - 提交：主题仓 `6b16b0c` + `59cb568`；应用仓 `8cb1b1b` + `4fd2492`；部署 `https://6b0a4ad3.colophonapp.pages.dev`（`colophonapp.pages.dev` main）
+  - 本地检查：`core` `pnpm test` **88 passed / 88**（9 个文件），`pnpm typecheck` 0 错；`web` `pnpm typecheck` + `pnpm build` 通过；`themes/sphere` `npm run build` 9 pages + `astro check` 0 错
+  - 线上验收（`colophon-v2`）：切到 Sphere（commit `02652de` / `191cd3b`，`postsChanged: 0` 逐字节无重写）→ 3 篇文章位于 `src/content/posts/`，`src/content/blog` 返回 404 → Actions run `49124074806` / `49126265761` 均 `success` → 线上 `curl` `/blog/` 200（25511B，`</html>` 完整）、`/blog/hello-world/` 200（20535B）、`/rss.xml` 200（1281B，`has_1970=False`）→ 切回 Fuwari（run `49124581465` `success`）→ 历史页对 Sphere 时期 commit `02652de` / `191cd3b` 点回退弹出确认框（`hasModal: true, hasError: false`，截图 `/tmp/phase-c-sphere-rollback-ok.png`、`/tmp/phase-c-round2-rollback.png`），不再出现「另一套主题」拒绝；旧未迁移 commit `03d747f` 仍安全拦截
+  - 独立复查：首轮抓出 6 项阻断（记入 BUGS B55–B57），全部修复并补单测后，次轮复查 **PASS**（0 阻断）
+
 ### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
 
 **一句话**：把"三套主题恰好能跑"变成"一套主题架构 + 三套实装"，让别人能照规范做新主题，让任何新主题都能被应用直接接上。
