@@ -59,13 +59,31 @@ export async function getSiteStateGraphQL(
 
   if (!data.repository) return null;
 
+  const broken: { path: string; reason: string }[] = [];
+
   const posts = (data.repository.posts?.entries ?? [])
     .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
-    .map((entry) => parsePost(entry.name.replace(/\.md$/, ""), entry.object?.text ?? ""));
+    .map((entry) => {
+      try {
+        return parsePost(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+      } catch (e) {
+        broken.push({ path: `src/content/posts/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        return null;
+      }
+    })
+    .filter((post): post is NonNullable<typeof post> => post !== null);
 
   const projects = (data.repository.projects?.entries ?? [])
     .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
-    .map((entry) => parseProject(entry.name.replace(/\.md$/, ""), entry.object?.text ?? ""));
+    .map((entry) => {
+      try {
+        return parseProject(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+      } catch (e) {
+        broken.push({ path: `src/content/projects/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        return null;
+      }
+    })
+    .filter((project): project is NonNullable<typeof project> => project !== null);
 
   let options: Record<string, unknown> = {};
   if (data.repository.options?.text) {
@@ -164,10 +182,20 @@ export async function loadSiteState(
   const canonical = manifest.content?.posts?.replace(/^\/+/, "") ?? "";
   const tree = canonical === "src/content/blog" ? data.repository.postsBlog : data.repository.postsCanonical;
 
-  const parseTree = <T>(entries: TreeEntry[] | undefined, parse: (slug: string, raw: string) => T): T[] =>
+  const broken: { path: string; reason: string }[] = [];
+
+  const parseTree = <T>(entries: TreeEntry[] | undefined, parse: (slug: string, raw: string) => T, dir: string): T[] =>
     (entries ?? [])
       .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
-      .map((entry) => parse(entry.name.replace(/\.md$/, ""), entry.object?.text ?? ""));
+      .map((entry) => {
+        try {
+          return parse(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+        } catch (e) {
+          broken.push({ path: `${dir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+          return null;
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
   let options: Record<string, unknown> = {};
   if (data.repository.options?.text) {
@@ -184,12 +212,15 @@ export async function loadSiteState(
   const state: SiteState = {
     site,
     profile: parseProfile(data.repository.profile?.text ?? "{}"),
-    posts: parseTree(tree?.entries, parsePost).sort((a, b) => b.published.localeCompare(a.published)),
-    projects: parseTree(data.repository.projects?.entries, parseProject).sort(
+    posts: parseTree(tree?.entries, parsePost, site.manifest.content.posts).sort((a, b) =>
+      b.published.localeCompare(a.published),
+    ),
+    projects: parseTree(data.repository.projects?.entries, parseProject, site.manifest.content.projects).sort(
       (a, b) => a.order - b.order || a.title.localeCompare(b.title),
     ),
     options,
     lastRun,
+    broken,
   };
 
   return {

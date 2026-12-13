@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { t } from "../lib/i18n";
+import { ReportIssue } from "../components/ReportIssue";
+import { RunSteps, failureHint } from "../components/RunSteps";
+import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
 
 export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
   const { site, state, pending } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
+  const [jobs, setJobs] = useState<RunJob[]>([]);
 
   useEffect(() => {
     void app.ensureThemes();
@@ -28,6 +32,32 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
       alive = false;
     };
   }, [analyticsCode]);
+
+  const lastRunId = app.progress?.run?.id ?? state?.lastRun?.id ?? null;
+  const lastRunStatus = app.progress?.run ?? state?.lastRun ?? null;
+
+  useEffect(() => {
+    if (!lastRunId) {
+      setJobs([]);
+      return;
+    }
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const load = async () => {
+      const next = await app.runJobs(lastRunId);
+      if (!alive || !next) return;
+      setJobs(next);
+      const finished = next.every((job) => job.status === "completed");
+      if (!finished) timer = setTimeout(load, 3000);
+    };
+
+    void load();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [lastRunId, lastRunStatus?.status, app.runJobs]);
 
   if (!site) return null;
 
@@ -71,6 +101,21 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
       </div>
 
       <aside className="inspect" aria-label={t("overview.inspect")}>
+        {state?.broken && state.broken.length > 0 && (
+          <section>
+            <div className="banner warn" role="alert">
+              <div>{t("overview.broken", { n: state.broken.length })}</div>
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {state.broken.map((item) => (
+                  <li key={item.path} className="mono small">
+                    {item.path}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
         <section>
           <p className="label">{t("overview.last")}</p>
           <div className="row">
@@ -85,12 +130,26 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
               <span style={{ width: "30%" }} />
             </div>
           )}
+          {jobs.length > 0 && <RunSteps jobs={jobs} />}
+
+          {last && lastFailed && (
+            <div className="banner bad" style={{ marginTop: 10 }}>
+              <div>
+                {t("run.failedAt")}: <b>{jobs.flatMap((j) => j.steps).find((s) => s.conclusion === "failure")?.name ?? "—"}</b>
+              </div>
+              <div className="hint" style={{ marginTop: 4 }}>{failureHint(jobs) ?? t("run.hintGeneric")}</div>
+            </div>
+          )}
+
           {last && (
             <div className="row row--between" style={{ marginTop: 10 }}>
               <span className="small muted">{t("overview.tip").split("；")[0]}</span>
-              <a className="small muted" href={last.url} target="_blank" rel="noreferrer">
-                {t("overview.actions")} ↗
-              </a>
+              <span className="row" style={{ gap: 8 }}>
+                {lastFailed && site && <ReportIssue app={app} site={site} run={last} jobs={jobs} />}
+                <a className="small muted" href={last.url} target="_blank" rel="noreferrer">
+                  {t("overview.actions")} ↗
+                </a>
+              </span>
             </div>
           )}
         </section>

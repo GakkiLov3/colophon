@@ -665,3 +665,36 @@ img { max-width: 100%; }
   width: 180px;
   accent-color: var(--accent);
 }
+
+/* 构建步骤 */
+.steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.step { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); min-height: 20px; }
+.step-mark { width: 14px; text-align: center; font-family: var(--font-mono); }
+.step.is-ok .step-mark { color: var(--accent); }
+.step.is-bad { color: var(--bad, #c0392b); }
+.step.is-bad .step-mark { color: var(--bad, #c0392b); }
+.step.is-run .step-mark { color: var(--accent); }
+.step.is-idle { opacity: 0.55; }
+
+.report-preview {
+  max-height: 260px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 12px;
+  font: 400 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 发布历史 */
+.history { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.history-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.history-main { min-width: 0; }
+.file-list { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+.file-list li { margin-bottom: 2px; }
+.danger { color: var(--bad, #c0392b); }

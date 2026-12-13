@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import type { PublishEntry, RollbackPlan } from "@colophon/core";
+import { t } from "../lib/i18n";
+import type { AppApi } from "../lib/useApp";
+
+const KIND_LABEL: Record<PublishEntry["kind"], string> = {
+  publish: "history.kindPublish",
+  theme: "history.kindTheme",
+  rollback: "history.kindRollback",
+  settings: "history.kindSettings",
+  other: "history.kindOther",
+};
+
+export function History({ app }: { app: AppApi }) {
+  const [plan, setPlan] = useState<{ entry: PublishEntry; files: RollbackPlan } | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [working, setWorking] = useState(false);
+
+  useEffect(() => {
+    void app.loadHistory();
+  }, [app.loadHistory]);
+
+  const openPlan = async (entry: PublishEntry) => {
+    const files = await app.rollbackPlan(entry.sha);
+    if (!files) return;
+    setChecked(false);
+    setPlan({ entry, files });
+  };
+
+  const run = async () => {
+    if (!plan) return;
+    setWorking(true);
+    const ok = await app.rollback(plan.entry.sha);
+    setWorking(false);
+    if (ok) setPlan(null);
+  };
+
+  return (
+    <>
+      <h1>{t("history.title")}</h1>
+      <p className="lede">{t("history.lede")}</p>
+
+      {app.history.length === 0 ? (
+        <p className="hint">{t("history.empty")}</p>
+      ) : (
+        <ul className="history">
+          {app.history.map((entry) => (
+            <li key={entry.sha} className="history-item">
+              <div className="history-main">
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="badge">{t(KIND_LABEL[entry.kind] as never)}</span>
+                  <span className="mono small">{entry.short}</span>
+                  <span className="small muted">
+                    {entry.date ? new Date(entry.date).toLocaleString() : ""}
+                  </span>
+                </div>
+                <div className="small" style={{ marginTop: 4 }}>
+                  {entry.message.replace(/^colophon:\s*/, "")}
+                  {entry.files > 0 && <span className="muted"> · {t("history.files", { n: entry.files })}</span>}
+                </div>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <a className="small muted" href={entry.url} target="_blank" rel="noreferrer">
+                  {t("history.diff")} ↗
+                </a>
+                <button type="button" className="btn btn-sm" onClick={() => openPlan(entry)}>
+                  {t("history.rollback")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {plan && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("history.confirmTitle")}>
+          <div className="modal" style={{ maxWidth: 620 }}>
+            <h2 style={{ marginTop: 0 }}>{t("history.confirmTitle")}</h2>
+            <p className="hint">
+              {plan.entry.short} · {plan.entry.date ? new Date(plan.entry.date).toLocaleString() : ""}
+            </p>
+
+            {plan.files.write.length > 0 && (
+              <div className="field">
+                <div className="field-label">{t("history.willRestore", { n: plan.files.write.length })}</div>
+                <ul className="file-list">
+                  {plan.files.write.map((item) => (
+                    <li key={item.path} className="mono small">{item.path}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {plan.files.remove.length > 0 && (
+              <div className="field">
+                <div className="field-label danger">{t("history.willDelete", { n: plan.files.remove.length })}</div>
+                <ul className="file-list">
+                  {plan.files.remove.map((path) => (
+                    <li key={path} className="mono small">{path}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <p className="hint">{t("history.confirmNote")}</p>
+
+            <label className="row" style={{ gap: 8, alignItems: "flex-start", marginTop: 8 }}>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={(event) => setChecked(event.target.checked)}
+              />
+              <span className="small">{t("history.confirmCheck")}</span>
+            </label>
+
+            <div className="row row--between" style={{ marginTop: 16 }}>
+              <button type="button" className="btn btn-sm" onClick={() => setPlan(null)} disabled={working}>
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!checked || working || app.busy !== ""}
+                onClick={run}
+              >
+                {working ? t("history.rollingBack") : t("history.confirmGo")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -31,8 +31,14 @@ import {
   loadSiteState,
   uploadImage as uploadImageToRepo,
   updateOptions as updateOptionsInRepo,
+  listPublishes,
+  planRollback as planRollbackInRepo,
+  rollbackTo,
+  type PublishEntry,
+  type RollbackPlan,
+  type RunJob as RunJobInfo,
 } from "@colophon/core";
-import { DEFAULT_THEME, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
+import { DEFAULT_THEME, ISSUE_REPO, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
 import { readCache, writeCache } from "./cache";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
 
@@ -77,6 +83,14 @@ export interface AppApi {
   updateOptions: (options: Record<string, unknown>) => Promise<boolean>;
   publishNow: () => Promise<void>;
   clearError: () => void;
+  /** 某次构建的 job 与 step（失败时用来定位哪一步炸了） */
+  runJobs: (runId: number) => Promise<RunJobInfo[] | null>;
+  history: PublishEntry[];
+  loadHistory: () => Promise<void>;
+  rollbackPlan: (sha: string) => Promise<RollbackPlan | null>;
+  rollback: (sha: string) => Promise<boolean>;
+  /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
+  createIssue: (title: string, body: string) => Promise<{ url: string; existed: boolean } | null>;
 }
 
 const SITE_KEY = "colophon.site";
@@ -454,6 +468,106 @@ export function useApp(): AppApi {
     }
   }, [site, pending, gh, loadState, fail]);
 
+  const runJobs = useCallback(
+    async (runId: number): Promise<RunJobInfo[] | null> => {
+      if (!site) return null;
+      try {
+        return await getRunJobs(gh(), site.owner, site.repo, runId);
+      } catch {
+        return null;
+      }
+    },
+    [site, gh],
+  );
+
+  const [history, setHistory] = useState<PublishEntry[]>([]);
+
+  const loadHistory = useCallback(async () => {
+    if (!site) return;
+    try {
+      setHistory(await listPublishes(gh(), site, 20));
+    } catch (e) {
+      fail(e);
+    }
+  }, [site, gh, fail]);
+
+  const rollbackPlan = useCallback(
+    async (sha: string): Promise<RollbackPlan | null> => {
+      if (!site) return null;
+      try {
+        return await planRollbackInRepo(gh(), site, sha, "content");
+      } catch (e) {
+        fail(e);
+        return null;
+      }
+    },
+    [site, gh, fail],
+  );
+
+  const rollback = useCallback(
+    async (sha: string): Promise<boolean> => {
+      if (!site) return false;
+      setBusy("rollback");
+      setError(null);
+      setProgress({ stage: "queued", run: null });
+      try {
+        const result = await rollbackTo(gh(), site, sha, "content");
+        let run: RunInfo | null = null;
+        const deadline = Date.now() + 60_000;
+        while (!run && Date.now() < deadline) {
+          run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha);
+          if (!run) await sleep(1500);
+        }
+        if (run) {
+          while (run.status !== "completed") {
+            const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
+            setProgress({ stage: runStage(run, jobs), run });
+            await sleep(2500);
+            run = await getRun(gh(), site.owner, site.repo, run.id);
+          }
+          const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
+          setProgress({ stage: runStage(run, jobs), run });
+        }
+        await loadState(site);
+        await loadHistory();
+        setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
+        return true;
+      } catch (e) {
+        fail(e);
+        setProgress(null);
+        return false;
+      } finally {
+        setBusy("");
+      }
+    },
+    [site, gh, loadState, loadHistory, fail],
+  );
+
+  const createIssue = useCallback(
+    async (title: string, body: string): Promise<{ url: string; existed: boolean } | null> => {
+      try {
+        const query = new URLSearchParams({ q: `repo:${ISSUE_REPO.owner}/${ISSUE_REPO.repo} in:title "${title}"` });
+        const found = await gh().request<{ items: { html_url: string; title: string }[] }>(
+          "GET",
+          `/search/issues?${query.toString()}`,
+        );
+        const same = found.items.find((item) => item.title === title);
+        if (same) return { url: same.html_url, existed: true };
+
+        const created = await gh().request<{ html_url: string }>(
+          "POST",
+          `/repos/${ISSUE_REPO.owner}/${ISSUE_REPO.repo}/issues`,
+          { title, body },
+        );
+        return { url: created.html_url, existed: false };
+      } catch (e) {
+        fail(e);
+        return null;
+      }
+    },
+    [gh, fail],
+  );
+
   return {
     phase,
     user,
@@ -482,6 +596,12 @@ export function useApp(): AppApi {
     updateOptions,
     publishNow,
     clearError: () => setError(null),
+    runJobs,
+    history,
+    loadHistory,
+    rollbackPlan,
+    rollback,
+    createIssue,
   };
 }
 

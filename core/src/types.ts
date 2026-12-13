@@ -128,6 +128,8 @@ export interface RunInfo {
   updatedAt: string;
   url: string;
   branch: string;
+  /** 触发这次运行的 commit（失败报告要用它去重） */
+  sha?: string;
 }
 
 export interface SiteState {
@@ -138,6 +140,8 @@ export interface SiteState {
   /** src/data/site.json 里的主题选项 */
   options: Record<string, unknown>;
   lastRun: RunInfo | null;
+  /** 解析失败的文件：坏掉的 frontmatter 不应让整个站点连不上 */
+  broken?: { path: string; reason: string }[];
 }
 
 /** 一次发布里的一项改动；content 为 null 表示删除 */

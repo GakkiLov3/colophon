@@ -220,6 +220,10 @@ export async function connectSite(gh: GitHub, owner: string, repo: string): Prom
 
 const OPTIONS_PATH = "src/data/site.json";
 
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function parseOptions(raw: string | null): Record<string, unknown> {
   if (!raw) return {};
   try {
@@ -273,15 +277,31 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     listMarkdown(gh, site, site.manifest.content.projects),
   ]);
 
-  const posts = await mapLimit(postFiles, 6, async (entry) => {
-    const raw = await readFile(gh, site, entry.path);
-    return parsePost(slugOf(entry.name), raw ?? "");
-  });
+  const broken: { path: string; reason: string }[] = [];
 
-  const projects = await mapLimit(projectFiles, 6, async (entry) => {
-    const raw = await readFile(gh, site, entry.path);
-    return parseProject(slugOf(entry.name), raw ?? "");
-  });
+  const posts = (
+    await mapLimit(postFiles, 6, async (entry) => {
+      const raw = await readFile(gh, site, entry.path);
+      try {
+        return parsePost(slugOf(entry.name), raw ?? "");
+      } catch (e) {
+        broken.push({ path: entry.path, reason: reasonOf(e) });
+        return null;
+      }
+    })
+  ).filter((post): post is NonNullable<typeof post> => post !== null);
+
+  const projects = (
+    await mapLimit(projectFiles, 6, async (entry) => {
+      const raw = await readFile(gh, site, entry.path);
+      try {
+        return parseProject(slugOf(entry.name), raw ?? "");
+      } catch (e) {
+        broken.push({ path: entry.path, reason: reasonOf(e) });
+        return null;
+      }
+    })
+  ).filter((project): project is NonNullable<typeof project> => project !== null);
 
   return {
     site,
@@ -290,6 +310,7 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
     options: parseOptions(optionsRaw),
     lastRun,
+    broken,
   };
 }
 

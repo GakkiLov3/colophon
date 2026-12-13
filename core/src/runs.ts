@@ -35,6 +35,7 @@ function mapRun(raw: RawRun): RunInfo {
     updatedAt: raw.updated_at,
     url: raw.html_url,
     branch: raw.head_branch ?? "",
+    sha: raw.head_sha,
   };
 }
 
@@ -124,12 +125,27 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export interface RunStep {
+  number: number;
+  name: string;
+  status: RunInfo["status"];
+  conclusion: RunInfo["conclusion"];
+}
+
 export interface RunJob {
   name: string;
   status: RunInfo["status"];
   conclusion: RunInfo["conclusion"];
   startedAt: string | null;
   completedAt: string | null;
+  steps: RunStep[];
+}
+
+interface RawStep {
+  number: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
 }
 
 interface RawJob {
@@ -138,7 +154,15 @@ interface RawJob {
   conclusion: string | null;
   started_at: string | null;
   completed_at: string | null;
+  steps?: RawStep[];
 }
+
+const STEP_STATUS: Record<string, RunInfo["conclusion"]> = {
+  success: "success",
+  failure: "failure",
+  cancelled: "cancelled",
+  skipped: "skipped",
+};
 
 export async function getRunJobs(
   gh: GitHub,
@@ -159,6 +183,12 @@ export async function getRunJobs(
         : null,
     startedAt: job.started_at,
     completedAt: job.completed_at,
+    steps: (job.steps ?? []).map((step) => ({
+      number: step.number,
+      name: step.name,
+      status: STATUS[step.status] ?? "unknown",
+      conclusion: step.conclusion ? STEP_STATUS[step.conclusion] ?? null : null,
+    })),
   }));
 }
 

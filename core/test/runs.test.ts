@@ -70,6 +70,7 @@ describe("runStage", () => {
     conclusion: conclusion as never,
     startedAt: null,
     completedAt: null,
+    steps: [],
   });
 
   it("maps jobs to a student-readable stage", async () => {

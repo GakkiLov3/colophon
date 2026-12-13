@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./errors";
 export * from "./github";
 export * from "./content";
+export * from "./history";
 export * from "./table";
 export * from "./options";
 export * from "./validate";

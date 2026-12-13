@@ -55,6 +55,7 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
     : root === "profile" ? "profile"
     : root === "posts" ? "posts"
     : root === "site" ? "site"
+    : root === "history" ? "history"
     : root === "theme" ? "theme"
     : "projects";
   const { state, pending, progress, busy, error, clearError, site } = app;
@@ -121,6 +122,9 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
           </button>
           <button aria-current={tab === "site" ? "page" : undefined} onClick={() => go("site")}>
             {t("nav.site")}
+          </button>
+          <button aria-current={tab === "history" ? "page" : undefined} onClick={() => go("history")}>
+            {t("nav.history")}
           </button>
           <button aria-current={tab === "theme" ? "page" : undefined} onClick={() => go("theme")}>
             {t("nav.theme")}
