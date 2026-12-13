@@ -231,6 +231,19 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 缺少 content 目录声明。");
   }
 
+  // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家
+  const tree = await gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
+    "GET",
+    `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(site.branch)}?recursive=1`,
+  );
+  if (tree.truncated) {
+    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法更新主题。");
+  }
+  const existingBlobs: ExistingBlob[] = tree.tree
+    .filter((entry) => entry.type === "blob")
+    .map((entry) => ({ path: entry.path, sha: entry.sha }));
+  const existing = new Set(existingBlobs.map((entry) => entry.path));
+
   const contentRoots = [
     target.content.posts,
     target.content.projects,
@@ -241,9 +254,11 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     path === trimSlash(target.content.profile) ||
     path === trimSlash(site.manifest.content.profile) ||
     contentRoots.some((root) => path === root || path.startsWith(`${root}/`));
+  // src/content/spec/about.md 是学生的「关于」内容：仓库里已有则绝不覆盖，缺失时才补主题样板
+  const isExistingSpec = (path: string) => path.startsWith("src/content/spec/") && existing.has(path);
 
   const changes: FileChange[] = files
-    .filter((file) => !isContent(file.path))
+    .filter((file) => !isContent(file.path) && !isExistingSpec(file.path))
     .map((file) => ({ path: file.path, content: file.content }));
 
   // 主题自带的 src/data/site.json 是"新主题的默认值"；学生已经设置过的值必须留下，
@@ -270,17 +285,6 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
   }
 
   // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
-  const tree = await gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
-    "GET",
-    `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(site.branch)}?recursive=1`,
-  );
-  if (tree.truncated) {
-    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法更新主题。");
-  }
-  const existingBlobs: ExistingBlob[] = tree.tree
-    .filter((entry) => entry.type === "blob")
-    .map((entry) => ({ path: entry.path, sha: entry.sha }));
-  const existing = new Set(existingBlobs.map((entry) => entry.path));
   const targetPaths = new Set(files.map((file) => file.path));
   const keepPath = (path: string) =>
     targetPaths.has(path) ||

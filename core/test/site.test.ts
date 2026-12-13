@@ -544,4 +544,67 @@ describe("applyTheme", () => {
     ).rejects.toMatchObject({ code: "invalid_manifest" });
   });
 
+  it("preserves existing src/content/spec/about.md on theme switch, and seeds starter when missing", async () => {
+    const baseSite = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+
+    const withSpecServer = (hasExistingSpec: boolean) => {
+      const base = server();
+      return (call: { method: string; path: string; body: unknown }) => {
+        if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
+          return {
+            body: {
+              tree: [
+                { path: "themes/sphere/.site.json", type: "blob", sha: "m" },
+                { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },
+                { path: "themes/sphere/src/content/spec/about.md", type: "blob", sha: "sp" },
+                { path: "themes/sphere/src/data/profile.json", type: "blob", sha: "p" },
+                { path: "themes/sphere/src/data/site.json", type: "blob", sha: "o" },
+              ],
+            },
+          };
+        }
+        if (call.path === "/repos/themes/themes/git/blobs/sp") {
+          return { body: { content: btoa("---\n---\nStarter about\n") } };
+        }
+        if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
+          const entries = [
+            { path: ".site.json", type: "blob" },
+            { path: "astro.config.mjs", type: "blob" },
+            { path: "src/content/posts/hello.md", type: "blob" },
+            { path: "src/data/profile.json", type: "blob" },
+          ];
+          if (hasExistingSpec) entries.push({ path: "src/content/spec/about.md", type: "blob" });
+          return { body: { tree: entries } };
+        }
+        return base(call);
+      };
+    };
+
+    // Case 1: student already has about.md -> must NOT overwrite it
+    const runKeep = makeGitHub(withSpecServer(true));
+    await applyTheme(runKeep.gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
+    const treeKeep = runKeep.calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
+    const pathsKeep = (treeKeep?.body as { tree: { path: string }[] }).tree.map((e) => e.path);
+    expect(pathsKeep).not.toContain("src/content/spec/about.md");
+
+    // Case 2: legacy student repo lacks about.md -> copy starter about.md
+    const runSeed = makeGitHub(withSpecServer(false));
+    await applyTheme(runSeed.gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
+    const treeSeed = runSeed.calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
+    const pathsSeed = (treeSeed?.body as { tree: { path: string }[] }).tree.map((e) => e.path);
+    expect(pathsSeed).toContain("src/content/spec/about.md");
+  });
+
 });
