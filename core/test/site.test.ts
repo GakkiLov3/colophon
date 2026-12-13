@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTheme, createSite, siteUrl } from "../src/site";
+import { applyTheme, createSite, migrateContentChanges, siteUrl } from "../src/site";
 import { CoreError } from "../src/errors";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
@@ -292,8 +292,12 @@ describe("applyTheme", () => {
       postFields: ["title", "published", "description", "tags", "cover"],
     };
 
+    const draftPost = "---\ntitle: \"Draft\"\npublished: 2026-01-02\ndescription: \"\"\ntags: []\ncover: \"\"\ndraft: true\ncustomField: keep-me\n---\n\nSecret draft\n";
+    const conflictPost = "---\ntitle: \"Old Conflict\"\npublished: 2026-01-03\ndescription: \"\"\ntags: []\ncover: \"\"\n---\n\nOld\n";
     const brokenPost = "---\ntitle: [unterminated\n---\n";
     const nestedAsset = "PNGDATA";
+    const blobIds = new Map<string, string>();
+    let blobSeq = 0;
 
     const { gh, calls } = makeGitHub((call) => {
       if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/profile.json")) {
@@ -303,11 +307,13 @@ describe("applyTheme", () => {
         return { body: { content: btoa(JSON.stringify({ lang: "zh_CN" })), type: "file" } };
       }
       if (call.path.startsWith("/repos/student/student.github.io/contents/src/content/blog")) {
-        if (call.path.includes("hello.md")) return { body: { content: btoa(post), type: "file" } };
+        if (call.path.includes("hello.md")) return { body: { content: btoa(draftPost), type: "file" } };
+        if (call.path.includes("conflict.md")) return { body: { content: btoa(conflictPost), type: "file" } };
         if (call.path.includes("broken.md")) return { body: { content: btoa(brokenPost), type: "file" } };
         return {
           body: [
             { name: "hello.md", path: "src/content/blog/hello.md", type: "file" },
+            { name: "conflict.md", path: "src/content/blog/conflict.md", type: "file" },
             { name: "broken.md", path: "src/content/blog/broken.md", type: "file" },
           ],
         };
@@ -354,16 +360,24 @@ describe("applyTheme", () => {
               { path: "src/content/blog/nested/pic.png", type: "blob", sha: "n1" },
               { path: "src/content/blog/conflict.md", type: "blob", sha: "c_old" },
               { path: "src/content/posts/conflict.md", type: "blob", sha: "c_new" },
+              { path: "src/content/blog/same.md", type: "blob", sha: "same_sha" },
+              { path: "src/content/posts/same.md", type: "blob", sha: "same_sha" },
               { path: "src/data/profile.json", type: "blob", sha: "pr" },
             ],
           },
         };
       }
+      if (call.path === "/repos/student/student.github.io/git/blobs/h1") return { body: { content: btoa(draftPost) } };
       if (call.path === "/repos/student/student.github.io/git/blobs/b1") return { body: { content: btoa(brokenPost) } };
       if (call.path === "/repos/student/student.github.io/git/blobs/n1") return { body: { content: btoa(nestedAsset) } };
       if (call.path === "/repos/student/student.github.io/git/ref/heads/main") return { body: { object: { sha: "p1" } } };
       if (call.path === "/repos/student/student.github.io/git/commits/p1") return { body: { sha: "p1", tree: { sha: "t0" } } };
-      if (call.path === "/repos/student/student.github.io/git/blobs") return { body: { sha: "blob" } };
+      if (call.path === "/repos/student/student.github.io/git/blobs") {
+        blobSeq += 1;
+        const id = `blob_${blobSeq}`;
+        blobIds.set(id, atob((call.body as { content: string }).content));
+        return { body: { sha: id } };
+      }
       if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "t1" } };
       if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "c1" } };
       if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
@@ -397,19 +411,137 @@ describe("applyTheme", () => {
     const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
     const byPath = new Map(entries.map((entry) => [entry.path, entry.sha]));
 
-    // 正常文章搬家且删除旧路径
-    expect(byPath.get("src/content/posts/hello.md")).not.toBeNull();
+    // 正常文章按原始字节搬家（保留 draft: true 与 customField）且删除旧路径
+    const movedHelloSha = byPath.get("src/content/posts/hello.md");
+    expect(movedHelloSha).toEqual(expect.any(String));
+    expect(blobIds.get(movedHelloSha!)).toBe(draftPost);
     expect(byPath.get("src/content/blog/hello.md")).toBeNull();
+
     // 损坏的文章与嵌套资源原样搬家，绝不静默丢弃
-    expect(byPath.get("src/content/posts/broken.md")).not.toBeNull();
+    const movedBrokenSha = byPath.get("src/content/posts/broken.md");
+    expect(movedBrokenSha).toEqual(expect.any(String));
+    expect(blobIds.get(movedBrokenSha!)).toBe(brokenPost);
     expect(byPath.get("src/content/blog/broken.md")).toBeNull();
-    expect(byPath.get("src/content/posts/nested/pic.png")).not.toBeNull();
+    expect(byPath.get("src/content/posts/nested/pic.png")).toEqual(expect.any(String));
     expect(byPath.get("src/content/blog/nested/pic.png")).toBeNull();
-    // 目标已有不同内容时既不覆盖也不删旧文件
+
+    // 已解析文章与目标目录已有不同文件冲突时，绝不覆盖也不删旧文件
     expect(byPath.has("src/content/posts/conflict.md")).toBe(false);
     expect(byPath.has("src/content/blog/conflict.md")).toBe(false);
+
+    // 内容完全一致的重复文件：清理旧副本、不重写目标
+    expect(byPath.has("src/content/posts/same.md")).toBe(false);
+    expect(byPath.get("src/content/blog/same.md")).toBeNull();
+
+    // 目录未变的 profile.json 不被重写
+    expect(byPath.has("src/data/profile.json")).toBe(false);
+
     // 主题示例文章不被写进学生仓库
     expect(byPath.has("src/content/posts/sample.md")).toBe(false);
+  });
+
+  it("does not rewrite posts, projects or profile when content directories are unchanged", async () => {
+    const { gh, calls } = makeGitHub(() => ({ status: 404, body: {} }));
+    const site = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        id: "fuwari",
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+    const changes = await migrateContentChanges(
+      gh,
+      site,
+      {
+        posts: [{ slug: "a", title: "A", published: "2026-01-01", description: "", tags: [], cover: "", body: "x" }],
+        projects: [{ slug: "p", title: "P", cover: "", link: "", description: "", order: 1, body: "" }],
+        profile,
+      },
+      { posts: "/src/content/posts/", projects: "src/content/projects/", profile: "src/data/profile.json" },
+      [
+        { path: "src/content/posts/a.md", sha: "s1" },
+        { path: "src/content/projects/p.md", sha: "s2" },
+        { path: "src/data/profile.json", sha: "s3" },
+      ],
+    );
+    expect(changes).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("moves profile.json byte-for-byte when profile path changes and handles 0 posts", async () => {
+    const rawProfile = JSON.stringify({ ...profile, extra: "preserved" });
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/repos/student/student.github.io/git/blobs/pr1") {
+        return { body: { content: btoa(rawProfile) } };
+      }
+      return { status: 404, body: {} };
+    });
+    const site = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        name: "Old",
+        build: { packageManager: "npm" as const, node: "20", command: "npm run build", output: "dist" },
+        content: { posts: "src/content/blog", projects: "src/content/projects", profile: "src/profile.json" },
+        postFields: ["title"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+    const changes = await migrateContentChanges(
+      gh,
+      site,
+      { posts: [], projects: [], profile },
+      { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+      [{ path: "src/profile.json", sha: "pr1" }],
+    );
+    expect(changes).toEqual([
+      { path: "src/data/profile.json", content: { base64: btoa(rawProfile) } },
+      { path: "src/profile.json", content: null },
+    ]);
+  });
+
+  it("refuses applyTheme when git tree is truncated or target manifest lacks content paths", async () => {
+    const { gh: ghTrunc } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
+        return { body: { tree: [], truncated: true } };
+      }
+      return server()(call);
+    });
+    const baseSite = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+    await expect(
+      applyTheme(ghTrunc, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" }),
+    ).rejects.toMatchObject({ code: "unknown" });
+
+    const { gh: ghBadManifest } = makeGitHub((call) => {
+      if (call.path === "/repos/themes/themes/git/blobs/m") {
+        return { body: { content: btoa(JSON.stringify({ name: "Broken" })) } };
+      }
+      return server()(call);
+    });
+    await expect(
+      applyTheme(ghBadManifest, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" }),
+    ).rejects.toMatchObject({ code: "invalid_manifest" });
   });
 
 });

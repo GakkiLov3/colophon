@@ -91,7 +91,7 @@ interface TreeEntry {
  * 内容区包含哪些路径。回退默认只碰这些，避免把后来的主题升级一起退掉。
  */
 export function contentRoots(site: Site): string[] {
-  const trim = (value: string) => value.replace(/\/+$/, "");
+  const trim = (value: string) => value.replace(/^\/+|\/+$/g, "");
   return [
     trim(site.manifest.content.posts),
     trim(site.manifest.content.projects),
@@ -143,7 +143,7 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<str
     if (!entry?.content) return null;
     const raw = fromBase64(entry.content);
     const manifest = JSON.parse(raw) as { content?: { posts?: string; projects?: string; profile?: string } };
-    const trim = (value: string) => value.replace(/\/+$/, "");
+    const trim = (value: string) => value.replace(/^\/+|\/+$/g, "");
     const roots = [
       manifest.content?.posts,
       manifest.content?.projects,

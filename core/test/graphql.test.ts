@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadSiteState } from "../src/graphql-site";
+import { getSiteStateGraphQL, loadSiteState } from "../src/graphql-site";
 import { makeGitHub, manifest } from "./helpers";
 
 const postText = "---\ntitle: Hello\npublished: 2026-01-02\ndescription: \"\"\ntags: []\ncover: \"\"\n---\n\nBody\n";
@@ -54,5 +54,115 @@ describe("loadSiteState", () => {
       return { status: 404, body: {} };
     });
     expect(await loadSiteState(gh, "student", "other")).toBeNull();
+  });
+
+  it("reads postsBlog when legacy manifest has trailing slash on src/content/blog/", async () => {
+    const legacyManifest = {
+      ...manifest,
+      content: { posts: "/src/content/blog/", projects: "src/content/projects/", profile: "src/data/profile.json" },
+    };
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/graphql") {
+        return {
+          body: {
+            data: {
+              viewer: { login: "student", name: "Student", avatarUrl: "" },
+              repository: {
+                defaultBranchRef: { name: "main" },
+                manifest: { text: JSON.stringify(legacyManifest) },
+                profile: { text: "{}" },
+                options: { text: "{}" },
+                postsCanonical: { entries: [] },
+                postsBlog: { entries: [{ name: "legacy.md", object: { text: postText } }] },
+                projects: { entries: [] },
+              },
+            },
+          },
+        };
+      }
+      if (call.path.startsWith("/repos/student/student.github.io/actions/runs")) {
+        return { body: { workflow_runs: [] } };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const loaded = await loadSiteState(gh, "student", "student.github.io");
+    expect(loaded?.state.posts.map((p) => p.slug)).toEqual(["legacy"]);
+  });
+
+  it("returns null on non-standard content directories so caller falls back to REST", async () => {
+    const customManifest = {
+      ...manifest,
+      content: { posts: "content/articles", projects: "src/content/projects", profile: "src/data/profile.json" },
+    };
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/graphql") {
+        return {
+          body: {
+            data: {
+              viewer: { login: "student", name: "Student", avatarUrl: "" },
+              repository: {
+                defaultBranchRef: { name: "main" },
+                manifest: { text: JSON.stringify(customManifest) },
+                profile: { text: "{}" },
+                options: { text: "{}" },
+                postsCanonical: { entries: [] },
+                postsBlog: { entries: [] },
+                projects: { entries: [] },
+              },
+            },
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+    expect(await loadSiteState(gh, "student", "student.github.io")).toBeNull();
+  });
+});
+
+describe("getSiteStateGraphQL", () => {
+  it("returns broken files with normalized paths", async () => {
+    const brokenMd = "---\ntitle: [broken\n---\n";
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/graphql") {
+        return {
+          body: {
+            data: {
+              repository: {
+                profile: { text: "{}" },
+                options: { text: "{}" },
+                posts: {
+                  entries: [
+                    { name: "ok.md", object: { text: postText } },
+                    { name: "bad.md", object: { text: brokenMd } },
+                  ],
+                },
+                projects: { entries: [] },
+              },
+            },
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const state = await getSiteStateGraphQL(
+      gh,
+      {
+        owner: "student",
+        repo: "student.github.io",
+        branch: "main",
+        manifest: {
+          ...manifest,
+          content: { posts: "/src/content/posts/", projects: "src/content/projects/", profile: "src/data/profile.json" },
+        },
+        url: "https://student.github.io/",
+        isUserSite: true,
+      },
+      null,
+    );
+    expect(state?.posts.map((p) => p.slug)).toEqual(["ok"]);
+    expect(state?.broken).toHaveLength(1);
+    expect(state?.broken?.[0]?.path).toBe("src/content/posts/bad.md");
   });
 });

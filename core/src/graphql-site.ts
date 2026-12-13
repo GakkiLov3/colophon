@@ -31,6 +31,10 @@ query SiteState($owner: String!, $repo: String!, $profile: String!, $options: St
   }
 }`;
 
+function trimSlash(path: string): string {
+  return path.replace(/^\/+|\/+$/g, "");
+}
+
 /**
  * 用一次 GraphQL 查询拿 profile / options / 全部文章 / 全部作品。
  * 失败（比如作用域不够）时返回 null，调用方退回 REST 逐文件读。
@@ -41,7 +45,7 @@ export async function getSiteStateGraphQL(
   lastRun: SiteState["lastRun"],
 ): Promise<SiteState | null> {
   const branch = site.branch || "main";
-  const expr = (path: string) => `${branch}:${path.replace(/^\/+/, "")}`;
+  const expr = (path: string) => `${branch}:${trimSlash(path)}`;
 
   let data: QueryResult;
   try {
@@ -61,25 +65,28 @@ export async function getSiteStateGraphQL(
 
   const broken: { path: string; reason: string }[] = [];
 
+  const postsDir = trimSlash(site.manifest.content.posts);
+  const projectsDir = trimSlash(site.manifest.content.projects);
+
   const posts = (data.repository.posts?.entries ?? [])
-    .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
+    .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
     .map((entry) => {
       try {
         return parsePost(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
       } catch (e) {
-        broken.push({ path: `${site.manifest.content.posts.replace(/\/+$/, "")}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        broken.push({ path: `${postsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })
     .filter((post): post is NonNullable<typeof post> => post !== null);
 
   const projects = (data.repository.projects?.entries ?? [])
-    .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
+    .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
     .map((entry) => {
       try {
         return parseProject(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
       } catch (e) {
-        broken.push({ path: `${site.manifest.content.projects.replace(/\/+$/, "")}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        broken.push({ path: `${projectsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })
@@ -102,6 +109,7 @@ export async function getSiteStateGraphQL(
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
     options,
     lastRun,
+    broken,
   };
 }
 
@@ -179,19 +187,28 @@ export async function loadSiteState(
     isUserSite: repo.toLowerCase() === `${account}.github.io`,
   };
 
-  const canonical = manifest.content?.posts?.replace(/^\/+/, "") ?? "";
-  const tree = canonical === "src/content/blog" ? data.repository.postsBlog : data.repository.postsCanonical;
+  const postsDir = trimSlash(manifest.content?.posts ?? "");
+  const projectsDir = trimSlash(manifest.content?.projects ?? "");
+  const profileDir = trimSlash(manifest.content?.profile ?? "");
+  if (
+    (postsDir !== "src/content/posts" && postsDir !== "src/content/blog") ||
+    projectsDir !== "src/content/projects" ||
+    profileDir !== "src/data/profile.json"
+  ) {
+    return null;
+  }
+  const tree = postsDir === "src/content/blog" ? data.repository.postsBlog : data.repository.postsCanonical;
 
   const broken: { path: string; reason: string }[] = [];
 
   const parseTree = <T>(entries: TreeEntry[] | undefined, parse: (slug: string, raw: string) => T, dir: string): T[] =>
     (entries ?? [])
-      .filter((entry) => entry.name.endsWith(".md") && entry.object?.text)
+      .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
       .map((entry) => {
         try {
           return parse(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
         } catch (e) {
-          broken.push({ path: `${dir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+          broken.push({ path: `${trimSlash(dir)}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
           return null;
         }
       })

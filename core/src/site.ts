@@ -103,8 +103,9 @@ export interface ExistingBlob {
 
 /**
  * 换主题或「更新主题文件」时迁移内容：
- * - 把已解析的 posts / projects / profile 写到目标目录
- * - 若目标目录与当前目录不同，删掉旧目录文件，并把旧目录里未解析的剩余文件（如损坏的 .md、嵌套资源）原样搬过去
+ * - 目标目录与当前目录相同时，不重写已有文件（保留 draft、自定义 frontmatter、额外字段与原始字节）
+ * - 目标目录与当前目录不同时，把旧目录下的全部文件按原始 blob 逐字节搬到目标目录并清理旧路径
+ * - 目标路径已存在不同内容时绝不静默覆盖或删除，防止数据丢失
  * 所有改动返回同一个 FileChange[]，由调用方在单次 commit 中提交。
  */
 export async function migrateContentChanges(
@@ -115,7 +116,6 @@ export async function migrateContentChanges(
   existingBlobs: ExistingBlob[],
 ): Promise<FileChange[]> {
   const changes: FileChange[] = [];
-  const written = new Set<string>();
   const deleted = new Set<string>();
 
   const oldPosts = trimSlash(site.manifest.content.posts);
@@ -125,61 +125,83 @@ export async function migrateContentChanges(
   const oldProfile = trimSlash(site.manifest.content.profile);
   const newProfile = trimSlash(targetContent.profile);
 
-  const pushWrite = (path: string, content: FileChange["content"]) => {
-    written.add(path);
-    changes.push({ path, content });
-  };
-  const pushDelete = (path: string) => {
-    if (deleted.has(path) || written.has(path)) return;
-    deleted.add(path);
-    changes.push({ path, content: null });
-  };
-
-  for (const post of state.posts) {
-    pushWrite(`${newPosts}/${post.slug}.md`, serializePost(post));
-  }
-  for (const project of state.projects) {
-    pushWrite(`${newProjects}/${project.slug}.md`, serializeProject(project));
-  }
-  pushWrite(newProfile, serializeProfile(state.profile));
-
   const existingByPath = new Map<string, string | undefined>(
     existingBlobs.map((blob) => [blob.path, blob.sha]),
   );
 
-  const moveDir = async (oldDir: string, newDir: string, slugs: string[]) => {
+  const pushDelete = (path: string) => {
+    if (deleted.has(path) || !existingByPath.has(path)) return;
+    deleted.add(path);
+    changes.push({ path, content: null });
+  };
+
+  const readBlobBase64 = async (sha: string) => {
+    const raw = await gh.request<{ content: string }>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/git/blobs/${sha}`,
+    );
+    return { base64: raw.content.replace(/\s+/g, "") };
+  };
+
+  const moveDir = async (
+    oldDir: string,
+    newDir: string,
+    fallback: Map<string, string>,
+  ) => {
     if (oldDir === newDir) return;
-    for (const slug of slugs) pushDelete(`${oldDir}/${slug}.md`);
 
     const prefix = `${oldDir}/`;
-    const extras = existingBlobs.filter(
-      (blob) => blob.path.startsWith(prefix) && !deleted.has(blob.path),
-    );
-    await mapLimit(extras, 6, async (blob) => {
+    const sources = existingBlobs.filter((blob) => blob.path.startsWith(prefix));
+    await mapLimit(sources, 6, async (blob) => {
       const rel = blob.path.slice(prefix.length);
       const dest = `${newDir}/${rel}`;
-      if (written.has(dest)) {
-        pushDelete(blob.path);
-        return;
-      }
       if (existingByPath.has(dest)) {
         // 目标已有同名文件：仅当内容完全一致时才清理旧副本，绝不静默覆盖或丢数据
         if (blob.sha && existingByPath.get(dest) === blob.sha) pushDelete(blob.path);
         return;
       }
-      if (!blob.sha) return;
-      const raw = await gh.request<{ content: string }>(
-        "GET",
-        `/repos/${site.owner}/${site.repo}/git/blobs/${blob.sha}`,
-      );
-      pushWrite(dest, { base64: raw.content.replace(/\s+/g, "") });
-      pushDelete(blob.path);
+      if (blob.sha) {
+        changes.push({ path: dest, content: await readBlobBase64(blob.sha) });
+        pushDelete(blob.path);
+        return;
+      }
+      const serialized = fallback.get(rel);
+      if (serialized !== undefined) {
+        changes.push({ path: dest, content: serialized });
+        pushDelete(blob.path);
+      }
     });
   };
 
-  await moveDir(oldPosts, newPosts, state.posts.map((post) => post.slug));
-  await moveDir(oldProjects, newProjects, state.projects.map((project) => project.slug));
-  if (oldProfile !== newProfile) pushDelete(oldProfile);
+  await moveDir(
+    oldPosts,
+    newPosts,
+    new Map(state.posts.map((post) => [`${post.slug}.md`, serializePost(post)])),
+  );
+  await moveDir(
+    oldProjects,
+    newProjects,
+    new Map(state.projects.map((project) => [`${project.slug}.md`, serializeProject(project)])),
+  );
+
+  if (oldProfile !== newProfile) {
+    if (existingByPath.has(oldProfile)) {
+      const oldSha = existingByPath.get(oldProfile);
+      if (existingByPath.has(newProfile)) {
+        if (oldSha && existingByPath.get(newProfile) === oldSha) pushDelete(oldProfile);
+      } else if (oldSha) {
+        changes.push({ path: newProfile, content: await readBlobBase64(oldSha) });
+        pushDelete(oldProfile);
+      } else {
+        changes.push({ path: newProfile, content: serializeProfile(state.profile) });
+        pushDelete(oldProfile);
+      }
+    } else if (!existingByPath.has(newProfile)) {
+      changes.push({ path: newProfile, content: serializeProfile(state.profile) });
+    }
+  } else if (!existingByPath.has(newProfile)) {
+    changes.push({ path: newProfile, content: serializeProfile(state.profile) });
+  }
 
   return changes;
 }
@@ -204,6 +226,9 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     target = JSON.parse(fromBase64(manifestFile.content.base64)) as SiteManifest;
   } catch {
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 不是合法 JSON。");
+  }
+  if (!target.content?.posts || !target.content?.projects || !target.content?.profile) {
+    throw new CoreError("invalid_manifest", "目标主题的 .site.json 缺少 content 目录声明。");
   }
 
   const contentRoots = [
