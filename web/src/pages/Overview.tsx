@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
-import { RunSteps, failedStepName, failureHint } from "../components/RunSteps";
+import { RunSteps } from "../components/RunSteps";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
 
 export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
-  const { site, state, pending } = app;
+  const { site, state } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [jobs, setJobs] = useState<RunJob[]>([]);
+  const jobsRunId = useRef<number | null>(null);
 
   useEffect(() => {
     void app.ensureThemes();
@@ -38,8 +39,13 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
 
   useEffect(() => {
     if (!lastRunId) {
+      jobsRunId.current = null;
       setJobs([]);
       return;
+    }
+    if (jobsRunId.current !== lastRunId) {
+      jobsRunId.current = lastRunId;
+      setJobs([]);
     }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -52,9 +58,11 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
       if (next) setJobs(next);
       // 空数组 / 请求失败都还没到终点，继续等；最多等 3 分钟
       const finished = !!next && next.length > 0 && next.every((job) => job.status === "completed");
-      if (finished && tries > 1) {
-        // 步骤跑完了，让"最近一次发布"的徽章也跟着更新
-        void app.refresh();
+      if (finished) {
+        if (tries > 1 || lastRunStatus?.status !== "completed") {
+          // 步骤跑完了，让"最近一次发布"的徽章也跟着更新
+          void app.refresh();
+        }
         return;
       }
       if (tries < 60) timer = setTimeout(load, 3000);
@@ -124,45 +132,31 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           </section>
         )}
 
-        <section>
+        <section className="publish-section" data-section="publish">
           <p className="label">{t("overview.last")}</p>
-          <div className="row">
+          <div className="publish-head">
             <span className={`badge ${lastFailed ? "bad" : "ok"}`}>
               <span className="dot" />
               {runLabel}
             </span>
-            {last && <span className="small muted">{new Date(last.updatedAt).toLocaleString()}</span>}
-          </div>
-          {pending.length > 0 && (
-            <div className="progress" style={{ margin: "12px 0 8px" }}>
-              <span style={{ width: "30%" }} />
-            </div>
-          )}
-          {jobs.length > 0 && <RunSteps jobs={jobs} />}
-
-          {last && lastFailed && (
-            <div className="banner bad" style={{ marginTop: 10 }}>
-              <div>
-                {t("run.failedAt")}: <b>{failedStepName(jobs) ?? "—"}</b>
-              </div>
-              <div className="hint" style={{ marginTop: 4 }}>{failureHint(jobs) ?? t("run.hintGeneric")}</div>
-            </div>
-          )}
-
-          {last && (
-            <div className="row row--between" style={{ marginTop: 10 }}>
-              <span className="small muted">{t("overview.tip").split("；")[0]}</span>
-              <span className="row" style={{ gap: 8 }}>
-                {lastFailed && site && <ReportIssue app={app} site={site} run={last} jobs={jobs} />}
-                <a className="small muted" href={last.url} target="_blank" rel="noreferrer">
-                  {t("overview.actions")} ↗
-                </a>
+            {last && (
+              <span className="publish-time small muted" title={new Date(last.updatedAt).toLocaleString()}>
+                {new Date(last.updatedAt).toLocaleString()}
               </span>
-            </div>
+            )}
+          </div>
+          {last && (
+            <RunSteps
+              key={last.id}
+              run={last}
+              jobs={jobs}
+              postCount={state?.posts.length ?? 0}
+              report={lastFailed && site ? <ReportIssue app={app} site={site} run={last} jobs={jobs} compact /> : null}
+            />
           )}
         </section>
 
-        <section>
+        <section data-section="visits">
           <p className="label">{t("analytics.title")}</p>
           {stats && stats.total > 0 ? (
             <>
@@ -193,7 +187,7 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           )}
         </section>
 
-        <section>
+        <section data-section="posts">
           <p className="label">{t("nav.posts")}</p>
           <div className="row" style={{ margin: "0 0 12px", gap: 18 }}>
             <span>

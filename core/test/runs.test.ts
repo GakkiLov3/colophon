@@ -123,3 +123,235 @@ describe("getRunJobs", () => {
     ]);
   });
 });
+
+describe("summarizeRunStages", () => {
+  const mkRun = (over: Partial<import("../src/types").RunInfo> = {}) => ({
+    id: 10,
+    status: "completed" as const,
+    conclusion: "success" as const,
+    createdAt: "",
+    updatedAt: "",
+    url: "https://github.com/o/r/actions/runs/10",
+    branch: "main",
+    ...over,
+  });
+
+  const step = (number: number, name: string, status: "completed" | "in_progress" | "queued", conclusion: "success" | "failure" | "skipped" | null) => ({
+    number,
+    name,
+    status,
+    conclusion,
+  });
+
+  const fullJobs = () => [
+    {
+      name: "build",
+      status: "completed" as const,
+      conclusion: "success" as const,
+      startedAt: null,
+      completedAt: null,
+      steps: [
+        step(1, "Set up job", "completed", "success"),
+        step(2, "Run actions/checkout@v4", "completed", "success"),
+        step(3, 'Run if [ -f .site.json ]; then echo "ready=1"; fi', "completed", "success"),
+        step(4, "Run node -e 'const m=require(\"./.site.json\")'", "completed", "success"),
+        step(5, "Run actions/setup-node@v4", "completed", "success"),
+        step(6, "Run pnpm/action-setup@v4", "completed", "skipped"),
+        step(7, "Run oven-sh/setup-bun@v2", "completed", "skipped"),
+        step(8, "Install", "completed", "success"),
+        step(9, "Build", "completed", "success"),
+        step(10, "Rewrite base path", "completed", "success"),
+        step(11, "Run actions/configure-pages@v5", "completed", "success"),
+        step(12, "Run actions/upload-pages-artifact@v3", "completed", "success"),
+        step(13, "Post Run actions/setup-node@v4", "completed", "success"),
+        step(14, "Post Run actions/checkout@v4", "completed", "success"),
+        step(15, "Complete job", "completed", "success"),
+      ],
+    },
+    {
+      name: "deploy",
+      status: "completed" as const,
+      conclusion: "success" as const,
+      startedAt: null,
+      completedAt: null,
+      steps: [
+        step(1, "Set up job", "completed", "success"),
+        step(2, "Run actions/deploy-pages@v4", "completed", "success"),
+        step(3, "Complete job", "completed", "success"),
+      ],
+    },
+  ];
+
+  it("folds all 18 raw GitHub Actions steps into 3 completed stages and drops lifecycle/skipped steps", async () => {
+    const { summarizeRunStages } = await import("../src/runs");
+    const summary = summarizeRunStages(mkRun(), fullJobs());
+    expect(summary.stages).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "ok" },
+      { id: "deploy", state: "ok" },
+    ]);
+    expect(summary.steps).toHaveLength(10);
+    expect(summary.steps.map((s) => s.stepKey)).toEqual([
+      "checkout",
+      "config",
+      "readConfig",
+      "node",
+      "install",
+      "build",
+      "rewrite",
+      "pages",
+      "upload",
+      "deploy",
+    ]);
+    expect(summary.failedStage).toBeNull();
+  });
+
+  it("marks only the failing stage as bad and dims the other two stages", async () => {
+    const { summarizeRunStages } = await import("../src/runs");
+    const jobs = [
+      {
+        name: "build",
+        status: "completed" as const,
+        conclusion: "failure" as const,
+        startedAt: null,
+        completedAt: null,
+        steps: [
+          step(1, "Run actions/checkout@v4", "completed", "success"),
+          step(2, "Install", "completed", "success"),
+          step(3, "Build", "completed", "failure"),
+          step(4, "Run actions/upload-pages-artifact@v3", "completed", "skipped"),
+        ],
+      },
+    ];
+    const summary = summarizeRunStages(mkRun({ conclusion: "failure" }), jobs);
+    expect(summary.stages).toEqual([
+      { id: "prepare", state: "dim" },
+      { id: "render", state: "bad" },
+      { id: "deploy", state: "dim" },
+    ]);
+    expect(summary.failedStage).toBe("render");
+    expect(summary.failedStepKey).toBe("build");
+    expect(summary.failureKind).toBe("build");
+  });
+
+  it("handles in-progress transitions across prepare -> render -> deploy", async () => {
+    const { summarizeRunStages } = await import("../src/runs");
+    const running = mkRun({ status: "in_progress", conclusion: null });
+
+    expect(summarizeRunStages(running, []).stages).toEqual([
+      { id: "prepare", state: "run" },
+      { id: "render", state: "idle" },
+      { id: "deploy", state: "idle" },
+    ]);
+
+    expect(
+      summarizeRunStages(running, [
+        {
+          name: "build",
+          status: "in_progress",
+          conclusion: null,
+          startedAt: null,
+          completedAt: null,
+          steps: [
+            step(1, "Run actions/checkout@v4", "completed", "success"),
+            step(2, "Build", "in_progress", null),
+          ],
+        },
+      ]).stages,
+    ).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "run" },
+      { id: "deploy", state: "idle" },
+    ]);
+
+    expect(
+      summarizeRunStages(running, [
+        {
+          name: "build",
+          status: "completed",
+          conclusion: "success",
+          startedAt: null,
+          completedAt: null,
+          steps: [step(1, "Build", "completed", "success")],
+        },
+      ]).stages,
+    ).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "ok" },
+      { id: "deploy", state: "run" },
+    ]);
+  });
+
+  it("classifies install failure, deploy failure, empty-jobs failure, and cancelled runs", async () => {
+    const { summarizeRunStages } = await import("../src/runs");
+
+    const installFail = summarizeRunStages(mkRun({ conclusion: "failure" }), [
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "failure",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Install", "completed", "failure")],
+      },
+    ]);
+    expect(installFail.failureKind).toBe("install");
+    expect(installFail.failedStage).toBe("render");
+
+    const deployFail = summarizeRunStages(mkRun({ conclusion: "failure" }), [
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "success",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Build", "completed", "success")],
+      },
+      {
+        name: "deploy",
+        status: "completed",
+        conclusion: "failure",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Run actions/deploy-pages@v4", "completed", "failure")],
+      },
+    ]);
+    expect(deployFail.failedStage).toBe("deploy");
+    expect(deployFail.failureKind).toBe("deploy");
+
+    const emptyFail = summarizeRunStages(mkRun({ conclusion: "failure" }), []);
+    expect(emptyFail.stages).toEqual([
+      { id: "prepare", state: "bad" },
+      { id: "render", state: "dim" },
+      { id: "deploy", state: "dim" },
+    ]);
+
+    const cancelled = summarizeRunStages(mkRun({ conclusion: "cancelled" }), [
+      {
+        name: "build",
+        status: "completed",
+        conclusion: "cancelled",
+        startedAt: null,
+        completedAt: null,
+        steps: [step(1, "Run actions/checkout@v4", "completed", "success"), step(2, "Build", "queued", null)],
+      },
+    ]);
+    expect(cancelled.stages).toEqual([
+      { id: "prepare", state: "ok" },
+      { id: "render", state: "dim" },
+      { id: "deploy", state: "dim" },
+    ]);
+  });
+
+  it("never exposes raw commands for unrecognized steps", async () => {
+    const { classifyRunStep } = await import("../src/runs");
+    expect(classifyRunStep("build", "Run some-weird-shell --secret=$TOKEN")).toEqual({
+      stage: "prepare",
+      stepKey: "other",
+    });
+    expect(classifyRunStep("deploy", "Run custom-deploy-step")).toEqual({
+      stage: "deploy",
+      stepKey: "other",
+    });
+  });
+});

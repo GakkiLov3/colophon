@@ -9,10 +9,11 @@ interface Props {
   site: Site;
   run: RunInfo;
   jobs: RunJob[];
+  compact?: boolean;
 }
 
 /** 失败时的「报告这个问题」：先给预览，学生确认后才用他自己的账号开 issue */
-export function ReportIssue({ app, site, run, jobs }: Props) {
+export function ReportIssue({ app, site, run, jobs, compact }: Props) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<IssueResult | null>(null);
@@ -21,7 +22,7 @@ export function ReportIssue({ app, site, run, jobs }: Props) {
   const short = (run.sha ?? "").slice(0, 7) || String(run.id);
   const theme = site.manifest.id ?? "theme";
   const title = `[deploy] ${theme} · ${site.owner}/${site.repo} · ${short}`;
-  const step = failedStepName(jobs) ?? "unknown";
+  const step = failedStepName(run, jobs) ?? "unknown";
   const body = [
     `### 部署失败`,
     ``,
@@ -69,14 +70,14 @@ export function ReportIssue({ app, site, run, jobs }: Props) {
     return (
       <button
         type="button"
-        className="btn btn-sm"
+        className={compact ? "stage-report-btn" : "btn btn-sm"}
         data-report-trigger
         onClick={() => {
           setResult(null);
           setOpen(true);
         }}
       >
-        {t("run.report")}
+        {compact ? t("run.reportShort") : t("run.report")}
       </button>
     );
   }

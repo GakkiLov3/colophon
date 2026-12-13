@@ -211,3 +211,185 @@ export function runStage(run: RunInfo, jobs: RunJob[]): RunStage {
   if (build && (build.status === "in_progress" || build.status === "completed")) return "building";
   return "queued";
 }
+
+export type StageId = "prepare" | "render" | "deploy";
+export type StageState = "idle" | "run" | "ok" | "bad" | "dim";
+export type FailureKind = "setup" | "install" | "build" | "deploy" | "generic";
+
+export type StepKey =
+  | "checkout"
+  | "config"
+  | "readConfig"
+  | "node"
+  | "pm"
+  | "install"
+  | "build"
+  | "rewrite"
+  | "pages"
+  | "upload"
+  | "deploy"
+  | "other";
+
+export interface StageStepItem {
+  key: string;
+  stage: StageId;
+  stepKey: StepKey;
+  state: "idle" | "run" | "ok" | "bad";
+}
+
+export interface StageSummary {
+  id: StageId;
+  state: StageState;
+}
+
+export interface RunStagesSummary {
+  stages: [StageSummary, StageSummary, StageSummary];
+  steps: StageStepItem[];
+  failedStage: StageId | null;
+  failedStepKey: StepKey | null;
+  failureKind: FailureKind | null;
+}
+
+/** 把原始 Actions 步骤名归到三个阶段之一，并映射到受控词条键；绝不暴露原始 shell 命令 */
+export function classifyRunStep(
+  jobName: string,
+  stepName: string,
+  afterRender = false,
+): { stage: StageId; stepKey: StepKey } | null {
+  if (/^Post\s/i.test(stepName)) return null;
+  if (/^(Set up job|Complete job)$/i.test(stepName)) return null;
+
+  const raw = stepName.replace(/^Run\s+/, "").trim();
+  if (/actions\/checkout/i.test(raw)) return { stage: "prepare", stepKey: "checkout" };
+  if (/\.site\.json/.test(raw) && /^if\b/.test(raw)) return { stage: "prepare", stepKey: "config" };
+  if (/node\s+-e\b/.test(raw)) return { stage: "prepare", stepKey: "readConfig" };
+  if (/actions\/setup-node/i.test(raw)) return { stage: "prepare", stepKey: "node" };
+  if (/action-setup|setup-bun/i.test(raw)) return { stage: "prepare", stepKey: "pm" };
+
+  if (/^Install$/i.test(raw)) return { stage: "render", stepKey: "install" };
+  if (/^Build$/i.test(raw)) return { stage: "render", stepKey: "build" };
+  if (/^Rewrite base path$/i.test(raw)) return { stage: "render", stepKey: "rewrite" };
+
+  if (/configure-pages/i.test(raw)) return { stage: "deploy", stepKey: "pages" };
+  if (/upload-pages-artifact/i.test(raw)) return { stage: "deploy", stepKey: "upload" };
+  if (/deploy-pages/i.test(raw)) return { stage: "deploy", stepKey: "deploy" };
+
+  if (/deploy/i.test(jobName)) return { stage: "deploy", stepKey: "other" };
+  if (/\b(install|build|rewrite)\b/i.test(raw) || afterRender) return { stage: "render", stepKey: "other" };
+  return { stage: "prepare", stepKey: "other" };
+}
+
+function failureKindFor(stage: StageId, stepKey: StepKey): FailureKind {
+  if (stepKey === "install") return "install";
+  if (stepKey === "build" || stepKey === "rewrite") return "build";
+  if (stepKey === "deploy" || stepKey === "upload" || stepKey === "pages" || stage === "deploy") return "deploy";
+  if (stage === "prepare") return "setup";
+  return "generic";
+}
+
+/** 把 GitHub Actions 的 jobs/steps 折叠成 准备 / 渲染 / 上线 三个阶段（部署成功即完成） */
+export function summarizeRunStages(run: RunInfo, jobs: RunJob[]): RunStagesSummary {
+  const steps: StageStepItem[] = [];
+  let seenRender = false;
+
+  for (const job of jobs) {
+    for (const step of job.steps) {
+      if (step.conclusion === "skipped") continue;
+      const classified = classifyRunStep(job.name, step.name, seenRender);
+      if (!classified) continue;
+      if (classified.stage === "render") seenRender = true;
+      const state: StageStepItem["state"] =
+        step.conclusion === "failure"
+          ? "bad"
+          : step.conclusion === "success"
+            ? "ok"
+            : step.status === "in_progress"
+              ? "run"
+              : "idle";
+      steps.push({
+        key: `${job.name}-${step.number}`,
+        stage: classified.stage,
+        stepKey: classified.stepKey,
+        state,
+      });
+    }
+  }
+
+  const make = (p: StageState, r: StageState, d: StageState): [StageSummary, StageSummary, StageSummary] => [
+    { id: "prepare", state: p },
+    { id: "render", state: r },
+    { id: "deploy", state: d },
+  ];
+
+  const failed = steps.find((step) => step.state === "bad");
+  if (failed) {
+    const failedStage = failed.stage;
+    return {
+      stages: make(
+        failedStage === "prepare" ? "bad" : "dim",
+        failedStage === "render" ? "bad" : "dim",
+        failedStage === "deploy" ? "bad" : "dim",
+      ),
+      steps,
+      failedStage,
+      failedStepKey: failed.stepKey,
+      failureKind: failureKindFor(failedStage, failed.stepKey),
+    };
+  }
+
+  if (run.status === "completed") {
+    if (run.conclusion === "success") {
+      return { stages: make("ok", "ok", "ok"), steps, failedStage: null, failedStepKey: null, failureKind: null };
+    }
+    if (run.conclusion === "cancelled") {
+      const done = (id: StageId) => {
+        const group = steps.filter((step) => step.stage === id);
+        return group.length > 0 && group.every((step) => step.state === "ok") ? "ok" : "dim";
+      };
+      return {
+        stages: make(done("prepare"), done("render"), done("deploy")),
+        steps,
+        failedStage: null,
+        failedStepKey: null,
+        failureKind: null,
+      };
+    }
+    // run 结论是失败，但没找到具体的失败 step（例如 runner 异常或 jobs 尚未拿到）
+    const deployJobFailed = jobs.some((job) => /deploy/i.test(job.name) && job.conclusion === "failure");
+    const renderTouched = steps.some((step) => step.stage === "render" && step.state !== "idle");
+    const failedStage: StageId = deployJobFailed ? "deploy" : renderTouched ? "render" : "prepare";
+    const failureKind: FailureKind =
+      failedStage === "deploy" ? "deploy" : failedStage === "render" ? "build" : "setup";
+    return {
+      stages: make(
+        failedStage === "prepare" ? "bad" : "dim",
+        failedStage === "render" ? "bad" : "dim",
+        failedStage === "deploy" ? "bad" : "dim",
+      ),
+      steps,
+      failedStage,
+      failedStepKey: null,
+      failureKind,
+    };
+  }
+
+  // 进行中 / 排队中
+  const buildJob = jobs.find((job) => /build/i.test(job.name));
+  const deployJob = jobs.find((job) => /deploy/i.test(job.name));
+  const hasDeployActivity =
+    steps.some((step) => step.stage === "deploy" && (step.state === "run" || step.state === "ok")) ||
+    deployJob !== undefined ||
+    (buildJob?.status === "completed" && buildJob.conclusion === "success");
+  if (hasDeployActivity) {
+    return { stages: make("ok", "ok", "run"), steps, failedStage: null, failedStepKey: null, failureKind: null };
+  }
+
+  const hasRenderActivity = steps.some(
+    (step) => step.stage === "render" && (step.state === "run" || step.state === "ok"),
+  );
+  if (hasRenderActivity) {
+    return { stages: make("ok", "run", "idle"), steps, failedStage: null, failedStepKey: null, failureKind: null };
+  }
+
+  return { stages: make("run", "idle", "idle"), steps, failedStage: null, failedStepKey: null, failureKind: null };
+}

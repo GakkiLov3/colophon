@@ -1,84 +1,176 @@
-import type { RunJob } from "@colophon/core";
-import { t } from "../lib/i18n";
+import { useId, useState, type ReactNode } from "react";
+import {
+  summarizeRunStages,
+  type FailureKind,
+  type RunInfo,
+  type RunJob,
+  type StageId,
+  type StageState,
+  type StepKey,
+} from "@colophon/core";
+import { t, type MessageKey } from "../lib/i18n";
 
-/** 把 Action 里那串原始命令翻译成一句人话；认不出来的就截断 */
-function friendlyName(name: string): string | null {
-  const raw = name.replace(/^Run\s+/, "").trim();
-  if (/^Post\s/i.test(name)) return null; // Post Run ... 是收尾动作，学生不需要看
-  if (/^(Set up job|Complete job)$/i.test(name)) return null;
+const STEP_LABEL: Record<StepKey, MessageKey> = {
+  checkout: "step.checkout",
+  config: "step.config",
+  readConfig: "step.readConfig",
+  node: "step.node",
+  pm: "step.pm",
+  install: "step.install",
+  build: "step.build",
+  rewrite: "step.rewrite",
+  pages: "step.pages",
+  upload: "step.upload",
+  deploy: "step.deploy",
+  other: "step.other",
+};
 
-  if (/actions\/checkout/i.test(raw)) return t("step.checkout");
-  if (/\.site\.json/.test(raw) && raw.startsWith("if")) return t("step.config");
-  if (/node -e/.test(raw)) return t("step.readConfig");
-  if (/actions\/setup-node/i.test(raw)) return t("step.node");
-  if (/action-setup/.test(raw)) return t("step.pm");
-  if (/setup-bun/i.test(raw)) return t("step.pm");
-  if (/configure-pages/i.test(raw)) return t("step.pages");
-  if (/upload-pages-artifact/i.test(raw)) return t("step.upload");
-  if (/deploy-pages/i.test(raw)) return t("step.deploy");
-  if (/^Install$/i.test(raw)) return t("step.install");
-  if (/^Build$/i.test(raw)) return t("step.build");
-  if (/^Rewrite base path$/i.test(raw)) return t("step.rewrite");
+const STAGE_NAME: Record<StageId, MessageKey> = {
+  prepare: "run.stagePrepare",
+  render: "run.stageRender",
+  deploy: "run.stageDeploy",
+};
 
-  const short = raw.length > 42 ? `${raw.slice(0, 40)}…` : raw;
-  return short || null;
+const HINT_KEY: Record<FailureKind, MessageKey> = {
+  setup: "run.hintSetup",
+  install: "run.hintInstall",
+  build: "run.hintBuild",
+  deploy: "run.hintDeploy",
+  generic: "run.hintGeneric",
+};
+
+function stageSubtitle(id: StageId, state: StageState, postCount: number, failureHintText: string | null): string {
+  if (state === "bad") return failureHintText ?? t("run.hintGeneric");
+  if (state === "dim") return t("run.stageSkipped");
+  if (id === "prepare") {
+    return state === "ok" ? t("run.prepareOk") : state === "run" ? t("run.prepareRun") : t("run.prepareIdle");
+  }
+  if (id === "render") {
+    if (state === "ok") {
+      if (postCount <= 0) return t("run.renderOkEmpty");
+      if (postCount === 1) return t("run.renderOkOne");
+      return t("run.renderOk", { n: postCount });
+    }
+    return state === "run" ? t("run.renderRun") : t("run.renderIdle");
+  }
+  return state === "ok" ? t("run.deployOk") : state === "run" ? t("run.deployRun") : t("run.deployIdle");
 }
 
-/** 一步一步显示这次构建走到哪了：✓ 完成、⟳ 进行中、✗ 失败、· 还没到 */
-export function RunSteps({ jobs }: { jobs: RunJob[] }) {
-  const steps = jobs
-    .flatMap((job) =>
-      job.steps.map((step) => ({
-        key: `${job.name}-${step.number}`,
-        label: friendlyName(step.name),
-        conclusion: step.conclusion,
-        running: step.status === "in_progress",
-      })),
-    )
-    .filter((step): step is typeof step & { label: string } => step.label !== null)
-    // 条件不满足的步骤（比如另一套包管理器、不需要重写路径）不占列表位置
-    .filter((step) => step.conclusion !== "skipped");
-  if (steps.length === 0) return null;
+function stageSrStatus(state: StageState): string {
+  if (state === "ok") return t("run.stepDone");
+  if (state === "bad") return t("run.stepFailed");
+  if (state === "run") return t("run.stepRunning");
+  return t("run.stepPending");
+}
+
+interface RunStepsProps {
+  run: RunInfo;
+  jobs: RunJob[];
+  postCount: number;
+  report?: ReactNode;
+}
+
+/** 三阶段发布进度：准备 / 渲染 / 上线（成功即完成）；原始步骤收进「详情」折叠区 */
+export function RunSteps({ run, jobs, postCount, report }: RunStepsProps) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const summary = summarizeRunStages(run, jobs);
+  const hint = summary.failureKind ? t(HINT_KEY[summary.failureKind]) : null;
+  const hasDetails = summary.steps.length > 0 || summary.failedStage !== null;
 
   return (
-    <ol className="steps">
-      {steps.map((step) => {
-        const state = step.conclusion === "failure"
-          ? "bad"
-          : step.conclusion === "success"
-            ? "ok"
-            : step.running
-              ? "run"
-              : "idle";
-        return (
-          <li key={step.key} className={`step is-${state}`}>
-            <span className="step-mark" aria-hidden>
-              {state === "ok" ? "✓" : state === "bad" ? "✗" : state === "run" ? "⟳" : "·"}
-            </span>
-            <span className="step-name">{step.label}</span>
-            <span className="sr-only">{state === "ok" ? t("run.stepDone") : state === "bad" ? t("run.stepFailed") : state === "run" ? t("run.stepRunning") : t("run.stepPending")}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="stage-box">
+      <ol className="stages">
+        {summary.stages.map((stage) => {
+          const subtitle = stageSubtitle(stage.id, stage.state, postCount, hint);
+          const mark =
+            stage.state === "ok"
+              ? "✓"
+              : stage.state === "bad"
+                ? "✗"
+                : stage.state === "run"
+                  ? "⟳"
+                  : "·";
+          return (
+            <li key={stage.id} className={`stage is-${stage.state}`} data-stage={stage.id}>
+              <span className="stage-mark" aria-hidden="true">
+                {mark}
+              </span>
+              <div className="stage-body">
+                <div className="stage-name">{t(STAGE_NAME[stage.id])}</div>
+                <div className="stage-sub" title={subtitle}>
+                  {subtitle}
+                </div>
+              </div>
+              <span className="sr-only">{stageSrStatus(stage.state)}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="stage-foot">
+        {hasDetails ? (
+          <button
+            type="button"
+            className="stage-toggle"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((prev) => !prev)}
+          >
+            {t("run.details")} {open ? "▴" : "▾"}
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="stage-actions">
+          {report}
+          <a className="stage-link" href={run.url} target="_blank" rel="noreferrer">
+            {t("run.fullLog")} ↗
+          </a>
+        </span>
+      </div>
+
+      {open && hasDetails && (
+        <div id={detailsId} className="stage-details">
+          {summary.failedStage && (
+            <div className="stage-fail-note" role="alert">
+              <div>
+                {t("run.failedAt")}:{" "}
+                <b>
+                  {summary.failedStepKey ? t(STEP_LABEL[summary.failedStepKey]) : t(STAGE_NAME[summary.failedStage])}
+                </b>
+              </div>
+              {hint && <div className="hint" style={{ marginTop: 4 }}>{hint}</div>}
+            </div>
+          )}
+          {summary.steps.length > 0 && (
+            <ol className="steps">
+              {summary.steps.map((step) => {
+                const label = t(STEP_LABEL[step.stepKey]);
+                return (
+                  <li key={step.key} className={`step is-${step.state}`}>
+                    <span className="step-mark" aria-hidden="true">
+                      {step.state === "ok" ? "✓" : step.state === "bad" ? "✗" : step.state === "run" ? "⟳" : "·"}
+                    </span>
+                    <span className="step-name" title={label}>
+                      {label}
+                    </span>
+                    <span className="sr-only">{stageSrStatus(step.state)}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** 失败的步骤名 → 一句人话 */
-export function failureHint(jobs: RunJob[]): string | null {
-  const failed = jobs
-    .flatMap((job) => job.steps)
-    .find((step) => step.conclusion === "failure");
-  if (!failed) return null;
-  const name = failed.name.toLowerCase();
-  if (name.includes("install")) return t("run.hintInstall");
-  if (name.includes("build")) return t("run.hintBuild");
-  if (name.includes("deploy")) return t("run.hintDeploy");
-  if (name.includes("setup") || name.includes("checkout")) return t("run.hintSetup");
-  return t("run.hintGeneric");
-}
-
-export function failedStepName(jobs: RunJob[]): string | null {
-  const failed = jobs.flatMap((job) => job.steps).find((step) => step.conclusion === "failure");
-  return failed?.name ?? null;
+/** 给问题报告用的失败步骤名（用友好名称，绝不透传原始 shell 命令） */
+export function failedStepName(run: RunInfo, jobs: RunJob[]): string | null {
+  const summary = summarizeRunStages(run, jobs);
+  if (summary.failedStepKey) return t(STEP_LABEL[summary.failedStepKey]);
+  if (summary.failedStage) return t(STAGE_NAME[summary.failedStage]);
+  return null;
 }
