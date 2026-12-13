@@ -740,6 +740,105 @@ rollbackTo(site, sha, mode = "content")
 4. 三套主题：同一篇文章、同一份资料，在 `/posts/`、`/about/`、`/archive/`、`/tags/`、`/404`、`/rss.xml` 上都正常
 5. 换主题：内容不丢、URL 不变、`postsPerPage` 与语言切换都生效
 
+### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
+
+**一句话**：把"三套主题恰好能跑"变成"一套主题架构 + 三套实装"，让别人能照规范做新主题，让任何新主题都能被应用直接接上。
+
+#### 为什么现在做
+
+0.3.4 只是把现有的三套对齐；如果停在那里，下次再 fork 一套好看的主题，又会出现新的 `blog` 目录、新的 `/blog/` 路由、新的写死关于页。
+真正要沉淀的是**判断标准**，不是三套主题的现状。
+
+现状证据：head、robots、统计脚本、i18n 在三个主题里各写一遍，已经出现漂移——
+
+| 实现 | Fuwari | Cactus | Sphere |
+|---|---|---|---|
+| canonical | ✅ | ✅（另一份实现） | ✅（又一份） |
+| JSON-LD | ✅ | ❌ | ❌ |
+| pagefind | ✅ | ✅ | ❌ |
+| i18n 字典 | 48 行（10 语言） | 32 行（自建） | 27 行（自建） |
+
+#### 主题架构的三层
+
+**第一层：契约（写进 AGENTS.md，人可读、机器可校验）**
+
+| 类别 | 必须满足 |
+|---|---|
+| 内容 | `src/content/posts`、`src/content/projects`、`src/content/spec/about.md`、`src/data/profile.json`、`src/data/site.json` |
+| 路由 | `/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/archive/`、`/tags/`、`/404`、`/rss.xml`、`/robots.txt`、sitemap |
+| 设置 | `postsPerPage`、`themeColorHue`、`features.rss/katex/robots`、`analytics.id/showOnSite`、`identity.*`、`menu`、`lang` 全部生效 |
+| 头部 | canonical、JSON-LD、`og:*`（带默认图）、`twitter:*`、`theme-color`、`og:locale` |
+| 语言 | `zh_CN` 与 `en` 全量文案（含空状态、404、分页） |
+| 图片 | `<img>` 带 `width`/`height`，非首屏 `loading="lazy"` |
+| 声明 | `.site.json` 里 `content`、`routes`、`languages`、`options` 与实际一致 |
+
+**第二层：共享实现（`themes/_shared/`，单一来源）**
+
+主题会被**复制进学生仓库**，所以共享代码必须跟着主题走。做法：
+
+```
+colophon-themes/
+├── _shared/               ← 唯一来源
+│   ├── head.ts            canonical / OG / JSON-LD / theme-color / 验证码
+│   ├── i18n.ts            字典骨架 + t()，主题只补自己的键
+│   ├── robots.ts          robots 路由（读 features.robots）
+│   ├── analytics.astro    GoatCounter 脚本与文章阅读数
+│   └── images.ts          markdown 图片补尺寸与 lazy
+└── themes/fuwari/src/_colophon/   ← 由脚本同步进来，随主题复制
+```
+
+- `pnpm sync:kit` 把 `_shared/*` 同步进每套主题的 `src/_colophon/`
+- CI 校验"同步后的文件与 `_shared` 一致"，防止各自改动导致漂移
+- 主题只写自己的外观与页面结构，不再复制 head/i18n/robots 的实现
+
+**第三层：一致性检查器（`colophon-themes` 的 CI）**
+
+`pnpm check:theme <id>` 检查：
+
+1. `.site.json` 字段齐全，`routes`/`languages`/`options` 与代码一致
+2. 必需页面文件存在（缺 `/archive/` 直接报错）
+3. `src/_colophon` 与源一致（无漂移）
+4. i18n 键覆盖：`zh_CN`、`en` 都齐全
+5. 关于页确实读 `spec/about.md`（不允许写死文案）
+6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
+
+#### 贡献流程
+
+- `colophon-theme-template`：一个最小可用的合规主题（只有首页 + 文章页 + 关于 + 归档 + 404），别人从它开始
+- `THEMES.md`：上面那张契约表 + 允许的差异 + 检查器怎么跑
+- PR 模板：勾选"路径符合契约 / 设置项都生效 / `pnpm check:theme` 通过"
+- 新增主题只需在 `themes.json` 加一行——这条 0.2 就已经成立
+
+#### 允许的差异（这是贡献者的创作空间）
+
+配色、字体、间距、圆角、卡片形态、首页模块顺序、搜索的界面形态、是否提供阅读时间/目录/评论位/作品详情页。
+**不允许**差异的是路径、必需路由、设置项行为、头部标签、语言覆盖。
+
+#### 非目标
+
+- 不做设计系统 / 组件库（主题各自的视觉是卖点）
+- 不做主题市场 / 在线安装（现在是"加一行 themes.json"）
+- 不引入 JS 框架约束（主题可以用 Svelte/Astro/纯 HTML）
+
+#### 排期
+
+| 批次 | 内容 | 依赖 |
+|---|---|---|
+| 0.3.4（前面那节） | 先统一三套主题的现状（目录、路由、能力） | — |
+| **0.3.5a** | 抽 `_shared`，三套主题改用它；`pnpm sync:kit` | 0.3.4 |
+| **0.3.5b** | `pnpm check:theme` + CI；`THEMES.md`；`colophon-theme-template` | 0.3.5a |
+| **0.3.5c** | 用检查器重新走一遍三套主题，修剩余不一致 | 0.3.5b |
+
+先统一、再抽象：共享面要由**实际重复过的代码**决定，不能凭想象设计一套再往上套。
+
+#### 验收
+
+1. 三套主题的 `src/_colophon/` 与 `_shared` 逐字节一致（CI 断言）
+2. `pnpm check:theme fuwari|cactus|sphere` 全部通过
+3. 故意破坏一处（把 `/archive/` 删掉、把关于页写死）→ 检查器报错并指出文件
+4. `colophon-theme-template` 从零建站能在应用里正常创建、发布、访问
+5. 新主题只加 `themes.json` 一行即可出现在应用的主题列表里
+
 ### 3.4 v0.4 —— 闪念（1.5–2 周）
 
 目标：像 Gridea 的"闪念"——快速记一句，按日历回看。
