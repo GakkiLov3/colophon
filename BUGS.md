@@ -84,6 +84,9 @@
 | B58 | 渲染/上线失败时，前面已完成的「准备」阶段被错误标为「未执行」；取消运行在 `upload-pages-artifact` 后误报「已发布」；`timed_out`/`startup_failure` 结论被吞成 `null` 显示绿标「进行中」 | `summarizeRunStages` 把所有非失败阶段统一置 `dim`、未区分阶段内必经步骤与取消态、`mapRun`/`getRunJobs` 未归一化超时/启动失败结论 | 保留失败前已完成阶段为 `ok`（CSS 视觉弱化）、取消态校验必经步骤、统一归一化非标准失败结论并优先尊重成功结论（应用仓 `38c5bef`） |
 | B59 | `Overview` 轮询在 build 完成到 deploy job 创建的空档提前停止导致界面卡死「进行中」；且完成时调用 `app.refresh()` 会清空未发布的草稿；切换 run 时会闪现上一次构建的失败步骤 | 仅按 `jobs.every(completed)` 判断完成而未查 run 状态、调用了会清 `pending` 的全量刷新、`jobs` 状态未按 `runId` 同步绑定 | 新增只更新 `lastRun` 的 `refreshRun`、结合 run+jobs 判断结束并限制空 jobs 重试次数、渲染期按 `runId` 同步取值（应用仓 `38c5bef`） |
 | B60 | 进度面板 `role="alert"` 藏在折叠区导致读屏收不到失败提醒；低 opacity 导致浅色/深色对比度低于 WCAG AA 4.5:1，焦点框在浅色下仅 1.15:1 | 错误提示仅挂在展开态、用 `opacity: 0.42/0.55/0.65` 叠加 `--muted`、焦点框用了浅色薄荷 `--accent` | 常驻 `sr-only` 实时区域播报状态/失败、移除叠加低 opacity 改用合规 `--muted`、焦点框改 `var(--ok)`（应用仓 `38c5bef`） |
+| B61 | 回退确认弹窗与实际提交之间存在 TOCTOU 窗口：若期间仓库出现新提交，`rollbackTo` 会按新 HEAD 重算并静默删掉未在弹窗展示的文件，且 `commitChanges` 遇到 409/422 会把旧 diff 重放到新树 | `planRollback` 直接读可变分支名、`rollbackTo` 未校验 `baseSha`、`commitOnce` 盲目重试 | `planRollback` 先锁不可变 `baseSha` 再读树；`rollbackTo` 校验 `expectedBaseSha` 并传 `expectedParentSha` 禁重试（应用仓 `034fb14`、`17e6de5`） |
+| B62 | 回退提交已写入后，若后续 Actions 轮询或刷新偶发报错，`previousSha` 撤销提示被吞且弹窗不关；超时误报绿标成功且底部进度条永久卡在「排队中」 | 提交与轮询在同一个 `try/catch`；超时未设 `warning` 且 `progress` 只在 `done` 时清除 | 隔离提交与轮询异常，始终返回并展示 `previousSha`；区分 `done/failed/warn` 状态，超时/异常清理进度条并清空本地草稿（应用仓 `034fb14`、`17e6de5`） |
+| B63 | 回退弹窗在执行态/点击背景后 `Shift+Tab` 会逃出弹窗，中文输入法按 Esc 会直接关闭弹窗；确认框危险标签被 `.field > label` 压成灰色，浅色焦点框仅 1.09:1 | 焦点陷阱未拦截 `activeElement === node`、Esc 未判 IME 组合态、`.danger` 优先级低于 `.field > label`、缺少 `color-scheme` | 修复 `Shift+Tab` 与 IME Esc 守卫、滚动列表 `tabIndex=0`、补 `.field > label.danger` 与 `color-scheme` 与高对比焦点环（应用仓 `034fb14`、`17e6de5`） |
 
 ## 四、审计发现（2026-12-13，未修）
 
@@ -128,6 +131,6 @@
 - 功能缺陷：**1** 条（B27），未修
 - 审计发现：**17** 条（B28–B44），未修
 
-**合计 60 条：已修 42 条，未修 18 条**（B45–B60 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
+**合计 63 条：已修 45 条，未修 18 条**（B45–B63 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。

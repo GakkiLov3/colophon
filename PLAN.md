@@ -754,6 +754,14 @@ rollbackTo(site, sha, mode = "content")
     - 真实失败态（提交 `c8bc070` 触发 Actions run `https://github.com/GakkiLov3/colophon-v2/actions/runs/49127441890`，失败步骤 `Build`）：`render` 标红 + 人话提示 + 「报告问题」与「完整日志 ↗」同行无换行；1440 / 1024 及 EN 切换均 `asideOverflow=false`、`footChildrenWrap=false`
     - 布局稳定性对比（成功 vs 失败）：`pubHeight=237 vs 237`、`visitsTop=349 vs 349`（`Δ=0px`）、`postsTop=460 vs 460`（`Δ=0px`）；复查修复后实测（恢复构建 run `49127585282` `success`）浅色 1440 与深色 1024 均为 `headH=28, pubHeight=239, visitsTop=351, postsTop=462`，常驻 `role="status"` / `aria-live="polite"`；截图 `/tmp/phase-a-success-1440.png`、`/tmp/phase-a-failure-1440.png`、`/tmp/phase-a-failure-en-1024.png`、`/tmp/phase-a-r2-light-1440.png`、`/tmp/phase-a-r2-dark-1024.png`
   - 独立复查：首轮抓出 8 项阻断（记入 BUGS B58–B60），全部修复并补单测后，次轮复查 **PASS**（0 阻断）
+- **子阶段 B（回退确认改版）✅**：
+  - 提交：应用仓 `52bfd18` + `034fb14` + `17e6de5`；部署 `https://40bab6b5.colophonapp.pages.dev`（`colophonapp.pages.dev` main）
+  - 本地检查：`core` `pnpm test` **98 passed / 98**（9 个文件），`pnpm typecheck` 0 错；`web` `pnpm typecheck` + `pnpm build` 通过
+  - 线上验收（`colophon-v2`）：
+    - 场景 1（删 1 个文件，`1992763` → `89123e4`）：独立红框 `[data-group="remove"]` 列 `zz-b-del1.md`，仅显示勾选框（`hasCheckbox=true, hasTypeInput=false`），未勾选禁用、勾选后解锁；执行后生成 `9a93165`，顶部提示「已回退并发布。刚才那一版是 `1992763`，随时可以退回来。」；截图 `/tmp/phase-b-delete-1.png`、`/tmp/phase-b-delete-1-done.png`
+    - 场景 2（删 3 个文件，`47cea37` → `9a93165`）：独立红框列 `zz-b-del3-a/b/c.md`，无勾选框，要求输入「删除」（`disabledOnEnglish=true, disabledOnPartial=true, disabledOnExact=false`）；执行后生成 `f20170c`（Actions run `49131937006` `success`），提示「已回退并发布。刚才那一版是 `47cea37`，随时可以退回来。」，仓库恢复 3 篇干净文章；截图 `/tmp/phase-b-delete-3-locked.png`、`/tmp/phase-b-delete-3.png`、`/tmp/phase-b-delete-3-done.png`
+    - 复查回归：纯恢复弹窗（`47cea37`）列 3 篇待恢复文件并显示恢复文案（截图 `/tmp/phase-b-r2-restore.png`）；相同内容（`9a93165`）显示「无需回退 + 关闭」；`Tab` 与 `Shift+Tab`（含焦点在 `.modal` 容器时）均锁在弹窗内，Esc 关闭后焦点回到触发按钮
+  - 独立复查：前两轮共抓出 7 项阻断（记入 BUGS B61–B63），全部修复并补单测后，第三轮复查 **PASS**（0 阻断）
 
 ### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
 
