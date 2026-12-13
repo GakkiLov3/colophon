@@ -92,7 +92,7 @@ export interface AppApi {
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
-  rollback: (sha: string) => Promise<boolean>;
+  rollback: (sha: string) => Promise<{ ok: boolean; error?: string }>;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
 }
@@ -499,7 +499,7 @@ export function useApp(): AppApi {
     async (sha: string): Promise<{ plan?: RollbackPlan; error?: string }> => {
       if (!site) return { error: "no site" };
       try {
-        return { plan: await planRollbackInRepo(gh(), site, sha, "content") };
+        return { plan: await planRollbackInRepo(gh(), site, sha) };
       } catch (e) {
         return { error: e instanceof Error ? e.message : String(e) };
       }
@@ -508,13 +508,13 @@ export function useApp(): AppApi {
   );
 
   const rollback = useCallback(
-    async (sha: string): Promise<boolean> => {
-      if (!site) return false;
+    async (sha: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!site) return { ok: false, error: "no site" };
       setBusy("rollback");
       setError(null);
       setProgress({ stage: "queued", run: null });
       try {
-        const result = await rollbackTo(gh(), site, sha, "content");
+        const result = await rollbackTo(gh(), site, sha);
         let run: RunInfo | null = null;
         const deadline = Date.now() + 60_000;
         while (!run && Date.now() < deadline) {
@@ -535,16 +535,15 @@ export function useApp(): AppApi {
         await loadState(site);
         await loadHistory();
         setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
-        return true;
+        return { ok: true };
       } catch (e) {
-        fail(e);
         setProgress(null);
-        return false;
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
       } finally {
         setBusy("");
       }
     },
-    [site, gh, loadState, loadHistory, fail],
+    [site, gh, loadState, loadHistory],
   );
 
   const reported = useRef(new Map<string, string>());

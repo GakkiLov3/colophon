@@ -124,3 +124,89 @@ describe("planRollback", () => {
     await expect(planRollback(gh, site, "abc1234")).rejects.toMatchObject({ code: "unknown" });
   });
 });
+
+describe("rollbackTo", () => {
+  const site = {
+    owner: "o",
+    repo: "r",
+    branch: "main",
+    url: "https://o.github.io/r/",
+    isUserSite: false,
+    manifest: {
+      name: "Fuwari",
+      build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+      content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+      postFields: ["title"],
+    },
+  };
+
+  const b64 = (text: string) => btoa(text);
+  const blobs = (entries: Record<string, string>) => ({
+    body: { tree: Object.entries(entries).map(([path, sha]) => ({ path, sha, type: "blob" })) },
+  });
+
+  function server(manifest: unknown) {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? "GET";
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, path: url.pathname + url.search, body });
+
+      const reply = (payload: unknown, status = 200) =>
+        new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
+
+      if (url.pathname === "/repos/o/r/contents/.site.json") {
+        return manifest === null ? reply({ message: "Not Found" }, 404) : reply({ content: b64(JSON.stringify(manifest)), type: "file" });
+      }
+      if (url.pathname.startsWith("/repos/o/r/git/trees/main")) {
+        return reply(blobs({ "src/content/posts/a.md": "c1", "src/content/posts/gone.md": "c2" }).body);
+      }
+      if (url.pathname.startsWith("/repos/o/r/git/trees/abc1234")) {
+        return reply(blobs({ "src/content/posts/a.md": "t1" }).body);
+      }
+      if (url.pathname === "/repos/o/r/git/blobs/t1") return reply({ content: b64("new body"), encoding: "base64" });
+      if (url.pathname === "/repos/o/r/git/ref/heads/main") return reply({ object: { sha: "p1" } });
+      if (url.pathname === "/repos/o/r/git/commits/p1") return reply({ sha: "p1", tree: { sha: "t0" } });
+      if (url.pathname === "/repos/o/r/git/blobs") return reply({ sha: "newblob" });
+      if (url.pathname === "/repos/o/r/git/trees") return reply({ sha: "t1new" });
+      if (url.pathname === "/repos/o/r/git/commits") return reply({ sha: "c9", tree: { sha: "t1new" } });
+      if (url.pathname === "/repos/o/r/git/refs/heads/main") return reply({});
+      return reply({ message: "not found" }, 404);
+    }) as typeof fetch;
+    return { fetchImpl, calls };
+  }
+
+  it("writes a new commit with the target blobs and deletes what the target lacks", async () => {
+    const { rollbackTo } = await import("../src/history");
+    const { GitHub } = await import("../src/github");
+    const { fetchImpl, calls } = server(site.manifest);
+
+    const result = await rollbackTo(new GitHub({ token: "t", fetchImpl }), site, "abc1234");
+    expect(result).toEqual({ commitSha: "c9", files: 2 });
+
+    const commit = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/commits");
+    expect((commit?.body as { message: string }).message).toBe("colophon: roll back to abc1234");
+
+    const patch = calls.find((call) => call.method === "PATCH" && call.path === "/repos/o/r/git/refs/heads/main");
+    expect((patch?.body as { force: boolean }).force).toBe(false);
+
+    const tree = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/trees");
+    const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    expect(entries).toContainEqual(expect.objectContaining({ path: "src/content/posts/gone.md", sha: null }));
+
+    const blob = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/blobs");
+    expect(btoa("new body")).toBe((blob?.body as { content: string }).content);
+  });
+
+  it("refuses to roll back when the target has no manifest to compare", async () => {
+    const { rollbackTo } = await import("../src/history");
+    const { GitHub } = await import("../src/github");
+    const { fetchImpl, calls } = server(null);
+
+    await expect(rollbackTo(new GitHub({ token: "t", fetchImpl }), site, "abc1234")).rejects.toMatchObject({
+      code: "unknown",
+    });
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+});

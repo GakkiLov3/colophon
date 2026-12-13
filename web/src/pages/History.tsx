@@ -16,6 +16,7 @@ export function History({ app }: { app: AppApi }) {
   const [planError, setPlanError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [working, setWorking] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
@@ -40,19 +41,30 @@ export function History({ app }: { app: AppApi }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setPlan(null);
-        trigger.current?.focus();
+        requestAnimationFrame(() => trigger.current?.focus());
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [plan]);
 
+  const closePlan = () => {
+    setPlan(null);
+    setRunError(null);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
+
   const run = async () => {
     if (!plan) return;
     setWorking(true);
-    const ok = await app.rollback(plan.entry.sha);
+    setRunError(null);
+    const outcome = await app.rollback(plan.entry.sha);
     setWorking(false);
-    if (ok) setPlan(null);
+    if (outcome.ok) {
+      setPlan(null);
+    } else {
+      setRunError(outcome.error ?? t("history.planFailed"));
+    }
   };
 
   return (
@@ -133,6 +145,12 @@ export function History({ app }: { app: AppApi }) {
 
             <p className="hint">{t("history.confirmNote")}</p>
 
+            {runError && (
+              <div className="banner bad" role="alert" style={{ marginTop: 8 }}>
+                {runError}
+              </div>
+            )}
+
             <label className="row" style={{ gap: 8, alignItems: "flex-start", marginTop: 8 }}>
               <input
                 type="checkbox"
@@ -143,7 +161,7 @@ export function History({ app }: { app: AppApi }) {
             </label>
 
             <div className="row row--between" style={{ marginTop: 16 }}>
-              <button type="button" className="btn btn-sm" onClick={() => setPlan(null)} disabled={working}>
+              <button type="button" className="btn btn-sm" onClick={closePlan} disabled={working}>
                 {t("common.cancel")}
               </button>
               <button

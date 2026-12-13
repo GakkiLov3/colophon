@@ -47,7 +47,7 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
   return { kind: "publish", files: 0 };
 }
 
-/** 最近的发布历史（只列我们自己写的 commit，别把别人的提交混进来） */
+/** 最近的提交历史（包含学生自己或 agent 直接提交的，标成 kind: other） */
 export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise<PublishEntry[]> {
   const data = await gh.request<RawCommit[]>(
     "GET",
@@ -71,11 +71,7 @@ export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise
   return entries;
 }
 
-/**
- * "content" 是界面上唯一的用法：只回退内容区。
- * "all" 保留给以后，但要注意 publish.ts 会把文件模式统一写成 100644，可执行位会丢。
- */
-export type RollbackMode = "content" | "all";
+/** 回退只碰内容区；整站回退（含主题代码）不做，避免把可执行位等东西一并改掉 */
 
 export interface RollbackPlan {
   /** 需要写入（或覆盖）的文件，按目标版本的 blob 内容 */
@@ -160,31 +156,31 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<str
 }
 
 /** 算一次回退会改动什么，给确认框用（不写任何东西） */
-export async function planRollback(
-  gh: GitHub,
-  site: Site,
-  targetSha: string,
-  mode: RollbackMode = "content",
-): Promise<RollbackPlan> {
+export async function planRollback(gh: GitHub, site: Site, targetSha: string): Promise<RollbackPlan> {
   const roots = contentRoots(site);
 
   // 跨主题回退：内容目录不一样，直接回退会把当前内容全删掉，所以拒绝并说清楚
-  if (mode === "content") {
+  {
     const targetRoots = await manifestRootsAt(gh, site, targetSha);
-    if (targetRoots) {
-      const differs =
-        targetRoots.length !== roots.length || targetRoots.some((root, index) => root !== roots[index]);
-      if (differs) {
-        throw new CoreError(
-          "unknown",
-          "这一版是用另一套主题发布的，内容目录和现在不同（旧版可能把文章放在别处），直接回退会删掉现有文章。请先切回那套主题再回退。",
-          { details: { targetRoots, roots } },
-        );
-      }
+    if (!targetRoots) {
+      // 读不到那一版的清单就不能冒险：宁可拒绝，也不能把现有内容删光
+      throw new CoreError(
+        "unknown",
+        "读不出这一版的内容目录（那一版可能还没有 .site.json），为了不误删文章，先不回退。",
+        { details: { targetSha } },
+      );
+    }
+    const differs = targetRoots.length !== roots.length || targetRoots.some((root, index) => root !== roots[index]);
+    if (differs) {
+      throw new CoreError(
+        "unknown",
+        "这一版是用另一套主题发布的，内容目录和现在不同（旧版可能把文章放在别处），直接回退会删掉现有文章。请先切回那套主题再回退。",
+        { details: { targetRoots, roots } },
+      );
     }
   }
 
-  const keep = (path: string) => (mode === "all" ? !path.startsWith(".github/") : isContentPath(path, roots));
+  const keep = (path: string) => isContentPath(path, roots);
 
   const [currentAll, targetAll] = await Promise.all([
     readTree(gh, site, site.branch),
@@ -200,13 +196,8 @@ export async function planRollback(
  * 回退 = 用目标版本的内容新建一次提交。
  * 不 reset、不 force push：历史留得住，被删掉的内容也能再退回来。
  */
-export async function rollbackTo(
-  gh: GitHub,
-  site: Site,
-  targetSha: string,
-  mode: RollbackMode = "content",
-): Promise<PublishResult> {
-  const plan = await planRollback(gh, site, targetSha, mode);
+export async function rollbackTo(gh: GitHub, site: Site, targetSha: string): Promise<PublishResult> {
+  const plan = await planRollback(gh, site, targetSha);
   if (plan.write.length === 0 && plan.remove.length === 0) {
     throw new CoreError("unknown", "这个版本和当前内容一样，不需要回退。");
   }

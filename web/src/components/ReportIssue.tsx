@@ -16,7 +16,6 @@ export function ReportIssue({ app, site, run, jobs }: Props) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<IssueResult | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
   const short = (run.sha ?? "").slice(0, 7) || String(run.id);
@@ -40,7 +39,10 @@ export function ReportIssue({ app, site, run, jobs }: Props) {
   const close = () => {
     setOpen(false);
     setResult(null);
-    trigger.current?.focus();
+    // 按钮在弹窗打开时被卸载了，等重新渲染后再把焦点还回去
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>("[data-report-trigger]")?.focus();
+    });
   };
 
   // 打开时把焦点放进弹窗，Esc 关闭
@@ -66,9 +68,9 @@ export function ReportIssue({ app, site, run, jobs }: Props) {
   if (!open) {
     return (
       <button
-        ref={trigger}
         type="button"
         className="btn btn-sm"
+        data-report-trigger
         onClick={() => {
           setResult(null);
           setOpen(true);
