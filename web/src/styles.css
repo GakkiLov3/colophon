@@ -261,8 +261,16 @@ img { max-width: 100%; }
   .card:hover, .browser:hover { transform: none; }
 }
 
-.theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+  align-items: start; /* 每张卡片按自己的内容高度，不被最高的那张拉长 */
+}
 .theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   padding: 0; overflow: hidden; text-align: left; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel);
   transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
@@ -272,7 +280,10 @@ img { max-width: 100%; }
 .theme-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
 .theme-card .body { padding: 12px 14px; }
 .theme-card .name { font-weight: 500; }
-.theme-card .desc { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.theme-card .desc {
+  color: var(--muted); font-size: 13px; margin-top: 2px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .theme-card .foot { display: flex; align-items: center; gap: 8px; padding: 0 14px 14px; }
 
 @media (max-width: 960px) {
