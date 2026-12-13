@@ -562,7 +562,8 @@ export function useApp(): AppApi {
           return { ok: false, error: e instanceof Error ? e.message : String(e) };
         }
 
-        // 提交已成功写进仓库：之后的轮询或刷新失败绝不能吞掉 previousSha
+        // 提交已成功写进仓库：立即清空过期的本地待发布草稿，且之后的轮询或刷新失败绝不能吞掉 previousSha
+        setPending([]);
         let finalStage: RunStage | undefined;
         let warning: string | undefined;
         try {
@@ -574,6 +575,7 @@ export function useApp(): AppApi {
           }
           if (run) {
             let activeRun: RunInfo = run;
+            let pollFailures = 0;
             const pollDeadline = Date.now() + 300_000;
             while (activeRun.status !== "completed" && Date.now() < pollDeadline) {
               const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
@@ -581,11 +583,23 @@ export function useApp(): AppApi {
               setProgress({ stage: finalStage, run: activeRun });
               await sleep(2500);
               const nextRun = await getRun(gh(), site.owner, site.repo, activeRun.id).catch(() => null);
-              if (nextRun) activeRun = nextRun;
+              if (nextRun) {
+                activeRun = nextRun;
+                pollFailures = 0;
+              } else {
+                pollFailures += 1;
+                if (pollFailures >= 5) {
+                  warning = "poll_error";
+                  break;
+                }
+              }
             }
             const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
             finalStage = runStage(activeRun, jobs);
             setProgress({ stage: finalStage, run: activeRun });
+            if (activeRun.status !== "completed") {
+              warning = warning ?? "poll_timeout";
+            }
           } else {
             warning = "no_run";
           }
@@ -597,7 +611,12 @@ export function useApp(): AppApi {
           warning = warning ?? "reload_error";
         });
         await loadHistory().catch(() => {});
-        setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
+        if (finalStage === "done") {
+          setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
+        } else if (finalStage !== "failed") {
+          // 避免 no_run / poll_error / 超时 / cancelled 时底部进度条永久卡住
+          setProgress(null);
+        }
         return {
           ok: true,
           previousSha: result.previousSha,

@@ -87,7 +87,10 @@ export async function commitChangesDetailed(
       const retryable = error instanceof CoreError && (error.status === 409 || error.status === 422);
       if (!retryable) throw error;
       if (attempt === maxAttempts - 1) {
-        throw new CoreError("commit_conflict", "仓库刚被改动过，再试一次就好。", { details: error.details });
+        const msg = options?.expectedParentSha
+          ? "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。"
+          : "仓库刚被改动过，再试一次就好。";
+        throw new CoreError("commit_conflict", msg, { details: error.details });
       }
     }
   }

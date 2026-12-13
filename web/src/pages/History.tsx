@@ -73,6 +73,7 @@ export function History({ app }: { app: AppApi }) {
     setChecked(false);
     setTyped("");
     setRunError(null);
+    composingRef.current = false;
     setPlan({ entry, files: outcome.plan });
   };
 
@@ -106,7 +107,7 @@ export function History({ app }: { app: AppApi }) {
         }
         const first = list[0]!;
         const last = list[list.length - 1]!;
-        if (!node?.contains(document.activeElement)) {
+        if (!node?.contains(document.activeElement) || document.activeElement === node) {
           event.preventDefault();
           (event.shiftKey ? last : first).focus();
           return;
@@ -131,6 +132,7 @@ export function History({ app }: { app: AppApi }) {
 
   const closePlan = () => {
     if (workingRef.current) return;
+    composingRef.current = false;
     setPlan(null);
     setRunError(null);
     restoreFocus();
@@ -156,7 +158,7 @@ export function History({ app }: { app: AppApi }) {
       const kind: RollbackNotice["outcome"] =
         outcome.stage === "failed" || outcome.stage === "cancelled"
           ? "failed"
-          : outcome.warning
+          : outcome.warning || outcome.stage !== "done"
             ? "warn"
             : "ok";
       setNotice({ sha: prevShort, outcome: kind });
@@ -171,13 +173,12 @@ export function History({ app }: { app: AppApi }) {
       <h1 ref={headingRef} tabIndex={-1}>{t("history.title")}</h1>
       <p className="lede">{t("history.lede")}</p>
 
-      <div aria-live="polite">
+      <div role="status" aria-live="polite">
         {notice && (
           <div
             ref={noticeRef}
             tabIndex={-1}
             className={`banner ${notice.outcome === "ok" ? "rollback-success" : "rollback-warn"}`}
-            role="status"
             style={{ marginBottom: 16 }}
           >
             <div className="row row--between">
