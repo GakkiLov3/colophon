@@ -67,7 +67,7 @@ export async function getSiteStateGraphQL(
       try {
         return parsePost(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
       } catch (e) {
-        broken.push({ path: `src/content/posts/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        broken.push({ path: `${site.manifest.content.posts.replace(/\/+$/, "")}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })
@@ -79,7 +79,7 @@ export async function getSiteStateGraphQL(
       try {
         return parseProject(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
       } catch (e) {
-        broken.push({ path: `src/content/projects/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        broken.push({ path: `${site.manifest.content.projects.replace(/\/+$/, "")}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })

@@ -1,4 +1,4 @@
-import { GitHub } from "./github";
+import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
 import { commitChanges, type PublishResult } from "./publish";
 import type { Site } from "./types";
@@ -36,12 +36,13 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
   const rest = line.slice(KIND_PREFIX.length).trim();
 
   if (rest.startsWith("switch theme")) return { kind: "theme", files: 0 };
+  if (rest.startsWith("apply theme")) return { kind: "theme", files: 0 };
   if (rest.startsWith("roll back to")) return { kind: "rollback", files: 0 };
   if (rest.startsWith("upload ")) return { kind: "publish", files: 1 };
   if (rest.startsWith("update site options")) return { kind: "settings", files: 1 };
 
-  // "update 2 (2 files)" / "update 1 (1 file)"
-  const match = rest.match(/^update\s+\d+\s+\((\d+)\s+files?\)/);
+  // 真实消息可能是 "update 3 (2 files, delete 1)" —— 不能要求右括号紧跟 files
+  const match = rest.match(/^update\s+\d+\s+\((\d+)\s+files?/);
   if (match) return { kind: "publish", files: Number(match[1]) };
   return { kind: "publish", files: 0 };
 }
@@ -55,7 +56,6 @@ export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise
   const entries: PublishEntry[] = [];
   for (const commit of data) {
     const message = commit.commit.message ?? "";
-    if (!message.startsWith(KIND_PREFIX)) continue;
     const { kind, files } = describeCommit(message);
     entries.push({
       sha: commit.sha,
@@ -71,6 +71,10 @@ export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise
   return entries;
 }
 
+/**
+ * "content" 是界面上唯一的用法：只回退内容区。
+ * "all" 保留给以后，但要注意 publish.ts 会把文件模式统一写成 100644，可执行位会丢。
+ */
 export type RollbackMode = "content" | "all";
 
 export interface RollbackPlan {
@@ -132,6 +136,29 @@ function isContentPath(path: string, roots: string[]): boolean {
   return roots.some((root) => path === root || path.startsWith(`${root}/`));
 }
 
+/** 读某个提交里的 .site.json，用来判断那一版的内容目录 */
+async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<string[] | null> {
+  try {
+    const entry = await gh.request<{ content?: string; encoding?: string }>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/contents/.site.json?ref=${encodeURIComponent(sha)}`,
+    );
+    if (!entry?.content) return null;
+    const raw = fromBase64(entry.content);
+    const manifest = JSON.parse(raw) as { content?: { posts?: string; projects?: string; profile?: string } };
+    const trim = (value: string) => value.replace(/\/+$/, "");
+    const roots = [
+      manifest.content?.posts,
+      manifest.content?.projects,
+      manifest.content?.profile,
+      "src/data/site.json",
+    ].filter((item): item is string => typeof item === "string" && item.length > 0);
+    return roots.map(trim);
+  } catch {
+    return null;
+  }
+}
+
 /** 算一次回退会改动什么，给确认框用（不写任何东西） */
 export async function planRollback(
   gh: GitHub,
@@ -140,6 +167,23 @@ export async function planRollback(
   mode: RollbackMode = "content",
 ): Promise<RollbackPlan> {
   const roots = contentRoots(site);
+
+  // 跨主题回退：内容目录不一样，直接回退会把当前内容全删掉，所以拒绝并说清楚
+  if (mode === "content") {
+    const targetRoots = await manifestRootsAt(gh, site, targetSha);
+    if (targetRoots) {
+      const differs =
+        targetRoots.length !== roots.length || targetRoots.some((root, index) => root !== roots[index]);
+      if (differs) {
+        throw new CoreError(
+          "unknown",
+          "这一版是用另一套主题发布的，内容目录和现在不同（旧版可能把文章放在别处），直接回退会删掉现有文章。请先切回那套主题再回退。",
+          { details: { targetRoots, roots } },
+        );
+      }
+    }
+  }
+
   const keep = (path: string) => (mode === "all" ? !path.startsWith(".github/") : isContentPath(path, roots));
 
   const [currentAll, targetAll] = await Promise.all([

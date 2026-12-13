@@ -89,3 +89,37 @@ describe("runStage", () => {
     expect(runStage(info({ conclusion: "failure" }), [job("build", "completed", "failure")])).toBe("failed");
   });
 });
+
+describe("getRunJobs", () => {
+  it("carries each job's steps through, with their conclusions", async () => {
+    const { getRunJobs } = await import("../src/runs");
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/repos/o/r/actions/runs/7/jobs") {
+        return {
+          body: {
+            jobs: [
+              {
+                name: "build",
+                status: "completed",
+                conclusion: "failure",
+                started_at: null,
+                completed_at: null,
+                steps: [
+                  { number: 1, name: "Set up job", status: "completed", conclusion: "success" },
+                  { number: 2, name: "Build", status: "completed", conclusion: "failure" },
+                ],
+              },
+            ],
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const jobs = await getRunJobs(gh, "o", "r", 7);
+    expect(jobs[0]?.steps).toEqual([
+      { number: 1, name: "Set up job", status: "completed", conclusion: "success" },
+      { number: 2, name: "Build", status: "completed", conclusion: "failure" },
+    ]);
+  });
+});

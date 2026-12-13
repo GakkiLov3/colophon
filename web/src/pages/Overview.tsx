@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
-import { RunSteps, failureHint } from "../components/RunSteps";
+import { RunSteps, failedStepName, failureHint } from "../components/RunSteps";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
 
@@ -43,13 +43,21 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
     }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
 
     const load = async () => {
       const next = await app.runJobs(lastRunId);
-      if (!alive || !next) return;
-      setJobs(next);
-      const finished = next.every((job) => job.status === "completed");
-      if (!finished) timer = setTimeout(load, 3000);
+      if (!alive) return;
+      tries += 1;
+      if (next) setJobs(next);
+      // 空数组 / 请求失败都还没到终点，继续等；最多等 3 分钟
+      const finished = !!next && next.length > 0 && next.every((job) => job.status === "completed");
+      if (finished && tries > 1) {
+        // 步骤跑完了，让"最近一次发布"的徽章也跟着更新
+        void app.refresh();
+        return;
+      }
+      if (tries < 60) timer = setTimeout(load, 3000);
     };
 
     void load();
@@ -135,7 +143,7 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           {last && lastFailed && (
             <div className="banner bad" style={{ marginTop: 10 }}>
               <div>
-                {t("run.failedAt")}: <b>{jobs.flatMap((j) => j.steps).find((s) => s.conclusion === "failure")?.name ?? "—"}</b>
+                {t("run.failedAt")}: <b>{failedStepName(jobs) ?? "—"}</b>
               </div>
               <div className="hint" style={{ marginTop: 4 }}>{failureHint(jobs) ?? t("run.hintGeneric")}</div>
             </div>

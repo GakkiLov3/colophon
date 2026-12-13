@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PublishEntry, RollbackPlan } from "@colophon/core";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
@@ -13,19 +13,39 @@ const KIND_LABEL: Record<PublishEntry["kind"], string> = {
 
 export function History({ app }: { app: AppApi }) {
   const [plan, setPlan] = useState<{ entry: PublishEntry; files: RollbackPlan } | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [working, setWorking] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     void app.loadHistory();
   }, [app.loadHistory]);
 
   const openPlan = async (entry: PublishEntry) => {
-    const files = await app.rollbackPlan(entry.sha);
-    if (!files) return;
+    const outcome = await app.rollbackPlan(entry.sha);
+    if (!outcome.plan) {
+      setPlanError(outcome.error ?? t("history.planFailed"));
+      return;
+    }
     setChecked(false);
-    setPlan({ entry, files });
+    setPlan({ entry, files: outcome.plan });
   };
+
+  // 弹窗打开时把焦点放进去，Esc 关闭
+  useEffect(() => {
+    if (!plan) return;
+    dialog.current?.querySelector<HTMLElement>("button, input")?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPlan(null);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [plan]);
 
   const run = async () => {
     if (!plan) return;
@@ -63,7 +83,7 @@ export function History({ app }: { app: AppApi }) {
                 <a className="small muted" href={entry.url} target="_blank" rel="noreferrer">
                   {t("history.diff")} ↗
                 </a>
-                <button type="button" className="btn btn-sm" onClick={() => openPlan(entry)}>
+                <button type="button" className="btn btn-sm" onClick={(event) => { trigger.current = event.currentTarget; void openPlan(entry); }}>
                   {t("history.rollback")}
                 </button>
               </div>
@@ -72,9 +92,18 @@ export function History({ app }: { app: AppApi }) {
         </ul>
       )}
 
+      {planError && (
+        <div className="banner bad" role="alert" style={{ marginTop: 16 }}>
+          {planError}
+          <button type="button" className="btn btn-sm" style={{ marginLeft: 10 }} onClick={() => setPlanError(null)}>
+            {t("common.close")}
+          </button>
+        </div>
+      )}
+
       {plan && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("history.confirmTitle")}>
-          <div className="modal" style={{ maxWidth: 620 }}>
+          <div className="modal" style={{ maxWidth: 620 }} ref={dialog}>
             <h2 style={{ marginTop: 0 }}>{t("history.confirmTitle")}</h2>
             <p className="hint">
               {plan.entry.short} · {plan.entry.date ? new Date(plan.entry.date).toLocaleString() : ""}

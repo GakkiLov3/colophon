@@ -39,6 +39,10 @@ import {
   type RunJob as RunJobInfo,
 } from "@colophon/core";
 import { DEFAULT_THEME, ISSUE_REPO, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
+
+export type IssueResult =
+  | { ok: true; url: string; existed: boolean }
+  | { ok: false; message: string };
 import { readCache, writeCache } from "./cache";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
 
@@ -87,10 +91,10 @@ export interface AppApi {
   runJobs: (runId: number) => Promise<RunJobInfo[] | null>;
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
-  rollbackPlan: (sha: string) => Promise<RollbackPlan | null>;
+  rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
   rollback: (sha: string) => Promise<boolean>;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
-  createIssue: (title: string, body: string) => Promise<{ url: string; existed: boolean } | null>;
+  createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
 }
 
 const SITE_KEY = "colophon.site";
@@ -492,16 +496,15 @@ export function useApp(): AppApi {
   }, [site, gh, fail]);
 
   const rollbackPlan = useCallback(
-    async (sha: string): Promise<RollbackPlan | null> => {
-      if (!site) return null;
+    async (sha: string): Promise<{ plan?: RollbackPlan; error?: string }> => {
+      if (!site) return { error: "no site" };
       try {
-        return await planRollbackInRepo(gh(), site, sha, "content");
+        return { plan: await planRollbackInRepo(gh(), site, sha, "content") };
       } catch (e) {
-        fail(e);
-        return null;
+        return { error: e instanceof Error ? e.message : String(e) };
       }
     },
-    [site, gh, fail],
+    [site, gh],
   );
 
   const rollback = useCallback(
@@ -519,7 +522,8 @@ export function useApp(): AppApi {
           if (!run) await sleep(1500);
         }
         if (run) {
-          while (run.status !== "completed") {
+          const deadline = Date.now() + 300_000;
+          while (run.status !== "completed" && Date.now() < deadline) {
             const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
             setProgress({ stage: runStage(run, jobs), run });
             await sleep(2500);
@@ -543,29 +547,46 @@ export function useApp(): AppApi {
     [site, gh, loadState, loadHistory, fail],
   );
 
+  const reported = useRef(new Map<string, string>());
+
   const createIssue = useCallback(
-    async (title: string, body: string): Promise<{ url: string; existed: boolean } | null> => {
-      try {
+    async (title: string, body: string, key: string): Promise<IssueResult> => {
+      const remembered = reported.current.get(key);
+      if (remembered) return { ok: true, url: remembered, existed: true };
+
+      const findExisting = async (): Promise<string | null> => {
         const query = new URLSearchParams({ q: `repo:${ISSUE_REPO.owner}/${ISSUE_REPO.repo} in:title "${title}"` });
         const found = await gh().request<{ items: { html_url: string; title: string }[] }>(
           "GET",
           `/search/issues?${query.toString()}`,
         );
-        const same = found.items.find((item) => item.title === title);
-        if (same) return { url: same.html_url, existed: true };
+        return found.items.find((item) => item.title === title)?.html_url ?? null;
+      };
 
+      try {
+        const existing = await findExisting();
+        if (existing) {
+          reported.current.set(key, existing);
+          return { ok: true, url: existing, existed: true };
+        }
         const created = await gh().request<{ html_url: string }>(
           "POST",
           `/repos/${ISSUE_REPO.owner}/${ISSUE_REPO.repo}/issues`,
           { title, body },
         );
-        return { url: created.html_url, existed: false };
+        reported.current.set(key, created.html_url);
+        return { ok: true, url: created.html_url, existed: false };
       } catch (e) {
-        fail(e);
-        return null;
+        // 搜索索引有延迟，可能刚开过一条又搜不到；422/403 时再查一次
+        const retry = await findExisting().catch(() => null);
+        if (retry) {
+          reported.current.set(key, retry);
+          return { ok: true, url: retry, existed: true };
+        }
+        return { ok: false, message: e instanceof Error ? e.message : String(e) };
       }
     },
-    [gh, fail],
+    [gh],
   );
 
   return {
