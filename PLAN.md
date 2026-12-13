@@ -539,6 +539,21 @@ cd web/public && qlmanage -t -s 512 -o . favicon.svg && mv favicon.svg.png icon-
 - **必须勾选**才能执行，按钮在此之前保持禁用。
 - 文案要说明"删掉的文件还在历史里，可以再回退回来"——这才是学生真正担心的点。
 
+**交付证据（2026-12-13，全部线上实测）**
+
+| 子阶段 | 证据 |
+|---|---|
+| 0.3.2a 进度持久 | 概览页渲染出该次运行的 **19 个 step**（Setup → Install → Build → Rewrite → configure-pages → upload → deploy），未完成时 3 秒轮询一次；刷新页面后仍在（按 run id 查，不靠内存） |
+| 0.3.2b 失败定位 | 故意提交一个坏 frontmatter 的文件（commit `711f01e`），线上构建 `failure`（run 49050806971），失败步骤是 **Build**；概览页显示「失败在: Build」+「构建时失败了…一般是文章 frontmatter 或主题配置」，`✗` 标在 Build 那一行 |
+| 0.3.2c 一键报告 | 弹窗先给预览（标题、正文、提交号、run 链接、失败步骤），确认后用学生账号在 `GakkiLov3/colophon` 建了 **issue #1**；再点一次返回「已经有人报过了」，issue 总数仍为 **1** |
+| 0.3.2d 发布历史 | 历史页列出 20 条 `colophon:` 提交，带类型徽章（发布/换主题/设置/回退）、sha7、时间、文件数 |
+| 0.3.2e 一键回退 | 回到 `496e276` 前先列清「会删除 1 个文件 src/content/posts/zz-broken.md」，勾选后按钮才可用；执行后生成新提交 `4b6d73d colophon: roll back to 496e276`，`zz-broken.md` 变 **404**，构建 success，线上恢复（首页 2 篇、导航与统计正常）；`git log` 里 `711f01e` **仍在**，历史没被改写 |
+| 单测 | core **73 passed**（9 个文件，新增 `history.test.ts` 6 项：提交信息解析、树对比、内容根） |
+
+两个只在开发中暴露的问题记在 [BUGS.md](./BUGS.md)：B45（坏 frontmatter 会让整个站点连不上）、B46（报告弹窗重开时残留上次结果）。
+
+**约定**：回退只碰内容区（posts / projects / profile / `site.json`）。`public/uploads/` 里的图片不在回退范围——它们只会被新增，回退时保持原样，所以不会出现"文章回来了、图没了"。
+
 **回退怎么实现（不重写历史）**
 
 ```
