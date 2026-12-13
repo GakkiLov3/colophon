@@ -746,6 +746,14 @@ rollbackTo(site, sha, mode = "content")
   - 本地检查：`core` `pnpm test` **88 passed / 88**（9 个文件），`pnpm typecheck` 0 错；`web` `pnpm typecheck` + `pnpm build` 通过；`themes/sphere` `npm run build` 9 pages + `astro check` 0 错
   - 线上验收（`colophon-v2`）：切到 Sphere（commit `02652de` / `191cd3b`，`postsChanged: 0` 逐字节无重写）→ 3 篇文章位于 `src/content/posts/`，`src/content/blog` 返回 404 → Actions run `49124074806` / `49126265761` 均 `success` → 线上 `curl` `/blog/` 200（25511B，`</html>` 完整）、`/blog/hello-world/` 200（20535B）、`/rss.xml` 200（1281B，`has_1970=False`）→ 切回 Fuwari（run `49124581465` `success`）→ 历史页对 Sphere 时期 commit `02652de` / `191cd3b` 点回退弹出确认框（`hasModal: true, hasError: false`，截图 `/tmp/phase-c-sphere-rollback-ok.png`、`/tmp/phase-c-round2-rollback.png`），不再出现「另一套主题」拒绝；旧未迁移 commit `03d747f` 仍安全拦截
   - 独立复查：首轮抓出 6 项阻断（记入 BUGS B55–B57），全部修复并补单测后，次轮复查 **PASS**（0 阻断）
+- **子阶段 A（发布进度阶段化）✅**：
+  - 提交：应用仓 `55bc787` + `38c5bef`；部署 `https://a0038d26.colophonapp.pages.dev`（`colophonapp.pages.dev` main）
+  - 本地检查：`core` `pnpm test` **94 passed / 94**（9 个文件），`pnpm typecheck` 0 错；`web` `pnpm typecheck` + `pnpm build` 通过
+  - 线上验收（`colophon-v2`）：
+    - 成功态（1440×900 & 1024×768）：3 个阶段（`准备 / 渲染 / 上线`），每阶段 `h=40, nameLines=1, subLines=1`，`asideOverflow=false`（263/263），`footOverflow=false`，`hasCDN=false`，`hasRawCmd=false`，`detailsOpenByDefault=false`；展开「详情」显示 10 个友好步骤、无原始命令
+    - 真实失败态（提交 `c8bc070` 触发 Actions run `https://github.com/GakkiLov3/colophon-v2/actions/runs/49127441890`，失败步骤 `Build`）：`render` 标红 + 人话提示 + 「报告问题」与「完整日志 ↗」同行无换行；1440 / 1024 及 EN 切换均 `asideOverflow=false`、`footChildrenWrap=false`
+    - 布局稳定性对比（成功 vs 失败）：`pubHeight=237 vs 237`、`visitsTop=349 vs 349`（`Δ=0px`）、`postsTop=460 vs 460`（`Δ=0px`）；复查修复后实测（恢复构建 run `49127585282` `success`）浅色 1440 与深色 1024 均为 `headH=28, pubHeight=239, visitsTop=351, postsTop=462`，常驻 `role="status"` / `aria-live="polite"`；截图 `/tmp/phase-a-success-1440.png`、`/tmp/phase-a-failure-1440.png`、`/tmp/phase-a-failure-en-1024.png`、`/tmp/phase-a-r2-light-1440.png`、`/tmp/phase-a-r2-dark-1024.png`
+  - 独立复查：首轮抓出 8 项阻断（记入 BUGS B58–B60），全部修复并补单测后，次轮复查 **PASS**（0 阻断）
 
 ### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
 

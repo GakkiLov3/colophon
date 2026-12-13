@@ -81,6 +81,9 @@
 | B55 | 换主题或更新主题文件时：`draft: true` 被剥离导致草稿直接上线；Sphere 作品扩展字段丢失；老目录与目标目录存在同名冲突文件时已解析文章静默覆盖目标文件 | `migrateContentChanges` 无条件重新序列化所有文章/作品/资料，且已解析文章绕过 `existingByPath` 冲突检查 | 目录不变时不重写已有文件；目录变化时全部文件统一走原始 git blob 逐字节搬家 + 冲突保护（不同 SHA 不覆盖不删旧），补全单测（应用仓 `4fd2492`） |
 | B56 | 换主题后损坏 frontmatter 告警在工作台消失；`.site.json` 带尾斜杠（`"src/content/blog/"`）时快速启动读不到文章 | `getSiteStateGraphQL` 收集了 `broken` 但未返回；`loadSiteState` 只去前斜杠未去尾斜杠 | 返回 `broken`、统一首尾去斜杠、非标准目录回退 REST（应用仓 `4fd2492`） |
 | B57 | 新建 Sphere 站带上游嵌套 `.mdx` 教程（import `@components/Counter`），切到 Cactus 后构建必炸；单篇文章页上下篇指向自己；`rss.xml` 泄露草稿且无日期作品输出 `1970-01-01` | Sphere 保留了上游 6 篇嵌套示例与 4 个嵌套作品；`ArticleBottomLayout` 未判 `items.length > 1`；`rss.xml.ts` 未过滤 `draft` 且用 `new Date(0)` 兜底 | 换成与 Fuwari/Cactus 一致的扁平 `hello-world.md` + `sample-project.md`；上下篇按 `items.length > 1 && index >= 0` 保护并修 `Next` 右对齐；RSS 过滤草稿且缺日期时省略 `pubDate`（主题仓 `59cb568`） |
+| B58 | 渲染/上线失败时，前面已完成的「准备」阶段被错误标为「未执行」；取消运行在 `upload-pages-artifact` 后误报「已发布」；`timed_out`/`startup_failure` 结论被吞成 `null` 显示绿标「进行中」 | `summarizeRunStages` 把所有非失败阶段统一置 `dim`、未区分阶段内必经步骤与取消态、`mapRun`/`getRunJobs` 未归一化超时/启动失败结论 | 保留失败前已完成阶段为 `ok`（CSS 视觉弱化）、取消态校验必经步骤、统一归一化非标准失败结论并优先尊重成功结论（应用仓 `38c5bef`） |
+| B59 | `Overview` 轮询在 build 完成到 deploy job 创建的空档提前停止导致界面卡死「进行中」；且完成时调用 `app.refresh()` 会清空未发布的草稿；切换 run 时会闪现上一次构建的失败步骤 | 仅按 `jobs.every(completed)` 判断完成而未查 run 状态、调用了会清 `pending` 的全量刷新、`jobs` 状态未按 `runId` 同步绑定 | 新增只更新 `lastRun` 的 `refreshRun`、结合 run+jobs 判断结束并限制空 jobs 重试次数、渲染期按 `runId` 同步取值（应用仓 `38c5bef`） |
+| B60 | 进度面板 `role="alert"` 藏在折叠区导致读屏收不到失败提醒；低 opacity 导致浅色/深色对比度低于 WCAG AA 4.5:1，焦点框在浅色下仅 1.15:1 | 错误提示仅挂在展开态、用 `opacity: 0.42/0.55/0.65` 叠加 `--muted`、焦点框用了浅色薄荷 `--accent` | 常驻 `sr-only` 实时区域播报状态/失败、移除叠加低 opacity 改用合规 `--muted`、焦点框改 `var(--ok)`（应用仓 `38c5bef`） |
 
 ## 四、审计发现（2026-12-13，未修）
 
@@ -125,6 +128,6 @@
 - 功能缺陷：**1** 条（B27），未修
 - 审计发现：**17** 条（B28–B44），未修
 
-**合计 57 条：已修 39 条，未修 18 条**（B45–B57 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
+**合计 60 条：已修 42 条，未修 18 条**（B45–B60 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。
