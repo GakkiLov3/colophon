@@ -196,7 +196,7 @@ export function pruneMenu(menu: unknown, routes: { path: string }[] | undefined)
   for (const item of menu) {
     if (!item || typeof item !== "object") continue;
     const rawHref = (item as { href?: unknown }).href;
-    if (typeof rawHref !== "string") continue;
+    if (typeof rawHref !== "string" || !rawHref.trim()) continue;
     const norm = normalizeRoute(rawHref);
     const mapped =
       byNorm.get(norm) ??

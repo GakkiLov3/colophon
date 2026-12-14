@@ -587,6 +587,7 @@ describe("applyTheme", () => {
               tree: [
                 { path: "themes/fuwari/.site.json", type: "blob", sha: "fm" },
                 { path: "themes/fuwari/src/content/spec/about.md", type: "blob", sha: "fsp" },
+                { path: "themes/fuwari/src/content/spec/custom.md", type: "blob", sha: "fcustom" },
                 { path: "themes/fuwari/src/old-fuwari.ts", type: "blob", sha: "fold" },
                 { path: "themes/sphere/.site.json", type: "blob", sha: "m" },
                 { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },

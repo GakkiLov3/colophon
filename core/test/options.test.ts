@@ -139,6 +139,8 @@ describe("pruneMenu", () => {
           { label: "作品", href: "/projects" },
           { label: "旧作品", href: "/work" },
           { label: "关于", href: "/about" },
+          { label: "空链接", href: "" },
+          { label: "空白链接", href: "   " },
         ],
         targetRoutes,
       ),
