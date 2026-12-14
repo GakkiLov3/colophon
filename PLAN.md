@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-14
+修订：2026-12-15
 
 ---
 
@@ -15,9 +15,9 @@
 | 应用 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） |
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
-| 当前版本 | **0.3.5 已完成**（共享主题实现、能力目录、契约检查器、模板主题） |
-| 下一版 | **0.3.6 Fuwari 体验对齐与工作台打磨** |
-| 之后 | 0.3.6 体验对齐 → 0.3.7 内容模型与写作细节 → 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
+| 当前版本 | **0.3.7 已完成**（内容模型、时间线与写作细节；Fuwari 体验对齐与工作台打磨已交付） |
+| 下一版 | **0.4 闪念** |
+| 之后 | 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
 
 ---
 
@@ -52,6 +52,8 @@
 | 0.3.2 | 部署可观测性：按 commit 查步骤、失败定位、一键报告、发布历史、内容回退 |
 | 0.3.4 | 三阶段进度、回退分级确认、三套主题目录 / 路由 / 能力统一、主题契约写进 AGENTS、审计发现全部清零 |
 | 0.3.5 | 共享主题实现（head / i18n / robots / analytics / social / 多语言 / 通用 Markdown / 图片）、能力目录与选项过滤、`check:theme` 检查器、最小合规模板主题、PR / CI 贡献流程 |
+| 0.3.6 | 独立 `colophon-fuwari` 演示站；`image` 主题选项与 Fuwari 头图；三套主题 KaTeX + 代码高亮/复制按钮；工作台视频/Admonition/GitHub 卡片/Spoiler/KaTeX/高亮预览与工具、图标化工具栏、Fuwari 风格主题色卡片 |
+| 0.3.7 | 作品 `start`/`end`/`present` 与本地化时段；文章 + 作品双时间线排序、侧栏/等价内容卡片与 SSR 计数；站点分享图与 `og:image` 优先级；JSON-LD 统一与分页 `rel=prev/next`；图片 alt 提示、可读上传文件名、Search Console 指引、发布前自检 |
 
 ---
 
@@ -61,76 +63,15 @@
 
 已完成。共享实现、能力目录、检查器、模板主题与贡献流程的验收证据在 [docs/acceptance-0.3.5.md](./docs/acceptance-0.3.5.md)。
 
-### 3.2 v0.3.6 —— Fuwari 体验对齐与工作台打磨（计划）
+### 3.2 v0.3.6 —— Fuwari 体验对齐与工作台打磨（已完成）
 
-**调研结论（2026-12-14）**
+已完成。演示站、头图主题选项、通用 Markdown/视频/KaTeX/代码复制、工作台预览与图标化、主题色卡片的验收证据在 [docs/acceptance-0.3.6-0.3.7.md](./docs/acceptance-0.3.6-0.3.7.md)。
 
-| 能力 | 结论 | 位置 / 说明 |
-|---|---|---|
-| 站点整站头图（Banner） | 🟡 主题有实现，未开放；**定为主题选项**（至少先跟 Fuwari，其他主题可不支持或字段不同） | `themes/fuwari/src/config.ts` 写死 `banner.enable: false`；`MainGridLayout.astro` 已有 banner 渲染、position、credit 结构；`site.json` 无字段、`Site.tsx` 无上传入口；`src/assets/images/demo-banner.png` 在仓库里但未启用 |
-| 文章首页图（Post cover） | ✅ 已有 | 内容契约 `cover`；`src/content/config.ts` 接受；`PostCard.astro` 在 `cover` 非空时渲染 28% 右侧封面；`PostEditor.tsx` 有输入框 + 上传按钮。Demo 示例文章 `cover` 为空所以没显示 |
-| 文章内置视频播放器 | 🟡 发布站可用，编辑器缺体验；**定为跨主题通用能力** | 上游 Fuwari 没有专门组件，只是 Markdown 中直接写 `<iframe>`（YouTube / Bilibili，`width="100%"`）；我们主题沿用同一套 Astro Markdown 管线（无 sanitize 插件），发布后可渲染；工作台阅读预览的 `DOMPurify.sanitize` 默认会去掉 `iframe` / `video`，工具栏也没有插入视频入口。统一方案：共享 directive `::video{src="..."}` |
-| 高级 Markdown | ✅ 发布站已有；🟡 工作台预览未对齐；**语法类扩展定为跨主题通用能力** | `astro.config.mjs` 与上游插件一致：GitHub 仓库卡 `::github{repo="owner/repo"}`、Admonitions `:::note/tip/important/warning/caution`、GitHub `> [!NOTE]`、Spoiler `:spoiler[...]`、Expressive Code（行号 / 折叠 / 复制按钮 / 语言徽标）、KaTeX；`MarkdownField.tsx` 预览只有 marked + KaTeX + 脚注，不渲染上述扩展，也没有工具栏按钮。通用子集：Admonitions / GitHub 卡片 / Spoiler / KaTeX / 代码高亮 + 复制按钮；Expressive Code 的行号 / 折叠 / 语言徽标 / 视觉留作主题自由 |
-| 编辑器工具栏图标化 | ❌ 待做；**跟着编辑器走** | 当前「更多格式」面板是文字胶囊（一级标题…脚注），主工具栏为 B / I / S̶ / U̲ / ▨ 等字符；`MarkdownField.tsx`；计划改为内联 SVG 图标按钮 + hover / focus 提示 + `aria-label` 并分组 |
-| 主题色设置 UI | ❌ 待做；**看齐 Fuwari 原版并适配 Colophon UI** | 当前 `Theme.tsx` 是原生 `input[type=range]` + 单一色点 + 数值；原版 Fuwari `DisplaySettings.svelte` 是 360° 彩虹渐变条 + 白色圆角滑块 + 右侧数值气泡 + 恢复默认按钮（`--color-selection-bar`） |
-| `colophon-fuwari` 主题演示站 | ❌ 待建 | 目前 `themes.json` 的 fuwari demo 仍指向 `colophon-demo`；需新建 `GakkiLov3/colophon-fuwari`，按主题演示站约定基本沿用上游 Fuwari 并只做最小 Pages 适配，内容可保持原样，更新 `themes.json` 与仓库描述 |
 
-**任务**
+### 3.3 v0.3.7 —— 内容模型、时间线与写作细节（已完成）
 
-1. **新建 `colophon-fuwari` 主题演示站**：按 `colophon-<themeName>` 约定，从上游 `saicaca/fuwari` fork / 最小修改（`SITE_URL`、`BASE_PATH`、GitHub Pages workflow），不填充内容，可保留上游示例文章；启用 Pages；`themes.json` 的 fuwari `demo` 改为 `https://gakkilov3.github.io/colophon-fuwari/`。
-2. **Banner 作为主题选项开放**：主题选项新增 `type: "image"`（路径输入 + 上传按钮，复用 `UploadButton`）；Fuwari 在 `.site.json#options` 声明 `banner.src`（image）与 `banner.position`（select：top / center / bottom），值存入 `src/data/site.json`；`config.ts` 以 `banner.src` 非空打开 `banner.enable`；其他主题不声明就不显示，换主题保留隐藏值、切回恢复。契约（`AGENTS.md §8.3`、`colophon-themes/CONTRIBUTING`）同步 `image` 选项类型。署名（credit）暂不开放。
-3. **视频作为跨主题通用能力**：统一语法 `::video{src="..."}`，共享 remark-rehype 插件 + 样式进 0.3.5 `_shared/`，三套主题都引入；自动解析 YouTube / Bilibili URL 生成响应式 16:9 播放器（`loading="lazy"`），无法识别的 URL 降级为链接卡片；原始 `<iframe>` 继续兼容但不再是契约写法。工作台工具栏增加「视频」按钮，粘贴 URL 生成片段；阅读预览渲染受信任的视频 iframe（只对解析后的白名单域名生成）；补中英 i18n。
-4. **高级 Markdown 作为跨主题通用能力**：通用子集 = Admonitions（`:::note` / `tip` / `important` / `warning` / `caution` + GitHub `> [!NOTE]`）、GitHub 仓库卡 `::github{repo="..."}`、Spoiler `:spoiler[...]`、KaTeX（受 `features.katex` 控制）、代码高亮 + 复制按钮；共享插件与基础样式进 0.3.5 `_shared/`，三套主题都渲染；Expressive Code 的行号 / 折叠 / 语言徽标 / 视觉保持主题自由。工作台预览补齐上述渲染，并在「更多格式」增加 Admonition / GitHub 卡片 / Spoiler 入口；说明哪些视觉增强仅发布站渲染。
-5. **编辑器工具栏图标化**：把「更多格式」文字按钮和主工具栏按钮改为内联 SVG 图标（不引重型图标库），按组排列；hover / focus 时显示自定义提示（或原生 `title` 兜底），保留 `aria-label`；确认 1440 / 1024 宽度下换行与焦点可见性；纯 `web/` 改动。
-6. **主题色设置对齐原版 Fuwari 并适配 Colophon**：`Theme.tsx` 的 `themeColorHue` 控件改成卡片式：标题左侧主色条、右侧数值气泡、全宽 360° 彩色渐变滑条（浅色圆角 thumb）、恢复默认按钮（值 = 选项 default）；颜色 / 圆角 / 字体使用 Colophon 的 `--panel` / `--surface` / `--line` token，明暗两套都适配；保留键盘可达、`aria-label` 与实时保存语义；样式写进 `styles.css`。只对声明了 `themeColorHue` 的主题显示。
+已完成。作品日期与双时间线、内容卡片、社交/微信、站点分享图、Search Console 指引、alt 提示与可读上传文件名、分页元数据与发布前自检的验收证据在 [docs/acceptance-0.3.6-0.3.7.md](./docs/acceptance-0.3.6-0.3.7.md)。
 
-**验收**
-
-1. `colophon-fuwari` 在线可访问，`themes.json` fuwari demo 指向它；内容保持上游最小示例。
-2. 主题页出现「头图」上传 + 位置选择；上传后 Fuwari 首页出现 banner，清空后回到无 banner 布局；换到其他主题再切回 Fuwari 时值仍在；根路径与子路径构建都正常。
-3. 同一篇含 `::video{src="..."}`（YouTube 与 Bilibili 各一条）的文章发布后，三套主题都显示响应式播放器；无法识别的 URL 降级为链接；工作台预览与工具栏「视频」正常，原始 `<iframe>` 仍可用。
-4. 同一篇含 Admonitions（`:::note` 与 `> [!NOTE]`）、GitHub 卡片、Spoiler、KaTeX、代码块的文章发布后，三套主题都正确渲染；代码块有高亮与复制按钮；工作台预览与工具栏入口正常。
-5. 工具栏所有按钮仅图标时仍有 hover / focus 提示与 `aria-label`；键盘 Tab 可达；中英文均无缺失；1440 / 1024 不溢出。
-6. 主题色设置外观接近原版 Fuwari（渐变条 + 数值气泡 + 恢复默认）且融入 Colophon 明暗界面，拖动实时更新，保存后真站生效。
-
-### 3.3 v0.3.7 —— 内容模型、时间线与写作细节（计划）
-
-#### A. 作品时间段与两条时间线（项目级通用能力）
-
-- **内容契约**：`projects/*.md` 增加可选 `start` / `end`（格式 `YYYY-MM`；`end: present` 表示至今）。老作品没有这两个字段仍可正常构建；`order` 继续用于 `/projects/` 作品集排序。显示格式：中文 `2024.09 — 至今` / `2024.09 — 2025.06`，英文 `Sep 2024 — Present` / `Sep 2024 — Jun 2025`（按站点语言本地化）。
-- **core + 编辑器**：`Project` 类型、序列化 / 解析、校验、`ProjectEditor` 增加开始 / 结束月份输入（`type="month"`）与「至今」勾选；`end` 早于 `start` 给出校验提示；`present` 写入 frontmatter 为 `end: present`。
-- **`/archive/` 升级为内容时间线**：SSR 输出两段——文章（按 `published` 倒序）+ 作品（按 `start` 倒序，`end: present` 标「至今」，无日期作品按 `order` 排在末尾）；保留锚点 `#posts` / `#projects`；不强制 tab 切换（主题可用分段或 tab，但两段内容必须 SSR 存在）；`/projects/` 仍按 `order` 展示作品集。
-- **侧边栏 / 等价入口**：Fuwari 恢复原 Categories 卡片位置，改为「内容」卡片：文章 N / 作品 N，分别链接到时间线对应段落；Cactus / Sphere 加等价入口；Tags 卡片保持独立。
-- 写入主题契约（`AGENTS.md §8`、`colophon-themes/CONTRIBUTING`）并由 `check:theme` 检查两类时间线与计数。
-
-#### B. 社交链接统一与微信（项目级通用能力）
-
-- `profile.social[]` 继续作为唯一来源；`_shared/social.ts` 统一平台识别与图标：X / GitHub / Steam / 微信 / Bilibili / Weibo / Instagram / YouTube / LinkedIn / Telegram / Mastodon / Email，未知平台用通用链接图标；使用共享内联 SVG，三套主题不再各写一套（修掉 Sphere 未知平台显示成 GitHub 的 bug，补齐 Steam）。
-- **微信**：不走超链。沿用现有 `social[]` 条目与老字段（`url` 存微信号，不改数据结构），名称识别为微信 / WeChat / 微信时按纯文本展示微信图标 + 微信号，不生成 `<a>`；`validate` 对微信条目不要求 http(s)；编辑器占位符与提示改为「微信号」。
-- 契约要求：`profile.social` 非空时，三套主题必须在首页 / 关于页 / 页脚至少一处可见渲染；以后 Demo 内容带示例社交链接。
-
-#### C. 写作与 SEO 细节（原 0.3.3 B 线）
-
-来源：原 0.3.3 审计后规划的 B 线能力，一直未实现，2026-12-14 确认补回。
-
-| 任务 | 说明 |
-|---|---|
-| 图片 alt 提示 | 编辑器插入 / 上传图片时询问一句 alt（可跳过）；粘贴图片同步提示 |
-| 上传文件名可读 | 上传图片文件名从随机串改成「标题-日期」形式（保留去重） |
-| 站点分享图 | 站点级分享图上传（一次，所有文章默认使用）+ 分享卡片预览（标题 / 摘要 / 图）；主题按 `og:image` 读取 |
-| Search Console 指引 | 站点页加「去 Search Console 添加站点 ↗」与三步说明；Cactus / Sphere 补齐现有 JSON-LD 差异；列表页补 `rel="prev"/"next"` |
-| 发布前自检 | 发布前检查：缺 title、描述过长、alt 为空、没有分享图 / 封面 → 提示但不阻塞，可一键跳去改 |
-
-**验收**
-
-1. 作品支持开始 / 结束月份与「至今」（`end: present`）；老作品无日期不报错；`end` 早于 `start` 有提示。
-2. `/archive/` 同时有文章与作品两条时间线且按时间排序；侧栏「内容」卡片计数正确；三套主题都有等价入口；`/projects/` 仍按 `order`。
-3. 三套主题社交图标一致（含 Steam / 微信）；微信显示图标 + 微信号且不可点击；未知平台不再错误显示 GitHub 图标。
-4. 插入图片时出现 alt 输入；空 alt 发布时出现非阻塞提示。
-5. 上传的图片文件名可读（含标题与日期），中文 / 空格文件名正常。
-6. 站点设置里能上传分享图，分享卡片预览显示该图；发布后无封面文章的 `og:image` 指向该分享图。
-7. 站点页有 Search Console 添加指引；三套主题 JSON-LD 一致；列表页有 `rel="prev"/"next"`。
-8. 发布前自检只提示不阻塞，能跳转到对应字段。
 
 ### 3.4 v0.4 —— 闪念（1.5–2 周）
 
@@ -193,6 +134,7 @@
 5. 换主题：内容不丢、URL 不变、设置仍生效。
 
 0.3.5 已完成，验收证据见 [docs/acceptance-0.3.5.md](./docs/acceptance-0.3.5.md)。
+0.3.6 / 0.3.7 已完成，验收证据见 [docs/acceptance-0.3.6-0.3.7.md](./docs/acceptance-0.3.6-0.3.7.md)。
 0.4 追加：写一条闪念 → 日历出现 → tag 可筛。
 0.5 追加：在 Claude Code 里"帮我加一篇文章"，能发布。
 
