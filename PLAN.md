@@ -17,7 +17,7 @@
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.3.4 已完成**（三套主题统一、进度阶段化、回退分级确认） |
 | 下一版 | **0.3.5 主题架构与贡献规范** |
-| 之后 | 0.3.6 体验对齐 → 0.3.7 写作细节与 SEO → 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
+| 之后 | 0.3.6 体验对齐 → 0.3.7 内容模型与写作细节 → 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
 
 ---
 
@@ -72,6 +72,7 @@ _shared/
 ├── i18n.ts            字典骨架 + t()，主题只补自己的键
 ├── robots.ts          robots 路由（读 features.robots）
 ├── analytics.astro    GoatCounter 脚本与文章阅读数
+├── social.ts          社交平台识别、统一图标与微信号（非链接）处理
 ├── multilingual.ts    languagePath、首屏语言跳转、页脚切换器
 ├── markdown.ts        Admonitions / GitHub 卡片 / Spoiler / ::video 的 remark-rehype 插件
 ├── markdown.css       上述通用 Markdown 扩展的基础样式（含 16:9 视频容器）
@@ -92,6 +93,7 @@ _shared/
 6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
 7. 多语言：每种声明语言都有产物目录、页脚切换链接不重复 base、404 无语言重定向
 8. 通用 Markdown：三套主题都渲染 Admonitions / GitHub 卡片 / Spoiler / `::video`，缺少共享扩展或样式直接报错
+9. 社交与时间线：`profile.social` 非空时必须渲染（微信为图标 + 微信号纯文本，不走链接）；`/archive/` 同时包含文章与作品两类时间线
 
 配套：
 
@@ -103,7 +105,7 @@ _shared/
 
 主题规范不是"所有主题必须一模一样"，而是两层边界：
 
-- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、通用 Markdown 扩展（Admonitions / GitHub 卡片 / Spoiler / `::video`）、代码高亮与复制按钮、identity / menu / lang / analytics、图片尺寸。
+- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/archive/`（文章 + 作品两类时间线）、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、通用 Markdown 扩展（Admonitions / GitHub 卡片 / Spoiler / `::video`）、代码高亮与复制按钮、社交链接统一渲染、identity / menu / lang / analytics、图片尺寸。
 - **天花板**：平台允许但不要求的能力。`search`、`archive`、`tags`、`pagination`、`toc`、`readingTime`、`projects.detail`、`comments`、`notes`、`jsonld`、`shareImage`、`katex`、`themeColor`。
 
 `.site.json` 声明：
@@ -175,7 +177,23 @@ _shared/
 5. 工具栏所有按钮仅图标时仍有 hover / focus 提示与 `aria-label`；键盘 Tab 可达；中英文均无缺失；1440 / 1024 不溢出。
 6. 主题色设置外观接近原版 Fuwari（渐变条 + 数值气泡 + 恢复默认）且融入 Colophon 明暗界面，拖动实时更新，保存后真站生效。
 
-### 3.3 v0.3.7 —— 写作细节与 SEO 补齐（计划）
+### 3.3 v0.3.7 —— 内容模型、时间线与写作细节（计划）
+
+#### A. 作品时间段与两条时间线（项目级通用能力）
+
+- **内容契约**：`projects/*.md` 增加可选 `start` / `end`（格式 `YYYY-MM`；`end: present` 表示至今）。老作品没有这两个字段仍可正常构建；`order` 继续用于 `/projects/` 作品集排序。
+- **core + 编辑器**：`Project` 类型、序列化 / 解析、校验、`ProjectEditor` 增加开始 / 结束月份输入（`type="month"`）与「至今」勾选；`end` 早于 `start` 给出校验提示；`present` 写入 frontmatter 为 `end: present`。
+- **`/archive/` 升级为内容时间线**：SSR 输出两段——文章（按 `published` 倒序）+ 作品（按 `start` 倒序，`end: present` 标「至今」，无日期作品按 `order` 排在末尾）；保留锚点 `#posts` / `#projects`；`/projects/` 仍按 `order` 展示作品集。
+- **侧边栏 / 等价入口**：Fuwari 恢复原 Categories 卡片位置，改为「内容」卡片：文章 N / 作品 N，分别链接到时间线对应段落；Cactus / Sphere 加等价入口；Tags 卡片保持独立。
+- 写入主题契约（`AGENTS.md §8`、`colophon-themes/CONTRIBUTING`）并由 `check:theme` 检查两类时间线与计数。
+
+#### B. 社交链接统一与微信（项目级通用能力）
+
+- `profile.social[]` 继续作为唯一来源；`_shared/social.ts` 统一平台识别与图标：X / GitHub / Steam / 微信 / Bilibili / Weibo / Instagram / YouTube / LinkedIn / Telegram / Mastodon / Email，未知平台用通用链接图标；使用共享内联 SVG，三套主题不再各写一套（修掉 Sphere 未知平台显示成 GitHub 的 bug，补齐 Steam）。
+- **微信**：不走超链。`name` 为微信 / WeChat / 微信时，该条目存微信号，按纯文本展示微信图标 + 微信号，不生成 `<a>`；`validate` 对微信条目不要求 http(s)；编辑器占位符与提示改为「微信号」。
+- 契约要求：`profile.social` 非空时，三套主题必须在首页 / 关于页 / 页脚至少一处可见渲染；以后 Demo 内容带示例社交链接。
+
+#### C. 写作与 SEO 细节（原 0.3.3 B 线）
 
 来源：原 0.3.3 审计后规划的 B 线能力，一直未实现，2026-12-14 确认补回。
 
@@ -189,11 +207,14 @@ _shared/
 
 **验收**
 
-1. 插入图片时出现 alt 输入；空 alt 发布时出现非阻塞提示。
-2. 上传的图片文件名可读（含标题与日期），中文 / 空格文件名正常。
-3. 站点设置里能上传分享图，分享卡片预览显示该图；发布后无封面文章的 `og:image` 指向该分享图。
-4. 站点页有 Search Console 添加指引；三套主题 JSON-LD 一致；列表页有 `rel="prev"/"next"`。
-5. 发布前自检只提示不阻塞，能跳转到对应字段。
+1. 作品支持开始 / 结束月份与「至今」（`end: present`）；老作品无日期不报错；`end` 早于 `start` 有提示。
+2. `/archive/` 同时有文章与作品两条时间线且按时间排序；侧栏「内容」卡片计数正确；三套主题都有等价入口；`/projects/` 仍按 `order`。
+3. 三套主题社交图标一致（含 Steam / 微信）；微信显示图标 + 微信号且不可点击；未知平台不再错误显示 GitHub 图标。
+4. 插入图片时出现 alt 输入；空 alt 发布时出现非阻塞提示。
+5. 上传的图片文件名可读（含标题与日期），中文 / 空格文件名正常。
+6. 站点设置里能上传分享图，分享卡片预览显示该图；发布后无封面文章的 `og:image` 指向该分享图。
+7. 站点页有 Search Console 添加指引；三套主题 JSON-LD 一致；列表页有 `rel="prev"/"next"`。
+8. 发布前自检只提示不阻塞，能跳转到对应字段。
 
 ### 3.4 v0.4 —— 闪念（1.5–2 周）
 
