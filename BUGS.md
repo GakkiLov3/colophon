@@ -49,7 +49,7 @@
 |---|---|---|---|
 | B26 | 差点把"KaTeX 没生效"当成线上 bug，实际是抓到了半截页面 | `curl` 拿到 6.8KB 的不完整响应（整页 12KB），只看字节数 > 1000 就采信 | 规则升级：**响应必须以 `</html>` 收尾才采纳**（`a0a5e16`） |
 
-## 三、0.3.2 开发过程中抓到（已修）
+## 三之一、0.3.2 开发过程中抓到（已修）
 
 | # | 症状 | 根因 | 修法 |
 |---|---|---|---|
@@ -94,38 +94,36 @@
 | B68 | Sphere `sitemap()` 过滤正则未剥离 `BASE_PATH` 且未锚定根路径，仓库名为 `blog`/`work` 时清空整个 sitemap 且误杀 `/posts/blog/` 等正常页；Fuwari 二级语言页脚 Sitemap 链接经 `rewriteRootUrls` 双重加前缀 404 | 正则无 `^` 且直接匹配带 base 路径；相对路径被多语言重写脚本再加一层语言前缀 | Sphere 先按路径段剥离 `BASE_PATH` 再匹配 `^/(blog\|work)(/\|$)`；Fuwari 页脚 Sitemap 改用绝对 URL（主题仓 `4ec9633`、`6fe4cc2`） |
 | B69 | 若新主题未自带 `src/data/site.json`，`applyTheme` 会把学生原有的 `src/data/site.json` 当旧主题残留文件删掉；且合并默认设置时用浅拷贝，换主题后学生已设置的嵌套对象（如 `features`）不会补齐新主题的缺省子键（如 `features.katex`） | `core/src/site.ts` `keepPath` 误写 `"_site.json"` 且合并使用 `{ ...defaults, ...options }` 浅展开 | 修正 `keepPath` 保护 `"src/data/site.json"` 与 `".site.json"`，新增 `mergeOptionDefaults` 对嵌套普通对象深合并（保留学生值含 `false`/`0`/`""`/数组），并补齐单测（应用仓 `28db63c`） |
 
-## 四、审计发现（2026-12-13，未修）
+## 四、审计发现（2026-12-13，已修）
 
 来源：[docs/audits/2026-12-13-seo-ui.md](./docs/audits/2026-12-13-seo-ui.md)。
-这些是审计查出来的，**还没动手修**；修复时把状态改成"已修"并补提交号。
+全部 17 条均已修复并线上验证。
 
-| # | 症状 | 根因 / 位置 | 优先级 |
+| # | 症状 | 根因 / 位置 | 状态 / 提交 |
 |---|---|---|---|
 | B28 | 每篇文章页都没有 `<h1>`，大纲从 `<h2>` 开始 | Fuwari 把标题渲染成 `<div>`：`themes/fuwari/src/pages/posts/[...slug].astro:82` | P0 · **已修**（主题仓 `8e6028c`） |
 | B29 | 文章没有封面时，分享出去是空白卡片 | Fuwari 只在有 cover 时输出 `og:image`：`themes/fuwari/src/layouts/Layout.astro:129`；Cactus / Sphere 都有默认图 | P1 · **已修**（主题仓 `8e6028c`，新增 `og-default.png`） |
-| B30 | sitemap 的 32 条 URL 都没有 `lastmod` | `@astrojs/sitemap` 没开 lastmod | P1 |
-| B31 | 侧栏导航用 `<button>`，不能中键 / ⌘+点击 / 右键新开 | `web/src/components/Layout.tsx:103–120` | P1 |
-| B32 | 发布进度条对屏幕阅读器静音 | `web/src/components/Layout.tsx:146` 缺 `role="progressbar"` 与 `aria-live` | P1 |
-| B33 | 上传图片只能用鼠标，键盘进不去 | `web/src/components/UploadButton.tsx:17` 用 `display:none` 藏 input | P1 |
-| B34 | 落地页点导航后标题被 64px 顶栏盖住 | `web/index.html` 的锚点缺 `scroll-margin-top` | P1 |
-| B35 | 两个 `<label>` 没绑定输入框 | `web/src/pages/Site.tsx:116`、`:147` | P2 |
-| B36 | 主题缩略图没有宽高，加载时高度会跳 | `web/src/pages/Theme.tsx:64` | P2 |
-| B37 | 表格编辑器里的输入框 Tab 进去看不出焦点 | `web/src/styles.css:552` 去掉 outline 后无替代 | P2 |
-| B38 | 表格编辑弹窗滚动会带动背后页面，Tab 会跑出去 | `TableEditor.tsx` 缺 `overscroll-behavior: contain` 与焦点陷阱 | P2 |
-| B39 | 改了内容没保存就关标签，一句话都不提醒 | 没有 `beforeunload`（与 B27 同源） | P2 |
-| B40 | 表单校验错误没和字段关联，读屏用户不知道错在哪 | 缺 `aria-invalid` / `aria-describedby` | P2 |
-| B41 | 工作台没有跳转到正文的 skip link | `Layout.tsx` 只有 `<nav>` 与 `<main>`，没有 skip link | P2 |
+| B30 | sitemap 的 32 条 URL 都没有 `lastmod` | `@astrojs/sitemap` 没开 lastmod | P1 · **已修**（主题仓 `e5d8e05`，三套主题启用 `lastmod: new Date()`；线上 `colophon-v2/sitemap-0.xml` 实测 36/36 条含 `<lastmod>`） |
+| B31 | 侧栏导航用 `<button>`，不能中键 / ⌘+点击 / 右键新开 | `web/src/components/Layout.tsx:103–120` | P1 · **已修**（应用仓 `bd9e393`，改用 `<a href="#/...">` + `aria-current="page"`） |
+| B32 | 发布进度条对屏幕阅读器静音 | `web/src/components/Layout.tsx:146` 缺 `role="progressbar"` 与 `aria-live` | P1 · **已修**（应用仓 `bd9e393`，补 `role="progressbar"`、`aria-valuemin/max/now`、`role="status"` 与 `aria-live="polite"`） |
+| B33 | 上传图片只能用鼠标，键盘进不去 | `web/src/components/UploadButton.tsx:17` 用 `display:none` 藏 input | P1 · **已修**（应用仓 `bd9e393`，改用 `.sr-only` 视觉隐藏 + `.upload-btn:focus-within` 焦点框） |
+| B34 | 落地页点导航后标题被 64px 顶栏盖住 | `web/index.html` 的锚点缺 `scroll-margin-top` | P1 · **已修**（应用仓 `bd9e393`，`.screen` 加 `scroll-margin-top: 64px`、`html` 加 `scroll-padding-top: 64px`） |
+| B35 | 两个 `<label>` 没绑定输入框 | `web/src/pages/Site.tsx:116`、`:147` | P2 · **已修**（应用仓 `bd9e393`，绑定 `htmlFor="site-logo"` / `htmlFor="site-favicon"`） |
+| B36 | 主题缩略图没有宽高，加载时高度会跳 | `web/src/pages/Theme.tsx:64` | P2 · **已修**（应用仓 `bd9e393`，`Theme.tsx` 与 `Setup.tsx` 补 `width={1720} height={1334} loading="lazy" decoding="async"`） |
+| B37 | 表格编辑器里的输入框 Tab 进去看不出焦点 | `web/src/styles.css:552` 去掉 outline 后无替代 | P2 · **已修**（应用仓 `bd9e393`，补 `.table-grid input:focus-visible` 高对比边框与背景高亮） |
+| B38 | 表格编辑弹窗滚动会带动背后页面，Tab 会跑出去 | `TableEditor.tsx` 缺 `overscroll-behavior: contain` 与焦点陷阱 | P2 · **已修**（应用仓 `bd9e393`，补 `overscroll-behavior: contain`、Tab/`Shift+Tab` 焦点陷阱、IME Esc 守卫与关闭焦点恢复） |
+| B39 | 改了内容没保存就关标签，一句话都不提醒 | 没有 `beforeunload`（与 B27 同源） | P2 · **已修**（应用仓 `bd9e393`，新增 `useBeforeUnload` 在未保存表单与 `pending.length > 0` 时拦截离开） |
+| B40 | 表单校验错误没和字段关联，读屏用户不知道错在哪 | 缺 `aria-invalid` / `aria-describedby` | P2 · **已修**（应用仓 `bd9e393`，`PostEditor`/`ProjectEditor`/`ProfileEditor`/`Setup` 全量关联 `aria-invalid`、`aria-describedby` 与 `role="alert"`） |
+| B41 | 工作台没有跳转到正文的 skip link | `Layout.tsx` 只有 `<nav>` 与 `<main>`，没有 skip link | P2 · **已修**（应用仓 `bd9e393`，新增 `.skip-link` 聚焦 `#main-content` 且不破坏 hash 路由） |
 | B42 | 学生正文图片没有 `width/height`、没有 lazy | 主题 markdown 输出未设尺寸 | P2 · **已修**（主题仓 `8e6028c`、`4ec9633`，三套主题正文图与 Fuwari `ImageWrapper` 补真实尺寸 + `loading="lazy"`） |
-| B43 | 落地页字体外链 Google Fonts，渲染阻塞 | `web/index.html` | P2 |
-| B44 | 落地页首屏图无 `fetchpriority`，下面四张无 `lazy` | `web/index.html:463–551` | P2 |
+| B43 | 落地页字体外链 Google Fonts，渲染阻塞 | `web/index.html` | P2 · **已修**（应用仓 `bd9e393`，`web/index.html` 与 `web/app/index.html` 改为自托管 `web/public/fonts/*.woff2` + `font-display: swap` + preload，零外链） |
+| B44 | 落地页首屏图无 `fetchpriority`，下面四张无 `lazy` | `web/index.html:463–551` | P2 · **已修**（应用仓 `bd9e393`，首屏双图补 `fetchpriority="high"`，下方五图补 `loading="lazy" decoding="async"`） |
 
-## 五、未修（历史）
+## 五、功能缺陷（已修）
 
-
-
-| # | 症状 | 影响 | 计划 |
+| # | 症状 | 根因 | 修法 / 提交 |
 |---|---|---|---|
-| B27 | 「保存到待发布」的改动只存在内存里，刷新或跳页就丢，且没有任何提示 | 学生会白写一段（实测：给文章 B 加标签后跳去编辑 A，B 的改动消失） | **0.4 之前修**，至少存 localStorage（记录于 `787b142`） |
+| B27 | 「保存到待发布」的改动只存在内存里，刷新或跳页就丢，且没有任何提示 | `pending` 未持久化，`loadState` 在 `boot`/`uploadImage`/`updateOptions` 时无条件清空 `pending` | 按 `owner/repo` 持久化 `pending` 到 `localStorage`（`web/src/lib/pending.ts`），新增 `applyPendingChanges`（`core/src/content.ts`）在刷新/上传图/改设置时叠回草稿，发布仅移除已提交项防并发竞态，登出清空缓存与草稿（应用仓 `bd9e393`） |
 
 ---
 
@@ -134,9 +132,10 @@
 - 代码缺陷：**21** 条（B1–B21），全部已修
 - 交互 / 信息架构：**4** 条（B22–B25），全部已修
 - 验收流程：**1** 条（B26），已修
-- 功能缺陷：**1** 条（B27），未修
-- 审计发现：**17** 条（B28–B44），已修 **3** 条（B28、B29、B42），未修 **14** 条
+- 功能缺陷：**1** 条（B27），已修
+- 审计发现：**17** 条（B28–B44），全部已修
+- 0.3.2–0.3.4 复查与界面缺陷：**25** 条（B45–B69），全部已修
 
-**合计 69 条：已修 54 条，未修 15 条**（B45–B69 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计，其中 B28/B29/B42 已在 0.3.4 修掉）。
+**合计 69 条：已修 69 条，未修 0 条。**
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。
