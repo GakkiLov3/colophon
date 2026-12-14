@@ -292,12 +292,24 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     path.startsWith("src/content/spec/") ||
     path === "_site.json";
 
+  const staleDeletes = new Set<string>();
+  const queueStaleDelete = (path: string) => {
+    if (staleDeletes.has(path) || keepPath(path) || !existing.has(path)) return;
+    staleDeletes.add(path);
+    changes.push({ path, content: null });
+  };
+
   for (const item of registry) {
     if (item.id === theme.id) continue;
     const stale = await getThemePaths(gh, options.themes.owner, options.themes.repo, item.dir);
     for (const path of stale) {
-      if (!keepPath(path) && existing.has(path)) changes.push({ path, content: null });
+      queueStaleDelete(path);
     }
+  }
+
+  // 已从主题仓移除的历史遗留文件（例如旧版 Sphere 的静态 robots.txt 与样板页），更新主题时一并清理
+  for (const path of DEPRECATED_THEME_FILES) {
+    queueStaleDelete(path);
   }
 
   const migrated = await migrateContentChanges(gh, site, state, target.content, existingBlobs);
@@ -323,6 +335,17 @@ export async function connectSite(gh: GitHub, owner: string, repo: string): Prom
 }
 
 const OPTIONS_PATH = "src/data/site.json";
+
+const DEPRECATED_THEME_FILES = [
+  "public/robots.txt",
+  "src/pages/legal/[...slug].astro",
+  "src/content/legal/privacy.md",
+  "src/content/legal/terms.md",
+  "src/content/work/apple.md",
+  "src/content/work/facebook.md",
+  "src/content/work/google.md",
+  "src/content/work/mcdonalds.md",
+];
 
 function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

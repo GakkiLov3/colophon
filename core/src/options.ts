@@ -167,16 +167,43 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
   return issues;
 }
 
+const normalizeRoute = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "/") return "/";
+  const leading = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return leading.replace(/\/+$/, "") || "/";
+};
+
+const LEGACY_ROUTE_MAP: Record<string, string> = {
+  "/blog": "/posts",
+  "/work": "/projects",
+};
+
 /**
- * 换主题时剪掉指向新主题没有的页面的菜单项。
+ * 换主题或更新主题时剪掉指向新主题没有的页面的菜单项，同时兼容旧路径（无尾斜杠、/blog→/posts/）。
  * 返回剪过的菜单；全被剪掉时返回空数组（调用方决定要不要删掉 menu 字段）。
  */
 export function pruneMenu(menu: unknown, routes: { path: string }[] | undefined): unknown[] {
   if (!Array.isArray(menu)) return [];
-  const allowed = new Set((routes ?? []).map((route) => route.path));
-  if (allowed.size === 0) return menu;
-  return menu.filter((item) => {
-    const href = (item as { href?: unknown })?.href;
-    return typeof href === "string" && allowed.has(href);
-  });
+  const byNorm = new Map<string, string>();
+  for (const route of routes ?? []) {
+    byNorm.set(normalizeRoute(route.path), route.path);
+  }
+  if (byNorm.size === 0) return menu;
+
+  const seen = new Set<string>();
+  const kept: unknown[] = [];
+  for (const item of menu) {
+    if (!item || typeof item !== "object") continue;
+    const rawHref = (item as { href?: unknown }).href;
+    if (typeof rawHref !== "string") continue;
+    const norm = normalizeRoute(rawHref);
+    const mapped =
+      byNorm.get(norm) ??
+      (LEGACY_ROUTE_MAP[norm] ? byNorm.get(LEGACY_ROUTE_MAP[norm]) : undefined);
+    if (!mapped || seen.has(mapped)) continue;
+    seen.add(mapped);
+    kept.push(mapped === rawHref ? item : { ...(item as Record<string, unknown>), href: mapped });
+  }
+  return kept;
 }

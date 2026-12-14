@@ -128,4 +128,25 @@ describe("pruneMenu", () => {
     const menu = [{ label: "随便", href: "/whatever/" }];
     expect(pruneMenu(menu, [])).toEqual(menu);
   });
+
+  it("normalizes trailing slashes and migrates legacy /blog and /work menu links", () => {
+    const targetRoutes = [{ path: "/" }, { path: "/posts/" }, { path: "/projects/" }, { path: "/about/" }];
+    expect(
+      pruneMenu(
+        [
+          { label: "首页", href: "/" },
+          { label: "文章", href: "/blog" },
+          { label: "作品", href: "/projects" },
+          { label: "旧作品", href: "/work" },
+          { label: "关于", href: "/about" },
+        ],
+        targetRoutes,
+      ),
+    ).toEqual([
+      { label: "首页", href: "/" },
+      { label: "文章", href: "/posts/" },
+      { label: "作品", href: "/projects/" },
+      { label: "关于", href: "/about/" },
+    ]);
+  });
 });

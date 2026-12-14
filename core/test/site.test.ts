@@ -544,12 +544,14 @@ describe("applyTheme", () => {
     ).rejects.toMatchObject({ code: "invalid_manifest" });
   });
 
-  it("preserves existing src/content/spec/about.md on theme switch, and seeds starter when missing", async () => {
+  it("preserves existing src/content/spec/about.md across multi-theme cleanup, seeds starter when missing, and cleans zombie public/robots.txt", async () => {
+    const starterAbout = "---\n---\nStarter about\n";
     const baseSite = {
       owner: "student",
       repo: "student.github.io",
       branch: "main",
       manifest: {
+        id: "fuwari",
         name: "Fuwari",
         build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
         content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
@@ -561,11 +563,31 @@ describe("applyTheme", () => {
 
     const withSpecServer = (hasExistingSpec: boolean) => {
       const base = server();
-      return (call: { method: string; path: string; body: unknown }) => {
+      const writtenBlobs = new Map<string, string>();
+      let seq = 0;
+      const handler = (call: { method: string; path: string; body: unknown }) => {
+        if (call.path.startsWith("/repos/themes/themes/contents/themes.json")) {
+          return {
+            body: {
+              content: btoa(
+                JSON.stringify({
+                  themes: [
+                    { id: "fuwari", name: "Fuwari", dir: "themes/fuwari" },
+                    { id: "sphere", name: "Astro Sphere", dir: "themes/sphere" },
+                  ],
+                }),
+              ),
+              type: "file",
+            },
+          };
+        }
         if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
           return {
             body: {
               tree: [
+                { path: "themes/fuwari/.site.json", type: "blob", sha: "fm" },
+                { path: "themes/fuwari/src/content/spec/about.md", type: "blob", sha: "fsp" },
+                { path: "themes/fuwari/src/old-fuwari.ts", type: "blob", sha: "fold" },
                 { path: "themes/sphere/.site.json", type: "blob", sha: "m" },
                 { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },
                 { path: "themes/sphere/src/content/spec/about.md", type: "blob", sha: "sp" },
@@ -576,35 +598,58 @@ describe("applyTheme", () => {
           };
         }
         if (call.path === "/repos/themes/themes/git/blobs/sp") {
-          return { body: { content: btoa("---\n---\nStarter about\n") } };
+          return { body: { content: btoa(starterAbout) } };
         }
         if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
           const entries = [
             { path: ".site.json", type: "blob" },
             { path: "astro.config.mjs", type: "blob" },
+            { path: "src/old-fuwari.ts", type: "blob" },
+            { path: "public/robots.txt", type: "blob" },
             { path: "src/content/posts/hello.md", type: "blob" },
             { path: "src/data/profile.json", type: "blob" },
           ];
-          if (hasExistingSpec) entries.push({ path: "src/content/spec/about.md", type: "blob" });
+          if (hasExistingSpec) {
+            entries.push({ path: "src/content/spec/about.md", type: "blob" });
+            entries.push({ path: "src/content/spec/custom.md", type: "blob" });
+          }
           return { body: { tree: entries } };
+        }
+        if (call.method === "POST" && call.path === "/repos/student/student.github.io/git/blobs") {
+          seq += 1;
+          const sha = `blob_${seq}`;
+          writtenBlobs.set(sha, atob((call.body as { content: string }).content));
+          return { body: { sha } };
         }
         return base(call);
       };
+      return { handler, writtenBlobs };
     };
 
-    // Case 1: student already has about.md -> must NOT overwrite it
-    const runKeep = makeGitHub(withSpecServer(true));
+    // Case 1: student already has about.md -> must NOT overwrite or delete it even though fuwari stale scan lists it
+    const keepSrv = withSpecServer(true);
+    const runKeep = makeGitHub(keepSrv.handler);
     await applyTheme(runKeep.gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
     const treeKeep = runKeep.calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
-    const pathsKeep = (treeKeep?.body as { tree: { path: string }[] }).tree.map((e) => e.path);
-    expect(pathsKeep).not.toContain("src/content/spec/about.md");
+    const entriesKeep = (treeKeep?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const byPathKeep = new Map(entriesKeep.map((e) => [e.path, e.sha]));
+    expect(byPathKeep.has("src/content/spec/about.md")).toBe(false);
+    expect(byPathKeep.has("src/content/spec/custom.md")).toBe(false);
+    // Stale theme file and deprecated static public/robots.txt ARE deleted
+    expect(byPathKeep.get("src/old-fuwari.ts")).toBeNull();
+    expect(byPathKeep.get("public/robots.txt")).toBeNull();
 
-    // Case 2: legacy student repo lacks about.md -> copy starter about.md
-    const runSeed = makeGitHub(withSpecServer(false));
+    // Case 2: legacy student repo lacks about.md -> seed starter with non-null sha and exact content
+    const seedSrv = withSpecServer(false);
+    const runSeed = makeGitHub(seedSrv.handler);
     await applyTheme(runSeed.gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
     const treeSeed = runSeed.calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
-    const pathsSeed = (treeSeed?.body as { tree: { path: string }[] }).tree.map((e) => e.path);
-    expect(pathsSeed).toContain("src/content/spec/about.md");
+    const entriesSeed = (treeSeed?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const byPathSeed = new Map(entriesSeed.map((e) => [e.path, e.sha]));
+    const seededSha = byPathSeed.get("src/content/spec/about.md");
+    expect(seededSha).toEqual(expect.any(String));
+    expect(seedSrv.writtenBlobs.get(seededSha!)).toBe(starterAbout);
+    expect(byPathSeed.get("public/robots.txt")).toBeNull();
   });
 
 });
