@@ -87,6 +87,11 @@
 | B61 | 回退确认弹窗与实际提交之间存在 TOCTOU 窗口：若期间仓库出现新提交，`rollbackTo` 会按新 HEAD 重算并静默删掉未在弹窗展示的文件，且 `commitChanges` 遇到 409/422 会把旧 diff 重放到新树 | `planRollback` 直接读可变分支名、`rollbackTo` 未校验 `baseSha`、`commitOnce` 盲目重试 | `planRollback` 先锁不可变 `baseSha` 再读树；`rollbackTo` 校验 `expectedBaseSha` 并传 `expectedParentSha` 禁重试（应用仓 `034fb14`、`17e6de5`） |
 | B62 | 回退提交已写入后，若后续 Actions 轮询或刷新偶发报错，`previousSha` 撤销提示被吞且弹窗不关；超时误报绿标成功且底部进度条永久卡在「排队中」 | 提交与轮询在同一个 `try/catch`；超时未设 `warning` 且 `progress` 只在 `done` 时清除 | 隔离提交与轮询异常，始终返回并展示 `previousSha`；区分 `done/failed/warn` 状态，超时/异常清理进度条并清空本地草稿（应用仓 `034fb14`、`17e6de5`） |
 | B63 | 回退弹窗在执行态/点击背景后 `Shift+Tab` 会逃出弹窗，中文输入法按 Esc 会直接关闭弹窗；确认框危险标签被 `.field > label` 压成灰色，浅色焦点框仅 1.09:1 | 焦点陷阱未拦截 `activeElement === node`、Esc 未判 IME 组合态、`.danger` 优先级低于 `.field > label`、缺少 `color-scheme` | 修复 `Shift+Tab` 与 IME Esc 守卫、滚动列表 `tabIndex=0`、补 `.field > label.danger` 与 `color-scheme` 与高对比焦点环（应用仓 `034fb14`、`17e6de5`） |
+| B64 | 换主题时已有 `src/content/spec/about.md` 会被目标主题样板覆盖；旧 Sphere 升级后静态 `public/robots.txt` 与上游 `legal/`、`work/` 残留不删，且自定义菜单里的 `/blog`、`/projects` 因无尾斜杠被 `pruneMenu` 误删 | `applyTheme` 仅在删旧时保留 `spec/` 而未跳过写入，且仅按其他主题现存树清理；`pruneMenu` 严格字符串比对无旧路由映射 | `applyTheme` 提前读树保留已有 `src/content/spec/*` 并清理 `DEPRECATED_THEME_FILES`；`pruneMenu` 归一化尾斜杠、丢弃空白 `href`、映射 `/blog`→`/posts/` 与 `/work`→`/projects/`（应用仓 `59dfb5b`、`2b1480b`、`890b0f0`） |
+| B65 | Cactus 文章页 `og:image` 指向不存在的 `/og-image/<slug>.png` 导致分享图 404，绝对 URL 漏掉 `BASE_PATH`；Fuwari 文章页输出两份重复 JSON-LD 且三套主题 inline JSON-LD 未转义 `</script>` 存在 XSS 风险 | Cactus 移除了 satori 端点但未改 `BlogPost.astro`；Fuwari `Layout` 与 `[...slug]` 各自输出 JSON-LD；`JSON.stringify` 未转义 `<` | Cactus 改用 `ogImage \|\| cover \|\| /social-card.png` 并全量按 `BASE_URL` 拼绝对 URL；Fuwari 合并为单份 JSON-LD；三套主题统一转义 `<`/`>`/`&`/`\u2028`/`\u2029`（主题仓 `8e6028c`、`4ec9633`） |
+| B66 | 三套主题的 `profile.social`、`project.link`、`menu[].href`、`identity.logo/favicon` 缺少协议白名单（可注入 `javascript:`）；Fuwari 外链 logo 经 `url()` 拼接后 404；多处 `target="_blank"` 缺少 `rel="noopener noreferrer"` | 未校验 URL 协议，Fuwari 无条件包 `url()` | 三套主题统一 `isSafeLink`/`isSafeAssetUrl` 过滤、Fuwari 区分外链 logo 与 `mailto:`、所有 `target="_blank"` 补 `rel="noopener noreferrer"`（主题仓 `4ec9633`、`6fe4cc2`） |
+| B67 | Sphere 与 Cactus 标签含 `/`、`#`、`?`、`.`、`..` 或空字符串时动态路由崩溃构建或 404；Sphere `/projects/` 在 SSR 阶段渲染「还没有作品。」空态闪烁 | 原始标签直接拼进单段路径；`SearchCollection` 用 `createSignal([]) + createEffect` 在 SSR 不执行 | 新增安全单段 `tagToSlug`/`tagHref` 并在三套 schema 清理空标签；`SearchCollection` 改 `createMemo` 同步 SSR 渲染（主题仓 `4ec9633`、`6fe4cc2`） |
+| B68 | Sphere `sitemap()` 过滤正则未剥离 `BASE_PATH` 且未锚定根路径，仓库名为 `blog`/`work` 时清空整个 sitemap 且误杀 `/posts/blog/` 等正常页；Fuwari 二级语言页脚 Sitemap 链接经 `rewriteRootUrls` 双重加前缀 404 | 正则无 `^` 且直接匹配带 base 路径；相对路径被多语言重写脚本再加一层语言前缀 | Sphere 先按路径段剥离 `BASE_PATH` 再匹配 `^/(blog\|work)(/\|$)`；Fuwari 页脚 Sitemap 改用绝对 URL（主题仓 `4ec9633`、`6fe4cc2`） |
 
 ## 四、审计发现（2026-12-13，未修）
 
@@ -95,8 +100,8 @@
 
 | # | 症状 | 根因 / 位置 | 优先级 |
 |---|---|---|---|
-| B28 | 每篇文章页都没有 `<h1>`，大纲从 `<h2>` 开始 | Fuwari 把标题渲染成 `<div>`：`themes/fuwari/src/pages/posts/[...slug].astro:82` | P0 |
-| B29 | 文章没有封面时，分享出去是空白卡片 | Fuwari 只在有 cover 时输出 `og:image`：`themes/fuwari/src/layouts/Layout.astro:129`；Cactus / Sphere 都有默认图 | P1 |
+| B28 | 每篇文章页都没有 `<h1>`，大纲从 `<h2>` 开始 | Fuwari 把标题渲染成 `<div>`：`themes/fuwari/src/pages/posts/[...slug].astro:82` | P0 · **已修**（主题仓 `8e6028c`） |
+| B29 | 文章没有封面时，分享出去是空白卡片 | Fuwari 只在有 cover 时输出 `og:image`：`themes/fuwari/src/layouts/Layout.astro:129`；Cactus / Sphere 都有默认图 | P1 · **已修**（主题仓 `8e6028c`，新增 `og-default.png`） |
 | B30 | sitemap 的 32 条 URL 都没有 `lastmod` | `@astrojs/sitemap` 没开 lastmod | P1 |
 | B31 | 侧栏导航用 `<button>`，不能中键 / ⌘+点击 / 右键新开 | `web/src/components/Layout.tsx:103–120` | P1 |
 | B32 | 发布进度条对屏幕阅读器静音 | `web/src/components/Layout.tsx:146` 缺 `role="progressbar"` 与 `aria-live` | P1 |
@@ -109,7 +114,7 @@
 | B39 | 改了内容没保存就关标签，一句话都不提醒 | 没有 `beforeunload`（与 B27 同源） | P2 |
 | B40 | 表单校验错误没和字段关联，读屏用户不知道错在哪 | 缺 `aria-invalid` / `aria-describedby` | P2 |
 | B41 | 工作台没有跳转到正文的 skip link | `Layout.tsx` 只有 `<nav>` 与 `<main>`，没有 skip link | P2 |
-| B42 | 学生正文图片没有 `width/height`、没有 lazy | 主题 markdown 输出未设尺寸 | P2 |
+| B42 | 学生正文图片没有 `width/height`、没有 lazy | 主题 markdown 输出未设尺寸 | P2 · **已修**（主题仓 `8e6028c`、`4ec9633`，三套主题正文图与 Fuwari `ImageWrapper` 补真实尺寸 + `loading="lazy"`） |
 | B43 | 落地页字体外链 Google Fonts，渲染阻塞 | `web/index.html` | P2 |
 | B44 | 落地页首屏图无 `fetchpriority`，下面四张无 `lazy` | `web/index.html:463–551` | P2 |
 
@@ -129,8 +134,8 @@
 - 交互 / 信息架构：**4** 条（B22–B25），全部已修
 - 验收流程：**1** 条（B26），已修
 - 功能缺陷：**1** 条（B27），未修
-- 审计发现：**17** 条（B28–B44），未修
+- 审计发现：**17** 条（B28–B44），已修 **3** 条（B28、B29、B42），未修 **14** 条
 
-**合计 63 条：已修 45 条，未修 18 条**（B45–B63 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计）。
+**合计 68 条：已修 53 条，未修 15 条**（B45–B68 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计，其中 B28/B29/B42 已在 0.3.4 修掉）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。
