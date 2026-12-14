@@ -1,7 +1,7 @@
 # Colophon 开发计划
 
 > 只写**接下来做什么、做到什么程度算完**。
-> 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，缺陷在 [BUGS.md](./BUGS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
+> 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
 修订：2026-12-14
@@ -14,7 +14,7 @@
 |---|---|
 | 应用 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） |
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
-| 演示站 | `gakkilov3.github.io/colophon-v2/` |
+| 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.3.4 已完成**（三套主题统一、进度阶段化、回退分级确认） |
 | 下一版 | **0.3.5 主题架构与贡献规范** |
 | 之后 | 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
@@ -50,7 +50,7 @@
 | 0.2.9 | 写作体验：CodeMirror 编辑器、工具栏、藏标记、标签块、表格编辑、阅读预览 |
 | 0.3–0.3.1 | 站点设置与主题设置分组、站点身份、菜单、分页、RSS / KaTeX / robots / 验证码、GoatCounter |
 | 0.3.2 | 部署可观测性：按 commit 查步骤、失败定位、一键报告、发布历史、内容回退 |
-| 0.3.4 | 三阶段进度、回退分级确认、三套主题目录 / 路由 / 能力统一、主题契约写进 AGENTS、审计缺陷 B28–B44 清零 |
+| 0.3.4 | 三阶段进度、回退分级确认、三套主题目录 / 路由 / 能力统一、主题契约写进 AGENTS、审计发现全部清零 |
 
 ---
 

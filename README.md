@@ -1,131 +1,135 @@
+English | [中文](./README.zh.md)
+
 # Colophon
 
 > **Put your name on your own work.**
-> 给不会命令行的学生，一分钟拥有一个真正属于自己、署着自己名字的网站。
+> A personal website of your own, with your name on it, in about a minute — for students who have never used a terminal.
 
-Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一套主题，写点东西，点发布，
-就得到 `https://<用户名>.github.io` 的个人网站。内容存成 Markdown，放在学生自己的仓库里。
+Colophon is a website builder: sign in with your GitHub account, pick a theme, write something, and publish.
+You get `https://<username>.github.io`, with your content stored as Markdown in your own repository.
 
-- 应用：<https://colophonapp.pages.dev>（`/` 是落地页，`/app/` 是工作台）
-- 示例站点：<https://gakkilov3.github.io/colophon-v2/>
-- 开源：MIT
+- App: <https://colophonapp.pages.dev> (`/` is the landing page, `/app/` is the studio)
+- Demo: <https://gakkilov3.github.io/colophon-demo/>
+- License: MIT
 
 ---
 
-## 它解决什么
+## What it solves
 
-从"我有一个 GitHub 账号"到"我的网站上线"，中间原本有二十来步：建仓库、装 Node、装主题、改配置、学 Markdown、配 Actions、开 Pages、等构建、处理报错……Colophon 把这一段压成三次点击。
+Going from "I have a GitHub account" to "my site is live" used to take about twenty steps: create a repo, install Node, install a theme, edit config, learn Markdown, set up Actions, enable Pages, wait for builds, fix errors. Colophon compresses that into three clicks.
 
 | | |
 |---|---|
-| 给谁用 | 非计算机专业的学生。假定**完全不会命令行**，假定已有 GitHub 账号 |
-| 用来做什么 | 作品集、随笔、简历页。内容自由，不规定栏目 |
-| 多久见效 | 登录到上线约 3 分钟；改一篇文章到线上约 1 分钟 |
-| 谁拥有 | 学生。仓库是他的，内容纯 Markdown，随时整包带走 |
+| Who it's for | Students who are not computer science majors. Assume **no terminal experience** and an existing GitHub account |
+| What it's for | Portfolios, essays, résumé pages. Content is free-form; no required sections |
+| How fast | About 3 minutes from sign-in to a live site; about 1 minute from editing a post to seeing it online |
+| Who owns it | The student. The repo is theirs, the content is plain Markdown, and they can take it with them at any time |
 
-**它不是**：博客平台、课程系统、CMS，也不自研静态站生成器。完整的"不做什么"在 [AGENTS.md](./AGENTS.md#4-明确不做)。
+**It is not**: a blog platform, a course system, a CMS, or a home-grown static site generator. The full list of non-goals is in [AGENTS.md](./AGENTS.md#4-明确不做) (Chinese).
 
 ---
 
-## 怎么运转
+## How it works
 
 ```text
-浏览器（工作台）  ──┐
-                    ├──►  core/  纯 TS：内容模型、校验、一次提交、构建状态
-学生的 agent / MCP ─┘        │
+Browser (studio)  ──┐
+                    ├──►  core/  pure TS: content model, validation, one commit, build status
+Student's agent/MCP─┘        │
                              ▼  GitHub REST API
-                  学生的仓库（他自己拥有）
+                  Student's repository (owned by the student)
                   ├── src/content/posts/*.md
                   ├── src/content/projects/*.md
-                  ├── src/data/profile.json、site.json
-                  ├── .site.json        ← 主题清单，应用读它
+                  ├── src/data/profile.json, site.json
+                  ├── .site.json        ← theme manifest, read by the app
                   └── .github/workflows/deploy.yml
-                             │  Actions：装依赖 → astro build → 部署 Pages
+                             │  Actions: install → astro build → deploy Pages
                              ▼
-                  https://<用户名>.github.io
+                  https://<username>.github.io
 ```
 
-三个关键取舍：
+Three trade-offs:
 
-1. **构建交给 GitHub Actions**：我们不做构建服务器——渲染学生内容是攻击面，而且我们一停，所有站就停。
-2. **内容就是 Markdown**，存在学生自己的仓库里。换工具、换主题、毕业以后，都能整包带走。
-3. **AI 不强绑**：不内置模型，只提供内容契约与 MCP，学生用自己的 agent。
-
----
-
-## 现在到哪了
-
-0.3.4 已完成：三套主题的目录、路由、头部输出与设置已经统一，发布进度按「准备 / 渲染 / 上线」显示，回退分级确认。
-下一版是 0.3.5（主题架构与贡献规范），之后是 0.4 闪念、0.5 Agent 契约。
-
-版本范围、验收标准与未决问题见 [PLAN.md](./PLAN.md)。
+1. **Builds run on GitHub Actions.** We don't run a build server: rendering student content is an attack surface, and if we go down, every site goes down.
+2. **Content is Markdown**, stored in the student's own repository. Switching tools, switching themes, or graduating — they can take the whole thing with them.
+3. **AI is not bundled.** No models, no API keys. We provide the content contract and an MCP server; students bring their own agent.
 
 ---
 
-## 文档地图
+## Where it is now
 
-| 文件 | 写什么 | 什么时候读 |
+0.3.4 is done: the three themes now share the same content paths, routes, head output, and settings; publish progress is shown as three stages (prepare / render / deploy); rollback asks for explicit confirmation.
+Next is 0.3.5 (theme architecture and contribution rules), then 0.4 notes, 0.5 agent contract.
+
+Scope, acceptance criteria, and open questions are in [PLAN.md](./PLAN.md) (Chinese).
+
+---
+
+## Docs
+
+| File | What it covers | When to read it |
 |---|---|---|
-| [README.md](./README.md) | 项目介绍与上手 | 第一次来 |
-| [AGENTS.md](./AGENTS.md) | 工程规范与已锁定的决定 | 动手改代码前 |
-| [PLAN.md](./PLAN.md) | 接下来做什么、做到什么算完 | 排期、发版 |
-| [BUGS.md](./BUGS.md) | 有编号的缺陷与修法 | 查回归、引用提交 |
-| [LESSONS.md](./LESSONS.md) | 看起来该对、实际不对的事 | 接主题、写编辑器、验收 |
+| [README.md](./README.md) | Project intro and quick start | First visit |
+| [README.zh.md](./README.zh.md) | Chinese version of this file | 中文 |
+| [AGENTS.md](./AGENTS.md) | Engineering rules and locked decisions | Before changing code |
+| [PLAN.md](./PLAN.md) | What's next and what "done" means | Planning, releases |
+| [LESSONS.md](./LESSONS.md) | Things that looked right but weren't | Themes, editor, verification |
+
+The maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are currently written in Chinese.
 
 ---
 
-## 仓库结构
+## Repository layout
 
 ```text
-core/    纯 TS：内容解析与校验、一次提交发布、构建状态查询、站点选项。浏览器和 Node 都能跑
-web/     落地页（静态）+ 工作台（Vite + React）；functions/api/token.ts 是唯一的服务端
+core/    pure TS: content parsing and validation, single-commit publish, build status, site options. Runs in the browser and Node
+web/     static landing page + studio (Vite + React); functions/api/token.ts is the only server-side code
 ```
 
-另外两个独立仓库（不在本仓库里）：
+Two separate repositories (not in this one):
 
-- `colophon-template` —— 学生仓库的骨架，只有一份通用 workflow
-- `colophon-themes` —— 所有主题，一套主题一个目录
+- `colophon-template` — the skeleton behind every student repo; one shared workflow
+- `colophon-themes` — every theme, one directory per theme
 
 ---
 
-## 本地跑起来
+## Run locally
 
 ```bash
 pnpm install
 
-# 测试与类型检查
+# Tests and type checking
 cd core && pnpm test && pnpm typecheck
 cd ../web && pnpm typecheck
 
-# 真实 GitHub 冒烟（只读）
+# Real GitHub smoke test (read-only)
 cd core && pnpm smoke
 
-# 工作台：需要 Pages Functions，先构建再用 wrangler 起本地服务
+# Studio: it needs Pages Functions, so build first and serve with wrangler
 cd web && pnpm build
 npx wrangler pages dev dist --compatibility-date 2026-01-01
 ```
 
-OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里；本地开发写在 `web/.dev.vars`（已在 `.gitignore`）。`GITHUB_CLIENT_ID` 是公开的，写在 `web/src/lib/session.ts`。
+The OAuth `GITHUB_CLIENT_SECRET` lives in the Cloudflare Pages project; for local development put it in `web/.dev.vars` (already gitignored). `GITHUB_CLIENT_ID` is public and lives in `web/src/lib/session.ts`.
 
-## 部署
+## Deploy
 
 ```bash
 cd web && pnpm build
 npx wrangler pages deploy dist --project-name colophonapp
 ```
 
-## 加一套主题
+## Add a theme
 
-1. 在 `colophon-themes` 里新建 `themes/<id>/`，放进完整的 Astro 项目
-2. 按 [AGENTS.md §8](./AGENTS.md#8-主题契约) 满足内容契约、必需路由、头部输出、i18n 与图片规则
-3. 带上 `.site.json`（包管理器、Node 版本、构建命令、产物目录、`rewriteBase`、支持语言、路由与可配置项）
-4. 在 `colophon-themes/themes.json` 里加一行并推送 `main`
-5. 在浏览器里新建测试站、发布一次编辑，逐条验收必需路由与子路径
+1. Create `themes/<id>/` in `colophon-themes` and drop in a complete Astro project
+2. Meet the content contract, required routes, head output, i18n, and image rules in [AGENTS.md §8](./AGENTS.md#8-主题契约) (Chinese)
+3. Include `.site.json` (package manager, Node version, build command, output directory, `rewriteBase`, supported languages, routes, and options)
+4. Add one entry to `colophon-themes/themes.json` and push to `main`
+5. Create a test site in the browser, publish one edit, and verify every required route and the sub-path build
 
-不需要改本仓库的代码。
+No changes to this repository are needed.
 
 ---
 
 ## License
 
-MIT（见 [LICENSE](./LICENSE)）。主题是各自上游项目的 fork，同样以 MIT 发布；你写的站点内容归你自己。
+MIT (see [LICENSE](./LICENSE)). Themes are forks of their upstream projects and are also released under MIT; the content you write belongs to you.

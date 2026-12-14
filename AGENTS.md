@@ -2,7 +2,7 @@
 
 > 给在本仓库工作的人和 agent 的说明书。
 > 只写**必须遵守的约束**和**已经定下、不要重开的决定**。
-> 计划在 [PLAN.md](./PLAN.md)，缺陷在 [BUGS.md](./BUGS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
+> 计划在 [PLAN.md](./PLAN.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记，修复见 commit 与 git 历史。
 
 ## 0. 先读哪一节
 
@@ -14,7 +14,7 @@
 | 接 AI / MCP | §10 |
 | 排期、验收、发版 | [PLAN.md](./PLAN.md) |
 
-写文档的规矩：**同一件事只写一处**。约束进本文，计划进 PLAN，缺陷进 BUGS，经验进 LESSONS。不要往本文加临时状态、交付证据、`/tmp` 截图路径或内部 ID。
+写文档的规矩：**同一件事只写一处**。约束进本文，计划进 PLAN，经验进 LESSONS。不要往本文加临时状态、交付证据、`/tmp` 截图路径或内部 ID。
 
 ---
 
