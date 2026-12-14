@@ -8,7 +8,7 @@ Colophon 的唯一实现。不依赖 DOM、React 或环境变量，浏览器和 
 
 ```bash
 cd core
-pnpm test          # 32 个用例，覆盖序列化 / 校验 / 单次提交 / 构建匹配
+pnpm test          # 105 个用例，覆盖序列化 / 校验 / 单次提交 / 构建匹配 / 回退 / 选项
 pnpm typecheck
 ```
 
@@ -49,14 +49,19 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 | 文件 | 职责 |
 |---|---|
 | `src/github.ts` | REST 客户端：错误码、限流、base64 |
-| `src/site.ts` | 建站、连接已有站、读整站 |
+| `src/graphql-site.ts` | 一次 GraphQL 读全站 |
+| `src/site.ts` | 建站、连接已有站、换主题、合并站点设置 |
 | `src/content.ts` | 解析 / 序列化 / 路径 / 变更对象 |
+| `src/history.ts` | 发布历史、回退计划、内容根 |
+| `src/table.ts` | Markdown 表格解析与序列化 |
+| `src/options.ts` | 主题选项与站点设置的合并 / 校验 |
 | `src/validate.ts` | 中文校验提示 |
 | `src/publish.ts` | 单次 commit + 冲突重试 |
 | `src/runs.ts` | 按 commit 找构建、轮询、阶段映射 |
+| `src/themes.ts` | 读 `colophon-themes` 的注册表与主题文件树 |
 
 ## 约定
 
-- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`，路径越界直接抛错。
+- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`site.json`，路径越界直接抛错。
 - 发布永远是**一个 commit**；逐文件写会触发 N 次构建。
 - 错误一律是 `CoreError`，带 `code`（UI/MCP 按它本地化）和中文 `message`。
