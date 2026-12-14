@@ -4,7 +4,7 @@
  *   gh auth token | pnpm smoke                 # 只读：读站点、校验、看最近构建
  *   pnpm smoke -- --publish                    # 读写：改 profile → 发布 → 等构建 → 还原
  *
- * 默认目标是演示站 GakkiLov3/colophon-theme-fuwari，可以用 --owner / --repo 换。
+ * 默认目标是演示站 GakkiLov3/colophon-demo，可以用 --owner / --repo 换。
  * 写模式会真的产生两个 commit（改一次、还原一次），请不要指向学生的正式站点。
  */
 import { execFileSync } from "node:child_process";
@@ -31,7 +31,7 @@ const value = (name: string, fallback: string): string => {
 };
 
 const owner = value("--owner", "GakkiLov3");
-const repo = value("--repo", "colophon-theme-fuwari");
+const repo = value("--repo", "colophon-demo");
 const write = flag("--publish");
 
 function token(): string {

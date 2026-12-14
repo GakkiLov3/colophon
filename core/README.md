@@ -35,7 +35,7 @@ pnpm smoke -- --publish          # 读写（会真的提交两次）
 - 跑一遍校验并打印问题
 - 取最近一次构建，把 build/deploy 压成阶段
 
-默认目标是 `GakkiLov3/colophon-theme-fuwari`，换站点：
+默认目标是 `GakkiLov3/colophon-demo`，换站点：
 
 ```bash
 pnpm smoke -- --owner <用户名> --repo <仓库名>
