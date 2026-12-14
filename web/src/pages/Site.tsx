@@ -136,6 +136,15 @@ export function Site({ app }: { app: AppApi }) {
   })();
   const previewTitle = profile?.name?.trim() || previewHost || t("site.shareSiteTitle");
   const previewDesc = profile?.tagline?.trim() || profile?.bio?.trim() || "";
+  const previewImage = (() => {
+    if (!shareImageValue) return "";
+    if (/^https?:\/\//i.test(shareImageValue)) return shareImageValue;
+    if (!shareImageValue.startsWith("/") || shareImageValue.startsWith("//") || !app.site) return "";
+    // 上传后文件已 commit 进仓库，但 Pages 还在构建；预览直接读仓库里的 public 文件
+    const rel = shareImageValue.replace(/^\/+/, "").replace(/^public\//, "");
+    const encoded = rel.split("/").map(encodeURIComponent).join("/");
+    return `https://raw.githubusercontent.com/${app.site.owner}/${app.site.repo}/${app.site.branch}/public/${encoded}`;
+  })();
 
   return (
     <>
@@ -264,8 +273,8 @@ export function Site({ app }: { app: AppApi }) {
               {t("site.sharePreview")}
             </span>
             <div className="share-card" role="group" aria-labelledby="share-preview-label">
-              {shareImageValue ? (
-                <img className="share-card__image" src={shareImageValue} alt="" />
+              {previewImage ? (
+                <img className="share-card__image" src={previewImage} alt={t("site.shareImage")} loading="lazy" decoding="async" />
               ) : (
                 <div className="share-card__placeholder" aria-hidden="true">
                   <svg
