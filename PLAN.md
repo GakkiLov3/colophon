@@ -667,7 +667,7 @@ rollbackTo(site, sha, mode = "content")
 
 ---
 
-### 3.3.4 v0.3.4 —— 进度界面改版与主题统一（计划，2026-12-13）
+### 3.3.4 v0.3.4 —— 进度界面改版与主题统一（✅ 已完成，2026-12-14）
 
 按 A → E 的顺序做，字母顺序就是执行顺序。先统一目录（A），回退才不会因为"跨主题"被拒绝，B/C 的文案才好写。横向检查的完整报告在
 [docs/audits/2026-12-13-theme-parity.md](./docs/audits/2026-12-13-theme-parity.md)。
@@ -779,6 +779,11 @@ rollbackTo(site, sha, mode = "content")
     - 在 Studio 编辑器修改首篇文章并点击发布（commit `4c036b9`，Actions run `49190132220` `success`，29s+14s）
     - 线上 `curl` `https://gakkilov3.github.io/colophon-phase-e-check/`：`/`、`/posts/hello-world/`（含新发布文案）、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/404` 全部 200 且完整 HTML、`h1=1`、`canonical=true`、单条 JSON-LD、`og:image=.../social-card.png`（200, 8403B）、`og:locale=zh_CN`、`theme-color=#fafafa`；不存在路径 `/no-such-page-check` 返回 HTTP 404；`/rss.xml`（200, 597B）、`/robots.txt`（200, 含 `/colophon-phase-e-check/sitemap-index.xml`）、`/sitemap-index.xml`（200）与 `/sitemap-0.xml`（200, 8 条带前缀规范 URL）；截图 `/tmp/phase-e-live.png`
   - 独立复查：首轮抓出 4 项阻断（含 B69：`applyTheme` `keepPath` 误写 `"_site.json"` 与浅合并、`AGENTS.md` 缺构建环境变量/`.site.json` 细则与双套安全白名单），全部修复补单测并对齐三套主题后，次轮复查 **PASS**（0 阻断）
+- **全量回归（三套主题 × 发布 / 回退 / 语言切换 / 统计脚本）✅**：
+  - 基线：Studio `https://4844b480.colophonapp.pages.dev`（`colophonapp.pages.dev` main，含 B69 深合并）、`colophon-themes` `33777d6`、真站 `https://gakkilov3.github.io/colophon-v2/`（13 次 Actions 构建全部 `success`）
+  - **Sphere**：更新至 `33777d6`（`96a7570`，run `49195628502`）→ 发布编辑 `post-20261212-um6w`（`9315a0c`，run `49195831644`，`REG_SPHERE_PUBLISH_OK` `markerFound=true`）→ 历史页回退至 `96a7570`（`0c7206f`，run `49196169652`，弹窗确认 + 提示「刚才那一版是 `9315a0c`」，`markerFound=false`）→ 语言切换 `zh_CN → en`（`7f99cf5`，run `49196395891`，`htmlLang="en"`, `ogLocale="en_US"`, `about.h1="About"`, `p404.h1="Page not found"`, 中文正文 `zhPostIntact=true`）；全程 `data-goatcounter="https://demo.goatcounter.com/count"` 存在且无 `/api/hit`
+  - **Cactus**：从 Sphere(`en`) 切入 Cactus（`bb77c53`，run `49196669858`，保留 `en`、`analytics.id="demo"`、`spec/about.md`）→ 语言切换 `en → zh_CN`（`81bc7e3`，run `49196888910`，`htmlLang="zh-CN"`, `about.h1="关于"`, `p404.h1="404 | 找不到这一页"`）→ 发布编辑（`56de88a`，run `49197049144`，`REG_CACTUS_PUBLISH_OK` `markerFound=true`）→ 历史页回退至 `81bc7e3`（`93f00e7`，run `49197566805`，提示「刚才那一版是 `56de88a`」，`markerFound=false`）；全程 GoatCounter 脚本存在且无 `/api/hit`
+  - **Fuwari**：从 Cactus(`zh_CN`) 切入 Fuwari（`51b916c`，run `49197910121`，线上实证 B69 深合并：`site.json` 自动补齐 `features.katex: true` 同时保留 `features.rss/robots`、`themeColorHue: 240`、`postsPerPage: 2`、`analytics`、`identity`；`/en/about/` 200）→ 发布编辑（`38cc777`，run `49198153420`，`REG_FUWARI_PUBLISH_OK` `markerFound=true`）→ 历史页回退至 `51b916c`（`2ea45b6`，run `49198414506`，提示「刚才那一版是 `38cc777`」，`markerFound=false`）→ 语言切换 `zh_CN → en`（`faa369e`，run `49198687014`，`htmlLang="en"`, `ogLocale="en_US"`, `about.h1="About"`, `p404.h1="Page not found"`, 中文正文完整）→ 恢复 `en → zh_CN` 基线（`0cfd56f`，run `49198928369`）；全程 GoatCounter 脚本存在且无 `/api/hit`；最终工作台截图 `/tmp/regression-final-studio.png`
 
 ### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
 
