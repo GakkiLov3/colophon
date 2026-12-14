@@ -11,7 +11,7 @@
 | 主题仓 | <https://github.com/GakkiLov3/colophon-themes>（共享实现 + 检查器 + 模板） |
 | 最小合规模板仓 | <https://github.com/GakkiLov3/colophon-theme-template>（GitHub template repo） |
 | 模板演示站 | <https://gakkilov3.github.io/colophon-theme-template/> |
-| 生产验收站 | <https://gakkilov3.github.io/colophon-035-test/>（子路径站；从模板主题从零创建） |
+| 生产验收站 | <https://gakkilov3.github.io/colophon-035-test/>（完整换主题 / 内容验收）<br><https://gakkilov3.github.io/colophon-035-final/>（修复后全新创建，run `49339912809`） |
 
 本次实现对应的主要 commit：
 
@@ -70,6 +70,8 @@ cd ../web && pnpm typecheck && pnpm build
 ## 3. 生产环境验收（ego-browser + GitHub Actions）
 
 创建流程（真实浏览器）：GitHub 登录 → 子路径新建 `colophon-035-test` → 选择 `Colophon Starter` 主题 → 创建。首次构建 `run 49335312063` 因模板缺少 pnpm `allowBuilds` 失败；修复模板 `pnpm-workspace.yaml` 后同一仓库推送，`run` 成功并部署。
+
+修复后再从零创建第二个站 `colophon-035-final`（同一真实浏览器流程，选择 `Colophon Starter`）：`run 49339912809` 的 build + deploy 均 success，线上首页 200，`h1=1`、canonical、JSON-LD 正常。
 
 线上路由审计（ego-browser，访问带 cache-bust 参数）：
 
