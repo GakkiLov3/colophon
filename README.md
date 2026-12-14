@@ -128,13 +128,12 @@ npx wrangler pages deploy dist --project-name colophonapp
 ## 加一套主题
 
 1. 在 `colophon-themes` 里新建 `themes/<id>/`，放进完整的 Astro 项目
-2. 遵守内容契约：`src/content/posts`、`src/content/projects`、`src/data/profile.json`
-3. 带上 `.site.json`：包管理器、Node 版本、构建命令、产物目录、支持的语言、可配置项
-4. 在 `colophon-themes/themes.json` 里加一行
-5. 在浏览器里建一个站，确认样式、子路径、图片都正常
+2. 按 [AGENTS.md §12](./AGENTS.md#12-主题契约theme-contract) 满足内容契约（`src/content/posts`、`projects`、`spec/about.md`、`src/data/profile.json`、`site.json`）、必需路由、头部输出、i18n 与图片规则
+3. 带上 `.site.json`（包管理器、Node 版本、构建命令、产物目录、`rewriteBase`、支持语言、路由与可配置项）
+4. 在 `colophon-themes/themes.json` 里加一行并推送 `main`
+5. 在浏览器里新建测试站、发布一次编辑并逐条验收必需路由与子路径
 
-不需要改本仓库的代码。主题要读哪些站点设置、怎么声明可配置项，见
-[AGENTS.md](./AGENTS.md) 与 [PLAN.md](./PLAN.md) §4。
+不需要改本仓库的代码。完整的主题契约与最小接入步骤见 [AGENTS.md §12](./AGENTS.md#12-主题契约theme-contract)。
 
 ---
 

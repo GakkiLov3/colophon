@@ -143,20 +143,21 @@ src/data/profile.json         个人    name, tagline, avatar, bio, social[], em
 src/data/site.json            设置    语言、身份、菜单、统计与主题选项（跨主题保留）
 ```
 
-不规定栏目、不规定页面数量。模板自己决定怎么用这些数据。
+不规定学生写多少篇或怎么分组（无强制分类与作业配额）；但主题必须按第 12 节实现统一必需路由与空状态，保证换主题后外链与内容不断。
 
 ### `.site.json`（主题清单）
 
 ```jsonc
 {
+  "id": "fuwari",                              // 必须与 colophon-themes/themes.json#themes[].id 一致
   "name": "Fuwari",
   "demo": "https://fuwari-demo.example.com",   // 选模板时给学生看的真实站点
   "build": {
-    "packageManager": "pnpm",   // npm | pnpm | bun
+    "packageManager": "pnpm",                  // npm | pnpm | bun（pnpm 主题还须在 package.json 写 packageManager）
     "node": "22",
     "command": "pnpm build",
     "output": "dist",
-    "rewriteBase": false        // 主题假定站点在域名根路径时置 true；构建后由 Colophon 给根绝对路径补 base
+    "rewriteBase": false                       // 主题假定站点在域名根路径时置 true；构建后由 Colophon 给根绝对路径补 base
   },
   "content": {
     "posts": "src/content/posts",
@@ -164,8 +165,17 @@ src/data/site.json            设置    语言、身份、菜单、统计与主�
     "profile": "src/data/profile.json"
   },
   "postFields": ["title", "published", "description", "tags", "cover"],
+  "projectFields": ["title", "cover", "link", "description", "order"],
+  "languages": ["zh_CN", "en"],
   "options": [
-    { "key": "themeColorHue", "label": "主题色", "type": "number", "default": 250 }
+    { "key": "themeColorHue", "label": "主题色", "labelEn": "Accent colour", "type": "number", "default": 250, "min": 0, "max": 360, "group": "look" }
+  ],
+  "routes": [
+    { "path": "/", "label": "首页", "labelEn": "Home" },
+    { "path": "/archive/", "label": "归档", "labelEn": "Archive" },
+    { "path": "/tags/", "label": "标签", "labelEn": "Tags" },
+    { "path": "/projects/", "label": "作品", "labelEn": "Projects" },
+    { "path": "/about/", "label": "关于", "labelEn": "About" }
   ]
 }
 ```
@@ -454,17 +464,21 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 > **换主题只换外观，不换内容、不丢外链、不丢设置。**
 > 每一套合入 `colophon-themes` 的主题都必须满足以下 7 条契约（由 v0.3.4 在 Fuwari / Cactus / Sphere 三套主题上逐一实测落地）。
 
-### 12.1 内容位置（全系统不可变）
+### 12.1 内容位置与 Schema 契约（全系统不可变）
 
 所有主题**必须**从以下固定路径读取内容，禁止改名或自建平行目录：
 
 | 路径 | 含义 | 必需字段 / 格式 |
 |---|---|---|
-| `src/content/posts/*.md` | 文章 | `title`, `published`, `description`, `tags`, `cover`（允许主题扩展可选字段，如 `draft`、`pinned`；schema 须 `trim` 并过滤空标签） |
-| `src/content/projects/*.md` | 作品 | `title`, `cover`, `link`, `description`, `order` |
+| `src/content/posts/*.md` | 文章（**仅扁平直接子文件 `*.md`**，禁止嵌套 `<slug>/index.md`，否则工作台读不到） | `title`, `published`, `description`, `tags`, `cover`（schema 须接受空字符串、未加引号的 YAML `YYYY-MM-DD` 日期，并对 `tags` 做 `trim` 与去空） |
+| `src/content/projects/*.md` | 作品（**仅扁平直接子文件 `*.md`**） | `title`, `cover`, `link`, `description`, `order`（**严禁**要求 `published`、`tags`、`repoUrl` 等非契约必填字段） |
 | `src/content/spec/about.md` | 关于页正文 | Markdown（允许空 frontmatter `---`）；文件缺失时**必须**回退到 `profile.bio \|\| profile.tagline`，禁止构建报错 |
 | `src/data/profile.json` | 个人资料 | `name`, `tagline`, `avatar`, `bio`, `email`, `social[{ name, url }]`；首页、关于回退、页脚、RSS、JSON-LD 作者均须读它，禁止保留上游写死姓名/简介 |
-| `src/data/site.json` | 站点与主题选项 | 由应用写入并跨主题保留；新主题换入时只补缺省值，绝不覆盖学生已有值或已有的 `src/content/spec/*` |
+| `src/data/site.json` | 站点与主题选项 | 每套主题**必须自带**默认 `src/data/site.json`，且代码读取嵌套键时仍须提供防缺省回退（如 `features?.katex !== false`）；换主题时 `applyTheme` 对嵌套对象做深合并（只补缺省、保留学生已有值含 `false`/`0`/`""`/数组），并保护 `src/data/site.json` 与已有 `src/content/spec/*` 不被覆盖或误删 |
+
+工作台序列化与回退边界：
+- 工作台保存文章/作品（`core/src/content.ts`）时只序列化上述 5 个契约字段，其余扩展 frontmatter 字段会在保存时被剥离；因此**所有**非契约扩展字段（`draft`、`pinned`、`repoUrl`、`demoUrl` 等）都必须是可选且带默认值，且主题 schema 不应对 `core/src/validate.ts` 仅发 `warning` 的输入（如标题超 120 字）硬性拒收导致构建失败。
+- 内容回退（`core/src/history.ts` `contentRoots()`）覆盖 `posts/`、`projects/`、`profile.json`、`site.json`，**不覆盖** `src/content/spec/about.md`（关于页改动不随文章历史回退被误抹）。
 
 ### 12.2 必需路由（URL 不随主题改变）
 
@@ -475,17 +489,17 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 | `/projects/` | 作品列表页，`h1=1`，按 `order` 升序排列，SSR 须直接输出真实作品（禁止首屏闪烁空态） |
 | `/about/` | 关于页，`h1=1`，读 `src/content/spec/about.md`（缺失回退 `profile.bio`） |
 | `/archive/` | 归档页，`h1=1`，按年份倒序聚合全部已发布文章 |
-| `/tags/` | 标签索引页，`h1=1`，列全部非空标签与文章数；若提供 `/tags/<slug>/`，须将含 `/`/`#`/`?`/空格/`.`/`..` 的标签规范为安全单段 slug，不崩溃构建、不 404 |
+| `/tags/` | 标签索引页，`h1=1`，列全部非空标签与文章数；若提供 `/tags/<slug>/`，须将含 `/`/`#`/`?`/空格/`.`/`..` 的标签规范为安全单段 slug，并在 `getStaticPaths` 合并规范化后同 slug 的标签（如 `A/B` 与 `A B`），防止重复路径崩溃构建或 404 |
 | `/404`（`dist/404.html`） | 自定义 404 页，`h1=1`，带返回首页链接与完整 `<head>`（GitHub Pages 直接访问 `/404` 返回 200，访问不存在路径返回 404 并渲染此页） |
 | `/rss.xml` | 有效 XML，过滤草稿、文章链接带 `BASE_URL` 且统一 `/posts/<slug>/`、`<channel><link>` 带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏 `<link rel="alternate">` |
-| `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:` |
+| `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:`（若主题使用 `astro-robots-txt` 集成，直接配置其 `policy`/`sitemap`，不要再建会被遮蔽的 `src/pages/robots.txt.ts`，见 `LESSONS.md` #7） |
 | `/sitemap-index.xml` | 自动生成；禁止提交带 `noindex` 的跳转页或上游占位页；过滤规则必须先按路径段剥离 `BASE_PATH` 再锚定根路径 |
 
 历史兼容：若某主题曾使用旧路径（如 `/blog/`、`/blog/<slug>/`），须保留带 `BASE_URL` 的静态重定向页（`canonical` + `meta refresh` + `location.replace` + `noindex`），确保旧外链不失效且不进 sitemap。
 
-### 12.3 必须生效的设置（`src/data/site.json` + `.site.json`）
+### 12.3 必须生效的设置、`.site.json` 与构建子路径契约
 
-分两层：**主题选项**须在 `.site.json#options` 声明（由 `/#/theme` 渲染）；**站点级设置**由 `/#/site` 直接写入 `src/data/site.json`，**不要**重复声明到 `.site.json#options`。
+设置分两层：**主题选项**须在 `.site.json#options` 声明（由 `/#/theme` 渲染）；**站点级设置**由 `/#/site` 直接写入 `src/data/site.json`，**不要**重复声明到 `.site.json#options`。
 
 | 设置键 | 归属 | 行为要求 |
 |---|---|---|
@@ -495,25 +509,33 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 | `features.katex` | `.site.json#options`（可选） | 若主题支持数学公式，须受此开关控制 |
 | `lang` | 站点级（须在 `.site.json#languages` 声明可选值） | 驱动 `<html lang>`、`og:locale`、日期格式与全站界面文案 |
 | `features.robots` | 站点级 | 为 `false` 时同时输出 `robots.txt` `Disallow: /` 与页面 `<meta name="robots" content="noindex" />` |
-| `analytics.id` | 站点级 | 非空时注入学生自己的 GoatCounter 脚本（`https://<id>.goatcounter.com/count`），禁止接入任何 Colophon 服务端计数（`analytics.showOnSite` 为可选页脚公开计数展示） |
-| `identity.logo` / `favicon` / `footer` | 站点级 | 替换主题默认 logo、favicon 与页脚署名；须支持站内路径与 `https://` 外链且通过协议校验 |
+| `analytics.id` | 站点级 | 仅当通过子域名格式校验（`/^[a-z0-9-]+$/i`）时注入学生自己的 GoatCounter 脚本（`https://<id>.goatcounter.com/count`），禁止接入任何 Colophon 服务端计数（`analytics.showOnSite` 为可选页脚公开计数展示）；学生仓库公开，**严禁**在主题或 `src/data/site.json` 存放或读取任何 GoatCounter API key（只读 key 仅存工作台 `sessionStorage`） |
+| `identity.logo` / `favicon` / `footer` | 站点级 | 替换主题默认 logo、favicon 与页脚署名；须支持站内路径与 `https://` 外链且通过资源 URL 协议校验 |
 | `menu[]` | 站点级 | 非空时覆盖主题默认导航；可选路径受 `.site.json#routes` 约束 |
 | `verification.google` / `bing` | 站点级 | 非空时在 `<head>` 输出 `google-site-verification` / `msvalidate.01` |
 
-`.site.json` 必须准确声明 `id`、`name`、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`、`postFields`、`projectFields`、`languages`、`options`、`routes`，使应用无需改一行代码即可接入。
+`.site.json` 与构建契约（确保零改动接入应用与 CI）：
+- `id`：**必须**与 `colophon-themes/themes.json#themes[].id` 严格一致，否则工作台无法识别当前主题并隐藏「更新主题文件」。
+- `build`：`packageManager`（`npm` / `pnpm` / `bun`）、`node`、`command`、`output`、`rewriteBase`。凡 `packageManager: "pnpm"` 的主题，**必须**在 `package.json` 声明 `"packageManager": "pnpm@<ver>"`，否则 GitHub Actions 的 `pnpm/action-setup` 会立即失败（见 `LESSONS.md` #4）。
+- 环境变量与子路径：`astro.config.*` **必须**读取 `site: process.env.SITE_URL || ...` 与 `base: process.env.BASE_PATH || "/"`（deploy workflow 在项目站会自动注入二者）。若主题模板内写了根相对 HTML/CSS 链接（如 `/posts/`、`/uploads/...`），须声明 `"rewriteBase": true`（或像 Fuwari 在构建脚本内重写）；但即便开启 `rewriteBase: true`，所有 XML/TXT 与绝对 meta 输出（`canonical`、`og:image`、`twitter:image`、JSON-LD、`rss.xml`、`robots.txt` `Sitemap:`、旧路径重定向页）仍**必须**直接用 `Astro.site` + `import.meta.env.BASE_URL` 拼接。
+- `routes`：**必须**为 `{ path, label, labelEn? }[]` 对象数组且 `path` 尾斜杠与实际页面一致（省略会导致 `/#/site` 自定义菜单禁点，并跳过换主题时的 `pruneMenu` 死链裁剪）。
+- `options[]`：每项包含 `key`、`label`、`labelEn?`、`type`（`"number" | "boolean" | "string" | "select"`）、`default`（及可选 `min`/`max`/`step`/`choices`/`group`/`hint`/`hintEn`）。**注意**：工作台 `Theme.tsx` 仅渲染 `group` 属于 `"look" | "content" | "features"` 的选项（省略时默认 `"look"`），其它 `group` 值会被静默隐藏。
+- `languages`：使用下划线语言码数组（如 `["zh_CN", "en"]`）；工作台在 `languages.length >= 2` 时才启用语言切换器。主题内部须在 `<html lang>` 与 `Intl.DateTimeFormat` 将 `_` 转为 `-`（`zh-CN`），在 `og:locale` 将 `en` 映射为 `en_US`。
 
 ### 12.4 头部必输出项与安全基线
 
-每一张公开 HTML 页面（含 `/404`）的 `<head>` 必须输出：
+每一张公开 HTML 页面（含 `/404`，不含仅作旧外链兼容的静态跳转页）的 `<head>` 必须输出：
 
 - `<link rel="canonical" href="...">`（绝对 URL，含项目站 `BASE_PATH`）
-- 单条 `<script is:inline type="application/ld+json">`：文章页为 `BlogPosting`（含 `headline`、`description`、`url`、`image`、`datePublished`、`keywords`、`author`、`publisher`、`inLanguage`），其余页为 `WebSite`；序列化后**必须**转义 `<`、`>`、`&`、`\u2028`、`\u2029` 防 `</script>` 注入
+- 单条 `<script is:inline type="application/ld+json">`：文章页为 `BlogPosting`（含 `headline`、`description`、`url`、`image`、`datePublished`、`author`、`publisher`、`inLanguage`，有标签时含 `keywords`），其余页为 `WebSite`；序列化后**必须**转义 `<`、`>`、`&`、`\u2028`、`\u2029` 防 `</script>` 注入
 - Open Graph 与 Twitter Card：`og:type`、`og:title`、`og:description`、`og:url`、`og:site_name`、`og:locale`、`og:image`（有封面用封面，无封面**必须**回退到主题自带且真实存在的默认分享图，且均按 `BASE_URL` 拼绝对 URL）、`twitter:card`、`twitter:title`、`twitter:description`、`twitter:image`
 - `<meta name="theme-color" ...>`（建议浅/深色 `media="(prefers-color-scheme: ...)"` 成对输出）
 - 站长验证码：`verification.google` → `google-site-verification`，`verification.bing` → `msvalidate.01`
 
 安全与可访问性基线：
-- 所有来自用户数据的链接（`profile.social`、`project.link`、`project.repoUrl`、`menu[].href`、`identity.logo/favicon`）必须做协议白名单校验（仅允许 `/` 站内路径、`http://`、`https://` 及联系链接 `mailto:`，拒绝 `javascript:` / `data:` / `//`）
+- 用户可控 URL 必须按用途分两套协议白名单校验（均拒绝 `javascript:`、`data:`、`//`）：
+  - **导航与联系链接**（`profile.social`、`project.link`、`project.repoUrl`、`menu[].href`）：允许 `/`（非 `//`）、`http://`、`https://`、`mailto:`
+  - **资源与图片地址**（`identity.logo`、`identity.favicon`、`post.cover`、`project.cover`、`profile.avatar`）：仅允许 `/`（非 `//`）、`http://`、`https://`（**拒绝 `mailto:`**）
 - 所有 `target="_blank"` 外链必须带 `rel="noopener noreferrer"`（`mailto:` 不设 `target="_blank"`）
 - 每张页面 `<h1>` 数量严格等于 1
 
@@ -540,10 +562,10 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 
 ### 12.8 接入一套新主题的最小步骤
 
-1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐上述 §12.1–§12.6 及 `.site.json`（含 starter `posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
-2. 本地分别以 `BASE_PATH=/` 与 `BASE_PATH=/demo/` 构建并跑 `astro check`，确认 0 错误、全部必需路由存在且 `h1=1`、无 `localhost` 或上游占位文案
+1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐上述 §12.1–§12.6、`.site.json` 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
+2. 本地分别以根路径（`SITE_URL=https://example.github.io BASE_PATH=/`）与子路径（`SITE_URL=https://example.github.io BASE_PATH=/demo/`）构建并跑 `astro check`，确认 0 错误、全部必需路由存在且 `h1=1`、无 `localhost` 或上游占位文案
 3. 在 `colophon-themes/themes.json` 新增一条记录（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
-4. 在 `https://colophonapp.pages.dev/app/` 中直接用该主题新建测试站，等待 Actions 绿灯，逐条 `curl` 验收 `/`, `/posts/hello-world/`, `/about/`, `/archive/`, `/tags/`, `/projects/`, `/404`, `/rss.xml`, `/robots.txt`
+4. 在 `https://colophonapp.pages.dev/app/` 中直接用该主题新建测试站并发布一次编辑，等待 Actions 绿灯，逐条 `curl` 验收 `/`, `/posts/hello-world/`, `/about/`, `/archive/`, `/tags/`, `/projects/`, `/404`, `/rss.xml`, `/robots.txt`, `/sitemap-index.xml`（及子 `sitemap-0.xml`）与 `og:image`
 
 ---
 

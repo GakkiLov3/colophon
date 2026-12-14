@@ -206,6 +206,23 @@ export async function migrateContentChanges(
   return changes;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 深合并普通对象：保留学生已有值（含 false/0/""/数组），只用新主题默认值补齐缺省键 */
+function mergeOptionDefaults(
+  defaults: Record<string, unknown>,
+  current: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...defaults };
+  for (const [key, value] of Object.entries(current)) {
+    const base = result[key];
+    result[key] = isPlainObject(base) && isPlainObject(value) ? mergeOptionDefaults(base, value) : value;
+  }
+  return result;
+}
+
 /**
  * 换主题 / 更新主题文件 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
  * 老站点（例如旧 Sphere 的 src/content/blog）在「更新主题文件」时会自动搬到 src/content/posts。
@@ -272,7 +289,7 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     } catch {
       defaults = {};
     }
-    const merged = { ...defaults, ...(state.options ?? {}) } as Record<string, unknown>;
+    const merged = mergeOptionDefaults(defaults, state.options ?? {});
 
     // 换主题后，旧菜单里指向新主题没有的页面会被剪掉，避免死链接
     if (merged.menu !== undefined) {
@@ -282,6 +299,12 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     }
 
     changes[optionsIndex] = { path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` };
+  } else if (existing.has("src/data/site.json") && state.options?.menu !== undefined) {
+    const merged: Record<string, unknown> = { ...state.options };
+    const kept = pruneMenu(merged.menu, target.routes);
+    if (kept.length === 0) delete merged.menu;
+    else merged.menu = kept;
+    changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
   }
 
   // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
@@ -290,7 +313,8 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     targetPaths.has(path) ||
     isContent(path) ||
     path.startsWith("src/content/spec/") ||
-    path === "_site.json";
+    path === "src/data/site.json" ||
+    path === ".site.json";
 
   const staleDeletes = new Set<string>();
   const queueStaleDelete = (path: string) => {

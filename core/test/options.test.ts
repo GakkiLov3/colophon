@@ -139,8 +139,6 @@ describe("pruneMenu", () => {
           { label: "作品", href: "/projects" },
           { label: "旧作品", href: "/work" },
           { label: "关于", href: "/about" },
-          { label: "空链接", href: "" },
-          { label: "空白链接", href: "   " },
         ],
         targetRoutes,
       ),
@@ -150,5 +148,19 @@ describe("pruneMenu", () => {
       { label: "作品", href: "/projects/" },
       { label: "关于", href: "/about/" },
     ]);
+  });
+
+  it("drops blank or whitespace-only href entries even when / is allowed", () => {
+    const targetRoutes = [{ path: "/" }, { path: "/posts/" }];
+    expect(
+      pruneMenu(
+        [
+          { label: "空链接", href: "" },
+          { label: "空白链接", href: "   " },
+          { label: "文章", href: "/posts/" },
+        ],
+        targetRoutes,
+      ),
+    ).toEqual([{ label: "文章", href: "/posts/" }]);
   });
 });

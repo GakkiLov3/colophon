@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromBase64, toBase64 } from "../src/github";
 import { applyTheme, createSite, migrateContentChanges, siteUrl } from "../src/site";
 import { CoreError } from "../src/errors";
 import { getThemeFiles } from "../src/themes";
@@ -619,7 +620,7 @@ describe("applyTheme", () => {
         if (call.method === "POST" && call.path === "/repos/student/student.github.io/git/blobs") {
           seq += 1;
           const sha = `blob_${seq}`;
-          writtenBlobs.set(sha, atob((call.body as { content: string }).content));
+          writtenBlobs.set(sha, fromBase64((call.body as { content: string }).content));
           return { body: { sha } };
         }
         return base(call);
@@ -651,6 +652,128 @@ describe("applyTheme", () => {
     expect(seededSha).toEqual(expect.any(String));
     expect(seedSrv.writtenBlobs.get(seededSha!)).toBe(starterAbout);
     expect(byPathSeed.get("public/robots.txt")).toBeNull();
+  });
+
+  it("deep-merges nested site.json defaults and never deletes site.json if a target theme omits it", async () => {
+    const baseSite = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        id: "fuwari",
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title", "published", "description", "tags", "cover"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+
+    const runScenario = async (targetHasSiteJson: boolean) => {
+      const base = server();
+      const writtenBlobs = new Map<string, string>();
+      let seq = 0;
+      const handler = (call: { method: string; path: string; body: unknown }) => {
+        if (call.path.startsWith("/repos/student/student.github.io/contents/src/data/site.json")) {
+          return {
+            body: {
+              content: toBase64(
+                JSON.stringify({
+                  themeColorHue: 300,
+                  features: { rss: false, robots: false },
+                  menu: [{ label: "首页", href: "/" }],
+                }),
+              ),
+              type: "file",
+            },
+          };
+        }
+        if (call.path.startsWith("/repos/themes/themes/contents/themes.json")) {
+          return {
+            body: {
+              content: btoa(
+                JSON.stringify({
+                  themes: [
+                    { id: "fuwari", name: "Fuwari", dir: "themes/fuwari" },
+                    { id: "sphere", name: "Astro Sphere", dir: "themes/sphere" },
+                  ],
+                }),
+              ),
+              type: "file",
+            },
+          };
+        }
+        if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
+          const tree = [
+            { path: "themes/fuwari/.site.json", type: "blob", sha: "fm" },
+            { path: "themes/fuwari/src/data/site.json", type: "blob", sha: "fo" },
+            { path: "themes/sphere/.site.json", type: "blob", sha: "m" },
+            { path: "themes/sphere/astro.config.mjs", type: "blob", sha: "a" },
+            { path: "themes/sphere/src/data/profile.json", type: "blob", sha: "p" },
+          ];
+          if (targetHasSiteJson) {
+            tree.push({ path: "themes/sphere/src/data/site.json", type: "blob", sha: "o" });
+          }
+          return { body: { tree } };
+        }
+        if (call.path === "/repos/themes/themes/git/blobs/o") {
+          return {
+            body: {
+              content: btoa(
+                JSON.stringify({
+                  themeColorHue: 250,
+                  lang: "zh_CN",
+                  features: { rss: true, katex: true },
+                }),
+              ),
+            },
+          };
+        }
+        if (call.path.startsWith("/repos/student/student.github.io/git/trees/main")) {
+          return {
+            body: {
+              tree: [
+                { path: ".site.json", type: "blob" },
+                { path: "astro.config.mjs", type: "blob" },
+                { path: "src/content/posts/hello.md", type: "blob" },
+                { path: "src/data/profile.json", type: "blob" },
+                { path: "src/data/site.json", type: "blob" },
+              ],
+            },
+          };
+        }
+        if (call.method === "POST" && call.path === "/repos/student/student.github.io/git/blobs") {
+          seq += 1;
+          const sha = `blob_${seq}`;
+          writtenBlobs.set(sha, fromBase64((call.body as { content: string }).content));
+          return { body: { sha } };
+        }
+        return base(call);
+      };
+
+      const { gh, calls } = makeGitHub(handler);
+      await applyTheme(gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
+      const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
+      const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
+      return { byPath: new Map(entries.map((e) => [e.path, e.sha])), writtenBlobs };
+    };
+
+    // Case 1: target ships site.json -> backfills nested features.katex without overwriting student's rss:false / robots:false
+    const withDefaults = await runScenario(true);
+    const mergedSha = withDefaults.byPath.get("src/data/site.json");
+    expect(mergedSha).toEqual(expect.any(String));
+    const merged = JSON.parse(withDefaults.writtenBlobs.get(mergedSha!)!);
+    expect(merged).toEqual({
+      themeColorHue: 300,
+      lang: "zh_CN",
+      features: { rss: false, katex: true, robots: false },
+      menu: [{ label: "首页", href: "/" }],
+    });
+
+    // Case 2: target omits site.json while old theme lists it -> student's site.json is NOT deleted (sha !== null)
+    const withoutDefaults = await runScenario(false);
+    expect(withoutDefaults.byPath.get("src/data/site.json")).not.toBeNull();
   });
 
 });

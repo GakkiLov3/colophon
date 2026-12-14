@@ -92,6 +92,7 @@
 | B66 | 三套主题的 `profile.social`、`project.link`、`menu[].href`、`identity.logo/favicon` 缺少协议白名单（可注入 `javascript:`）；Fuwari 外链 logo 经 `url()` 拼接后 404；多处 `target="_blank"` 缺少 `rel="noopener noreferrer"` | 未校验 URL 协议，Fuwari 无条件包 `url()` | 三套主题统一 `isSafeLink`/`isSafeAssetUrl` 过滤、Fuwari 区分外链 logo 与 `mailto:`、所有 `target="_blank"` 补 `rel="noopener noreferrer"`（主题仓 `4ec9633`、`6fe4cc2`） |
 | B67 | Sphere 与 Cactus 标签含 `/`、`#`、`?`、`.`、`..` 或空字符串时动态路由崩溃构建或 404；Sphere `/projects/` 在 SSR 阶段渲染「还没有作品。」空态闪烁 | 原始标签直接拼进单段路径；`SearchCollection` 用 `createSignal([]) + createEffect` 在 SSR 不执行 | 新增安全单段 `tagToSlug`/`tagHref` 并在三套 schema 清理空标签；`SearchCollection` 改 `createMemo` 同步 SSR 渲染（主题仓 `4ec9633`、`6fe4cc2`） |
 | B68 | Sphere `sitemap()` 过滤正则未剥离 `BASE_PATH` 且未锚定根路径，仓库名为 `blog`/`work` 时清空整个 sitemap 且误杀 `/posts/blog/` 等正常页；Fuwari 二级语言页脚 Sitemap 链接经 `rewriteRootUrls` 双重加前缀 404 | 正则无 `^` 且直接匹配带 base 路径；相对路径被多语言重写脚本再加一层语言前缀 | Sphere 先按路径段剥离 `BASE_PATH` 再匹配 `^/(blog\|work)(/\|$)`；Fuwari 页脚 Sitemap 改用绝对 URL（主题仓 `4ec9633`、`6fe4cc2`） |
+| B69 | 若新主题未自带 `src/data/site.json`，`applyTheme` 会把学生原有的 `src/data/site.json` 当旧主题残留文件删掉；且合并默认设置时用浅拷贝，换主题后学生已设置的嵌套对象（如 `features`）不会补齐新主题的缺省子键（如 `features.katex`） | `core/src/site.ts` `keepPath` 误写 `"_site.json"` 且合并使用 `{ ...defaults, ...options }` 浅展开 | 修正 `keepPath` 保护 `"src/data/site.json"` 与 `".site.json"`，新增 `mergeOptionDefaults` 对嵌套普通对象深合并（保留学生值含 `false`/`0`/`""`/数组），并补齐单测 |
 
 ## 四、审计发现（2026-12-13，未修）
 
@@ -136,6 +137,6 @@
 - 功能缺陷：**1** 条（B27），未修
 - 审计发现：**17** 条（B28–B44），已修 **3** 条（B28、B29、B42），未修 **14** 条
 
-**合计 68 条：已修 53 条，未修 15 条**（B45–B68 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计，其中 B28/B29/B42 已在 0.3.4 修掉）。
+**合计 69 条：已修 54 条，未修 15 条**（B45–B69 都是 0.3.2–0.3.4 抓到并修掉的；B27 未修；B28–B44 来自 2026-12-13 审计，其中 B28/B29/B42 已在 0.3.4 修掉）。
 
 其中 **B1、B5、B6、B7** 是只在线上构建/线上站点才暴露的（本地构建看不出来），这也是"每套主题改完必须真站验一遍"这条规则的由来。
