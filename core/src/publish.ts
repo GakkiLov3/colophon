@@ -210,6 +210,13 @@ export interface UploadContext {
   date?: string;
 }
 
+function localDateStamp(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 /** 把标题清理成可读、可做文件名 / URL 的片段；保留中文、字母、数字与安全的 . _ -，其余改成连字符 */
 export function uploadTitleSlug(value: string): string {
   const cleaned = String(value || "")
@@ -236,7 +243,7 @@ export function uploadFileName(input: {
   const baseNoExt = parts.join(".");
   const title = (input.title ?? "").trim() || baseNoExt || "image";
   const base = uploadTitleSlug(title);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : new Date().toISOString().slice(0, 10);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : localDateStamp();
   const taken = new Set<string>();
   for (const name of input.existing ?? []) taken.add(String(name));
   let candidate = `${base}-${date}.${ext}`;

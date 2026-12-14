@@ -20,6 +20,7 @@ type Value = string | number | boolean;
 export function Theme({ app }: { app: AppApi }) {
   const manifest = app.site?.manifest;
   const saved = app.state?.options ?? {};
+  const savedKey = useMemo(() => JSON.stringify(saved), [saved]);
   const zh = getLocale() === "zh";
 
   const options = useMemo(
@@ -43,7 +44,9 @@ export function Theme({ app }: { app: AppApi }) {
     setValues(effectiveOptions(manifest, saved) as Record<string, Value>);
     setSavedAt(false);
     setDirty(false);
-  }, [manifest, saved]);
+    // 上传图片后会 reload 站点状态；存储值没变时不要冲掉刚填进表单的本地改动
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest, savedKey]);
 
   const set = (key: string, value: Value) => {
     setValues((prev) => ({ ...prev, [key]: value }));
