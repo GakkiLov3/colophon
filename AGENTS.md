@@ -492,7 +492,7 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 | `/tags/` | 标签索引页，`h1=1`，列全部非空标签与文章数；若提供 `/tags/<slug>/`，须将含 `/`/`#`/`?`/空格/`.`/`..` 的标签规范为安全单段 slug，并在 `getStaticPaths` 合并规范化后同 slug 的标签（如 `A/B` 与 `A B`），防止重复路径崩溃构建或 404 |
 | `/404`（`dist/404.html`） | 自定义 404 页，`h1=1`，带返回首页链接与完整 `<head>`（GitHub Pages 直接访问 `/404` 返回 200，访问不存在路径返回 404 并渲染此页） |
 | `/rss.xml` | 有效 XML，过滤草稿、文章链接带 `BASE_URL` 且统一 `/posts/<slug>/`、`<channel><link>` 带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏 `<link rel="alternate">` |
-| `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:`（若主题使用 `astro-robots-txt` 集成，直接配置其 `policy`/`sitemap`，不要再建会被遮蔽的 `src/pages/robots.txt.ts`，见 `LESSONS.md` #7） |
+| `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:`（若主题使用 `astro-robots-txt` 集成，直接配置其 `policy`/`sitemap`，不要再建会被遮蔽的 `src/pages/robots.txt.ts`，见 `LESSONS.md` #11） |
 | `/sitemap-index.xml` | 自动生成；禁止提交带 `noindex` 的跳转页或上游占位页；过滤规则必须先按路径段剥离 `BASE_PATH` 再锚定根路径 |
 
 历史兼容：若某主题曾使用旧路径（如 `/blog/`、`/blog/<slug>/`），须保留带 `BASE_URL` 的静态重定向页（`canonical` + `meta refresh` + `location.replace` + `noindex`），确保旧外链不失效且不进 sitemap。

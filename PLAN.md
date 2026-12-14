@@ -770,6 +770,15 @@ rollbackTo(site, sha, mode = "content")
     - **Cactus**（Actions run `49136466862` / `49185483546` `success`）：7 条 HTML 路由全部 200、`h1=1`、`canonical=true`、单条 JSON-LD、`og:image=https://gakkilov3.github.io/colophon-v2/social-card.png`（200, 8088B）、`og:title="首页 • 你的名字"`、`aria-current="page"` 生效、`og:locale=zh_CN`、`theme-color`×2、GoatCounter 存在；`/about/` 渲染学生 `spec/about.md`（非硬编码样板）；正文图 `64x64, lazy=true`；`/rss.xml`（200, 1072B）、`/robots.txt`（200）、`/posts/2/` 分页（200, 12992B）；截图 `/tmp/phase-d-cactus.png`
     - **Sphere**（Actions run `49136755491` / `49184765757` / `49187949003` `success`）：7 条 HTML 路由全部 200、`h1=1`、`canonical=true`、单条 JSON-LD、`og:image=https://gakkilov3.github.io/colophon-v2/open-graph.jpg`（200, 66556B）、`og:locale=zh_CN`、`theme-color`×2、GoatCounter 存在；`/about/` 渲染学生 `spec/about.md`；正文图 `64x64, lazy=true`；`/blog/` 与 `/blog/hello-world/` 静态重定向至 `/colophon-v2/posts/`（200）；`/posts/2/` 分页（200, 18293B）；`/projects/` SSR 渲染真实作品（无空态闪烁）；`/sitemap-0.xml` 仅含 15 条规范 URL（无 `/blog/`、`/work/`、`/legal/`）；升级自动删除旧 `public/robots.txt` 与上游 `work/` 样板（API 404）；截图 `/tmp/phase-d-sphere.png`
   - 独立复查：首轮抓出 11 项阻断（XSS、协议过滤、特殊标签、旧版迁移、图片处理、SSR 空态、robots noindex、sitemap 等，记入 BUGS B64–B68 及修复 B28/B29/B42），次轮抓出 1 项 Sphere sitemap 过滤回归，全部修复重测并线上复验后，第三轮复查 **PASS**（0 阻断）
+- **子阶段 E（主题契约写入规范与新主题端到端验证）✅**：
+  - 提交：应用仓 `c90dd3c` + `295f239` + `28db63c`；主题仓 `bdc810f`（临时 `cactus-check`）→ `cb50a08`（验收后洁净回退）+ `33777d6`（三套主题对齐 `analytics.id` 校验与细节）；部署 `https://4844b480.colophonapp.pages.dev`（`colophonapp.pages.dev` main）
+  - 规范交付：`AGENTS.md` §12 完整沉淀主题契约（§12.1 内容位置与 Schema/回退边界、§12.2 必需路由与重定向/Tag 冲突、§12.3 站点级与主题级设置/构建环境变量/`rewriteBase`/`.site.json`、§12.4 头部输出与双套协议安全基线、§12.5 i18n 最低要求、§12.6 图片规则、§12.7 允许差异、§12.8 接入步骤），同步更新 `AGENTS.md` §4 与 `README.md`
+  - 本地检查：`core` `pnpm test` **102 passed / 102**（9 个文件），`pnpm typecheck` 0 错；`web` `pnpm typecheck` + `pnpm build` 通过；`cactus`/`sphere` `astro check` 0 错 + build 通过、`fuwari` 4 语言 build 通过
+  - 线上验收（按 §12 注册 `themes/cactus-check`，应用零改动自动发现 4 张主题卡，截图 `/tmp/phase-e-setup.png`）：
+    - 在线上 Studio 新建 `GakkiLov3/colophon-phase-e-check`（commit `d29cc08`，Actions run `49189816919` `success`，24s+9s）
+    - 在 Studio 编辑器修改首篇文章并点击发布（commit `4c036b9`，Actions run `49190132220` `success`，29s+14s）
+    - 线上 `curl` `https://gakkilov3.github.io/colophon-phase-e-check/`：`/`、`/posts/hello-world/`（含新发布文案）、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/404` 全部 200 且完整 HTML、`h1=1`、`canonical=true`、单条 JSON-LD、`og:image=.../social-card.png`（200, 8403B）、`og:locale=zh_CN`、`theme-color=#fafafa`；不存在路径 `/no-such-page-check` 返回 HTTP 404；`/rss.xml`（200, 597B）、`/robots.txt`（200, 含 `/colophon-phase-e-check/sitemap-index.xml`）、`/sitemap-index.xml`（200）与 `/sitemap-0.xml`（200, 8 条带前缀规范 URL）；截图 `/tmp/phase-e-live.png`
+  - 独立复查：首轮抓出 4 项阻断（含 B69：`applyTheme` `keepPath` 误写 `"_site.json"` 与浅合并、`AGENTS.md` 缺构建环境变量/`.site.json` 细则与双套安全白名单），全部修复补单测并对齐三套主题后，次轮复查 **PASS**（0 阻断）
 
 ### 3.3.5 v0.3.5 —— 主题架构与贡献规范（计划，2026-12-13）
 
