@@ -99,6 +99,8 @@ cd ../web && pnpm typecheck && pnpm build
 
 切换后文章、作品、关于页与设置均保留；主题选项按能力显示：Fuwari 出现「数学公式（KaTeX）」，Cactus / Sphere / Template 不出现。
 
+设置保存（真实浏览器）：在 `colophon-035-final` 的主题页把主题色改为 210 并「保存设置」→ commit `f24e88c` → `run 49340565463` success；线上首页 `<html style="--theme-hue: 210;">`。
+
 生产社交 fixture（GitHub API 写入测试站内容后 trigger build）：
 
 - 首页与页脚共 2 个微信项：`data-social="wechat"`，显示 `colophon_live_wechat` 纯文本，**没有** `<a>`，含共享 SVG
