@@ -15,8 +15,8 @@
 | 应用 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） |
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
-| 当前版本 | **0.3.4 已完成**（三套主题统一、进度阶段化、回退分级确认） |
-| 下一版 | **0.3.5 主题架构与贡献规范** |
+| 当前版本 | **0.3.5 已完成**（共享主题实现、能力目录、契约检查器、模板主题） |
+| 下一版 | **0.3.6 Fuwari 体验对齐与工作台打磨** |
 | 之后 | 0.3.6 体验对齐 → 0.3.7 内容模型与写作细节 → 0.4 闪念 → 0.5 Agent 契约 → 0.6/1.0 |
 
 ---
@@ -31,7 +31,7 @@
 | 需要终端 / YAML / 装软件 | 0 次 | ✅ |
 | 构建失败有中文提示 + 日志 | 100% | ✅ |
 | 打开应用看到自己的站 | ≤ 2 秒 | ✅ 冷启动 1.7s / 有缓存 0.4s |
-| 站点按访客语言显示 | 浏览器语言匹配时进对应外壳，三套主题一致 | 🔶 Fuwari 4 种语言；Cactus / Sphere 在 0.3.5 补齐 zh_CN + en |
+| 站点按访客语言显示 | 浏览器语言匹配时进对应外壳，所有主题一致 | ✅ Fuwari 4 种语言；Cactus / Sphere / 模板 zh_CN + en |
 | 不懂 Markdown 也能写 | 按钮 + 粘贴，标记默认藏起 | ✅ |
 | 能装到桌面、分享有卡 | manifest + 图标 + OG | ✅ |
 | 访客数据不经过我们 | 学生浏览器直连自己的 GoatCounter | ✅ |
@@ -51,99 +51,15 @@
 | 0.3–0.3.1 | 站点设置与主题设置分组、站点身份、菜单、分页、RSS / KaTeX / robots / 验证码、GoatCounter |
 | 0.3.2 | 部署可观测性：按 commit 查步骤、失败定位、一键报告、发布历史、内容回退 |
 | 0.3.4 | 三阶段进度、回退分级确认、三套主题目录 / 路由 / 能力统一、主题契约写进 AGENTS、审计发现全部清零 |
+| 0.3.5 | 共享主题实现（head / i18n / robots / analytics / social / 多语言 / 通用 Markdown / 图片）、能力目录与选项过滤、`check:theme` 检查器、最小合规模板主题、PR / CI 贡献流程 |
 
 ---
 
 ## 3. 路线图
 
-### 3.1 v0.3.5 —— 主题架构与贡献规范（下一版）
+### 3.1 v0.3.5 —— 主题架构与贡献规范（已完成）
 
-**目标**：把"三套主题恰好能跑"变成"一套主题架构 + 三套实装"，让别人能照规范做新主题，任何新主题都能被应用直接接上。
-
-现状问题：head、robots、统计脚本、i18n 在三套主题里各写一遍，已经漂移——canonical 有三份实现，JSON-LD 只有 Fuwari 有，pagefind 只有 Fuwari / Cactus 有。
-
-#### A. 共享实现（约 2 天）
-
-`colophon-themes/_shared/` 作为唯一来源：
-
-```text
-_shared/
-├── head.ts            canonical / OG / JSON-LD / theme-color / 验证码
-├── i18n.ts            字典骨架 + t()，主题只补自己的键
-├── robots.ts          robots 路由（读 features.robots）
-├── analytics.astro    GoatCounter 脚本与文章阅读数
-├── social.ts          社交平台识别、统一图标与微信号（非链接）处理
-├── multilingual.ts    languagePath、首屏语言跳转、页脚切换器
-├── markdown.ts        Admonitions / GitHub 卡片 / Spoiler / ::video 的 remark-rehype 插件
-├── markdown.css       上述通用 Markdown 扩展的基础样式（含 16:9 视频容器）
-└── images.ts          Markdown 图片补尺寸与 lazy
-```
-
-`pnpm sync:kit` 把 `_shared/*` 同步进每套主题的 `src/_colophon/`，随主题复制进学生仓库；CI 断言同步后逐字节一致。**主题只写自己的外观与页面结构**，不再复制 head / i18n / robots 的实现。
-
-#### B. 一致性检查器 + 贡献流程（约 2 天）
-
-`pnpm check:theme <id>` 检查：
-
-1. `.site.json` 字段齐全，`routes` / `languages` / `options` 与代码一致
-2. 必需页面文件存在（缺 `/archive/` 直接报错）
-3. `src/_colophon` 与 `_shared` 一致（无漂移）
-4. i18n 键覆盖：`zh_CN`、`en` 都齐全
-5. 关于页确实读 `spec/about.md`（不允许写死文案）
-6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
-7. 多语言：每种声明语言都有产物目录、页脚切换链接不重复 base、404 无语言重定向
-8. 通用 Markdown：三套主题都渲染 Admonitions / GitHub 卡片 / Spoiler / `::video`，缺少共享扩展或样式直接报错
-9. 社交与时间线：`profile.social` 非空时必须渲染（微信为图标 + 微信号纯文本，不走链接）；`/archive/` 同时包含文章与作品两类时间线
-
-配套：
-
-- `colophon-theme-template`：最小合规主题（首页 + 文章 + 关于 + 归档 + 404），别人从它开始
-- `THEMES.md`：契约表 + 允许的差异 + 检查器怎么跑
-- PR 模板：勾选"路径符合契约 / 设置项都生效 / `pnpm check:theme` 通过"
-
-#### C. 能力目录（约 1 天）
-
-主题规范不是"所有主题必须一模一样"，而是两层边界：
-
-- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/archive/`（文章 + 作品两类时间线）、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、通用 Markdown 扩展（Admonitions / GitHub 卡片 / Spoiler / `::video`）、代码高亮与复制按钮、社交链接统一渲染、identity / menu / lang / analytics、图片尺寸。
-- **天花板**：平台允许但不要求的能力。`search`、`archive`、`tags`、`pagination`、`toc`、`readingTime`、`projects.detail`、`comments`、`notes`、`jsonld`、`shareImage`、`katex`、`themeColor`。
-
-`.site.json` 声明：
-
-```jsonc
-"capabilities": {
-  "catalog": 1,
-  "provides": ["archive", "tags", "search", "pagination", "jsonld", "shareImage"]
-}
-```
-
-选项声明它依赖哪个能力：`{ "key": "postsPerPage", "requires": "pagination" }`。应用只显示主题声明支持的项；没声明就不显示（不是置灰）。新能力要提 id、数据契约、缺失降级、是否进地板；进入目录时 `catalog` 版本 +1，老主题无需改动。
-
-#### D. 多语言外壳全主题同步（约 1–2 天）
-
-**决定（2026-12-14）**：按访客浏览器语言切换外壳是主题契约的硬要求，三套主题与以后所有新主题都必须实现，不允许只有 Fuwari 支持。
-
-- 把 Fuwari 已修好的多语言构建脚本（`scripts/build-multilingual.mjs`，含“站点根 base 不重复拼接”的修复）、`languagePath`、首屏语言跳转与页脚切换器抽入 `_shared/`，三套主题共用同一份实现。
-- Cactus / Sphere 接入：各自 `languages` 声明的 `zh_CN`、`en` 各构建一份；默认语言在根路径，另一语言在 `/en/`；内容一份不翻译；页脚加切换器；404 不参与语言重定向。
-- 同步主题契约：`AGENTS.md` §8.5 与 `colophon-themes/CONTRIBUTING*.md` 写入“每种声明语言都要构建外壳、首屏匹配、页脚切换、hreflang、404 不重定向”；`check:theme` 增加对应校验（目录存在、切换链接不重复 base、404 无重定向）。
-- 以后所有新主题合入前必须通过上述检查，多语言外壳不再作为“可选增强”。
-
-#### 验收
-
-1. 三套主题的 `src/_colophon/` 与 `_shared` 逐字节一致（CI 断言）
-2. `pnpm check:theme fuwari|cactus|sphere` 全部通过；故意删掉 `/archive/` 或写死关于页 → 报错并指出文件
-3. `colophon-theme-template` 从零建站能在应用里创建、发布、访问
-4. 新主题只加 `themes.json` 一行就出现在应用的主题列表里
-5. 换主题后内容不丢、URL 不变、`postsPerPage` 与语言切换仍生效
-6. Cactus / Sphere 全部声明语言可访问，页脚切换链接正确且不重复 base，404 无重定向；根路径与子路径构建都通过
-
-#### 非目标
-
-- 不做设计系统 / 组件库（主题各自的视觉是卖点）
-- 不做主题市场 / 在线安装（现在是"加一行 `themes.json`"）
-- 不限制主题用 Svelte / Astro / 纯 HTML
-
-**先统一、再抽象**：共享面要由**实际重复过的代码**决定，不能凭想象设计一套再往上套。
+已完成。共享实现、能力目录、检查器、模板主题与贡献流程的验收证据在 [docs/acceptance-0.3.5.md](./docs/acceptance-0.3.5.md)。
 
 ### 3.2 v0.3.6 —— Fuwari 体验对齐与工作台打磨（计划）
 
@@ -276,7 +192,7 @@ _shared/
 4. 改动主题或发布链路：在**真站**上逐条 `curl`，响应必须以 `</html>` 收尾才算完整。
 5. 换主题：内容不丢、URL 不变、设置仍生效。
 
-0.3.5 追加：见 §3.1 验收。
+0.3.5 已完成，验收证据见 [docs/acceptance-0.3.5.md](./docs/acceptance-0.3.5.md)。
 0.4 追加：写一条闪念 → 日历出现 → tag 可筛。
 0.5 追加：在 Claude Code 里"帮我加一篇文章"，能发布。
 
