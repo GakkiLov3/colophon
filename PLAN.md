@@ -73,6 +73,8 @@ _shared/
 ├── robots.ts          robots 路由（读 features.robots）
 ├── analytics.astro    GoatCounter 脚本与文章阅读数
 ├── multilingual.ts    languagePath、首屏语言跳转、页脚切换器
+├── markdown.ts        Admonitions / GitHub 卡片 / Spoiler / ::video 的 remark-rehype 插件
+├── markdown.css       上述通用 Markdown 扩展的基础样式（含 16:9 视频容器）
 └── images.ts          Markdown 图片补尺寸与 lazy
 ```
 
@@ -89,6 +91,7 @@ _shared/
 5. 关于页确实读 `spec/about.md`（不允许写死文案）
 6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
 7. 多语言：每种声明语言都有产物目录、页脚切换链接不重复 base、404 无语言重定向
+8. 通用 Markdown：三套主题都渲染 Admonitions / GitHub 卡片 / Spoiler / `::video`，缺少共享扩展或样式直接报错
 
 配套：
 
@@ -100,7 +103,7 @@ _shared/
 
 主题规范不是"所有主题必须一模一样"，而是两层边界：
 
-- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、identity / menu / lang / analytics、图片尺寸。
+- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、通用 Markdown 扩展（Admonitions / GitHub 卡片 / Spoiler / `::video`）、代码高亮与复制按钮、identity / menu / lang / analytics、图片尺寸。
 - **天花板**：平台允许但不要求的能力。`search`、`archive`、`tags`、`pagination`、`toc`、`readingTime`、`projects.detail`、`comments`、`notes`、`jsonld`、`shareImage`、`katex`、`themeColor`。
 
 `.site.json` 声明：
@@ -146,31 +149,31 @@ _shared/
 
 | 能力 | 结论 | 位置 / 说明 |
 |---|---|---|
-| 站点整站头图（Banner） | 🟡 主题有实现，未开放 | `themes/fuwari/src/config.ts` 写死 `banner.enable: false`；`MainGridLayout.astro` 已有 banner 渲染、position、credit 结构；`site.json` 无字段、`Site.tsx` 无上传入口；`src/assets/images/demo-banner.png` 在仓库里但未启用 |
+| 站点整站头图（Banner） | 🟡 主题有实现，未开放；**定为主题选项**（至少先跟 Fuwari，其他主题可不支持或字段不同） | `themes/fuwari/src/config.ts` 写死 `banner.enable: false`；`MainGridLayout.astro` 已有 banner 渲染、position、credit 结构；`site.json` 无字段、`Site.tsx` 无上传入口；`src/assets/images/demo-banner.png` 在仓库里但未启用 |
 | 文章首页图（Post cover） | ✅ 已有 | 内容契约 `cover`；`src/content/config.ts` 接受；`PostCard.astro` 在 `cover` 非空时渲染 28% 右侧封面；`PostEditor.tsx` 有输入框 + 上传按钮。Demo 示例文章 `cover` 为空所以没显示 |
-| 文章内置视频播放器 | 🟡 发布站可用，编辑器缺体验 | 上游 Fuwari 没有专门组件，只是 Markdown 中直接写 `<iframe>`（YouTube / Bilibili，`width="100%"`）；我们主题沿用同一套 Astro Markdown 管线（无 sanitize 插件），发布后可渲染；工作台阅读预览的 `DOMPurify.sanitize` 默认会去掉 `iframe` / `video`，工具栏也没有插入视频入口 |
-| 高级 Markdown | ✅ 发布站已有；🟡 工作台预览未对齐 | `astro.config.mjs` 与上游插件一致：GitHub 仓库卡 `::github{repo="owner/repo"}`、Admonitions `:::note/tip/important/warning/caution`、GitHub `> [!NOTE]`、Spoiler `:spoiler[...]`、Expressive Code（行号 / 折叠 / 复制按钮 / 语言徽标）、KaTeX；`MarkdownField.tsx` 预览只有 marked + KaTeX + 脚注，不渲染上述扩展，也没有工具栏按钮 |
-| 编辑器工具栏图标化 | ❌ 待做 | 当前「更多格式」面板是文字胶囊（一级标题…脚注），主工具栏为 B / I / S̶ / U̲ / ▨ 等字符；`MarkdownField.tsx`；计划改为图标按钮 + tooltip / `aria-label` 并分组 |
-| 主题色设置 UI | ❌ 待做 | 当前 `Theme.tsx` 是原生 `input[type=range]` + 单一色点 + 数值；原版 Fuwari `DisplaySettings.svelte` 是 360° 彩虹渐变条 + 白色圆角滑块 + 右侧数值气泡 + 恢复默认按钮（`--color-selection-bar`） |
+| 文章内置视频播放器 | 🟡 发布站可用，编辑器缺体验；**定为跨主题通用能力** | 上游 Fuwari 没有专门组件，只是 Markdown 中直接写 `<iframe>`（YouTube / Bilibili，`width="100%"`）；我们主题沿用同一套 Astro Markdown 管线（无 sanitize 插件），发布后可渲染；工作台阅读预览的 `DOMPurify.sanitize` 默认会去掉 `iframe` / `video`，工具栏也没有插入视频入口。统一方案：共享 directive `::video{src="..."}` |
+| 高级 Markdown | ✅ 发布站已有；🟡 工作台预览未对齐；**语法类扩展定为跨主题通用能力** | `astro.config.mjs` 与上游插件一致：GitHub 仓库卡 `::github{repo="owner/repo"}`、Admonitions `:::note/tip/important/warning/caution`、GitHub `> [!NOTE]`、Spoiler `:spoiler[...]`、Expressive Code（行号 / 折叠 / 复制按钮 / 语言徽标）、KaTeX；`MarkdownField.tsx` 预览只有 marked + KaTeX + 脚注，不渲染上述扩展，也没有工具栏按钮。通用子集：Admonitions / GitHub 卡片 / Spoiler / KaTeX / 代码高亮 + 复制按钮；Expressive Code 的行号 / 折叠 / 语言徽标 / 视觉留作主题自由 |
+| 编辑器工具栏图标化 | ❌ 待做；**跟着编辑器走** | 当前「更多格式」面板是文字胶囊（一级标题…脚注），主工具栏为 B / I / S̶ / U̲ / ▨ 等字符；`MarkdownField.tsx`；计划改为内联 SVG 图标按钮 + hover / focus 提示 + `aria-label` 并分组 |
+| 主题色设置 UI | ❌ 待做；**看齐 Fuwari 原版并适配 Colophon UI** | 当前 `Theme.tsx` 是原生 `input[type=range]` + 单一色点 + 数值；原版 Fuwari `DisplaySettings.svelte` 是 360° 彩虹渐变条 + 白色圆角滑块 + 右侧数值气泡 + 恢复默认按钮（`--color-selection-bar`） |
 | `colophon-fuwari` 主题演示站 | ❌ 待建 | 目前 `themes.json` 的 fuwari demo 仍指向 `colophon-demo`；需新建 `GakkiLov3/colophon-fuwari`，按主题演示站约定基本沿用上游 Fuwari 并只做最小 Pages 适配，内容可保持原样，更新 `themes.json` 与仓库描述 |
 
 **任务**
 
 1. **新建 `colophon-fuwari` 主题演示站**：按 `colophon-<themeName>` 约定，从上游 `saicaca/fuwari` fork / 最小修改（`SITE_URL`、`BASE_PATH`、GitHub Pages workflow），不填充内容，可保留上游示例文章；启用 Pages；`themes.json` 的 fuwari `demo` 改为 `https://gakkilov3.github.io/colophon-fuwari/`。
-2. **开放站点头图（Banner）**：在站点设置增加「头图」上传 / 路径、位置（top / center / bottom）、可选署名文案 / 链接；写入 `src/data/site.json`（新增 `banner` 字段，或并入 `identity`，实现前定）；Fuwari `config.ts` 读取它并打开 `banner.enable`；其他主题可忽略；补契约与真站验收。
-3. **视频嵌入与预览**：发布站保持 raw `<iframe>` 支持；阅读预览允许受信任视频 iframe（或给出视频占位 / 链接预览，避免预览剥离）；工具栏增加「视频」入口，支持粘贴 YouTube / Bilibili URL 生成 `iframe` 片段；补中英 i18n。
-4. **高级 Markdown 预览与入口**：工作台预览补齐 admonition / GitHub 卡片 / spoiler / 折叠代码块等与真站一致的渲染（至少语法识别与基本样式）；在「更多格式」中提供 admonition、GitHub 卡片、spoiler 入口；说明哪些扩展仅发布站渲染。
-5. **编辑器工具栏图标化**：把「更多格式」文字按钮和主工具栏按钮改为内联 SVG 图标（或统一图标组件），保留 `title` 与 `aria-label`，分组展示；确认 1440 / 1024 宽度下换行与焦点可见性；不引入重型依赖（优先内联 SVG）。
-6. **主题色设置对齐原版 Fuwari**：`Theme.tsx` 的 `themeColorHue` 控件改成卡片式：标题左侧主色条、右侧数值气泡、全宽 360° 彩色渐变滑条（浅色圆角 thumb）、恢复默认按钮；保留键盘可达、`aria-label` 与实时保存语义；样式写进 `styles.css`（明暗两套都检查）。
+2. **Banner 作为主题选项开放**：主题选项新增 `type: "image"`（路径输入 + 上传按钮，复用 `UploadButton`）；Fuwari 在 `.site.json#options` 声明 `banner.src`（image）与 `banner.position`（select：top / center / bottom），值存入 `src/data/site.json`；`config.ts` 以 `banner.src` 非空打开 `banner.enable`；其他主题不声明就不显示，换主题保留隐藏值、切回恢复。契约（`AGENTS.md §8.3`、`colophon-themes/CONTRIBUTING`）同步 `image` 选项类型。署名（credit）暂不开放。
+3. **视频作为跨主题通用能力**：统一语法 `::video{src="..."}`，共享 remark-rehype 插件 + 样式进 0.3.5 `_shared/`，三套主题都引入；自动解析 YouTube / Bilibili URL 生成响应式 16:9 播放器（`loading="lazy"`），无法识别的 URL 降级为链接卡片；原始 `<iframe>` 继续兼容但不再是契约写法。工作台工具栏增加「视频」按钮，粘贴 URL 生成片段；阅读预览渲染受信任的视频 iframe（只对解析后的白名单域名生成）；补中英 i18n。
+4. **高级 Markdown 作为跨主题通用能力**：通用子集 = Admonitions（`:::note` / `tip` / `important` / `warning` / `caution` + GitHub `> [!NOTE]`）、GitHub 仓库卡 `::github{repo="..."}`、Spoiler `:spoiler[...]`、KaTeX（受 `features.katex` 控制）、代码高亮 + 复制按钮；共享插件与基础样式进 0.3.5 `_shared/`，三套主题都渲染；Expressive Code 的行号 / 折叠 / 语言徽标 / 视觉保持主题自由。工作台预览补齐上述渲染，并在「更多格式」增加 Admonition / GitHub 卡片 / Spoiler 入口；说明哪些视觉增强仅发布站渲染。
+5. **编辑器工具栏图标化**：把「更多格式」文字按钮和主工具栏按钮改为内联 SVG 图标（不引重型图标库），按组排列；hover / focus 时显示自定义提示（或原生 `title` 兜底），保留 `aria-label`；确认 1440 / 1024 宽度下换行与焦点可见性；纯 `web/` 改动。
+6. **主题色设置对齐原版 Fuwari 并适配 Colophon**：`Theme.tsx` 的 `themeColorHue` 控件改成卡片式：标题左侧主色条、右侧数值气泡、全宽 360° 彩色渐变滑条（浅色圆角 thumb）、恢复默认按钮（值 = 选项 default）；颜色 / 圆角 / 字体使用 Colophon 的 `--panel` / `--surface` / `--line` token，明暗两套都适配；保留键盘可达、`aria-label` 与实时保存语义；样式写进 `styles.css`。只对声明了 `themeColorHue` 的主题显示。
 
 **验收**
 
 1. `colophon-fuwari` 在线可访问，`themes.json` fuwari demo 指向它；内容保持上游最小示例。
-2. 站点设置能上传 / 填写头图后，Fuwari 首页出现 banner；清空则回到无 banner 布局；根路径与子路径构建都正常。
-3. 正文含 YouTube / Bilibili iframe 的文章发布后能播放；工作台预览不再丢失视频（或显示可识别占位）；工具栏「视频」可插入。
-4. 含 GitHub 卡片、admonition、spoiler、Math、Expressive Code 的文章发布后与上游 Fuwari 展示一致；预览至少不出现明显错乱。
-5. 工具栏所有按钮仅图标时仍有 tooltip / `aria-label`；键盘 Tab 可达；中英文均无缺失。
-6. 主题色设置外观与原版 Fuwari 接近（渐变条 + 数值气泡 + 恢复默认），拖动实时更新，保存后真站生效。
+2. 主题页出现「头图」上传 + 位置选择；上传后 Fuwari 首页出现 banner，清空后回到无 banner 布局；换到其他主题再切回 Fuwari 时值仍在；根路径与子路径构建都正常。
+3. 同一篇含 `::video{src="..."}`（YouTube 与 Bilibili 各一条）的文章发布后，三套主题都显示响应式播放器；无法识别的 URL 降级为链接；工作台预览与工具栏「视频」正常，原始 `<iframe>` 仍可用。
+4. 同一篇含 Admonitions（`:::note` 与 `> [!NOTE]`）、GitHub 卡片、Spoiler、KaTeX、代码块的文章发布后，三套主题都正确渲染；代码块有高亮与复制按钮；工作台预览与工具栏入口正常。
+5. 工具栏所有按钮仅图标时仍有 hover / focus 提示与 `aria-label`；键盘 Tab 可达；中英文均无缺失；1440 / 1024 不溢出。
+6. 主题色设置外观接近原版 Fuwari（渐变条 + 数值气泡 + 恢复默认）且融入 Colophon 明暗界面，拖动实时更新，保存后真站生效。
 
 ### 3.3 v0.4 —— 闪念（1.5–2 周）
 
