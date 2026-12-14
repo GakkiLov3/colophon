@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateManifest, validatePost, validateProfile, validateProject } from "../src/validate";
+import type { SiteManifest } from "../src/types";
 import { manifest } from "./helpers";
 
 const basePost = {
@@ -84,6 +85,18 @@ describe("validateProfile", () => {
 describe("validateManifest", () => {
   it("passes the real manifest", () => {
     expect(validateManifest(manifest)).toEqual([]);
+  });
+
+  it("accepts a valid capability catalog", () => {
+    expect(validateManifest({ ...manifest, capabilities: { catalog: 1, provides: ["archive", "tags"] } })).toEqual([]);
+  });
+
+  it("reports malformed capability declarations", () => {
+    const broken = { ...manifest, capabilities: { catalog: "one", provides: [""] } } as unknown as SiteManifest;
+    expect(validateManifest(broken).map((issue) => issue.path)).toEqual([
+      ".site.json#capabilities.catalog",
+      ".site.json#capabilities.provides",
+    ]);
   });
 
   it("reports missing content paths", () => {

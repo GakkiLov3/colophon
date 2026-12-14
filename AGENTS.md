@@ -168,6 +168,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 ## 8. 主题契约
 
 > 换主题只换外观，不换内容、不丢外链、不丢设置。每套合入 `colophon-themes` 的主题都必须满足以下条目。
+> 0.3.5 起，head / i18n / robots / analytics / social / multilingual / 通用 Markdown / 图片尺寸的唯一实现是 `colophon-themes/_shared/`，用 `pnpm sync:kit` 同步进每套主题的 `src/_colophon/`；主题不得再复制一份。
 
 ### 8.1 内容位置（不可变）
 
@@ -189,16 +190,16 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `/posts/<slug>/` | 文章详情，标题用 `<h1>`；草稿不生成公开页 |
 | `/projects/` | 作品列表，`h1=1`，按 `order` 升序，SSR 直接输出真实作品 |
 | `/about/` | 关于页，`h1=1`，读 `spec/about.md` |
-| `/archive/` | 归档，`h1=1`，按年份倒序 |
+| `/archive/` | 归档，`h1=1`，同时输出文章时间线与作品时间线（`data-timeline="posts"` / `"projects"`） |
 | `/tags/` | 标签索引，`h1=1`；标签 slug 必须是安全单段，`A/B` 与 `A B` 规范化后合并 |
-| `/404` | `dist/404.html`，`h1=1`，带返回首页链接与完整 `<head>` |
+| `/404` | `dist/404.html`，`h1=1`，带返回首页链接与完整 `<head>`；**不做语言重定向** |
 | `/rss.xml` | 有效 XML，过滤草稿，链接带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏自动发现标签 |
-| `/robots.txt` | 动态生成；`features.robots === false` 时 `Disallow: /`。有 `astro-robots-txt` 集成时给集成传 policy，不要再写会被遮蔽的路由 |
+| `/robots.txt` | 动态生成（`_shared/robots.ts`）；`features.robots === false` 时 `Disallow: /`。有 `astro-robots-txt` 集成时给集成传 policy，不要再写会被遮蔽的路由 |
 | `/sitemap-index.xml` | 自动生成；过滤规则先剥 `BASE_PATH` 再锚定根路径 |
 
 旧路径（如 `/blog/`）保留带 `BASE_URL` 的静态重定向页（`canonical` + `meta refresh` + `location.replace` + `noindex`），确保外链不失效且不进 sitemap。
 
-### 8.3 设置与 `.site.json`
+### 8.3 设置、能力目录与 `.site.json`
 
 设置分两层：**主题选项**在 `.site.json#options` 声明，由 `/#/theme` 渲染；**站点级设置**由 `/#/site` 直接写入 `src/data/site.json`，不要重复声明。
 
@@ -214,11 +215,13 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `menu[]` | 站点级 | 非空时覆盖主题默认导航；路径受路由清单约束 |
 | `verification.google/bing` | 站点级 | 非空时输出对应 meta |
 
-`.site.json` 必填：`id`（与 `colophon-themes/themes.json` 一致）、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`、`postFields`、`projectFields`、`languages`、`options`、`routes`（`{path,label,labelEn?}[]`，`path` 尾斜杠与页面一致）。
+`.site.json` 必填：`id`（与 `colophon-themes/themes.json` 一致）、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`、`postFields`、`projectFields`、`languages`、`options`、`routes`（`{path,label,labelEn?}[]`，`path` 尾斜杠与页面一致）、`capabilities`（`{ catalog: 1, provides: string[] }`）。
+
+`options[]` 用 `requires` 声明依赖能力（如 `postsPerPage → pagination`、`themeColorHue → themeColor`、`features.katex → katex`）。应用只显示主题声明提供的能力对应选项；未声明就不显示（不是置灰）。能力目录的地板 / 天花板见 `colophon-themes/THEMES.md`。
 
 凡 `packageManager: "pnpm"`，`package.json` 必须写 `"packageManager": "pnpm@<ver>"`，否则 `pnpm/action-setup` 立即失败。`astro.config.*` 必须读 `site: process.env.SITE_URL || …` 与 `base: process.env.BASE_PATH || "/"`。
 
-`options[]` 每项：`key`、`label`、`labelEn?`、`type`（`number` / `boolean` / `string` / `select`）、`default`、可选 `min/max/step/choices/group/hint`。工作台只渲染 `group` 为 `look` / `content` / `features` 的项（省略默认 `look`）。
+`options[]` 每项：`key`、`label`、`labelEn?`、`type`（`number` / `boolean` / `string` / `select`）、`default`、可选 `min/max/step/choices/group/hint/requires`。工作台只渲染 `group` 为 `look` / `content` / `features` 且所需能力已提供的项（省略 `group` 默认 `look`）。
 
 ### 8.4 头部与安全基线
 
@@ -250,16 +253,24 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 正文与头像 / 封面等非首屏 `<img>` 带 `loading="lazy"` 与 `decoding="async"`。
 - `public/` 下的本地图片构建时读取真实宽高并输出 `width` / `height`（`decodeURIComponent` 处理中文 / 空格，`realpath` 校验不越界）；远程或读不到尺寸的只加 lazy，**不得**伪造固定宽高。
 - **禁止**构建期改写学生 Markdown 的图片 `src` 或转 WebP。
+- 共享 `src/_colophon/` 与 `colophon-themes/_shared/` 逐字节一致（CI/检查器断言）。
 
-### 8.6 允许的差异
+### 8.6 通用 Markdown 与社交
+
+- 所有主题必须通过 `_shared/markdown.ts` + `_shared/markdown.css` 渲染：Admonitions（`:::note/tip/important/warning/caution` 与 `> [!NOTE]`）、GitHub 卡片 `::github{repo="..."}`、Spoiler `:spoiler[...]`、`::video{src="..."}`（YouTube / Bilibili 响应式 16:9，`loading="lazy"`，无法识别降级链接卡片）。原始 `<iframe>` 继续兼容。
+- 代码块必须高亮并提供复制按钮。
+- 社交链接用 `_shared/social.ts` 统一识别与内联 SVG；`profile.social` 非空时首页 / 关于 / 页脚至少一处可见；微信条目不生成 `<a>`，显示图标 + 微信号纯文本；未知平台回退通用链接图标。
+
+### 8.7 允许的差异
 
 配色、字体、字号、间距、圆角、卡片形态、明暗细节、首页排布、搜索交互形态、阅读时间 / 目录 / 置顶 / 上下篇 / 作品详情 / 评论位。
 
 **不允许**差异：路径、必需路由、设置项行为、头部标签、语言覆盖、多语言外壳构建与语言切换。
 
-### 8.7 接入新主题
+### 8.8 接入新主题
 
-1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.5 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
+0. 主题共享实现由 `cd ../colophon-themes && pnpm sync:kit` 同步；契约检查 `pnpm check:theme <id>`（含根路径 `/` 与子路径 `/demo/` 构建、head / 多语言 / 通用 Markdown / 社交 / 归档时间线）；最小合规主题是 `colophon-themes/themes/template`（独立模板仓 `colophon-theme-template`）。
+1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.7 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
 2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由存在、`h1=1`、无 `localhost` / 上游占位文案；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
 3. 在 `colophon-themes/themes.json` 加一条（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
 4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`

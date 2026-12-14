@@ -55,10 +55,18 @@ export function optionValue(option: SiteOption, options: Record<string, unknown>
   return typeof stored === "string" ? stored : String(option.default ?? "");
 }
 
-/** 学生设过的、且主题声明过的那部分，组成一份"当前生效值" */
+/** 主题是否声明提供某项能力（未声明 requires 的选项始终受支持） */
+export function optionSupported(manifest: SiteManifest, option: SiteOption): boolean {
+  if (!option.requires) return true;
+  const provides = manifest.capabilities?.provides;
+  return Array.isArray(provides) && provides.includes(option.requires);
+}
+
+/** 学生设过的、且主题声明过并确实支持的那部分，组成一份"当前生效值" */
 export function effectiveOptions(manifest: SiteManifest, options: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const option of manifest.options ?? []) {
+    if (!optionSupported(manifest, option)) continue;
     result[option.key] = optionValue(option, options);
   }
   return result;
@@ -67,6 +75,7 @@ export function effectiveOptions(manifest: SiteManifest, options: Record<string,
 export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
   const issues: Issue[] = [];
   for (const option of manifest.options ?? []) {
+    if (!optionSupported(manifest, option)) continue;
     const stored = readOption(options, option.key);
     if (stored === undefined) continue;
     const path = `site.json#${option.key}`;

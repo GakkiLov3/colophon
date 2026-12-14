@@ -112,6 +112,18 @@ export function validateManifest(manifest: SiteManifest): Issue[] {
   need(!!manifest.content?.projects, ".site.json#content.projects", "缺少作品目录。");
   need(!!manifest.content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
   need(Array.isArray(manifest.postFields) && manifest.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
+  if (manifest.capabilities !== undefined) {
+    const caps = manifest.capabilities;
+    need(!!caps && typeof caps === "object" && !Array.isArray(caps), ".site.json#capabilities", "capabilities 必须是对象。");
+    if (caps && typeof caps === "object") {
+      need(caps.catalog === undefined || (typeof caps.catalog === "number" && Number.isFinite(caps.catalog)), ".site.json#capabilities.catalog", "capabilities.catalog 必须是数字。");
+      need(
+        caps.provides === undefined || (Array.isArray(caps.provides) && caps.provides.every((id) => typeof id === "string" && id !== "")),
+        ".site.json#capabilities.provides",
+        "capabilities.provides 必须是字符串数组。",
+      );
+    }
+  }
   if (manifest.languages !== undefined) {
     need(
       Array.isArray(manifest.languages) && manifest.languages.every((lang) => typeof lang === "string" && lang !== ""),

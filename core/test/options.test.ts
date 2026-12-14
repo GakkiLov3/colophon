@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveOptions,
+  optionSupported,
   optionValue,
   pruneMenu,
   readOption,
@@ -104,6 +106,43 @@ describe("site options", () => {
     expect(validateIdentityAndMenu({ identity: { logo: 42 } }, manifest)[0]!.code).toBe("identity_invalid");
     expect(validateIdentityAndMenu({ identity: "nope" }, manifest)[0]!.code).toBe("identity_invalid");
     expect(validateIdentityAndMenu({ identity: { logo: "/uploads/a.png", footer: "© 2026" } }, manifest)).toEqual([]);
+  });
+});
+
+describe("theme capability catalog", () => {
+  const capped: SiteManifest = {
+    ...manifest,
+    capabilities: { catalog: 1, provides: ["pagination", "themeColor"] },
+    options: [
+      { key: "themeColorHue", label: "主题色", type: "number", default: 250, requires: "themeColor" },
+      { key: "postsPerPage", label: "每页", type: "number", default: 8, requires: "pagination" },
+      { key: "features.katex", label: "公式", type: "boolean", default: true, requires: "katex" },
+      { key: "features.rss", label: "RSS", type: "boolean", default: true },
+    ],
+  };
+
+  it("supports options whose required capability is declared", () => {
+    expect(optionSupported(capped, capped.options![0]!)).toBe(true);
+    expect(optionSupported(capped, capped.options![1]!)).toBe(true);
+    expect(optionSupported(capped, capped.options![3]!)).toBe(true);
+  });
+
+  it("hides options whose required capability is missing", () => {
+    expect(optionSupported(capped, capped.options![2]!)).toBe(false);
+  });
+
+  it("effectiveOptions omits unsupported options instead of greying them", () => {
+    const effective = effectiveOptions(capped, { themeColorHue: 120, postsPerPage: 5, features: { katex: false, rss: false } });
+    expect(effective).toEqual({ themeColorHue: 120, postsPerPage: 5, "features.rss": false });
+    expect("features.katex" in effective).toBe(false);
+  });
+
+  it("validateOptions ignores stored values for unsupported options", () => {
+    expect(validateOptions({ features: { katex: "bad" } }, capped)).toEqual([]);
+  });
+
+  it("treats a legacy manifest without capabilities as supporting unconstrained options", () => {
+    expect(optionSupported(manifest, manifest.options![0]!)).toBe(true);
   });
 });
 

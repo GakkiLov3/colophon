@@ -63,6 +63,13 @@ export interface SiteManifest {
   /** 这套主题已有的页面，供「自定义菜单」挑选（只允许指到这些路径） */
   routes?: SiteRoute[];
   options?: SiteOption[];
+  /** 主题能力声明：catalog 版本 + 平台允许但非必需的能力 id */
+  capabilities?: SiteCapabilities;
+}
+
+export interface SiteCapabilities {
+  catalog?: number;
+  provides?: string[];
 }
 
 export interface SiteRoute {
@@ -92,6 +99,8 @@ export interface SiteOption {
   group?: SiteOptionGroup;
   hint?: string;
   hintEn?: string;
+  /** 这个选项依赖的主题能力 id；主题未声明提供时应用不显示该选项 */
+  requires?: string;
 }
 
 export type SiteOptionGroup = "look" | "content" | "features" | "identity" | "menu";

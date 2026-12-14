@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { effectiveOptions, type SiteManifest, type SiteOption } from "@colophon/core";
+import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useBeforeUnload } from "../lib/useUnsavedGuard";
@@ -21,7 +21,10 @@ export function Theme({ app }: { app: AppApi }) {
   const saved = app.state?.options ?? {};
   const zh = getLocale() === "zh";
 
-  const options = useMemo(() => manifest?.options ?? [], [manifest]);
+  const options = useMemo(
+    () => (manifest?.options ?? []).filter((option) => (manifest ? optionSupported(manifest, option) : true)),
+    [manifest],
+  );
 
   const [values, setValues] = useState<Record<string, Value>>({});
   const [savedAt, setSavedAt] = useState(false);
