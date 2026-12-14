@@ -69,7 +69,7 @@ cd ../web && pnpm typecheck && pnpm build
 
 ## 3. 生产环境验收（ego-browser + GitHub Actions）
 
-创建流程（真实浏览器）：GitHub 登录 → 子路径新建 `colophon-035-test` → 选择 `Colophon Starter` 主题 → 创建。首次构建 `run 49335312063` 因模板缺少 pnpm `allowBuilds` 失败；修复模板 `pnpm-workspace.yaml` 后同一仓库推送，`run` 成功并部署。
+创建流程（真实浏览器）：GitHub 登录 → 子路径新建 `colophon-035-test` → 选择 `Colophon Starter` 主题 → 创建。首次构建 `run 49334944115` 因模板缺少 pnpm `allowBuilds` 失败；修复模板 `pnpm-workspace.yaml` 后同一仓库推送，`run 49335312063` 成功并部署。
 
 修复后再从零创建第二个站 `colophon-035-final`（同一真实浏览器流程，选择 `Colophon Starter`）：`run 49339912809` 的 build + deploy 均 success，线上首页 200，`h1=1`、canonical、JSON-LD 正常。
 
