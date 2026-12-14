@@ -206,7 +206,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `postsPerPage` | 主题选项 | 静态分页；`Number.isFinite(n) && n >= 1 ? Math.floor(n) : default`；仅 1 页时隐藏分页器 |
 | `features.rss` / `features.katex` | 主题选项 | 控制 RSS 与公式 |
 | `features.robots` | 站点级 | `false` 时 `robots.txt` + 页面 `noindex` |
-| `lang` | 站点级 | 驱动 `<html lang>`、`og:locale`、日期与界面文案；取值受 `.site.json#languages` 限制 |
+| `lang` | 站点级 | 默认语言：驱动 `<html lang>`、`og:locale`、日期与界面文案；取值受 `.site.json#languages` 限制，每种声明语言都要构建外壳（§8.5） |
 | `analytics.id` / `showOnSite` | 站点级 | 仅当 id 匹配 `/^[a-z0-9-]+$/i` 时注入学生自己的 GoatCounter；**禁止**任何 Colophon 服务端计数或 API key |
 | `identity.logo/favicon/footer` | 站点级 | 支持站内路径与 `https://` 外链 |
 | `menu[]` | 站点级 | 非空时覆盖主题默认导航；路径受路由清单约束 |
@@ -235,9 +235,14 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 所有 `target="_blank"` 带 `rel="noopener noreferrer"`；每页 `<h1>` 恰好 1 个。
 
-### 8.5 i18n 与图片
+### 8.5 i18n、多语言外壳与图片
 
 - 至少完整覆盖 `zh_CN` 与 `en`：导航、首页、列表、分页、归档、标签、搜索、关于回退、页脚、日期、空状态、404、`aria-label`。
+- **多语言外壳是硬要求**：`.site.json#languages` 声明的每种语言都要构建一套外壳；默认语言在根路径 `/`，其余在 `/<code>/`（如 `/en/posts/x/`）。内容只有一份，不翻译正文。
+- 默认语言页面在首屏前选语言：`localStorage["colophon-lang"]`（手动选择优先）→ `navigator.languages` 精确匹配 → 主语言回退 → 默认语言；非默认语言页面不跳转。切换语言只改 URL 前缀，**不得重复拼接 base**（`/repo/en/repo/...` 是 bug）。
+- 页脚语言切换器列出全部声明语言、当前语言弱化或不可点、切换时写入 `colophon-lang`；链接必须带站点根 base（如 `/repo/zh_TW/about/`）。每个页面输出全部语言的 `<link rel="alternate" hreflang>`。
+- 404 页面**不做**语言重定向（任意不存在的路径不能再被加前缀，否则无限循环）。
+- 构建必须同时支持根路径与子路径（`BASE_PATH=/` 与 `/repo/`）；只有学生写的根相对内容链接（`/uploads/...`、`/posts/...`）才补语言前缀，已经带站点根 base 的链接原样保留。
 - 切换 `lang` 只改外壳，不改学生正文。
 - `<html lang>` 把 `_` 转成 `-`；`og:locale` 把 `en` 映射为 `en_US`。
 - 正文与头像 / 封面等非首屏 `<img>` 带 `loading="lazy"` 与 `decoding="async"`。
@@ -246,14 +251,14 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ### 8.6 允许的差异
 
-配色、字体、字号、间距、圆角、卡片形态、明暗细节、首页排布、搜索交互形态、阅读时间 / 目录 / 置顶 / 上下篇 / 作品详情 / 评论位 / 多语言副本构建。
+配色、字体、字号、间距、圆角、卡片形态、明暗细节、首页排布、搜索交互形态、阅读时间 / 目录 / 置顶 / 上下篇 / 作品详情 / 评论位。
 
-**不允许**差异：路径、必需路由、设置项行为、头部标签、语言覆盖。
+**不允许**差异：路径、必需路由、设置项行为、头部标签、语言覆盖、多语言外壳构建与语言切换。
 
 ### 8.7 接入新主题
 
 1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.5 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
-2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由存在、`h1=1`、无 `localhost` / 上游占位文案
+2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由存在、`h1=1`、无 `localhost` / 上游占位文案；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
 3. 在 `colophon-themes/themes.json` 加一条（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
 4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`
 

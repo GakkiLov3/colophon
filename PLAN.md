@@ -31,7 +31,7 @@
 | 需要终端 / YAML / 装软件 | 0 次 | ✅ |
 | 构建失败有中文提示 + 日志 | 100% | ✅ |
 | 打开应用看到自己的站 | ≤ 2 秒 | ✅ 冷启动 1.7s / 有缓存 0.4s |
-| 站点按访客语言显示 | 浏览器语言匹配时进对应外壳 | ✅ Fuwari 4 种语言；Cactus / Sphere 目前只有 zh_CN |
+| 站点按访客语言显示 | 浏览器语言匹配时进对应外壳，三套主题一致 | 🔶 Fuwari 4 种语言；Cactus / Sphere 在 0.3.5 补齐 zh_CN + en |
 | 不懂 Markdown 也能写 | 按钮 + 粘贴，标记默认藏起 | ✅ |
 | 能装到桌面、分享有卡 | manifest + 图标 + OG | ✅ |
 | 访客数据不经过我们 | 学生浏览器直连自己的 GoatCounter | ✅ |
@@ -72,6 +72,7 @@ _shared/
 ├── i18n.ts            字典骨架 + t()，主题只补自己的键
 ├── robots.ts          robots 路由（读 features.robots）
 ├── analytics.astro    GoatCounter 脚本与文章阅读数
+├── multilingual.ts    languagePath、首屏语言跳转、页脚切换器
 └── images.ts          Markdown 图片补尺寸与 lazy
 ```
 
@@ -87,6 +88,7 @@ _shared/
 4. i18n 键覆盖：`zh_CN`、`en` 都齐全
 5. 关于页确实读 `spec/about.md`（不允许写死文案）
 6. 构建产物 head 里有 canonical / JSON-LD / og:image / theme-color（构建后 grep）
+7. 多语言：每种声明语言都有产物目录、页脚切换链接不重复 base、404 无语言重定向
 
 配套：
 
@@ -98,7 +100,7 @@ _shared/
 
 主题规范不是"所有主题必须一模一样"，而是两层边界：
 
-- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案、identity / menu / lang / analytics、图片尺寸。
+- **地板**：应用无条件依赖的能力。内容路径、`/`、`/posts/<slug>/`、`/projects/`、`/about/`、`/404`、rss、robots、sitemap、canonical、og、theme-color、`zh_CN` + `en` 文案与多语言外壳、identity / menu / lang / analytics、图片尺寸。
 - **天花板**：平台允许但不要求的能力。`search`、`archive`、`tags`、`pagination`、`toc`、`readingTime`、`projects.detail`、`comments`、`notes`、`jsonld`、`shareImage`、`katex`、`themeColor`。
 
 `.site.json` 声明：
@@ -112,6 +114,15 @@ _shared/
 
 选项声明它依赖哪个能力：`{ "key": "postsPerPage", "requires": "pagination" }`。应用只显示主题声明支持的项；没声明就不显示（不是置灰）。新能力要提 id、数据契约、缺失降级、是否进地板；进入目录时 `catalog` 版本 +1，老主题无需改动。
 
+#### D. 多语言外壳全主题同步（约 1–2 天）
+
+**决定（2026-12-14）**：按访客浏览器语言切换外壳是主题契约的硬要求，三套主题与以后所有新主题都必须实现，不允许只有 Fuwari 支持。
+
+- 把 Fuwari 已修好的多语言构建脚本（`scripts/build-multilingual.mjs`，含“站点根 base 不重复拼接”的修复）、`languagePath`、首屏语言跳转与页脚切换器抽入 `_shared/`，三套主题共用同一份实现。
+- Cactus / Sphere 接入：各自 `languages` 声明的 `zh_CN`、`en` 各构建一份；默认语言在根路径，另一语言在 `/en/`；内容一份不翻译；页脚加切换器；404 不参与语言重定向。
+- 同步主题契约：`AGENTS.md` §8.5 与 `colophon-themes/CONTRIBUTING*.md` 写入“每种声明语言都要构建外壳、首屏匹配、页脚切换、hreflang、404 不重定向”；`check:theme` 增加对应校验（目录存在、切换链接不重复 base、404 无重定向）。
+- 以后所有新主题合入前必须通过上述检查，多语言外壳不再作为“可选增强”。
+
 #### 验收
 
 1. 三套主题的 `src/_colophon/` 与 `_shared` 逐字节一致（CI 断言）
@@ -119,6 +130,7 @@ _shared/
 3. `colophon-theme-template` 从零建站能在应用里创建、发布、访问
 4. 新主题只加 `themes.json` 一行就出现在应用的主题列表里
 5. 换主题后内容不丢、URL 不变、`postsPerPage` 与语言切换仍生效
+6. Cactus / Sphere 全部声明语言可访问，页脚切换链接正确且不重复 base，404 无重定向；根路径与子路径构建都通过
 
 #### 非目标
 
@@ -163,7 +175,6 @@ _shared/
 |---|---|
 | 闪念用 Markdown 还是 JSON | Markdown（可整包带走，与文章一致） |
 | 是否建 `colophon` 组织 | 多人维护前再建，目前不影响任何代码 |
-| Cactus / Sphere 是否补多语言 | 先看使用数据；补语言是主题工作量，不是应用工作量 |
 
 ---
 
@@ -172,7 +183,7 @@ _shared/
 | 风险 | 对策 |
 |---|---|
 | 主题功能是乘法 | 每主题单独接；应用按 `.site.json` 只显示支持的项 |
-| 三套主题 i18n 完整度不同 | 未支持的主题在界面如实标注，不假装支持 |
+| 三套主题 i18n / 多语言完整度不同 | 0.3.5 统一补齐；以后由 `check:theme` 强制校验 |
 | 学生不会填统计标识符 | 三步指引 + `validate()` 当场报错 + 发布后抓首页确认 code 出现 |
 | 只读 key 被写进公开仓库 | 只进 `sessionStorage`；`validate()` 检查 `site.json` 不出现 key 字段 |
 | GoatCounter 不允许浏览器直连 | 开工前实测 CORS；不行就降级为"打开报表"链接，**不加服务端代理** |
