@@ -109,7 +109,7 @@
 | B33 | 上传图片只能用鼠标，键盘进不去 | `web/src/components/UploadButton.tsx:17` 用 `display:none` 藏 input | P1 · **已修**（应用仓 `bd9e393`，改用 `.sr-only` 视觉隐藏 + `.upload-btn:focus-within` 焦点框） |
 | B34 | 落地页点导航后标题被 64px 顶栏盖住 | `web/index.html` 的锚点缺 `scroll-margin-top` | P1 · **已修**（应用仓 `bd9e393`，`.screen` 加 `scroll-margin-top: 64px`、`html` 加 `scroll-padding-top: 64px`） |
 | B35 | 两个 `<label>` 没绑定输入框 | `web/src/pages/Site.tsx:116`、`:147` | P2 · **已修**（应用仓 `bd9e393`，绑定 `htmlFor="site-logo"` / `htmlFor="site-favicon"`） |
-| B36 | 主题缩略图没有宽高，加载时高度会跳 | `web/src/pages/Theme.tsx:64` | P2 · **已修**（应用仓 `bd9e393`，`Theme.tsx` 与 `Setup.tsx` 补 `width={1720} height={1334} loading="lazy" decoding="async"`） |
+| B36 | 主题缩略图没有宽高，加载时高度会跳 | `web/src/pages/Theme.tsx:64` | P2 · **已修**（应用仓 `bd9e393`、`73de0e7`，`Theme.tsx` 与 `Setup.tsx` 补 `width={1720} height={1334} loading="lazy" decoding="async"` 且 `.theme-card img` 补 `height: auto`） |
 | B37 | 表格编辑器里的输入框 Tab 进去看不出焦点 | `web/src/styles.css:552` 去掉 outline 后无替代 | P2 · **已修**（应用仓 `bd9e393`，补 `.table-grid input:focus-visible` 高对比边框与背景高亮） |
 | B38 | 表格编辑弹窗滚动会带动背后页面，Tab 会跑出去 | `TableEditor.tsx` 缺 `overscroll-behavior: contain` 与焦点陷阱 | P2 · **已修**（应用仓 `bd9e393`，补 `overscroll-behavior: contain`、Tab/`Shift+Tab` 焦点陷阱、IME Esc 守卫与关闭焦点恢复） |
 | B39 | 改了内容没保存就关标签，一句话都不提醒 | 没有 `beforeunload`（与 B27 同源） | P2 · **已修**（应用仓 `bd9e393`，新增 `useBeforeUnload` 在未保存表单与 `pending.length > 0` 时拦截离开） |
@@ -123,7 +123,7 @@
 
 | # | 症状 | 根因 | 修法 / 提交 |
 |---|---|---|---|
-| B27 | 「保存到待发布」的改动只存在内存里，刷新或跳页就丢，且没有任何提示 | `pending` 未持久化，`loadState` 在 `boot`/`uploadImage`/`updateOptions` 时无条件清空 `pending` | 按 `owner/repo` 持久化 `pending` 到 `localStorage`（`web/src/lib/pending.ts`），新增 `applyPendingChanges`（`core/src/content.ts`）在刷新/上传图/改设置时叠回草稿，发布仅移除已提交项防并发竞态，登出清空缓存与草稿（应用仓 `bd9e393`） |
+| B27 | 「保存到待发布」的改动只存在内存里，刷新或跳页就丢，且没有任何提示 | `pending` 未持久化，`loadState` 在 `boot`/`uploadImage`/`updateOptions` 时无条件清空 `pending` | 按 `owner/repo` 持久化 `pending` 到 `localStorage`（`web/src/lib/pending.ts`），新增 `sanitizePendingChanges` + `applyPendingChanges`（`core/src/content.ts`）净化异常/旧路径草稿并叠回状态，发布仅移除已提交项防并发竞态，登出与换号彻底隔离缓存/草稿/`colophon.site`（应用仓 `bd9e393`、`73de0e7`） |
 
 ---
 
