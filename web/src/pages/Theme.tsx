@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { effectiveOptions, type SiteManifest, type SiteOption } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { useBeforeUnload } from "../lib/useUnsavedGuard";
 import { FieldRow, Switch } from "./Site";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -25,6 +26,9 @@ export function Theme({ app }: { app: AppApi }) {
   const [values, setValues] = useState<Record<string, Value>>({});
   const [savedAt, setSavedAt] = useState(false);
   const [switched, setSwitched] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useBeforeUnload(dirty);
 
   useEffect(() => {
     void app.ensureThemes();
@@ -34,15 +38,19 @@ export function Theme({ app }: { app: AppApi }) {
     if (!manifest) return;
     setValues(effectiveOptions(manifest, saved) as Record<string, Value>);
     setSavedAt(false);
+    setDirty(false);
   }, [manifest, saved]);
 
   const set = (key: string, value: Value) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setSavedAt(false);
+    setDirty(true);
   };
 
   const save = async () => {
-    setSavedAt(await app.updateOptions(values as Record<string, string | number | boolean>));
+    const ok = await app.updateOptions(values as Record<string, string | number | boolean>);
+    setSavedAt(ok);
+    if (ok) setDirty(false);
   };
 
   const grouped = GROUP_ORDER.map((group) => ({
@@ -61,7 +69,14 @@ export function Theme({ app }: { app: AppApi }) {
           return (
             <article className={`theme-card ${current ? "is-current" : ""}`} key={theme.id}>
               {theme.thumb ? (
-                <img src={theme.thumb} alt={`${theme.name} ${t("theme.preview")}`} />
+                <img
+                  src={theme.thumb}
+                  alt={`${theme.name} ${t("theme.preview")}`}
+                  width={1720}
+                  height={1334}
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : (
                 <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
               )}

@@ -1,3 +1,28 @@
+@font-face {
+  font-family: "Urbanist";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/urbanist-400-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dm-mono-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/dm-mono-500.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   color-scheme: light;
   --bg: #ffffff;
@@ -89,18 +114,38 @@ img { max-width: 100%; }
   padding: var(--s-4) var(--s-3);
   border-right: 1px solid var(--line);
 }
-.side button {
+.side a {
   display: flex; align-items: center; gap: var(--s-2);
   width: 100%; padding: 9px 11px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--muted); font-size: 15px; text-align: left; cursor: pointer;
+  background: transparent; color: var(--muted); font-size: 15px; text-align: left; text-decoration: none; cursor: pointer;
 }
-.side button:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); }
-.side button[aria-current="page"] {
+.side a:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); }
+.side a:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; color: var(--ink); }
+.side a[aria-current="page"] {
   color: var(--ink); font-weight: 500;
   box-shadow: inset 2px 0 0 var(--accent);
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
 .side .count { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 60;
+  padding: 9px 14px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 140ms var(--ease);
+}
+.skip-link:focus-visible { top: 10px; outline: 2px solid var(--ok); outline-offset: 2px; }
+.main:focus { outline: none; }
+.upload-btn { position: relative; }
+.upload-btn:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 .main { padding: var(--s-6) var(--s-6) var(--s-8); width: 100%; max-width: 1120px; }
 .main--wide { max-width: none; }
@@ -254,7 +299,7 @@ img { max-width: 100%; }
 @media (max-width: 960px) {
   .body { grid-template-columns: 1fr; }
   .side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; }
-  .side button { width: auto; white-space: nowrap; }
+  .side a { width: auto; white-space: nowrap; }
   .side .count { margin-left: 4px; }
   .main { padding: var(--s-5) var(--s-4) var(--s-7); }
   .grid, .studio { grid-template-columns: 1fr; }
@@ -534,6 +579,7 @@ img { max-width: 100%; }
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overscroll-behavior: contain;
 }
 
 .modal {
@@ -554,7 +600,7 @@ img { max-width: 100%; }
 .modal-head h2 { font-size: 18px; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
 
-.table-grid-wrap { overflow: auto; }
+.table-grid-wrap { overflow: auto; overscroll-behavior: contain; }
 
 .table-grid { border-collapse: collapse; width: 100%; }
 .table-grid th, .table-grid td {
@@ -575,6 +621,11 @@ img { max-width: 100%; }
   font-size: 14px;
   color: var(--ink);
 }
+.table-grid input:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: -2px;
+  background: color-mix(in oklab, var(--ok) 10%, transparent);
+}
 .table-grid th input { font-weight: 600; }
 
 .table-align {
@@ -585,6 +636,7 @@ img { max-width: 100%; }
   cursor: pointer;
   padding: 0 6px 4px;
 }
+.table-align:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; border-radius: 3px; }
 
 .table-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .table-ops-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }

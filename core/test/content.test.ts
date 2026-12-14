@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyPendingChanges,
   isValidSlug,
   normalizeDate,
   parsePost,
   parseProfile,
+  postChange,
   postPath,
+  profileChange,
+  projectChange,
+  removePostChange,
+  removeProjectChange,
   serializePost,
   splitFrontmatter,
   parseProject,
   serializeProject,
 } from "../src/content";
+import type { SiteState } from "../src/types";
 import { manifest, site } from "./helpers";
 
 describe("frontmatter", () => {
@@ -99,5 +106,90 @@ describe("paths", () => {
   it("uses the manifest's content dirs", () => {
     expect(postPath(manifest, "hello")).toBe("src/content/posts/hello.md");
     expect(postPath(site.manifest, "hello")).toBe("src/content/posts/hello.md");
+  });
+});
+
+describe("applyPendingChanges", () => {
+  const baseState = (): SiteState => ({
+    site,
+    profile: { name: "Alice", tagline: "hi", avatar: "", bio: "", email: "", social: [] },
+    posts: [
+      {
+        slug: "old",
+        title: "Old",
+        published: "2026-01-01",
+        description: "",
+        tags: [],
+        cover: "",
+        body: "old body",
+      },
+      {
+        slug: "remove-me",
+        title: "Drop",
+        published: "2026-01-02",
+        description: "",
+        tags: [],
+        cover: "",
+        body: "",
+      },
+    ],
+    projects: [
+      { slug: "p1", title: "P1", cover: "", link: "", description: "", order: 2, body: "" },
+      { slug: "p2", title: "P2", cover: "", link: "", description: "", order: 1, body: "" },
+    ],
+    options: {},
+    lastRun: null,
+  });
+
+  it("overlays staged post, project, and profile changes in sorted order", () => {
+    const next = applyPendingChanges(baseState(), [
+      postChange(site.manifest, {
+        slug: "old",
+        title: "Old Updated",
+        published: "2026-01-01",
+        description: "",
+        tags: ["tagged"],
+        cover: "",
+        body: "edited",
+      }),
+      postChange(site.manifest, {
+        slug: "new-post",
+        title: "New",
+        published: "2026-12-14",
+        description: "",
+        tags: [],
+        cover: "",
+        body: "hello",
+      }),
+      removePostChange(site.manifest, "remove-me"),
+      projectChange(site.manifest, {
+        slug: "p0",
+        title: "P0",
+        cover: "",
+        link: "https://example.com",
+        description: "",
+        order: 0,
+        body: "",
+      }),
+      removeProjectChange(site.manifest, "p1"),
+      profileChange(site.manifest, { name: "Bob", tagline: "updated", avatar: "", bio: "hi", email: "", social: [] }),
+    ]);
+
+    expect(next.profile.name).toBe("Bob");
+    expect(next.posts.map((p) => [p.slug, p.title, p.tags])).toEqual([
+      ["new-post", "New", []],
+      ["old", "Old Updated", ["tagged"]],
+    ]);
+    expect(next.projects.map((p) => p.slug)).toEqual(["p0", "p2"]);
+  });
+
+  it("ignores unrelated, nested, or malformed pending drafts without throwing", () => {
+    const initial = baseState();
+    const next = applyPendingChanges(initial, [
+      { path: "src/content/posts/nested/bad.md", content: "---\ntitle: x\n---" },
+      { path: "src/content/posts/broken.md", content: "---\n: [invalid yaml\n---\nbody" },
+      { path: "src/data/site.json", content: "{}" },
+    ]);
+    expect(next.posts.map((p) => p.slug)).toEqual(["remove-me", "old"]);
   });
 });

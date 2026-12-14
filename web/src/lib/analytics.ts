@@ -9,6 +9,12 @@ export interface SiteStats {
 }
 
 const KEY = "colophon.goatkey";
+const VALID_CODE = /^[a-z0-9-]+$/i;
+
+function normalizeCode(code: string): string {
+  const trimmed = code.trim();
+  return VALID_CODE.test(trimmed) ? trimmed : "";
+}
 
 export function getAnalyticsKey(): string {
   return sessionStorage.getItem(KEY) ?? "";
@@ -24,7 +30,8 @@ export function hasAnalyticsKey(): boolean {
 }
 
 export function dashboardUrl(code: string): string {
-  return `https://${code}.goatcounter.com`;
+  const clean = normalizeCode(code);
+  return clean ? `https://${clean}.goatcounter.com` : "";
 }
 
 function day(offset: number): string {
@@ -58,9 +65,10 @@ async function get(code: string, key: string, start?: string): Promise<number | 
 }
 
 export async function fetchStats(code: string, key: string): Promise<SiteStats | null> {
-  if (!code || !key) return null;
+  const clean = normalizeCode(code);
+  if (!clean || !key) return null;
   try {
-    const [today, week, total] = await Promise.all([get(code, key, day(0)), get(code, key, day(-6)), get(code, key)]);
+    const [today, week, total] = await Promise.all([get(clean, key, day(0)), get(clean, key, day(-6)), get(clean, key)]);
     if (today === null && week === null && total === null) return null;
     return { today: today ?? 0, week: week ?? 0, total: total ?? 0 };
   } catch {

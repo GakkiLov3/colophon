@@ -6,7 +6,6 @@ import type { AppApi } from "../lib/useApp";
 interface Props {
   app: AppApi;
   route: string;
-  go: (path: string) => void;
   locale: Locale;
   onLocale: (next: Locale) => void;
   children: ReactNode;
@@ -48,7 +47,7 @@ function ModeIcon({ mode }: { mode: Mode }) {
   );
 }
 
-export function Layout({ app, route, go, locale, onLocale, children }: Props) {
+export function Layout({ app, route, locale, onLocale, children }: Props) {
   const root = route.split("/")[0] ?? "";
   const tab =
     root === "" ? "overview"
@@ -74,6 +73,16 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
 
   return (
     <div className="app">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        {t("nav.skip")}
+      </a>
       <header className="topbar">
         <a className="brand" href="#/">
           <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -105,33 +114,33 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
       </header>
 
       <div className="body">
-        <nav className="side">
-          <button aria-current={tab === "overview" ? "page" : undefined} onClick={() => go("")}>
+        <nav className="side" aria-label={t("nav.main")}>
+          <a href="#/" aria-current={tab === "overview" ? "page" : undefined}>
             {t("nav.overview")}
-          </button>
-          <button aria-current={tab === "profile" ? "page" : undefined} onClick={() => go("profile")}>
+          </a>
+          <a href="#/profile" aria-current={tab === "profile" ? "page" : undefined}>
             {t("nav.profile")}
-          </button>
-          <button aria-current={tab === "posts" ? "page" : undefined} onClick={() => go("posts")}>
+          </a>
+          <a href="#/posts" aria-current={tab === "posts" ? "page" : undefined}>
             {t("nav.posts")}
             <span className="count">{state?.posts.length ?? 0}</span>
-          </button>
-          <button aria-current={tab === "projects" ? "page" : undefined} onClick={() => go("projects")}>
+          </a>
+          <a href="#/projects" aria-current={tab === "projects" ? "page" : undefined}>
             {t("nav.projects")}
             <span className="count">{state?.projects.length ?? 0}</span>
-          </button>
-          <button aria-current={tab === "site" ? "page" : undefined} onClick={() => go("site")}>
+          </a>
+          <a href="#/site" aria-current={tab === "site" ? "page" : undefined}>
             {t("nav.site")}
-          </button>
-          <button aria-current={tab === "history" ? "page" : undefined} onClick={() => go("history")}>
+          </a>
+          <a href="#/history" aria-current={tab === "history" ? "page" : undefined}>
             {t("nav.history")}
-          </button>
-          <button aria-current={tab === "theme" ? "page" : undefined} onClick={() => go("theme")}>
+          </a>
+          <a href="#/theme" aria-current={tab === "theme" ? "page" : undefined}>
             {t("nav.theme")}
-          </button>
+          </a>
         </nav>
 
-        <main className={route === "" ? "main main--wide" : "main"}>
+        <main id="main-content" tabIndex={-1} className={route === "" ? "main main--wide" : "main"}>
           {error && (
             <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
               <div className="row row--between">
@@ -148,8 +157,17 @@ export function Layout({ app, route, go, locale, onLocale, children }: Props) {
             <div className="publishbar">
               {progress ? (
                 <>
-                  <span className="badge pending">{t(STAGE_LABEL[progress.stage])}</span>
-                  <div className="progress grow">
+                  <span className="badge pending" role="status" aria-live="polite" aria-atomic="true">
+                    {t(STAGE_LABEL[progress.stage])}
+                  </span>
+                  <div
+                    className="progress grow"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={STAGE_WIDTH[progress.stage]}
+                    aria-label={t(STAGE_LABEL[progress.stage])}
+                  >
                     <span style={{ width: `${STAGE_WIDTH[progress.stage]}%` }} />
                   </div>
                   {progress.stage === "failed" && progress.run && (

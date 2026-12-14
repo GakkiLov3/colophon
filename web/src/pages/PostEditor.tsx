@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { useBeforeUnload } from "../lib/useUnsavedGuard";
 
 interface Props {
   app: AppApi;
@@ -17,8 +18,18 @@ export function PostEditor({ app, slug, go }: Props) {
   const [post, setPost] = useState<Post>(existing ?? blankPost());
   const [issues, setIssues] = useState<Issue[]>([]);
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
+  const [dirty, setDirty] = useState(false);
+  const issuesId = useId();
 
-  const set = <K extends keyof Post>(key: K, value: Post[K]) => setPost((prev) => ({ ...prev, [key]: value }));
+  useBeforeUnload(dirty);
+
+  const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
+  const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+
+  const set = <K extends keyof Post>(key: K, value: Post[K]) => {
+    setPost((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
+  };
 
   const save = () => {
     const candidate: Post = {
@@ -28,6 +39,7 @@ export function PostEditor({ app, slug, go }: Props) {
     const found = validatePost(candidate);
     setIssues(found);
     if (found.some((issue) => issue.level === "error")) return;
+    setDirty(false);
     app.savePost(candidate);
     go("posts");
   };
@@ -47,7 +59,14 @@ export function PostEditor({ app, slug, go }: Props) {
       <section className="card stack">
         <div className="field">
           <label htmlFor="title">{t("editor.title")}</label>
-          <input id="title" className="input" value={post.title} onChange={(e) => set("title", e.target.value)} />
+          <input
+            id="title"
+            className="input"
+            value={post.title}
+            aria-invalid={hasError("title") || undefined}
+            aria-describedby={hasIssue("title") ? issuesId : undefined}
+            onChange={(e) => set("title", e.target.value)}
+          />
         </div>
 
         <div className="row" style={{ alignItems: "flex-start" }}>
@@ -58,7 +77,12 @@ export function PostEditor({ app, slug, go }: Props) {
               className="input mono"
               value={draftSlug}
               placeholder={makeSlug(post.published)}
-              onChange={(e) => setDraftSlug(e.target.value.toLowerCase())}
+              aria-invalid={hasError("slug") || undefined}
+              aria-describedby={hasIssue("slug") ? issuesId : undefined}
+              onChange={(e) => {
+                setDraftSlug(e.target.value.toLowerCase());
+                setDirty(true);
+              }}
             />
             <span className="hint">{t("editor.slugHint")}</span>
           </div>
@@ -69,6 +93,8 @@ export function PostEditor({ app, slug, go }: Props) {
               className="input"
               type="date"
               value={post.published}
+              aria-invalid={hasError("published") || undefined}
+              aria-describedby={hasIssue("published") ? issuesId : undefined}
               onChange={(e) => set("published", e.target.value)}
             />
           </div>
@@ -80,6 +106,7 @@ export function PostEditor({ app, slug, go }: Props) {
             id="desc"
             className="input"
             value={post.description}
+            aria-describedby={hasIssue("description") ? issuesId : undefined}
             onChange={(e) => set("description", e.target.value)}
           />
         </div>
@@ -98,6 +125,8 @@ export function PostEditor({ app, slug, go }: Props) {
                 className="input grow"
                 value={post.cover}
                 placeholder="https://…"
+                aria-invalid={hasError("cover") || undefined}
+                aria-describedby={hasIssue("cover") ? issuesId : undefined}
                 onChange={(e) => set("cover", e.target.value)}
               />
               <UploadButton onUpload={app.uploadImage} onDone={(path) => set("cover", path)} />
@@ -117,7 +146,7 @@ export function PostEditor({ app, slug, go }: Props) {
       </section>
 
       {issues.length > 0 && (
-        <div className="banner bad" style={{ marginTop: 14 }}>
+        <div id={issuesId} className="banner bad" role="alert" style={{ marginTop: 14 }}>
           {issues.map((issue, index) => (
             <div key={index}>
               · {issue.message}

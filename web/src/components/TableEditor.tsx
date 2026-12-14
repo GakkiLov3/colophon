@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { addColumn, addRow, removeColumn, removeRow, serializeTable, type TableModel } from "@colophon/core";
 import { t } from "../lib/i18n";
 
@@ -15,6 +15,59 @@ interface Props {
 export function TableEditor({ model, onCancel, onSave }: Props) {
   const [table, setTable] = useState<TableModel>(model);
   const [cell, setCell] = useState<{ row: number; column: number }>({ row: -1, column: 0 });
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const titleId = useId();
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = dialogRef.current;
+    const focusables = () =>
+      [
+        ...(node?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])',
+        ) ?? []),
+      ];
+    (focusables()[0] ?? node)?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (event.isComposing || event.keyCode === 229) return;
+        event.preventDefault();
+        onCancelRef.current();
+        return;
+      }
+      if (event.key === "Tab") {
+        const list = focusables();
+        if (list.length === 0) {
+          event.preventDefault();
+          node?.focus();
+          return;
+        }
+        const first = list[0]!;
+        const last = list[list.length - 1]!;
+        if (!node?.contains(document.activeElement) || document.activeElement === node) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
 
   const setHeader = (column: number, value: string) => {
     const header = [...table.header];
@@ -41,10 +94,18 @@ export function TableEditor({ model, onCancel, onSave }: Props) {
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("table.title")} onClick={onCancel}>
-      <div className="modal" onClick={(event) => event.stopPropagation()}>
+    <div className="modal-backdrop" onClick={onCancel}>
+      <div
+        ref={dialogRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="modal-head">
-          <h2 style={{ margin: 0 }}>{t("table.title")}</h2>
+          <h2 id={titleId} style={{ margin: 0 }}>{t("table.title")}</h2>
           <span className="hint">{t("table.hint")}</span>
         </div>
 

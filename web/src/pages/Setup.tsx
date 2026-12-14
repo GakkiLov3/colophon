@@ -101,8 +101,10 @@ export function Setup({ app }: { app: AppApi }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder={SUGGESTED_REPO}
                 autoComplete="off"
+                aria-invalid={(name.trim() !== "" && (!validName || taken === true)) || undefined}
+                aria-describedby={app.error ? "repo-name-status setup-error" : "repo-name-status"}
               />
-              <div className="row">
+              <div className="row" id="repo-name-status" aria-live="polite">
                 <span className="hint grow mono">{previewUrl}</span>
                 {checking ? (
                   <span className="badge">{t("setup.checking")}</span>
@@ -141,7 +143,14 @@ export function Setup({ app }: { app: AppApi }) {
                   onClick={() => setThemeId(theme.id)}
                 >
                   {theme.thumb ? (
-                    <img src={theme.thumb} alt={`${theme.name} ${t("theme.preview")}`} />
+                    <img
+                      src={theme.thumb}
+                      alt={`${theme.name} ${t("theme.preview")}`}
+                      width={1720}
+                      height={1334}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   ) : (
                     <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
                   )}
@@ -190,7 +199,7 @@ export function Setup({ app }: { app: AppApi }) {
           </div>
 
           {app.error && (
-            <div className="banner bad" role="alert">
+            <div id="setup-error" className="banner bad" role="alert">
               {app.error}
             </div>
           )}

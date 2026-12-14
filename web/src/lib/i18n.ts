@@ -12,6 +12,8 @@ const dict = {
   "nav.theme": ["主题", "Theme"],
   "nav.logout": ["退出", "Sign out"],
   "nav.openSite": ["打开网站", "Open site"],
+  "nav.skip": ["跳到正文", "Skip to content"],
+  "nav.main": ["主导航", "Main navigation"],
 
   "login.title": ["你的网站，从这里开始", "Your site starts here"],
   "login.lede": [

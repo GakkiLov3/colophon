@@ -4,6 +4,7 @@ import { UploadButton } from "../components/UploadButton";
 import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { useBeforeUnload } from "../lib/useUnsavedGuard";
 
 const LANG_LABEL: Record<string, string> = {
   zh_CN: "中文",
@@ -46,6 +47,14 @@ export function Site({ app }: { app: AppApi }) {
   const [keyDraft, setKeyDraft] = useState("");
   const [keySaved, setKeySaved] = useState(false);
   const [savedAt, setSavedAt] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useBeforeUnload(dirty);
+
+  const markDirty = () => {
+    setSavedAt(false);
+    setDirty(true);
+  };
 
   useEffect(() => {
     setKeyDraft(getAnalyticsKey());
@@ -82,6 +91,7 @@ export function Site({ app }: { app: AppApi }) {
 
     setLang(typeof saved.lang === "string" ? saved.lang : languages[0] ?? "zh_CN");
     setSavedAt(false);
+    setDirty(false);
   }, [saved, languages]);
 
   const save = async () => {
@@ -101,7 +111,9 @@ export function Site({ app }: { app: AppApi }) {
       };
     }
     if (menu.length > 0) payload.menu = menu;
-    setSavedAt(await app.updateOptions(payload as Record<string, string | number | boolean>));
+    const ok = await app.updateOptions(payload as Record<string, string | number | boolean>);
+    setSavedAt(ok);
+    if (ok) setDirty(false);
   };
 
   return (
@@ -113,22 +125,23 @@ export function Site({ app }: { app: AppApi }) {
         <h2 style={{ margin: 0 }}>{t("theme.identity")}</h2>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
-            <label>{t("theme.logo")}</label>
+            <label htmlFor="site-logo">{t("theme.logo")}</label>
             <div className="row">
               <input
+                id="site-logo"
                 className="input grow mono"
                 value={identity.logo}
                 placeholder="/uploads/logo.png"
                 onChange={(event) => {
                   setIdentity({ ...identity, logo: event.target.value });
-                  setSavedAt(false);
+                  markDirty();
                 }}
               />
               <UploadButton
                 onUpload={app.uploadImage}
                 onDone={(path) => {
                   setIdentity((prev) => ({ ...prev, logo: path }));
-                  setSavedAt(false);
+                  markDirty();
                 }}
               />
               <button
@@ -136,7 +149,7 @@ export function Site({ app }: { app: AppApi }) {
                 className="btn btn-sm"
                 onClick={() => {
                   setIdentity((prev) => ({ ...prev, logo: "" }));
-                  setSavedAt(false);
+                  markDirty();
                 }}
               >
                 {t("theme.clearImage")}
@@ -144,22 +157,23 @@ export function Site({ app }: { app: AppApi }) {
             </div>
           </div>
           <div className="field grow">
-            <label>{t("theme.favicon")}</label>
+            <label htmlFor="site-favicon">{t("theme.favicon")}</label>
             <div className="row">
               <input
+                id="site-favicon"
                 className="input grow mono"
                 value={identity.favicon}
                 placeholder="/uploads/favicon.png"
                 onChange={(event) => {
                   setIdentity({ ...identity, favicon: event.target.value });
-                  setSavedAt(false);
+                  markDirty();
                 }}
               />
               <UploadButton
                 onUpload={app.uploadImage}
                 onDone={(path) => {
                   setIdentity((prev) => ({ ...prev, favicon: path }));
-                  setSavedAt(false);
+                  markDirty();
                 }}
               />
             </div>
@@ -174,7 +188,7 @@ export function Site({ app }: { app: AppApi }) {
             placeholder="© 2026 你的名字"
             onChange={(event) => {
               setIdentity({ ...identity, footer: event.target.value });
-              setSavedAt(false);
+              markDirty();
             }}
           />
         </div>
@@ -198,7 +212,7 @@ export function Site({ app }: { app: AppApi }) {
                   const next = [...menu];
                   next[index] = { ...item, label: event.target.value };
                   setMenu(next);
-                  setSavedAt(false);
+                  markDirty();
                 }}
               />
             </div>
@@ -212,7 +226,7 @@ export function Site({ app }: { app: AppApi }) {
                   const next = [...menu];
                   next[index] = { ...item, href: event.target.value };
                   setMenu(next);
-                  setSavedAt(false);
+                  markDirty();
                 }}
               >
                 <option value="">—</option>
@@ -228,7 +242,7 @@ export function Site({ app }: { app: AppApi }) {
               className="btn btn-sm"
               onClick={() => {
                 setMenu(menu.filter((_, i) => i !== index));
-                setSavedAt(false);
+                markDirty();
               }}
             >
               {t("theme.menuRemove")}
@@ -243,7 +257,7 @@ export function Site({ app }: { app: AppApi }) {
             disabled={routes.length === 0}
             onClick={() => {
               setMenu([...menu, { label: "", href: routes[0]?.path ?? "" }]);
-              setSavedAt(false);
+              markDirty();
             }}
           >
             {t("theme.menuAdd")}
@@ -267,7 +281,7 @@ export function Site({ app }: { app: AppApi }) {
               disabled={languages.length <= 1}
               onChange={(event) => {
                 setLang(event.target.value);
-                setSavedAt(false);
+                markDirty();
               }}
             >
               {(languages.length > 1 ? languages : ["zh_CN"]).map((code) => (
@@ -296,7 +310,7 @@ export function Site({ app }: { app: AppApi }) {
             placeholder={'<meta name="google-site-verification" content="…">'}
             onChange={(event) => {
               setSite({ ...site, google: event.target.value.trim() });
-              setSavedAt(false);
+              markDirty();
             }}
           />
           <span className="hint">{t("seo.googleHint")}</span>
@@ -311,7 +325,7 @@ export function Site({ app }: { app: AppApi }) {
             placeholder={'<meta name="msvalidate.01" content="…">'}
             onChange={(event) => {
               setSite({ ...site, bing: event.target.value.trim() });
-              setSavedAt(false);
+              markDirty();
             }}
           />
           <span className="hint">{t("seo.bingHint")}</span>
@@ -324,7 +338,7 @@ export function Site({ app }: { app: AppApi }) {
             checked={site.robots}
             onChange={(next) => {
               setSite({ ...site, robots: next });
-              setSavedAt(false);
+              markDirty();
             }}
           />
         </FieldRow>
@@ -345,7 +359,7 @@ export function Site({ app }: { app: AppApi }) {
             placeholder="your-site"
             onChange={(event) => {
               setSite({ ...site, analyticsId: event.target.value.trim() });
-              setSavedAt(false);
+              markDirty();
             }}
           />
           <span className="hint">{t("analytics.codeHint")}</span>
@@ -358,7 +372,7 @@ export function Site({ app }: { app: AppApi }) {
             checked={site.showOnSite}
             onChange={(next) => {
               setSite({ ...site, showOnSite: next });
-              setSavedAt(false);
+              markDirty();
             }}
           />
         </FieldRow>
@@ -403,9 +417,9 @@ export function Site({ app }: { app: AppApi }) {
           {keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}
         </div>
 
-        {site.analyticsId && (
+        {dashboardUrl(site.analyticsId) && (
           <p className="small muted" style={{ margin: 0 }}>
-            <a href={dashboardUrl(site.analyticsId)} target="_blank" rel="noreferrer">
+            <a href={dashboardUrl(site.analyticsId)} target="_blank" rel="noopener noreferrer">
               {t("analytics.open")} ↗
             </a>
           </p>

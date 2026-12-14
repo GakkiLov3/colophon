@@ -68,7 +68,7 @@ export function App() {
   }
 
   return (
-    <Layout app={app} route={route} go={go} locale={locale} onLocale={changeLocale}>
+    <Layout app={app} route={route} locale={locale} onLocale={changeLocale}>
       <Router app={app} route={route} />
     </Layout>
   );

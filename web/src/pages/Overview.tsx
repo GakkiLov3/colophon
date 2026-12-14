@@ -196,11 +196,13 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
                   <span className="muted small">{t("analytics.total")}</span>
                 </span>
               </div>
-              <p className="small muted" style={{ margin: 0 }}>
-                <a href={dashboardUrl(analyticsCode)} target="_blank" rel="noreferrer">
-                  {t("analytics.open")} ↗
-                </a>
-              </p>
+              {dashboardUrl(analyticsCode) && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  <a href={dashboardUrl(analyticsCode)} target="_blank" rel="noopener noreferrer">
+                    {t("analytics.open")} ↗
+                  </a>
+                </p>
+              )}
             </>
           ) : (
             <p className="small muted" style={{ margin: 0 }}>

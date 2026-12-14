@@ -27,6 +27,7 @@ import {
   type Project,
   type ThemeInfo,
   getThemeRegistry,
+  applyPendingChanges,
   applyTheme,
   loadSiteState,
   uploadImage as uploadImageToRepo,
@@ -43,8 +44,10 @@ import { DEFAULT_THEME, ISSUE_REPO, SKELETON, SUGGESTED_REPO, THEMES, userSiteRe
 export type IssueResult =
   | { ok: true; url: string; existed: boolean }
   | { ok: false; message: string };
-import { readCache, writeCache } from "./cache";
+import { clearAllCache, readCache, writeCache } from "./cache";
+import { clearAllPending, clearPending, readPending, writePending } from "./pending";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
+import { useBeforeUnload } from "./useUnsavedGuard";
 
 export type Phase = "boot" | "login" | "setup" | "ready";
 
@@ -135,6 +138,10 @@ export function useApp(): AppApi {
   const [progress, setProgress] = useState<PublishProgress | null>(null);
 
   const ghRef = useRef<GitHub | null>(null);
+  const siteRef = useRef<Site | null>(null);
+  siteRef.current = site;
+
+  useBeforeUnload(pending.length > 0);
 
   const gh = useCallback((): GitHub => {
     if (!ghRef.current) throw new Error("not signed in");
@@ -149,12 +156,20 @@ export function useApp(): AppApi {
     else setError(String(e));
   }, []);
 
-  const loadState = useCallback(async (target: Site) => {
+  const loadState = useCallback(async (target: Site, opts?: { clearPending?: boolean }) => {
     const next = await getSite(gh(), target);
-    setState(next);
     writeCache(target, next);
-    setPending([]);
-    return next;
+    if (opts?.clearPending) {
+      clearPending(target.owner, target.repo);
+      setPending([]);
+      setState(next);
+      return next;
+    }
+    const saved = readPending(target.owner, target.repo);
+    const merged = applyPendingChanges(next, saved);
+    setPending(saved);
+    setState(merged);
+    return merged;
   }, [gh]);
 
   const locate = useCallback(async (client: GitHub, login: string) => {
@@ -223,8 +238,10 @@ export function useApp(): AppApi {
       const remembered = rememberedSite();
       const cached = remembered ? readCache(remembered.owner, remembered.repo) : null;
       if (cached) {
+        const saved = readPending(cached.site.owner, cached.site.repo);
         setSite(cached.site);
-        setState(cached.state);
+        setPending(saved);
+        setState(applyPendingChanges(cached.state, saved));
         setPhase("ready");
       }
 
@@ -233,10 +250,12 @@ export function useApp(): AppApi {
         try {
           const loaded = await loadSiteState(client, remembered.owner, remembered.repo);
           if (loaded) {
+            const saved = readPending(loaded.site.owner, loaded.site.repo);
             setUser(loaded.user);
             setSite(loaded.site);
-            setState(loaded.state);
             writeCache(loaded.site, loaded.state);
+            setPending(saved);
+            setState(applyPendingChanges(loaded.state, saved));
             setPhase("ready");
             return;
           }
@@ -282,6 +301,8 @@ export function useApp(): AppApi {
 
   const logout = useCallback(() => {
     clearToken();
+    clearAllPending();
+    clearAllCache();
     ghRef.current = null;
     setUser(null);
     setSite(null);
@@ -315,7 +336,7 @@ export function useApp(): AppApi {
       });
       rememberSite(created);
       setSite(created);
-      await loadState(created);
+      await loadState(created, { clearPending: true });
       setPhase("ready");
       return true;
     } catch (e) {
@@ -350,7 +371,12 @@ export function useApp(): AppApi {
   }, [gh, user]);
 
   const stage = useCallback((change: Change) => {
-    setPending((prev) => [...prev.filter((item) => item.path !== change.path), change]);
+    setPending((prev) => {
+      const next = [...prev.filter((item) => item.path !== change.path), change];
+      const active = siteRef.current;
+      if (active) writePending(active.owner, active.repo, next);
+      return next;
+    });
   }, []);
 
   const saveProfile = useCallback((profile: Profile) => {
@@ -401,7 +427,7 @@ export function useApp(): AppApi {
     try {
       const next = await applyTheme(gh(), site, { themes: THEMES, themeId });
       setSite(next);
-      await loadState(next);
+      await loadState(next, { clearPending: true });
       return true;
     } catch (e) {
       fail(e);
@@ -450,13 +476,20 @@ export function useApp(): AppApi {
     setError(null);
     setProgress({ stage: "queued", run: null });
     try {
-      const result = await publish(gh(), site, pending);
+      const submitted = pending;
+      const result = await publish(gh(), site, submitted);
+      const submittedMap = new Map(submitted.map((item) => [item.path, item.content]));
+      setPending((prev) => {
+        const remaining = prev.filter(
+          (item) => !submittedMap.has(item.path) || submittedMap.get(item.path) !== item.content,
+        );
+        writePending(site.owner, site.repo, remaining);
+        return remaining;
+      });
       if (!result) {
-        setPending([]);
         setProgress(null);
         return;
       }
-      setPending([]);
 
       const deadline = Date.now() + 60_000;
       let run: RunInfo | null = null;
@@ -563,6 +596,7 @@ export function useApp(): AppApi {
         }
 
         // 提交已成功写进仓库：立即清空过期的本地待发布草稿，且之后的轮询或刷新失败绝不能吞掉 previousSha
+        clearPending(site.owner, site.repo);
         setPending([]);
         let finalStage: RunStage | undefined;
         let warning: string | undefined;

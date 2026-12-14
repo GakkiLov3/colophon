@@ -27,12 +27,7 @@
     <link rel="icon" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&family=DM+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="/fonts/urbanist-400-700.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       // 首屏前定好语言和明暗，避免闪一下；
       // 登录回调把 ?code= 转给 /app/，老书签 /#/posts 也转到 /app/
@@ -69,6 +64,31 @@
       })();
     </script>
     <style>
+      @font-face {
+        font-family: "Urbanist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/fonts/urbanist-400-700.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "DM Mono";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("/fonts/dm-mono-400.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "DM Mono";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("/fonts/dm-mono-500.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
       :root,
       html[data-theme="light"] {
         --bg: #f2f0ea;
@@ -111,7 +131,7 @@
       }
 
       * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
+      html { scroll-behavior: smooth; scroll-padding-top: 64px; }
       body {
         margin: 0;
         background: var(--bg);
@@ -230,6 +250,7 @@
         display: flex;
         align-items: center;
         padding: 72px 0;
+        scroll-margin-top: 64px;
         border-bottom: 1px solid var(--line);
         overflow: hidden;
       }
@@ -460,8 +481,8 @@
             </div>
           </div>
           <div class="frame">
-            <img class="only-light" src="/landing/studio-overview-light.png" alt="Colophon studio: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" />
-            <img class="only-dark" src="/landing/studio-dark.png" alt="Colophon studio in dark mode: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" />
+            <img class="only-light" src="/landing/studio-overview-light.png" alt="Colophon studio: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" fetchpriority="high" decoding="async" />
+            <img class="only-dark" src="/landing/studio-dark.png" alt="Colophon studio in dark mode: posts, projects and themes on the left, a live preview in the middle, publish state and visit counts on the right" width="1440" height="900" fetchpriority="high" decoding="async" />
           </div>
         </div>
       </section>
@@ -521,8 +542,8 @@
             </p>
           </div>
           <div class="frame editor-shot">
-            <img class="only-light" src="/landing/editor-light.png" alt="The editor: a toolbar with bold, italic, strikethrough, underline, highlight, more formats, text colour and a markup toggle; the body already shows a heading and task list" width="1440" height="900" />
-            <img class="only-dark" src="/landing/editor-dark.png" alt="The editor in dark mode: the same toolbar and a body with a heading and task list" width="1440" height="900" />
+            <img class="only-light" src="/landing/editor-light.png" alt="The editor: a toolbar with bold, italic, strikethrough, underline, highlight, more formats, text colour and a markup toggle; the body already shows a heading and task list" width="1440" height="900" loading="lazy" decoding="async" />
+            <img class="only-dark" src="/landing/editor-dark.png" alt="The editor in dark mode: the same toolbar and a body with a heading and task list" width="1440" height="900" loading="lazy" decoding="async" />
           </div>
         </div>
       </section>
@@ -540,15 +561,15 @@
           <div class="theme-grid">
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-v2/" target="_blank" rel="noreferrer">
               <span class="label"><b>Fuwari</b><span data-l="zh">侧栏卡片</span><span data-l="en">Sidebar cards</span></span>
-              <img src="/landing/theme-fuwari.png" alt="The Fuwari theme: a profile card on the left, a list of post cards on the right" width="1440" height="900" />
+              <img src="/landing/theme-fuwari.png" alt="The Fuwari theme: a profile card on the left, a list of post cards on the right" width="1440" height="900" loading="lazy" decoding="async" />
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-theme-sphere/" target="_blank" rel="noreferrer">
               <span class="label"><b>Astro Sphere</b><span data-l="zh">大标题首页</span><span data-l="en">Big-type home</span></span>
-              <img src="/landing/theme-sphere.png" alt="The Astro Sphere theme: a large title over a single-page narrative layout" width="1440" height="900" />
+              <img src="/landing/theme-sphere.png" alt="The Astro Sphere theme: a large title over a single-page narrative layout" width="1440" height="900" loading="lazy" decoding="async" />
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-cactus/" target="_blank" rel="noreferrer">
               <span class="label"><b>Astro Cactus</b><span data-l="zh">极简单栏</span><span data-l="en">Minimal one column</span></span>
-              <img src="/landing/theme-cactus.png" alt="The Astro Cactus theme: a minimal single column of text" width="1440" height="900" />
+              <img src="/landing/theme-cactus.png" alt="The Astro Cactus theme: a minimal single column of text" width="1440" height="900" loading="lazy" decoding="async" />
             </a>
           </div>
           <div class="facts" style="margin-top: 40px">

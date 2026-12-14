@@ -1,26 +1,36 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { validateProfile, type Issue, type Profile } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { useBeforeUnload } from "../lib/useUnsavedGuard";
 
 export function ProfileEditor({ app }: { app: AppApi }) {
   const initial = app.state?.profile;
   const [profile, setProfile] = useState<Profile>(initial ?? emptyProfile());
   const [issues, setIssues] = useState<Issue[]>([]);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const issuesId = useId();
+
+  useBeforeUnload(dirty);
 
   if (!initial) return null;
+
+  const hasError = (path: string) => issues.some((issue) => issue.level === "error" && issue.path === path);
+  const hasIssue = (path: string) => issues.some((issue) => issue.path === path);
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => {
     setProfile((prev) => ({ ...prev, [key]: value }));
     setSaved(false);
+    setDirty(true);
   };
 
   const save = () => {
     const found = validateProfile(profile);
     setIssues(found);
     if (found.some((issue) => issue.level === "error")) return;
+    setDirty(false);
     app.saveProfile(profile);
     setSaved(true);
   };
@@ -33,7 +43,14 @@ export function ProfileEditor({ app }: { app: AppApi }) {
       <section className="card stack">
         <div className="field">
           <label htmlFor="name">{t("profile.name")}</label>
-          <input id="name" className="input" value={profile.name} onChange={(e) => set("name", e.target.value)} />
+          <input
+            id="name"
+            className="input"
+            value={profile.name}
+            aria-invalid={hasError("profile.name") || undefined}
+            aria-describedby={hasIssue("profile.name") ? issuesId : undefined}
+            onChange={(e) => set("name", e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor="tagline">{t("profile.tagline")}</label>
@@ -52,6 +69,8 @@ export function ProfileEditor({ app }: { app: AppApi }) {
               className="input grow"
               value={profile.avatar}
               placeholder="https://…"
+              aria-invalid={hasError("profile.avatar") || undefined}
+              aria-describedby={hasIssue("profile.avatar") ? issuesId : undefined}
               onChange={(e) => set("avatar", e.target.value)}
             />
             <UploadButton onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
@@ -73,6 +92,8 @@ export function ProfileEditor({ app }: { app: AppApi }) {
             id="email"
             className="input"
             value={profile.email}
+            aria-invalid={hasError("profile.email") || undefined}
+            aria-describedby={hasIssue("profile.email") ? issuesId : undefined}
             onChange={(e) => set("email", e.target.value)}
           />
         </div>
@@ -88,6 +109,8 @@ export function ProfileEditor({ app }: { app: AppApi }) {
                 style={{ maxWidth: 140 }}
                 value={link.name}
                 placeholder={t("profile.linkName")}
+                aria-label={`${t("profile.linkName")} ${index + 1}`}
+                aria-describedby={hasIssue(`profile.social[${index}].name`) ? issuesId : undefined}
                 onChange={(e) => {
                   const next = [...profile.social];
                   next[index] = { ...link, name: e.target.value };
@@ -98,6 +121,9 @@ export function ProfileEditor({ app }: { app: AppApi }) {
                 className="input grow"
                 value={link.url}
                 placeholder="https://…"
+                aria-label={`${t("profile.linkUrl")} ${index + 1}`}
+                aria-invalid={hasError(`profile.social[${index}].url`) || undefined}
+                aria-describedby={hasIssue(`profile.social[${index}].url`) ? issuesId : undefined}
                 onChange={(e) => {
                   const next = [...profile.social];
                   next[index] = { ...link, url: e.target.value };
@@ -123,7 +149,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
       </section>
 
       {issues.length > 0 && (
-        <div className="banner bad" style={{ marginTop: 14 }}>
+        <div id={issuesId} className="banner bad" role="alert" style={{ marginTop: 14 }}>
           {issues.map((issue, index) => (
             <div key={index}>· {issue.message}</div>
           ))}

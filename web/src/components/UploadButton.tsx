@@ -10,12 +10,13 @@ export function UploadButton({ onUpload, onDone }: Props) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <label className="btn btn-sm" style={{ cursor: "pointer" }}>
+    <label className="btn btn-sm upload-btn" style={{ cursor: busy ? "wait" : "pointer" }}>
       {busy ? t("editor.uploading") : t("editor.upload")}
       <input
         type="file"
+        className="sr-only"
+        disabled={busy}
         accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif"
-        style={{ display: "none" }}
         onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;

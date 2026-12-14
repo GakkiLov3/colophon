@@ -1,5 +1,5 @@
 import { parse as parseYaml } from "yaml";
-import type { Change, Post, Profile, Project, SiteManifest } from "./types";
+import type { Change, Post, Profile, Project, SiteManifest, SiteState } from "./types";
 
 export interface RawDoc {
   data: Record<string, unknown>;
@@ -190,4 +190,69 @@ export function removeProjectChange(manifest: SiteManifest, slug: string): Chang
 
 export function profileChange(manifest: SiteManifest, profile: Profile): Change {
   return { path: profilePath(manifest), content: serializeProfile(profile) };
+}
+
+/**
+ * 把本地尚未发布的 pending 改动叠回从仓库读到的 SiteState，
+ * 避免刷新页面、上传图片或更新站点设置后丢掉「待发布」里的编辑。
+ */
+export function applyPendingChanges(state: SiteState, changes: Change[]): SiteState {
+  if (changes.length === 0) return state;
+
+  const { manifest } = state.site;
+  const postsPrefix = `${trimSlash(manifest.content.posts)}/`;
+  const projectsPrefix = `${trimSlash(manifest.content.projects)}/`;
+  const profPath = trimSlash(manifest.content.profile);
+
+  let profile = state.profile;
+  const postsBySlug = new Map(state.posts.map((post) => [post.slug, post]));
+  const projectsBySlug = new Map(state.projects.map((project) => [project.slug, project]));
+
+  for (const change of changes) {
+    const cleanPath = trimSlash(change.path);
+    if (cleanPath === profPath) {
+      if (change.content !== null) {
+        try {
+          profile = parseProfile(change.content);
+        } catch {
+          // 忽略损坏的本地草稿，不让整站打不开
+        }
+      }
+      continue;
+    }
+
+    if (cleanPath.startsWith(postsPrefix) && cleanPath.endsWith(".md")) {
+      const slug = cleanPath.slice(postsPrefix.length, -3);
+      if (!slug || slug.includes("/")) continue;
+      if (change.content === null) {
+        postsBySlug.delete(slug);
+      } else {
+        try {
+          postsBySlug.set(slug, parsePost(slug, change.content));
+        } catch {
+          // ignore malformed draft
+        }
+      }
+      continue;
+    }
+
+    if (cleanPath.startsWith(projectsPrefix) && cleanPath.endsWith(".md")) {
+      const slug = cleanPath.slice(projectsPrefix.length, -3);
+      if (!slug || slug.includes("/")) continue;
+      if (change.content === null) {
+        projectsBySlug.delete(slug);
+      } else {
+        try {
+          projectsBySlug.set(slug, parseProject(slug, change.content));
+        } catch {
+          // ignore malformed draft
+        }
+      }
+    }
+  }
+
+  const posts = [...postsBySlug.values()].sort((a, b) => b.published.localeCompare(a.published));
+  const projects = [...projectsBySlug.values()].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+
+  return { ...state, profile, posts, projects };
 }
