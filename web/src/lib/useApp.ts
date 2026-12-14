@@ -35,6 +35,7 @@ import {
   listPublishes,
   planRollback as planRollbackInRepo,
   rollbackTo,
+  sanitizePendingChanges,
   type PublishEntry,
   type RollbackPlan,
   type RunJob as RunJobInfo,
@@ -44,6 +45,7 @@ import { DEFAULT_THEME, ISSUE_REPO, SKELETON, SUGGESTED_REPO, THEMES, userSiteRe
 export type IssueResult =
   | { ok: true; url: string; existed: boolean }
   | { ok: false; message: string };
+import { setAnalyticsKey } from "./analytics";
 import { clearAllCache, readCache, writeCache } from "./cache";
 import { clearAllPending, clearPending, readPending, writePending } from "./pending";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
@@ -139,7 +141,9 @@ export function useApp(): AppApi {
 
   const ghRef = useRef<GitHub | null>(null);
   const siteRef = useRef<Site | null>(null);
+  const pendingRef = useRef<Change[]>([]);
   siteRef.current = site;
+  pendingRef.current = pending;
 
   useBeforeUnload(pending.length > 0);
 
@@ -156,6 +160,16 @@ export function useApp(): AppApi {
     else setError(String(e));
   }, []);
 
+  const restorePending = useCallback((target: Site, fresh: SiteState, fallback?: Change[]) => {
+    const stored = readPending(target.owner, target.repo);
+    const source = stored.length > 0 ? stored : (fallback ?? []);
+    const clean = sanitizePendingChanges(target.manifest, source);
+    if (JSON.stringify(clean) !== JSON.stringify(stored)) {
+      writePending(target.owner, target.repo, clean);
+    }
+    return { pending: clean, state: applyPendingChanges(fresh, clean) };
+  }, []);
+
   const loadState = useCallback(async (target: Site, opts?: { clearPending?: boolean }) => {
     const next = await getSite(gh(), target);
     writeCache(target, next);
@@ -165,12 +179,15 @@ export function useApp(): AppApi {
       setState(next);
       return next;
     }
-    const saved = readPending(target.owner, target.repo);
-    const merged = applyPendingChanges(next, saved);
-    setPending(saved);
-    setState(merged);
-    return merged;
-  }, [gh]);
+    const sameActive =
+      siteRef.current &&
+      siteRef.current.owner.toLowerCase() === target.owner.toLowerCase() &&
+      siteRef.current.repo.toLowerCase() === target.repo.toLowerCase();
+    const restored = restorePending(target, next, sameActive ? pendingRef.current : undefined);
+    setPending(restored.pending);
+    setState(restored.state);
+    return restored.state;
+  }, [gh, restorePending]);
 
   const locate = useCallback(async (client: GitHub, login: string) => {
     // 先回到上次用的站点：项目站的地址不是 <login>.github.io，只靠探测根仓库会找不到
@@ -226,6 +243,7 @@ export function useApp(): AppApi {
     setBusy("boot");
     try {
       const token = await handleCallback();
+      const freshLogin = token !== null;
       const current = token ?? getToken();
       if (!current) {
         setPhase("login");
@@ -234,28 +252,39 @@ export function useApp(): AppApi {
       const client = new GitHub({ token: current });
       ghRef.current = client;
 
-      // 先用上一次的快照渲染，网络请求在后台跑
+      // 先用上一次的快照渲染，网络请求在后台跑；刚完成新登录时跳过本地缓存，先验明登录身份防公用电脑串号
       const remembered = rememberedSite();
-      const cached = remembered ? readCache(remembered.owner, remembered.repo) : null;
+      const cached = !freshLogin && remembered ? readCache(remembered.owner, remembered.repo) : null;
       if (cached) {
-        const saved = readPending(cached.site.owner, cached.site.repo);
+        const restored = restorePending(cached.site, cached.state);
         setSite(cached.site);
-        setPending(saved);
-        setState(applyPendingChanges(cached.state, saved));
+        setPending(restored.pending);
+        setState(restored.state);
         setPhase("ready");
       }
 
-      // 记得上次的站点时，一次 GraphQL 就能拿到用户、站点和全部内容
+      // 记得上次的站点时，一次 GraphQL 就能拿到用户、站点和全部内容；必须核对登录人与仓库归属一致
       if (remembered) {
         try {
           const loaded = await loadSiteState(client, remembered.owner, remembered.repo);
           if (loaded) {
-            const saved = readPending(loaded.site.owner, loaded.site.repo);
+            if (loaded.user.login.toLowerCase() !== loaded.site.owner.toLowerCase()) {
+              localStorage.removeItem(SITE_KEY);
+              clearAllPending();
+              clearAllCache();
+              setSite(null);
+              setState(null);
+              setPending([]);
+              setUser(loaded.user);
+              await locate(client, loaded.user.login);
+              return;
+            }
+            const restored = restorePending(loaded.site, loaded.state);
             setUser(loaded.user);
             setSite(loaded.site);
             writeCache(loaded.site, loaded.state);
-            setPending(saved);
-            setState(applyPendingChanges(loaded.state, saved));
+            setPending(restored.pending);
+            setState(restored.state);
             setPhase("ready");
             return;
           }
@@ -267,7 +296,17 @@ export function useApp(): AppApi {
       const me = await client.user();
       setUser(me);
 
-      if (cached) {
+      const wrongOwner = remembered && remembered.owner.toLowerCase() !== me.login.toLowerCase();
+      if (wrongOwner) {
+        localStorage.removeItem(SITE_KEY);
+        clearAllPending();
+        clearAllCache();
+        setSite(null);
+        setState(null);
+        setPending([]);
+      }
+
+      if (cached && !wrongOwner) {
         // 刷新失败就继续用缓存，不把用户踢回登录页
         await locate(client, me.login).catch((error) => console.warn("[colophon] refresh failed", error));
       } else {
@@ -282,7 +321,7 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [fail, locate]);
+  }, [fail, locate, restorePending]);
 
   useEffect(() => {
     void boot();
@@ -301,8 +340,10 @@ export function useApp(): AppApi {
 
   const logout = useCallback(() => {
     clearToken();
+    localStorage.removeItem(SITE_KEY);
     clearAllPending();
     clearAllCache();
+    setAnalyticsKey("");
     ghRef.current = null;
     setUser(null);
     setSite(null);

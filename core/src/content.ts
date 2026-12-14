@@ -193,11 +193,83 @@ export function profileChange(manifest: SiteManifest, profile: Profile): Change 
 }
 
 /**
+ * 过滤并去重本地待发布改动：只保留符合当前主题内容目录、合法 slug 且可安全解析的改动，
+ * 避免跨主题迁移残留、路径越界或损坏草稿永久卡死发布或静默清空 profile。
+ */
+export function sanitizePendingChanges(manifest: SiteManifest, changes: Change[]): Change[] {
+  if (changes.length === 0) return [];
+
+  const postsPrefix = `${trimSlash(manifest.content.posts)}/`;
+  const projectsPrefix = `${trimSlash(manifest.content.projects)}/`;
+  const profPath = trimSlash(manifest.content.profile);
+
+  // 同路径保留最后一条
+  const latestByPath = new Map<string, Change>();
+  for (const change of changes) {
+    if (!change || typeof change.path !== "string") continue;
+    if (change.content !== null && typeof change.content !== "string") continue;
+    const cleanPath = trimSlash(change.path);
+    if (!cleanPath || cleanPath.split("/").some((seg) => seg === "." || seg === "..")) continue;
+    latestByPath.set(cleanPath, { path: cleanPath, content: change.content });
+  }
+
+  const valid: Change[] = [];
+  for (const change of latestByPath.values()) {
+    if (change.path === profPath) {
+      if (change.content === null) continue;
+      try {
+        const parsed = JSON.parse(change.content) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          valid.push(change);
+        }
+      } catch {
+        // 丢弃损坏的 JSON，避免 parseProfile 返回全空资料覆盖真实数据
+      }
+      continue;
+    }
+
+    if (change.path.startsWith(postsPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(postsPrefix.length, -3);
+      if (!isValidSlug(slug)) continue;
+      if (change.content === null) {
+        valid.push(change);
+      } else {
+        try {
+          parsePost(slug, change.content);
+          valid.push(change);
+        } catch {
+          // 丢弃损坏的 YAML frontmatter
+        }
+      }
+      continue;
+    }
+
+    if (change.path.startsWith(projectsPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(projectsPrefix.length, -3);
+      if (!isValidSlug(slug)) continue;
+      if (change.content === null) {
+        valid.push(change);
+      } else {
+        try {
+          parseProject(slug, change.content);
+          valid.push(change);
+        } catch {
+          // 丢弃损坏的 YAML frontmatter
+        }
+      }
+    }
+  }
+
+  return valid;
+}
+
+/**
  * 把本地尚未发布的 pending 改动叠回从仓库读到的 SiteState，
  * 避免刷新页面、上传图片或更新站点设置后丢掉「待发布」里的编辑。
  */
 export function applyPendingChanges(state: SiteState, changes: Change[]): SiteState {
-  if (changes.length === 0) return state;
+  const valid = sanitizePendingChanges(state.site.manifest, changes);
+  if (valid.length === 0) return state;
 
   const { manifest } = state.site;
   const postsPrefix = `${trimSlash(manifest.content.posts)}/`;
@@ -208,46 +280,23 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
   const postsBySlug = new Map(state.posts.map((post) => [post.slug, post]));
   const projectsBySlug = new Map(state.projects.map((project) => [project.slug, project]));
 
-  for (const change of changes) {
-    const cleanPath = trimSlash(change.path);
-    if (cleanPath === profPath) {
-      if (change.content !== null) {
-        try {
-          profile = parseProfile(change.content);
-        } catch {
-          // 忽略损坏的本地草稿，不让整站打不开
-        }
-      }
+  for (const change of valid) {
+    if (change.path === profPath && change.content !== null) {
+      profile = parseProfile(change.content);
       continue;
     }
 
-    if (cleanPath.startsWith(postsPrefix) && cleanPath.endsWith(".md")) {
-      const slug = cleanPath.slice(postsPrefix.length, -3);
-      if (!slug || slug.includes("/")) continue;
-      if (change.content === null) {
-        postsBySlug.delete(slug);
-      } else {
-        try {
-          postsBySlug.set(slug, parsePost(slug, change.content));
-        } catch {
-          // ignore malformed draft
-        }
-      }
+    if (change.path.startsWith(postsPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(postsPrefix.length, -3);
+      if (change.content === null) postsBySlug.delete(slug);
+      else postsBySlug.set(slug, parsePost(slug, change.content));
       continue;
     }
 
-    if (cleanPath.startsWith(projectsPrefix) && cleanPath.endsWith(".md")) {
-      const slug = cleanPath.slice(projectsPrefix.length, -3);
-      if (!slug || slug.includes("/")) continue;
-      if (change.content === null) {
-        projectsBySlug.delete(slug);
-      } else {
-        try {
-          projectsBySlug.set(slug, parseProject(slug, change.content));
-        } catch {
-          // ignore malformed draft
-        }
-      }
+    if (change.path.startsWith(projectsPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(projectsPrefix.length, -3);
+      if (change.content === null) projectsBySlug.delete(slug);
+      else projectsBySlug.set(slug, parseProject(slug, change.content));
     }
   }
 

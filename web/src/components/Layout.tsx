@@ -153,11 +153,14 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           )}
           {children}
 
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {progress ? t(STAGE_LABEL[progress.stage]) : ""}
+          </span>
           {(pending.length > 0 || (progress && progress.stage !== "done")) && (
             <div className="publishbar">
               {progress ? (
                 <>
-                  <span className="badge pending" role="status" aria-live="polite" aria-atomic="true">
+                  <span className="badge pending">
                     {t(STAGE_LABEL[progress.stage])}
                   </span>
                   <div

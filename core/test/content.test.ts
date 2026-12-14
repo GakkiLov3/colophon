@@ -11,6 +11,7 @@ import {
   projectChange,
   removePostChange,
   removeProjectChange,
+  sanitizePendingChanges,
   serializePost,
   splitFrontmatter,
   parseProject,
@@ -183,13 +184,52 @@ describe("applyPendingChanges", () => {
     expect(next.projects.map((p) => p.slug)).toEqual(["p0", "p2"]);
   });
 
-  it("ignores unrelated, nested, or malformed pending drafts without throwing", () => {
+  it("ignores unrelated, nested, or malformed pending drafts without throwing or wiping profile", () => {
     const initial = baseState();
-    const next = applyPendingChanges(initial, [
+    const corruptChanges = [
       { path: "src/content/posts/nested/bad.md", content: "---\ntitle: x\n---" },
       { path: "src/content/posts/broken.md", content: "---\n: [invalid yaml\n---\nbody" },
+      { path: "src/content/blog/legacy-sphere.md", content: "---\ntitle: old\n---\nbody" },
+      { path: "src/content/posts/Bad_Slug.md", content: "---\ntitle: bad\n---\nbody" },
+      { path: "../escape.md", content: "x" },
       { path: "src/data/site.json", content: "{}" },
+      { path: "src/data/profile.json", content: "{broken json" },
+    ];
+    expect(sanitizePendingChanges(site.manifest, corruptChanges)).toEqual([]);
+    expect(sanitizePendingChanges(site.manifest, [{ path: "src/data/profile.json", content: "null" }])).toEqual([]);
+    expect(sanitizePendingChanges(site.manifest, [{ path: "src/data/profile.json", content: "[]" }])).toEqual([]);
+    expect(sanitizePendingChanges(site.manifest, [{ path: "src/data/profile.json", content: null }])).toEqual([]);
+
+    const next = applyPendingChanges(initial, [
+      ...corruptChanges,
+      { path: "src/data/profile.json", content: "null" },
     ]);
-    expect(next.posts.map((p) => p.slug)).toEqual(["remove-me", "old"]);
+    expect(next).toBe(initial);
+    expect(next.profile.name).toBe("Alice");
+    expect(next.posts.map((p) => p.slug)).toEqual(["old", "remove-me"]);
+  });
+
+  it("deduplicates duplicate paths in sanitizePendingChanges keeping the latest valid change", () => {
+    const first = postChange(site.manifest, {
+      slug: "old",
+      title: "First",
+      published: "2026-01-01",
+      description: "",
+      tags: [],
+      cover: "",
+      body: "v1",
+    });
+    const second = postChange(site.manifest, {
+      slug: "old",
+      title: "Second",
+      published: "2026-01-01",
+      description: "",
+      tags: [],
+      cover: "",
+      body: "v2",
+    });
+    const cleaned = sanitizePendingChanges(site.manifest, [first, second]);
+    expect(cleaned).toHaveLength(1);
+    expect(cleaned[0]?.content).toContain("Second");
   });
 });

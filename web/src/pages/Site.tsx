@@ -31,8 +31,9 @@ export function Site({ app }: { app: AppApi }) {
   const saved = app.state?.options ?? {};
   const zh = getLocale() === "zh";
 
-  const languages = manifest?.languages ?? [];
+  const languages = useMemo(() => manifest?.languages ?? [], [manifest]);
   const routes = useMemo(() => manifest?.routes ?? [], [manifest]);
+  const savedKey = useMemo(() => JSON.stringify(saved), [saved]);
 
   const [identity, setIdentity] = useState<Identity>({ logo: "", favicon: "", footer: "" });
   const [menu, setMenu] = useState<SiteMenuLink[]>([]);
@@ -92,7 +93,7 @@ export function Site({ app }: { app: AppApi }) {
     setLang(typeof saved.lang === "string" ? saved.lang : languages[0] ?? "zh_CN");
     setSavedAt(false);
     setDirty(false);
-  }, [saved, languages]);
+  }, [savedKey, languages]);
 
   const save = async () => {
     const payload: Record<string, unknown> = {
