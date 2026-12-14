@@ -447,7 +447,102 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 
 ---
 
-## 12. 一句话记住
+## 12. 主题契约（Theme Contract）
+
+> **换主题只换外观，不换内容、不丢外链、不丢设置。**
+> 每一套合入 `colophon-themes` 的主题都必须满足以下 7 条契约（由 v0.3.4 在 Fuwari / Cactus / Sphere 三套主题上逐一实测落地）。
+
+### 12.1 内容位置（全系统不可变）
+
+所有主题**必须**从以下固定路径读取内容，禁止改名或自建平行目录：
+
+| 路径 | 含义 | 必需字段 / 格式 |
+|---|---|---|
+| `src/content/posts/*.md` | 文章 | `title`, `published`, `description`, `tags`, `cover`（允许主题扩展可选字段，如 `draft`、`pinned`；schema 须 `trim` 并过滤空标签） |
+| `src/content/projects/*.md` | 作品 | `title`, `cover`, `link`, `description`, `order` |
+| `src/content/spec/about.md` | 关于页正文 | Markdown（允许空 frontmatter `---`）；文件缺失时**必须**回退到 `profile.bio \|\| profile.tagline`，禁止构建报错 |
+| `src/data/profile.json` | 个人资料 | `name`, `tagline`, `avatar`, `bio`, `email`, `social[{ name, url }]`；首页、关于回退、页脚、RSS、JSON-LD 作者均须读它，禁止保留上游写死姓名/简介 |
+| `src/data/site.json` | 站点与主题选项 | 由应用写入并跨主题保留；新主题换入时只补缺省值，绝不覆盖学生已有值或已有的 `src/content/spec/*` |
+
+### 12.2 必需路由（URL 不随主题改变）
+
+| 路由 | 要求 |
+|---|---|
+| `/` | 首页，`h1=1`；有空文章/空作品态，不出现上游样板文案 |
+| `/posts/<slug>/` | 文章详情页，`h1=1`（文章标题必须用 `<h1>`），草稿不生成公开页 |
+| `/projects/` | 作品列表页，`h1=1`，按 `order` 升序排列，SSR 须直接输出真实作品（禁止首屏闪烁空态） |
+| `/about/` | 关于页，`h1=1`，读 `src/content/spec/about.md`（缺失回退 `profile.bio`） |
+| `/archive/` | 归档页，`h1=1`，按年份倒序聚合全部已发布文章 |
+| `/tags/` | 标签索引页，`h1=1`，列全部非空标签与文章数；若提供 `/tags/<slug>/`，须将含 `/`/`#`/`?`/空格/`.`/`..` 的标签规范为安全单段 slug，不崩溃构建、不 404 |
+| `/404`（`dist/404.html`） | 自定义 404 页，`h1=1`，带返回首页链接与完整 `<head>` |
+| `/rss.xml` | 有效 XML，过滤草稿、文章链接带 `BASE_URL` 且统一 `/posts/<slug>/`、`<channel><link>` 带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏 `<link rel="alternate">` |
+| `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:` |
+| `/sitemap-index.xml` | 自动生成；禁止提交带 `noindex` 的跳转页或上游占位页；过滤规则必须先按路径段剥离 `BASE_PATH` 再锚定根路径 |
+
+历史兼容：若某主题曾使用旧路径（如 `/blog/`、`/blog/<slug>/`），须保留带 `BASE_URL` 的静态重定向页（`canonical` + `meta refresh` + `location.replace` + `noindex`），确保旧外链不失效且不进 sitemap。
+
+### 12.3 必须生效的设置（`src/data/site.json` + `.site.json`）
+
+| 设置键 | 行为要求 |
+|---|---|
+| `postsPerPage` | 文章列表静态分页生效；须做 `Number.isFinite(n) && n >= 1 ? Math.floor(n) : default` 校验，仅 1 页时隐藏分页器 |
+| `themeColorHue` | 0–360 色相数值生效（至少作用于强调色或焦点/选区视觉变量） |
+| `features.rss` | 控制 `/rss.xml` 内容、`<head>` RSS 自动发现标签与导航/页脚 RSS 入口 |
+| `features.robots` | 为 `false` 时同时输出 `robots.txt` `Disallow: /` 与页面 `<meta name="robots" content="noindex" />` |
+| `features.katex` | 若主题支持数学公式，须受此开关控制（声明于 `.site.json#options`） |
+| `analytics.id` / `analytics.showOnSite` | 仅当 `id` 非空时注入学生自己的 GoatCounter 脚本（`https://<id>.goatcounter.com/count`），禁止接入任何 Colophon 服务端计数 |
+| `identity.logo` / `favicon` / `footer` | 替换主题默认 logo、favicon 与页脚署名；须支持站内路径与 `https://` 外链且通过协议校验 |
+| `menu[]` | 非空时覆盖主题默认导航；须与 `.site.json#routes` 保持一致 |
+| `lang` | 驱动 `<html lang>`、`og:locale`、日期格式与全站界面文案 |
+
+`.site.json` 必须准确声明 `id`、`name`、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`、`postFields`、`projectFields`、`languages`、`options`、`routes`，使应用无需改一行代码即可接入。
+
+### 12.4 头部必输出项与安全基线
+
+每一张公开 HTML 页面（含 `/404`）的 `<head>` 必须输出：
+
+- `<link rel="canonical" href="...">`（绝对 URL，含项目站 `BASE_PATH`）
+- 单条 `<script is:inline type="application/ld+json">`：文章页为 `BlogPosting`（含 `headline`、`description`、`url`、`image`、`datePublished`、`keywords`、`author`、`publisher`、`inLanguage`），其余页为 `WebSite`；序列化后**必须**转义 `<`、`>`、`&`、`\u2028`、`\u2029` 防 `</script>` 注入
+- Open Graph 与 Twitter Card：`og:type`、`og:title`、`og:description`、`og:url`、`og:site_name`、`og:locale`、`og:image`（有封面用封面，无封面**必须**回退到主题自带且真实存在的默认分享图，且均按 `BASE_URL` 拼绝对 URL）、`twitter:card`、`twitter:title`、`twitter:description`、`twitter:image`
+- `<meta name="theme-color" ...>`（建议浅/深色 `media="(prefers-color-scheme: ...)"` 成对输出）
+- 站长验证码：`verification.google` → `google-site-verification`，`verification.bing` → `msvalidate.01`
+
+安全与可访问性基线：
+- 所有来自用户数据的链接（`profile.social`、`project.link`、`project.repoUrl`、`menu[].href`、`identity.logo/favicon`）必须做协议白名单校验（仅允许 `/` 站内路径、`http://`、`https://` 及联系链接 `mailto:`，拒绝 `javascript:` / `data:` / `//`）
+- 所有 `target="_blank"` 外链必须带 `rel="noopener noreferrer"`（`mailto:` 不设 `target="_blank"`）
+- 每张页面 `<h1>` 数量严格等于 1
+
+### 12.5 i18n 最低要求
+
+- 至少完整覆盖 **`zh_CN` 与 `en`**（在 `.site.json#languages` 声明）
+- 覆盖范围包括**全部外壳文案**：导航、首页标题与区块、文章/作品列表、分页、归档、标签、搜索、关于回退、页脚、日期与阅读时长、空状态（0 文章 / 0 作品 / 0 标签）、404、无障碍 `aria-label`
+- 界面翻译与文章正文分离：切换 `lang` 只改站点外壳，不改动学生 Markdown 正文
+
+### 12.6 图片规则
+
+- 正文 Markdown 渲染出的所有 `<img>`（以及主题头像/封面等非首屏 `<img>`）必须带 `loading="lazy"` 与 `decoding="async"`
+- 对位于 `public/` 下的本地图片（含学生上传的 `/uploads/...`），构建时读取真实像素宽高并输出 `width` 与 `height`（须 `decodeURIComponent` 处理中文/空格文件名，并用 `realpath` 校验路径不越出 `public/` 目录）
+- 远程或无法读取尺寸的图片只加 `loading="lazy"` 与 `decoding="async"`，**不得**注入伪造的固定宽高（避免小徽章被撑大或竖图变形）
+- **禁止**在构建期改写学生 Markdown 里的图片 `src` 或转码 WebP（与「内容可携带」冲突）
+
+### 12.7 允许的差异（视觉与体验自由度）
+
+以下维度属于主题个性，**不做统一**：
+- 配色方案、字体、字号、间距、圆角、卡片形态、明暗切换细节
+- 首页模块排布与首屏视觉（如侧栏卡片、极简单栏、大标题叙事）
+- 搜索交互形态（弹层 Pagefind、独立 `/search/` 页等——**有没有**统一，**长什么样**自由）
+- 可选增强模块：阅读时间、目录（TOC）、置顶文章、上下篇导航、作品详情页（`/projects/<slug>/`）、评论位、多语言多副本构建（如 Fuwari 的 4 语言构建）
+
+### 12.8 接入一套新主题的最小步骤
+
+1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐上述 §12.1–§12.6 及 `.site.json`（含 starter `posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
+2. 本地分别以 `BASE_PATH=/` 与 `BASE_PATH=/demo/` 构建并跑 `astro check`，确认 0 错误、全部必需路由存在且 `h1=1`、无 `localhost` 或上游占位文案
+3. 在 `colophon-themes/themes.json` 新增一条记录（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
+4. 在 `https://colophonapp.pages.dev/app/` 中直接用该主题新建测试站，等待 Actions 绿灯，逐条 `curl` 验收 `/`, `/posts/hello-world/`, `/about/`, `/archive/`, `/tags/`, `/projects/`, `/404`, `/rss.xml`, `/robots.txt`
+
+---
+
+## 13. 一句话记住
 
 > 引擎是别人的，构建是 GitHub 干的，托管是 Pages 给的。
 > AI 是学生自己带的，我们只给一份契约和一个 MCP。
