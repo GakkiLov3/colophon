@@ -52,6 +52,8 @@
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站 | 即时主题预览只有自研渲染器或 WebContainer 能做，都已否决 |
 | AI | 不自建，走 MCP + 学生自带的 agent | 不承担模型成本，不押注模型，不写提示词 |
 | 优先级 | 好看 > 速度 | 老师原话："好看比时间重要一点" |
+| Demo 站 | `GakkiLov3/colophon-demo` | 唯一的 Colophon 演示站：前期用作测试站，后期转为展示 Colophon 所搭建的站点效果的 Demo 站；其中的作品与文章后续用 AI 模拟生成 |
+| 主题演示站 | 命名 `colophon-<themeName>`（如 `colophon-cactus`、`colophon-sphere`） | 基本是上游主题的 fork，不做或仅作最小修改，只为展示主题效果；内部内容不需要填充，可与上游模板内容保持一致 |
 
 被否决过的选项（不要再提）：
 
