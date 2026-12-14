@@ -85,8 +85,13 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
     if (option.type === "boolean" && typeof stored !== "boolean") {
       issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是开或关。` });
     }
-    if (option.type === "string" && typeof stored !== "string") {
-      issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是文字。` });
+    if ((option.type === "string" || option.type === "image") && typeof stored !== "string") {
+      issues.push({
+        level: "error",
+        path,
+        code: "option_type",
+        message: option.type === "image" ? `「${option.label}」应该是图片地址。` : `「${option.label}」应该是文字。`,
+      });
     }
     if (option.type === "select") {
       const allowed = (option.choices ?? []).map((choice) => choice.value);

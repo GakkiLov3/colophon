@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SiteMenuLink } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics";
+import { useFocusField } from "../lib/focus-field";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useBeforeUnload } from "../lib/useUnsavedGuard";
@@ -44,6 +45,7 @@ export function Site({ app }: { app: AppApi }) {
     robots: true,
     analyticsId: "",
     showOnSite: false,
+    shareImage: "",
   });
   const [keyDraft, setKeyDraft] = useState("");
   const [keySaved, setKeySaved] = useState(false);
@@ -51,6 +53,7 @@ export function Site({ app }: { app: AppApi }) {
   const [dirty, setDirty] = useState(false);
 
   useBeforeUnload(dirty);
+  useFocusField();
 
   const markDirty = () => {
     setSavedAt(false);
@@ -88,6 +91,7 @@ export function Site({ app }: { app: AppApi }) {
       robots: features.robots !== false,
       analyticsId: typeof analytics.id === "string" ? analytics.id : "",
       showOnSite: analytics.showOnSite === true,
+      shareImage: typeof saved.shareImage === "string" ? saved.shareImage : "",
     });
 
     setLang(typeof saved.lang === "string" ? saved.lang : languages[0] ?? "zh_CN");
@@ -102,6 +106,7 @@ export function Site({ app }: { app: AppApi }) {
       "features.robots": site.robots,
       "analytics.id": site.analyticsId,
       "analytics.showOnSite": site.showOnSite,
+      shareImage: site.shareImage.trim(),
     };
     if (languages.length > 0) payload.lang = lang;
     if (identity.logo || identity.favicon || identity.footer) {
@@ -116,6 +121,21 @@ export function Site({ app }: { app: AppApi }) {
     setSavedAt(ok);
     if (ok) setDirty(false);
   };
+
+  const profile = app.state?.profile;
+  const shareImageValue = site.shareImage.trim();
+  const siteUrl = app.site?.url ?? "";
+  const previewDomain = siteUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const previewHost = (() => {
+    if (!siteUrl) return "";
+    try {
+      return new URL(siteUrl).host;
+    } catch {
+      return previewDomain.split("/")[0] ?? "";
+    }
+  })();
+  const previewTitle = profile?.name?.trim() || previewHost || t("site.shareSiteTitle");
+  const previewDesc = profile?.tagline?.trim() || profile?.bio?.trim() || "";
 
   return (
     <>
@@ -139,6 +159,7 @@ export function Site({ app }: { app: AppApi }) {
                 }}
               />
               <UploadButton
+                context={{ title: t("theme.logo") }}
                 onUpload={app.uploadImage}
                 onDone={(path) => {
                   setIdentity((prev) => ({ ...prev, logo: path }));
@@ -171,6 +192,7 @@ export function Site({ app }: { app: AppApi }) {
                 }}
               />
               <UploadButton
+                context={{ title: t("theme.favicon") }}
                 onUpload={app.uploadImage}
                 onDone={(path) => {
                   setIdentity((prev) => ({ ...prev, favicon: path }));
@@ -192,6 +214,86 @@ export function Site({ app }: { app: AppApi }) {
               markDirty();
             }}
           />
+        </div>
+      </section>
+
+      <section className="card stack" style={{ marginTop: 20 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>{t("site.shareTitle")}</h2>
+          <span className="hint">{t("site.shareLede")}</span>
+        </div>
+
+        <div className="share-grid">
+          <div className="field">
+            <label htmlFor="site-share-image">{t("site.shareImage")}</label>
+            <div className="row">
+              <input
+                id="site-share-image"
+                className="input grow mono"
+                value={site.shareImage}
+                placeholder="/uploads/share.png"
+                onChange={(event) => {
+                  setSite((prev) => ({ ...prev, shareImage: event.target.value }));
+                  markDirty();
+                }}
+              />
+              <UploadButton
+                context={{ title: t("site.shareImage") }}
+                onUpload={app.uploadImage}
+                onDone={(path) => {
+                  setSite((prev) => ({ ...prev, shareImage: path }));
+                  markDirty();
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setSite((prev) => ({ ...prev, shareImage: "" }));
+                  markDirty();
+                }}
+              >
+                {t("theme.clearImage")}
+              </button>
+            </div>
+            <span className="hint">{t("site.shareImageHint")}</span>
+          </div>
+
+          <div className="share-preview">
+            <span className="hint" id="share-preview-label">
+              {t("site.sharePreview")}
+            </span>
+            <div className="share-card" role="group" aria-labelledby="share-preview-label">
+              {shareImageValue ? (
+                <img className="share-card__image" src={shareImageValue} alt="" />
+              ) : (
+                <div className="share-card__placeholder" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="26"
+                    height="26"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="8.5" cy="9.5" r="1.5" />
+                    <path d="m21 16-5-5-8 8" />
+                  </svg>
+                  <span>{t("site.shareNoImage")}</span>
+                </div>
+              )}
+              <div className="share-card__body">
+                <span className="share-card__domain">{previewDomain}</span>
+                <strong className="share-card__title">{previewTitle}</strong>
+                <span className="share-card__desc">
+                  {previewDesc || <span className="share-card__muted">{t("site.shareDescEmpty")}</span>}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -343,6 +445,25 @@ export function Site({ app }: { app: AppApi }) {
             }}
           />
         </FieldRow>
+
+        <div className="seo-guide" data-search-console-guide>
+          <div className="seo-guide__head">
+            <strong>{t("seo.guideTitle")}</strong>
+            <a
+              className="seo-guide__link"
+              href="https://search.google.com/search-console/welcome"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("seo.guideLink")}
+            </a>
+          </div>
+          <ol className="seo-guide__steps">
+            <li>{t("seo.guideStep1")}</li>
+            <li>{t("seo.guideStep2")}</li>
+            <li>{t("seo.guideStep3")}</li>
+          </ol>
+        </div>
       </section>
 
       <section className="card stack" style={{ marginTop: 20 }}>

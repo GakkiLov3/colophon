@@ -20,6 +20,10 @@ export interface Project {
   link: string;
   description: string;
   order: number;
+  /** 开始月份 YYYY-MM（可选，老作品没有） */
+  start?: string;
+  /** 结束月份 YYYY-MM 或 "present"（可选，老作品没有） */
+  end?: string;
   body: string;
 }
 
@@ -89,7 +93,7 @@ export interface SiteOption {
   key: string;
   label: string;
   labelEn?: string;
-  type: "number" | "string" | "boolean" | "select";
+  type: "number" | "string" | "boolean" | "select" | "image";
   default: string | number | boolean;
   choices?: SiteOptionChoice[];
   min?: number;

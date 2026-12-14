@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption } from "@colophon/core";
+import { UploadButton } from "../components/UploadButton";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useBeforeUnload } from "../lib/useUnsavedGuard";
@@ -142,6 +143,7 @@ export function Theme({ app }: { app: AppApi }) {
                   option={option}
                   value={values[option.key] ?? optionValueOf(option, manifest, saved)}
                   zh={zh}
+                  onUpload={app.uploadImage}
                   onChange={(value) => set(option.key, value)}
                 />
               ))}
@@ -169,11 +171,13 @@ function OptionControl({
   option,
   value,
   zh,
+  onUpload,
   onChange,
 }: {
   option: SiteOption;
   value: Value;
   zh: boolean;
+  onUpload: AppApi["uploadImage"];
   onChange: (value: Value) => void;
 }) {
   const label = zh ? option.label : option.labelEn ?? option.label;
@@ -181,24 +185,66 @@ function OptionControl({
   const id = `opt-${option.key}`;
 
   if (option.key === "themeColorHue") {
+    const hue = Number(value);
+    const defaultHue = Number(option.default);
     return (
-      <FieldRow label={label} hint={hint}>
-        <div className="hue-control">
-          <span className="hue-preview" style={{ background: `oklch(0.62 0.13 ${Number(value)})` }} />
+      <div className="hue-card">
+        <div className="hue-card__head">
+          <div className="hue-card__title">
+            <span
+              className="hue-card__bar"
+              style={{ background: `oklch(0.62 0.14 ${Number.isFinite(hue) ? hue : 0})` }}
+              aria-hidden="true"
+            />
+            <span>{label}</span>
+          </div>
+          <span className="hue-card__value" aria-hidden="true">
+            {Number.isFinite(hue) ? hue : 0}
+          </span>
+        </div>
+        <div className="hue-card__track">
           <input
             id={id}
-            className="hue-range"
+            className="hue-card__range"
             type="range"
             min={option.min ?? 0}
             max={option.max ?? 360}
             step={option.step ?? 1}
-            value={Number(value)}
+            value={Number.isFinite(hue) ? hue : 0}
             aria-label={label}
+            aria-valuetext={String(Number.isFinite(hue) ? hue : 0)}
             onChange={(event) => onChange(Number(event.target.value))}
           />
-          <span className="mono muted" style={{ width: 34, textAlign: "right" }}>
-            {Number(value)}
-          </span>
+        </div>
+        <div className="hue-card__foot">
+          {hint ? <span className="hint">{hint}</span> : <span />}
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm hue-card__reset"
+            onClick={() => onChange(Number.isFinite(defaultHue) ? defaultHue : 0)}
+          >
+            {t("theme.hueReset")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (option.type === "image") {
+    return (
+      <FieldRow label={label} hint={hint}>
+        <div className="image-option-control">
+          <input
+            id={id}
+            className="input mono"
+            value={String(value)}
+            placeholder="/uploads/banner.png"
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <UploadButton context={{ title: label }} onUpload={onUpload} onDone={(path) => onChange(path)} />
+          <button type="button" className="btn btn-sm" onClick={() => onChange("")}>
+            {t("theme.clearImage")}
+          </button>
         </div>
       </FieldRow>
     );

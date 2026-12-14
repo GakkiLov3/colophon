@@ -20,6 +20,7 @@ import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { findTableAt, serializeTable, type TableModel } from "@colophon/core";
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { t } from "../lib/i18n";
+import { imageMarkdown } from "../lib/markdown-image";
 
 export interface MarkdownEditorHandle {
   wrap: (before: string, after?: string) => void;
@@ -39,11 +40,13 @@ export interface EditorContext {
   inTable: boolean;
 }
 
+export type EditorUploadResult = string | { path: string; alt?: string };
+
 interface Props {
   value: string;
   onChange: (value: string) => void;
-  /** 上传一张图片，返回站内路径；返回 null 表示失败 */
-  onUpload?: (file: File) => Promise<string | null>;
+  /** 上传一张图片，返回站内路径（或带 alt 的结果）；返回 null 表示失败 / 已取消 */
+  onUpload?: (file: File) => Promise<EditorUploadResult | null>;
   placeholder?: string;
   /** 每次光标移动或文档变化都会回调，用来决定工具栏显示什么 */
   onContext?: (context: EditorContext) => void;
@@ -156,14 +159,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
         for (const file of images) {
           setUploading((count) => count + 1);
           try {
-            const path = await upload.current!(file);
-            if (path) {
-              target.dispatch(
-                target.state.changeByRange((range) => ({
-                  changes: { from: range.from, to: range.to, insert: `![](${path})` },
-                  range: EditorSelection.cursor(range.from + `![](${path})`.length),
-                })),
-              );
+            const result = await upload.current!(file);
+            if (result) {
+              const path = typeof result === "string" ? result : result.path;
+              const alt = typeof result === "string" ? "" : result.alt ?? "";
+              if (path) {
+                const markdown = imageMarkdown(path, alt);
+                target.dispatch(
+                  target.state.changeByRange((range) => ({
+                    changes: { from: range.from, to: range.to, insert: markdown },
+                    range: EditorSelection.cursor(range.from + markdown.length),
+                  })),
+                );
+              }
             }
           } finally {
             setUploading((count) => Math.max(0, count - 1));

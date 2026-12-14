@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { validateProfile, type Issue, type Profile } from "@colophon/core";
+import { isWechatSocialName, validateProfile, type Issue, type Profile } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
@@ -73,7 +73,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
               aria-describedby={hasIssue("profile.avatar") ? issuesId : undefined}
               onChange={(e) => set("avatar", e.target.value)}
             />
-            <UploadButton onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
+            <UploadButton context={{ title: "avatar" }} onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
           </div>
         </div>
         <div className="field">
@@ -120,7 +120,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
               <input
                 className="input grow"
                 value={link.url}
-                placeholder="https://…"
+                placeholder={isWechatSocialName(link.name) ? t("profile.wechatId") : "https://…"}
                 aria-label={`${t("profile.linkUrl")} ${index + 1}`}
                 aria-invalid={hasError(`profile.social[${index}].url`) || undefined}
                 aria-describedby={hasIssue(`profile.social[${index}].url`) ? issuesId : undefined}
@@ -146,6 +146,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         >
           + {t("profile.addLink")}
         </button>
+        <p className="hint social-hint">{t("profile.wechatHint")}</p>
       </section>
 
       {issues.length > 0 && (

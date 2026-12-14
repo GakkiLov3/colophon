@@ -3,6 +3,7 @@ import { validatePost, type Issue, type Post } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
+import { useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useBeforeUnload } from "../lib/useUnsavedGuard";
@@ -22,6 +23,7 @@ export function PostEditor({ app, slug, go }: Props) {
   const issuesId = useId();
 
   useBeforeUnload(dirty);
+  useFocusField();
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
@@ -129,19 +131,26 @@ export function PostEditor({ app, slug, go }: Props) {
                 aria-describedby={hasIssue("cover") ? issuesId : undefined}
                 onChange={(e) => set("cover", e.target.value)}
               />
-              <UploadButton onUpload={app.uploadImage} onDone={(path) => set("cover", path)} />
+              <UploadButton
+                context={{ title: post.title, date: post.published }}
+                onUpload={app.uploadImage}
+                onDone={(path) => set("cover", path)}
+              />
             </div>
           </div>
         </div>
 
         <div className="field">
           <label>{t("editor.body")}</label>
-          <MarkdownField
-            value={post.body}
-            onChange={(body) => set("body", body)}
-            onUpload={app.uploadImage}
-            placeholder={t("editor.bodyPlaceholder")}
-          />
+          <div id="body" tabIndex={-1} className="focus-anchor">
+            <MarkdownField
+              value={post.body}
+              onChange={(body) => set("body", body)}
+              onUpload={app.uploadImage}
+              uploadContext={{ title: post.title, date: post.published }}
+              placeholder={t("editor.bodyPlaceholder")}
+            />
+          </div>
         </div>
       </section>
 

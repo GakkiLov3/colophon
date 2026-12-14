@@ -2,6 +2,12 @@ import { isValidSlug } from "./content";
 import type { Issue, Profile, Project, Post, SiteManifest } from "./types";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** 微信按名称识别：它与普通超链不同，url 字段存的是微信号纯文本。 */
+export function isWechatSocialName(name: string): boolean {
+  return /微信|wechat|weixin/i.test(name);
+}
 
 export function validatePost(post: Post): Issue[] {
   const issues: Issue[] = [];
@@ -72,6 +78,41 @@ export function validateProject(project: Project): Issue[] {
       hint: "没有线上地址就留空。",
     });
   }
+  const start = project.start?.trim() ?? "";
+  const end = project.end?.trim() ?? "";
+  if (start && !YEAR_MONTH.test(start)) {
+    issues.push({
+      level: "error",
+      path: at("start"),
+      code: "project_date_invalid",
+      message: "开始月份必须是 YYYY-MM。",
+      hint: "例如 2024-09。",
+    });
+  }
+  if (end && end !== "present" && !YEAR_MONTH.test(end)) {
+    issues.push({
+      level: "error",
+      path: at("end"),
+      code: "project_date_invalid",
+      message: "结束月份必须是 YYYY-MM，或者填 present 表示至今。",
+    });
+  }
+  if (end && end !== "present" && !start) {
+    issues.push({
+      level: "warning",
+      path: at("start"),
+      code: "project_start_missing",
+      message: "填了结束月份，最好也填上开始月份。",
+    });
+  }
+  if (YEAR_MONTH.test(start) && YEAR_MONTH.test(end) && end < start) {
+    issues.push({
+      level: "warning",
+      path: at("end"),
+      code: "project_dates_order",
+      message: "结束月份不能早于开始月份。",
+    });
+  }
   issues.push(...checkImage(project.cover, at("cover"), "封面"));
   return issues;
 }
@@ -88,12 +129,13 @@ export function validateProfile(profile: Profile): Issue[] {
     if (!link.name.trim()) {
       issues.push({ level: "warning", path: `profile.social[${index}].name`, code: "social_name", message: "社交链接缺少名称。" });
     }
-    if (link.url && !isHttpUrl(link.url)) {
+    if (link.url && !isWechatSocialName(link.name) && !isHttpUrl(link.url)) {
       issues.push({
         level: "error",
         path: `profile.social[${index}].url`,
         code: "social_url",
         message: "社交链接必须是 http(s) 地址。",
+        hint: "微信条目的链接位置直接填微信号。",
       });
     }
   });

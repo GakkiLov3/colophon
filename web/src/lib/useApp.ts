@@ -39,6 +39,7 @@ import {
   type PublishEntry,
   type RollbackPlan,
   type RunJob as RunJobInfo,
+  type UploadContext,
 } from "@colophon/core";
 import { DEFAULT_THEME, ISSUE_REPO, SKELETON, SUGGESTED_REPO, THEMES, userSiteRepo } from "./config";
 
@@ -88,7 +89,7 @@ export interface AppApi {
   saveProject: (project: Project) => void;
   deleteProject: (slug: string) => void;
   switchTheme: (themeId: string) => Promise<boolean>;
-  uploadImage: (file: File) => Promise<string | null>;
+  uploadImage: (file: File, context?: UploadContext) => Promise<string | null>;
   updateOptions: (options: Record<string, unknown>) => Promise<boolean>;
   publishNow: () => Promise<void>;
   clearError: () => void;
@@ -478,13 +479,18 @@ export function useApp(): AppApi {
     }
   }, [site, gh, loadState, fail]);
 
-  const uploadImage = useCallback(async (file: File): Promise<string | null> => {
+  const uploadImage = useCallback(async (file: File, context?: UploadContext): Promise<string | null> => {
     if (!site) return null;
     setBusy("upload");
     setError(null);
     try {
       const base64 = await fileToBase64(file);
-      const path = await uploadImageToRepo(gh(), site, { name: file.name, base64 });
+      const path = await uploadImageToRepo(gh(), site, {
+        name: file.name,
+        base64,
+        ...(context?.title ? { title: context.title } : {}),
+        ...(context?.date ? { date: context.date } : {}),
+      });
       await loadState(site);
       return path;
     } catch (e) {

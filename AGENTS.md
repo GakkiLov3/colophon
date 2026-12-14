@@ -175,7 +175,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | 路径 | 字段 / 格式 |
 |---|---|
 | `src/content/posts/*.md` | `title`、`published`、`description`、`tags`、`cover`。只允许扁平 `*.md`，禁止 `<slug>/index.md`。schema 要接受空字符串、未加引号的 `YYYY-MM-DD`、`tags` trim 去空 |
-| `src/content/projects/*.md` | `title`、`cover`、`link`、`description`、`order`。只允许扁平 `*.md`。**不要**要求 `published`、`tags`、`repoUrl` |
+| `src/content/projects/*.md` | `title`、`cover`、`link`、`description`、`order`；可选 `start` / `end`（`YYYY-MM`，`end: present` 表示至今）。只允许扁平 `*.md`。**不要**要求 `published`、`tags`、`repoUrl` |
 | `src/content/spec/about.md` | 关于页正文；允许空 frontmatter；缺失时回退 `profile.bio \|\| profile.tagline`，不允许构建报错 |
 | `src/data/profile.json` | `name`、`tagline`、`avatar`、`bio`、`email`、`social[{name,url}]`。首页、关于回退、页脚、RSS、JSON-LD 都读它，禁止写死上游姓名 |
 | `src/data/site.json` | 站点设置与主题选项。主题必须自带默认值，读取嵌套键时仍要防缺省 |
@@ -188,9 +188,9 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 |---|---|
 | `/` | 首页，`h1=1`；有空文章 / 空作品态，不出现上游样板文案 |
 | `/posts/<slug>/` | 文章详情，标题用 `<h1>`；草稿不生成公开页 |
-| `/projects/` | 作品列表，`h1=1`，按 `order` 升序，SSR 直接输出真实作品 |
+| `/projects/` | 作品列表，`h1=1`，按 `order` 升序，SSR 直接输出真实作品；带 `start`/`end` 的显示本地化时间段（如 `2024.09 — 至今` / `Sep 2024 — Present`） |
 | `/about/` | 关于页，`h1=1`，读 `spec/about.md` |
-| `/archive/` | 归档，`h1=1`，同时输出文章时间线与作品时间线（`data-timeline="posts"` / `"projects"`） |
+| `/archive/` | 内容时间线，`h1=1`，同时 SSR 输出文章时间线与作品时间线（`data-timeline="posts"` / `"projects"`，锚点 `#posts` / `#projects`）；文章按 `published` 倒序，作品按 `start` 倒序、`end: present` 标「至今 / Present」、无日期作品按 `order` 排在末尾 |
 | `/tags/` | 标签索引，`h1=1`；标签 slug 必须是安全单段，`A/B` 与 `A B` 规范化后合并 |
 | `/404` | `dist/404.html`，`h1=1`，带返回首页链接与完整 `<head>`；**不做语言重定向** |
 | `/rss.xml` | 有效 XML，过滤草稿，链接带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏自动发现标签 |
@@ -205,11 +205,13 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 | 设置 | 归属 | 行为 |
 |---|---|---|
-| `themeColorHue` | 主题选项 | 0–360 色相生效 |
+| `themeColorHue` | 主题选项 | 0–360 色相生效；工作台为彩虹渐变卡片 + 数值气泡 + 恢复默认 |
 | `postsPerPage` | 主题选项 | 静态分页；`Number.isFinite(n) && n >= 1 ? Math.floor(n) : default`；仅 1 页时隐藏分页器 |
-| `features.rss` / `features.katex` | 主题选项 | 控制 RSS 与公式 |
+| `features.rss` / `features.katex` | 主题选项 | 控制 RSS 与公式；三套主题都声明 `katex` 能力与 `features.katex` |
+| `banner.src` / `banner.position` | 主题选项 | Fuwari 的整站头图（`type: "image"` 路径/上传 + `select`：top / center / bottom）；空值恢复无头图；不声明该选项的主题不显示，换主题保留隐藏值 |
 | `features.robots` | 站点级 | `false` 时 `robots.txt` + 页面 `noindex` |
 | `lang` | 站点级 | 默认语言：驱动 `<html lang>`、`og:locale`、日期与界面文案；取值受 `.site.json#languages` 限制，每种声明语言都要构建外壳（§8.5） |
+| `shareImage` | 站点级 | 站点级分享图（路径或 `https://` 外链）；文章无 `cover` 时所有主题的 `og:image` 回退到它，再回退主题默认分享图 |
 | `analytics.id` / `showOnSite` | 站点级 | 仅当 id 匹配 `/^[a-z0-9-]+$/i` 时注入学生自己的 GoatCounter；**禁止**任何 Colophon 服务端计数或 API key |
 | `identity.logo/favicon/footer` | 站点级 | 支持站内路径与 `https://` 外链 |
 | `menu[]` | 站点级 | 非空时覆盖主题默认导航；路径受路由清单约束 |
@@ -221,15 +223,16 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 凡 `packageManager: "pnpm"`，`package.json` 必须写 `"packageManager": "pnpm@<ver>"`，否则 `pnpm/action-setup` 立即失败。`astro.config.*` 必须读 `site: process.env.SITE_URL || …` 与 `base: process.env.BASE_PATH || "/"`。
 
-`options[]` 每项：`key`、`label`、`labelEn?`、`type`（`number` / `boolean` / `string` / `select`）、`default`、可选 `min/max/step/choices/group/hint/requires`。工作台只渲染 `group` 为 `look` / `content` / `features` 且所需能力已提供的项（省略 `group` 默认 `look`）。
+`options[]` 每项：`key`、`label`、`labelEn?`、`type`（`number` / `boolean` / `string` / `select` / `image`）、`default`、可选 `min/max/step/choices/group/hint/requires`。`type: "image"` 渲染为路径输入 + 上传 + 清除（上传文件名「标题/区块-日期」可读并去重）。工作台只渲染 `group` 为 `look` / `content` / `features` 且所需能力已提供的项（省略 `group` 默认 `look`）。
 
 ### 8.4 头部与安全基线
 
 每张公开 HTML 页面（含 `/404`，不含旧路径跳转页）的 `<head>` 必须输出：
 
 - 绝对 `canonical`（含 `BASE_PATH`）
-- 单条 JSON-LD：文章页 `BlogPosting`，其余 `WebSite`；序列化后转义 `<`、`>`、`&`、`\u2028`、`\u2029`
-- `og:type/title/description/url/site_name/locale/image` 与 `twitter:card/title/description/image`；无封面时回退主题自带且真实存在的默认分享图，URL 按 `BASE_URL` 拼绝对地址
+- 单条 JSON-LD：文章页 `BlogPosting`，其余 `WebSite`；序列化后转义 `<`、`>`、`&`、`\u2028`、`\u2029`（三套主题统一读 `_shared/head.ts`）
+- `og:type/title/description/url/site_name/locale/image` 与 `twitter:card/title/description/image`；分享图优先级：文章 `cover` → 站点级 `site.json#shareImage` → 主题自带且真实存在的默认分享图；URL 按 `BASE_URL` 拼绝对地址
+- 分页列表页在 `<head>` 输出 `rel="prev"` / `rel="next"`（有上一页 / 下一页时，地址带 `BASE_PATH` 与语言前缀）
 - `theme-color`（建议明暗成对）
 - 站长验证码（有值时）
 
@@ -257,9 +260,10 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ### 8.6 通用 Markdown 与社交
 
-- 所有主题必须通过 `_shared/markdown.ts` + `_shared/markdown.css` 渲染：Admonitions（`:::note/tip/important/warning/caution` 与 `> [!NOTE]`）、GitHub 卡片 `::github{repo="..."}`、Spoiler `:spoiler[...]`、`::video{src="..."}`（YouTube / Bilibili 响应式 16:9，`loading="lazy"`，无法识别降级链接卡片）。原始 `<iframe>` 继续兼容。
-- 代码块必须高亮并提供复制按钮。
-- 社交链接用 `_shared/social.ts` 统一识别与内联 SVG；`profile.social` 非空时首页 / 关于 / 页脚至少一处可见；微信条目不生成 `<a>`，显示图标 + 微信号纯文本；未知平台回退通用链接图标。
+- 所有主题必须通过 `_shared/markdown.ts` + `_shared/markdown.css` 渲染：Admonitions（`:::note/tip/important/warning/caution` 与 `> [!NOTE]`）、GitHub 卡片 `::github{repo="..."}`、Spoiler `:spoiler[...]`、`::video{src="..."}`（YouTube / Bilibili 响应式 16:9，`loading="lazy"`，无法识别降级链接卡片）。原始 `<iframe>` 继续兼容。工作台阅读预览渲染同一套通用子集；Expressive Code 的行号 / 折叠 / 语言徽标等视觉增强属于发布站主题自由。
+- 代码块必须高亮并提供复制按钮（共享 `_shared/` 复制按钮脚本/样式，三套主题与模板一致）；KaTeX 受 `features.katex` 控制。
+- 社交链接用 `_shared/social.ts` 统一识别与内联 SVG；`profile.social` 非空时首页 / 关于 / 页脚至少一处可见；微信条目不生成 `<a>`，显示图标 + 微信号纯文本（`validate` 不要求微信条目是 http(s)）；未知平台回退通用链接图标。
+- 内容入口：Fuwari 侧栏在 Categories 原位置提供「内容」卡片（文章 N / 作品 N，链到 `/archive/#posts` 与 `/archive/#projects`），Cactus / Sphere 提供等价入口与 SSR 计数；Tags 卡片保持独立。
 
 ### 8.7 允许的差异
 

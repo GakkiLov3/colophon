@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { prePublishWarnings, type PrePublishWarning, type SiteState } from "@colophon/core";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { goToField } from "../lib/focus-field";
 import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
@@ -70,6 +72,77 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
     setMode(next);
     setModeState(next);
   };
+
+  const [selfCheck, setSelfCheck] = useState<PrePublishWarning[] | null>(null);
+  const selfCheckDialog = useRef<HTMLDivElement | null>(null);
+  const publishTrigger = useRef<HTMLButtonElement | null>(null);
+  const skipFocusRestore = useRef(false);
+  const selfCheckTitleId = useId();
+
+  const onPublishClick = () => {
+    if (!state) {
+      void app.publishNow();
+      return;
+    }
+    const warnings = prePublishWarnings(state);
+    if (warnings.length === 0) {
+      void app.publishNow();
+      return;
+    }
+    skipFocusRestore.current = false;
+    setSelfCheck(warnings);
+  };
+
+  useEffect(() => {
+    if (!selfCheck) return;
+    const node = selfCheckDialog.current;
+    const focusables = () =>
+      [
+        ...(node?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ) ?? []),
+      ];
+    (focusables()[0] ?? node)?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (event.isComposing || event.keyCode === 229) return;
+        event.preventDefault();
+        setSelfCheck(null);
+        return;
+      }
+      if (event.key === "Tab") {
+        const list = focusables();
+        if (list.length === 0) {
+          event.preventDefault();
+          node?.focus();
+          return;
+        }
+        const first = list[0]!;
+        const last = list[list.length - 1]!;
+        if (!node?.contains(document.activeElement) || document.activeElement === node) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (!skipFocusRestore.current) {
+        requestAnimationFrame(() => publishTrigger.current?.focus());
+      }
+      skipFocusRestore.current = false;
+    };
+  }, [selfCheck]);
 
   return (
     <div className="app">
@@ -183,7 +256,12 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
                 <>
                   <span className="badge pending">{t("overview.pending", { n: pending.length })}</span>
                   <span className="grow" />
-                  <button className="btn btn--primary" onClick={app.publishNow} disabled={busy !== ""}>
+                  <button
+                    ref={publishTrigger}
+                    className="btn btn--primary"
+                    onClick={onPublishClick}
+                    disabled={busy !== ""}
+                  >
                     {busy === "publish" ? t("overview.publishing") : t("overview.publish")}
                   </button>
                 </>
@@ -192,6 +270,101 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           )}
         </main>
       </div>
+
+      {selfCheck && (
+        <div className="modal-backdrop">
+          <div
+            className="modal selfcheck-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={selfCheckTitleId}
+            aria-describedby={`${selfCheckTitleId}-subtitle`}
+            tabIndex={-1}
+            ref={selfCheckDialog}
+          >
+            <div>
+              <h2 id={selfCheckTitleId} style={{ marginTop: 0, marginBottom: 4 }}>
+                {t("selfcheck.heading")}
+              </h2>
+              <p id={`${selfCheckTitleId}-subtitle`} className="hint" style={{ margin: 0 }}>
+                {t("selfcheck.subtitle")}
+              </p>
+            </div>
+            <ul className="selfcheck-list">
+              {selfCheck.map((warning, index) => (
+                <li
+                  key={`${warning.code}-${warning.target}-${warning.field}-${index}`}
+                  className="selfcheck-item"
+                >
+                  <span className="selfcheck-item__message">{describeWarning(warning, state)}</span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      skipFocusRestore.current = true;
+                      setSelfCheck(null);
+                      goToField(warning.target, warning.field);
+                    }}
+                  >
+                    {t("selfcheck.edit")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="modal-foot selfcheck-foot">
+              <button type="button" className="btn btn-sm" onClick={() => setSelfCheck(null)}>
+                {t("selfcheck.cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  skipFocusRestore.current = true;
+                  setSelfCheck(null);
+                  void app.publishNow();
+                  requestAnimationFrame(() => document.getElementById("main-content")?.focus());
+                }}
+              >
+                {t("selfcheck.publishAnyway")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+function warningName(warning: PrePublishWarning, state: SiteState | null): string {
+  if (warning.target === "site") return t("selfcheck.siteName");
+  if (warning.target.startsWith("projects/")) {
+    const slug = warning.target.slice("projects/".length);
+    const project = state?.projects.find((item) => item.slug === slug);
+    const title = project?.title.trim();
+    if (title) return title;
+    return slug && slug !== "new" ? slug : t("selfcheck.untitled");
+  }
+  const slug = warning.target.replace(/^posts\//, "");
+  const post = state?.posts.find((item) => item.slug === slug);
+  const title = post?.title.trim();
+  if (title) return title;
+  return slug && slug !== "new" ? slug : t("selfcheck.untitled");
+}
+
+function describeWarning(warning: PrePublishWarning, state: SiteState | null): string {
+  const name = warningName(warning, state);
+  switch (warning.code) {
+    case "title":
+      return t("selfcheck.title", { name });
+    case "description":
+      return t("selfcheck.description", { name, n: warning.detail ?? "" });
+    case "image_alt":
+      return t("selfcheck.image_alt", {
+        name,
+        count: warning.count ?? 1,
+        detail: warning.detail ?? "",
+      });
+    case "share_image":
+      return t("selfcheck.share_image", { name });
+  }
 }

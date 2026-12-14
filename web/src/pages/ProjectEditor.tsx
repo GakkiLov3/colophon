@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
+import { useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useBeforeUnload } from "../lib/useUnsavedGuard";
@@ -16,14 +17,33 @@ export function ProjectEditor({ app, slug, go }: Props) {
   const existing = slug ? app.state?.projects.find((project) => project.slug === slug) : undefined;
   const [project, setProject] = useState<Project>(existing ?? blankProject());
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
+  const [lastEnd, setLastEnd] = useState(existing?.end && existing.end !== "present" ? existing.end : "");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [dirty, setDirty] = useState(false);
   const issuesId = useId();
+  const datesIssuesId = useId();
 
   useBeforeUnload(dirty);
+  useFocusField();
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+
+  // 日期顺序之类的提醒在保存前就要看得见，所以直接按当前值校验 start / end 两个字段
+  const dateIssues = validateProject({
+    ...project,
+    slug: draftSlug || project.slug || "project",
+    order: 0,
+  }).filter((issue) => issue.path.endsWith("#start") || issue.path.endsWith("#end"));
+  const dateHasError = (field: string) =>
+    dateIssues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
+  const dateDescribedBy = (field: string) => {
+    const ids: string[] = [];
+    if (dateIssues.some((issue) => issue.path.endsWith(`#${field}`))) ids.push(datesIssuesId);
+    if (hasIssue(field)) ids.push(issuesId);
+    return ids.length > 0 ? ids.join(" ") : undefined;
+  };
+  const present = project.end === "present";
 
   const set = <K extends keyof Project>(key: K, value: Project[K]) => {
     setProject((prev) => ({ ...prev, [key]: value }));
@@ -98,6 +118,69 @@ export function ProjectEditor({ app, slug, go }: Props) {
           </div>
         </div>
 
+        <div className="project-dates-block">
+          <div className="project-dates">
+            <div className="field">
+              <label htmlFor="start-month">{t("projects.start")}</label>
+              <input
+                id="start-month"
+                className="input"
+                type="month"
+                value={project.start ?? ""}
+                aria-invalid={dateHasError("start") || hasError("start") || undefined}
+                aria-describedby={dateDescribedBy("start")}
+                onChange={(e) => set("start", e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="end-month">{t("projects.end")}</label>
+              <input
+                id="end-month"
+                className="input"
+                type="month"
+                value={present ? lastEnd : project.end ?? ""}
+                disabled={present}
+                aria-invalid={dateHasError("end") || hasError("end") || undefined}
+                aria-describedby={dateDescribedBy("end")}
+                onChange={(e) => {
+                  setLastEnd(e.target.value);
+                  set("end", e.target.value);
+                }}
+              />
+            </div>
+            <label className="check-label" htmlFor="end-present">
+              <input
+                id="end-present"
+                type="checkbox"
+                checked={present}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    if (project.end && project.end !== "present") setLastEnd(project.end);
+                    set("end", "present");
+                  } else {
+                    set("end", lastEnd);
+                  }
+                }}
+              />
+              <span>{t("projects.present")}</span>
+            </label>
+          </div>
+          <span className="hint">{t("projects.datesHint")}</span>
+          {dateIssues.length > 0 && (
+            <div
+              id={datesIssuesId}
+              className="date-issues"
+              role={dateIssues.some((issue) => issue.level === "error") ? "alert" : "status"}
+            >
+              {dateIssues.map((issue, index) => (
+                <span key={index} className={issue.level === "error" ? "error-text" : "warn-text"}>
+                  {issue.message}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="field">
           <label htmlFor="link">{t("projects.link")}</label>
           <input
@@ -133,19 +216,26 @@ export function ProjectEditor({ app, slug, go }: Props) {
                 aria-describedby={hasIssue("cover") ? issuesId : undefined}
                 onChange={(e) => set("cover", e.target.value)}
               />
-              <UploadButton onUpload={app.uploadImage} onDone={(path) => set("cover", path)} />
+              <UploadButton
+                context={{ title: project.title }}
+                onUpload={app.uploadImage}
+                onDone={(path) => set("cover", path)}
+              />
             </div>
           </div>
         </div>
 
         <div className="field">
           <label>{t("projects.body")}</label>
-          <MarkdownField
-            value={project.body}
-            onChange={(body) => set("body", body)}
-            onUpload={app.uploadImage}
-            placeholder={t("editor.bodyPlaceholder")}
-          />
+          <div id="body" tabIndex={-1} className="focus-anchor">
+            <MarkdownField
+              value={project.body}
+              onChange={(body) => set("body", body)}
+              onUpload={app.uploadImage}
+              uploadContext={{ title: project.title }}
+              placeholder={t("editor.bodyPlaceholder")}
+            />
+          </div>
         </div>
       </section>
 
@@ -167,5 +257,5 @@ export function ProjectEditor({ app, slug, go }: Props) {
 }
 
 function blankProject(): Project {
-  return { slug: "", title: "", cover: "", link: "", description: "", order: 1, body: "" };
+  return { slug: "", title: "", cover: "", link: "", description: "", order: 1, start: "", end: "", body: "" };
 }

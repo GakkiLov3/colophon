@@ -44,11 +44,12 @@ export function serializeProject(project: Project): string {
     `link: ${scalar(project.link)}`,
     `description: ${scalar(project.description)}`,
     `order: ${project.order}`,
-    "---",
-    "",
-    project.body.trim(),
-    "",
   ];
+  const start = project.start?.trim() ?? "";
+  const end = project.end?.trim() ?? "";
+  if (start) lines.push(`start: ${scalar(start)}`);
+  if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
+  lines.push("---", "", project.body.trim(), "");
   return lines.join("\n");
 }
 
@@ -71,6 +72,8 @@ export function parsePost(slug: string, raw: string): Post {
 
 export function parseProject(slug: string, raw: string): Project {
   const { data, body } = splitFrontmatter(raw);
+  const start = str(data.start).trim();
+  const end = str(data.end).trim();
   return {
     slug,
     title: str(data.title),
@@ -78,8 +81,38 @@ export function parseProject(slug: string, raw: string): Project {
     link: str(data.link),
     description: str(data.description),
     order: num(data.order, 0),
+    ...(start ? { start } : {}),
+    ...(end ? { end } : {}),
     body,
   };
+}
+
+/** 是否为合法的 YYYY-MM 月份 */
+export function isYearMonth(value: string | undefined): boolean {
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** 站点语言对应的作品时间段文案（中文 2024.09 — 至今；英文 Sep 2024 — Present） */
+export function formatProjectPeriod(start: string | undefined, end: string | undefined, lang: string): string {
+  if (!start && !end) return "";
+  const chinese = lang.toLowerCase().startsWith("zh");
+  const format = (value: string, fallback: string): string => {
+    if (value === "present") return chinese ? "至今" : "Present";
+    const match = value.match(/^(\d{4})-(\d{2})$/);
+    if (!match) return value || fallback;
+    const year = match[1]!;
+    const month = Number(match[2]);
+    if (chinese) return `${year}.${String(month).padStart(2, "0")}`;
+    const label = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+      new Date(Date.UTC(Number(year), month - 1, 1)),
+    );
+    return label;
+  };
+  const left = format(start ?? "", "");
+  const right = end ? format(end, "") : "";
+  if (!left) return right;
+  if (!right) return left;
+  return `${left} — ${right}`;
 }
 
 export function parseProfile(raw: string): Profile {

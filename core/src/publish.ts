@@ -195,9 +195,57 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 const IMAGE_EXT = /^(png|jpe?g|gif|webp|svg|avif)$/i;
 
 export interface UploadImageOptions {
-  /** 原始文件名，只用它的扩展名 */
+  /** 原始文件名：用它取扩展名，也是没有标题时的名字来源 */
   name: string;
   base64: string;
+  /** 可读文件名的前缀（通常是文章 / 作品标题或站点区块名） */
+  title?: string;
+  /** 日期 YYYY-MM-DD；不传用今天 */
+  date?: string;
+}
+
+/** 工作台上传图片时可带的上下文：生成「标题-日期」可读文件名 */
+export interface UploadContext {
+  title?: string;
+  date?: string;
+}
+
+/** 把标题清理成可读、可做文件名 / URL 的片段；保留中文、字母、数字与安全的 . _ -，其余改成连字符 */
+export function uploadTitleSlug(value: string): string {
+  const cleaned = String(value || "")
+    .normalize("NFC")
+    .trim()
+    .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-._]+|[-._]+$/g, "");
+  const limited = Array.from(cleaned).slice(0, 40).join("").replace(/[-._]+$/g, "");
+  return limited || "image";
+}
+
+/** 生成可读的图片文件名：「标题-日期.ext」，重名时追加 -2、-3… */
+export function uploadFileName(input: {
+  title?: string | undefined;
+  name?: string | undefined;
+  date?: string | undefined;
+  existing?: Iterable<string> | undefined;
+}): string {
+  const original = String(input.name || "").trim();
+  const parts = original.split(".");
+  const rawExt = parts.length > 1 ? parts.pop()! : "png";
+  const ext = rawExt.toLowerCase();
+  const baseNoExt = parts.join(".");
+  const title = (input.title ?? "").trim() || baseNoExt || "image";
+  const base = uploadTitleSlug(title);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : new Date().toISOString().slice(0, 10);
+  const taken = new Set<string>();
+  for (const name of input.existing ?? []) taken.add(String(name));
+  let candidate = `${base}-${date}.${ext}`;
+  let suffix = 2;
+  while (taken.has(candidate)) {
+    candidate = `${base}-${date}-${suffix}.${ext}`;
+    suffix += 1;
+  }
+  return candidate;
 }
 
 /** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
@@ -208,7 +256,20 @@ export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOp
   const bytes = options.base64.replace(/\s+/g, "");
   if (bytes.length > 7_000_000) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
 
-  const file = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext.toLowerCase()}`;
+  const existing: string[] = [];
+  try {
+    const listing = await gh.request<{ name?: string }[]>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(site.branch)}`,
+    );
+    if (Array.isArray(listing)) {
+      for (const entry of listing) if (entry && typeof entry.name === "string") existing.push(entry.name);
+    }
+  } catch (error) {
+    if (!(error instanceof CoreError) || error.code !== "not_found") throw error;
+  }
+
+  const file = uploadFileName({ title: options.title, name: options.name, date: options.date, existing });
   const path = `public/uploads/${file}`;
 
   await commitChanges(
