@@ -181,16 +181,16 @@ _shared/
 
 #### A. 作品时间段与两条时间线（项目级通用能力）
 
-- **内容契约**：`projects/*.md` 增加可选 `start` / `end`（格式 `YYYY-MM`；`end: present` 表示至今）。老作品没有这两个字段仍可正常构建；`order` 继续用于 `/projects/` 作品集排序。
+- **内容契约**：`projects/*.md` 增加可选 `start` / `end`（格式 `YYYY-MM`；`end: present` 表示至今）。老作品没有这两个字段仍可正常构建；`order` 继续用于 `/projects/` 作品集排序。显示格式：中文 `2024.09 — 至今` / `2024.09 — 2025.06`，英文 `Sep 2024 — Present` / `Sep 2024 — Jun 2025`（按站点语言本地化）。
 - **core + 编辑器**：`Project` 类型、序列化 / 解析、校验、`ProjectEditor` 增加开始 / 结束月份输入（`type="month"`）与「至今」勾选；`end` 早于 `start` 给出校验提示；`present` 写入 frontmatter 为 `end: present`。
-- **`/archive/` 升级为内容时间线**：SSR 输出两段——文章（按 `published` 倒序）+ 作品（按 `start` 倒序，`end: present` 标「至今」，无日期作品按 `order` 排在末尾）；保留锚点 `#posts` / `#projects`；`/projects/` 仍按 `order` 展示作品集。
+- **`/archive/` 升级为内容时间线**：SSR 输出两段——文章（按 `published` 倒序）+ 作品（按 `start` 倒序，`end: present` 标「至今」，无日期作品按 `order` 排在末尾）；保留锚点 `#posts` / `#projects`；不强制 tab 切换（主题可用分段或 tab，但两段内容必须 SSR 存在）；`/projects/` 仍按 `order` 展示作品集。
 - **侧边栏 / 等价入口**：Fuwari 恢复原 Categories 卡片位置，改为「内容」卡片：文章 N / 作品 N，分别链接到时间线对应段落；Cactus / Sphere 加等价入口；Tags 卡片保持独立。
 - 写入主题契约（`AGENTS.md §8`、`colophon-themes/CONTRIBUTING`）并由 `check:theme` 检查两类时间线与计数。
 
 #### B. 社交链接统一与微信（项目级通用能力）
 
 - `profile.social[]` 继续作为唯一来源；`_shared/social.ts` 统一平台识别与图标：X / GitHub / Steam / 微信 / Bilibili / Weibo / Instagram / YouTube / LinkedIn / Telegram / Mastodon / Email，未知平台用通用链接图标；使用共享内联 SVG，三套主题不再各写一套（修掉 Sphere 未知平台显示成 GitHub 的 bug，补齐 Steam）。
-- **微信**：不走超链。`name` 为微信 / WeChat / 微信时，该条目存微信号，按纯文本展示微信图标 + 微信号，不生成 `<a>`；`validate` 对微信条目不要求 http(s)；编辑器占位符与提示改为「微信号」。
+- **微信**：不走超链。沿用现有 `social[]` 条目与老字段（`url` 存微信号，不改数据结构），名称识别为微信 / WeChat / 微信时按纯文本展示微信图标 + 微信号，不生成 `<a>`；`validate` 对微信条目不要求 http(s)；编辑器占位符与提示改为「微信号」。
 - 契约要求：`profile.social` 非空时，三套主题必须在首页 / 关于页 / 页脚至少一处可见渲染；以后 Demo 内容带示例社交链接。
 
 #### C. 写作与 SEO 细节（原 0.3.3 B 线）
