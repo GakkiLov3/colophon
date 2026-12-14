@@ -75,7 +75,7 @@
 | 组织内容 | **只用标签，不做分类** | 一篇一个分类对个人站是多余的负担；标签已经够用。Fuwari 侧栏原来的「分类」块换成标签 |
 | 统计 | **学生自接 GoatCounter，我们只给脚本** | 不代持数据：脚本由主题渲染，读取由学生浏览器直连，服务端不接触、不落库。0.3 下线现有 D1 计数 |
 | 预览 | 见下方「预览的三段式」 | 这是唯一被明确接受的降级 |
-| AI | **不自建。走 MCP + 学生自带的 agent** | 不承担模型成本、不押注模型、不写提示词。详见第 12 节 |
+| AI | **不自建。走 MCP + 学生自带的 agent** | 不承担模型成本、不押注模型、不写提示词。详见第 11 节 |
 | 优先级 | **好看 > 速度** | 老师原话："好看比时间重要一点" |
 
 ### 被明确否决的选项
@@ -133,12 +133,14 @@ core 的函数签名 ≈ MCP 的 tool schema。任何一个新能力，先写进
 
 ### 内容约定（全系统唯一不可变的契约）
 
-所有主题**必须**使用这三个位置，这是"换主题不丢内容"的前提：
+所有主题**必须**使用以下固定内容位置，这是"换主题不丢内容"的前提（完整的主题契约——路由、设置、头部输出、i18n、图片规则——见第 12 节）：
 
 ```
 src/content/posts/*.md        文章    frontmatter: title, published, description, tags, cover
 src/content/projects/*.md     作品    frontmatter: title, cover, link, description, order
+src/content/spec/about.md     关于    Markdown 正文（缺失回退 profile.bio）
 src/data/profile.json         个人    name, tagline, avatar, bio, social[], email
+src/data/site.json            设置    语言、身份、菜单、统计与主题选项（跨主题保留）
 ```
 
 不规定栏目、不规定页面数量。模板自己决定怎么用这些数据。
@@ -196,7 +198,7 @@ src/data/profile.json         个人    name, tagline, avatar, bio, social[], em
 - ❌ 微信小程序
 - ❌ 多租户托管（一人一站，站是学生自己的仓库）
 - ❌ 移动端适配（只保证笔记本；响应式是主题的事）
-- ❌ **应用内 LLM**：不接模型、不存 key、不做模型选择、不做聊天框（见第 12 节）
+- ❌ **应用内 LLM**：不接模型、不存 key、不做模型选择、不做聊天框（见第 11 节）
 - ❌ 替学生写内容并直接发布（AI 生成的东西必须学生看过、自己按发布）
 
 ---
@@ -474,7 +476,7 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 | `/about/` | 关于页，`h1=1`，读 `src/content/spec/about.md`（缺失回退 `profile.bio`） |
 | `/archive/` | 归档页，`h1=1`，按年份倒序聚合全部已发布文章 |
 | `/tags/` | 标签索引页，`h1=1`，列全部非空标签与文章数；若提供 `/tags/<slug>/`，须将含 `/`/`#`/`?`/空格/`.`/`..` 的标签规范为安全单段 slug，不崩溃构建、不 404 |
-| `/404`（`dist/404.html`） | 自定义 404 页，`h1=1`，带返回首页链接与完整 `<head>` |
+| `/404`（`dist/404.html`） | 自定义 404 页，`h1=1`，带返回首页链接与完整 `<head>`（GitHub Pages 直接访问 `/404` 返回 200，访问不存在路径返回 404 并渲染此页） |
 | `/rss.xml` | 有效 XML，过滤草稿、文章链接带 `BASE_URL` 且统一 `/posts/<slug>/`、`<channel><link>` 带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏 `<link rel="alternate">` |
 | `/robots.txt` | 动态生成（禁止放静态 `public/robots.txt` 遮蔽）；`features.robots === false` 时输出 `Disallow: /`，否则输出带 `BASE_URL` 的 `Sitemap:` |
 | `/sitemap-index.xml` | 自动生成；禁止提交带 `noindex` 的跳转页或上游占位页；过滤规则必须先按路径段剥离 `BASE_PATH` 再锚定根路径 |
@@ -483,17 +485,20 @@ AI 由**学生自带的 agent** 提供（Claude Code / Cursor / ChatGPT / 学生
 
 ### 12.3 必须生效的设置（`src/data/site.json` + `.site.json`）
 
-| 设置键 | 行为要求 |
-|---|---|
-| `postsPerPage` | 文章列表静态分页生效；须做 `Number.isFinite(n) && n >= 1 ? Math.floor(n) : default` 校验，仅 1 页时隐藏分页器 |
-| `themeColorHue` | 0–360 色相数值生效（至少作用于强调色或焦点/选区视觉变量） |
-| `features.rss` | 控制 `/rss.xml` 内容、`<head>` RSS 自动发现标签与导航/页脚 RSS 入口 |
-| `features.robots` | 为 `false` 时同时输出 `robots.txt` `Disallow: /` 与页面 `<meta name="robots" content="noindex" />` |
-| `features.katex` | 若主题支持数学公式，须受此开关控制（声明于 `.site.json#options`） |
-| `analytics.id` / `analytics.showOnSite` | 仅当 `id` 非空时注入学生自己的 GoatCounter 脚本（`https://<id>.goatcounter.com/count`），禁止接入任何 Colophon 服务端计数 |
-| `identity.logo` / `favicon` / `footer` | 替换主题默认 logo、favicon 与页脚署名；须支持站内路径与 `https://` 外链且通过协议校验 |
-| `menu[]` | 非空时覆盖主题默认导航；须与 `.site.json#routes` 保持一致 |
-| `lang` | 驱动 `<html lang>`、`og:locale`、日期格式与全站界面文案 |
+分两层：**主题选项**须在 `.site.json#options` 声明（由 `/#/theme` 渲染）；**站点级设置**由 `/#/site` 直接写入 `src/data/site.json`，**不要**重复声明到 `.site.json#options`。
+
+| 设置键 | 归属 | 行为要求 |
+|---|---|---|
+| `themeColorHue` | `.site.json#options` | 0–360 色相数值生效（至少作用于强调色或焦点/选区视觉变量） |
+| `postsPerPage` | `.site.json#options` | 文章列表静态分页生效；须做 `Number.isFinite(n) && n >= 1 ? Math.floor(n) : default` 校验，仅 1 页时隐藏分页器 |
+| `features.rss` | `.site.json#options` | 控制 `/rss.xml` 内容、`<head>` RSS 自动发现标签与导航/页脚 RSS 入口 |
+| `features.katex` | `.site.json#options`（可选） | 若主题支持数学公式，须受此开关控制 |
+| `lang` | 站点级（须在 `.site.json#languages` 声明可选值） | 驱动 `<html lang>`、`og:locale`、日期格式与全站界面文案 |
+| `features.robots` | 站点级 | 为 `false` 时同时输出 `robots.txt` `Disallow: /` 与页面 `<meta name="robots" content="noindex" />` |
+| `analytics.id` | 站点级 | 非空时注入学生自己的 GoatCounter 脚本（`https://<id>.goatcounter.com/count`），禁止接入任何 Colophon 服务端计数（`analytics.showOnSite` 为可选页脚公开计数展示） |
+| `identity.logo` / `favicon` / `footer` | 站点级 | 替换主题默认 logo、favicon 与页脚署名；须支持站内路径与 `https://` 外链且通过协议校验 |
+| `menu[]` | 站点级 | 非空时覆盖主题默认导航；可选路径受 `.site.json#routes` 约束 |
+| `verification.google` / `bing` | 站点级 | 非空时在 `<head>` 输出 `google-site-verification` / `msvalidate.01` |
 
 `.site.json` 必须准确声明 `id`、`name`、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`、`postFields`、`projectFields`、`languages`、`options`、`routes`，使应用无需改一行代码即可接入。
 
