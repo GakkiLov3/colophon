@@ -79,7 +79,6 @@ Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一
 ```text
 core/    纯 TS：内容解析与校验、一次提交发布、构建状态查询、站点选项。浏览器和 Node 都能跑
 web/     落地页（静态）+ 工作台（Vite + React）；functions/api/token.ts 是唯一的服务端
-design/  UI 探索时期的样例与截图
 ```
 
 另外两个独立仓库（不在本仓库里）：
