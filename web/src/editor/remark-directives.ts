@@ -68,32 +68,29 @@ function directiveTitle(node: AnyNode): { title: string; children: AnyNode[] } {
 
 function htmlMarkOpening(value: string): { wrappers: Array<{ type: string; attrs?: Record<string, string> }>; closeTag: string } | null {
   const trimmed = value.trim();
-  const tag = trimmed.match(/^<([a-zA-Z][\w-]*)(?:\s[^>]*)?>$/)?.[1]?.toLowerCase();
-  if (!tag) return null;
-  if (tag === "u") return { wrappers: [{ type: "colophonUnderline" }], closeTag: "u" };
-  if (tag === "mark") return { wrappers: [{ type: "colophonHighlight" }], closeTag: "mark" };
-  if (tag !== "span") return null;
-  const style = trimmed.match(/\bstyle\s*=\s*"([^"]*)"/i)?.[1] ?? "";
+  // Only exact supported forms become marks; extra HTML attributes stay verbatim.
+  if (/^<u>$/i.test(trimmed)) return { wrappers: [{ type: "colophonUnderline" }], closeTag: "u" };
+  if (/^<mark>$/i.test(trimmed)) return { wrappers: [{ type: "colophonHighlight" }], closeTag: "mark" };
+  const span = trimmed.match(/^<span\s+style\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>$/i);
+  if (!span) return null;
+  const style = span[1] ?? span[2] ?? "";
   const props = style
     .split(";")
     .map((part) => part.trim())
     .filter(Boolean);
   if (props.length === 0) return null;
   const recognized: Array<{ type: string; attrs?: Record<string, string> }> = [];
-  let unknown = false;
   for (const part of props) {
     const index = part.indexOf(":");
-    if (index < 0) continue;
+    if (index < 0) return null;
     const name = part.slice(0, index).trim().toLowerCase();
     const val = part.slice(index + 1).trim();
-    if (!val) continue;
+    if (!val) return null;
     if (name === "color") recognized.push({ type: "colophonColor", attrs: { color: val } });
     else if (name === "font-size") recognized.push({ type: "colophonFontSize", attrs: { size: val } });
-    else unknown = true;
+    else return null;
   }
-  // Unknown span markup (class, font-weight, mixed with unsupported props) is preserved verbatim.
-  if (recognized.length === 0 || unknown) return null;
-  return { wrappers: recognized, closeTag: "span" };
+  return recognized.length > 0 ? { wrappers: recognized, closeTag: "span" } : null;
 }
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);

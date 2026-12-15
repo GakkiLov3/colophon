@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Editor, defaultValueCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { commonmark, createCodeBlockCommand, insertHrCommand, toggleBlockquoteCommand, toggleBulletListCommand, toggleEmphasisCommand, toggleOrderedListCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
-import { gfm, insertTableCommand, setAlignCommand, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
+import { gfm, insertTableCommand, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/kit/plugin/listener";
@@ -350,6 +350,54 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       const view = ctx.get(editorViewCtx);
       if (!isInTable(view.state)) return;
       fn(view.state, view.dispatch);
+      view.focus();
+    }) as never);
+  };
+
+  const setColumnAlign = (alignment: "left" | "center" | "right") => {
+    runAction(((ctx: any) => {
+      const view = ctx.get(editorViewCtx);
+      const { state } = view;
+      if (!isInTable(state)) return;
+      const { $from } = state.selection;
+      let cellDepth = -1;
+      for (let depth = $from.depth; depth > 0; depth -= 1) {
+        const name = $from.node(depth).type.name;
+        if (name === "table_cell" || name === "table_header") {
+          cellDepth = depth;
+          break;
+        }
+      }
+      if (cellDepth < 0) return;
+      let tableDepth = -1;
+      for (let depth = cellDepth - 1; depth > 0; depth -= 1) {
+        if ($from.node(depth).type.name === "table") {
+          tableDepth = depth;
+          break;
+        }
+      }
+      if (tableDepth < 0) return;
+      const columnIndex = $from.index(cellDepth - 1);
+      const tableNode = $from.node(tableDepth);
+      const tablePos = $from.before(tableDepth);
+      const updates: Array<{ pos: number; attrs: Record<string, unknown> }> = [];
+      let rowPos = tablePos + 1;
+      for (let rowIndex = 0; rowIndex < tableNode.childCount; rowIndex += 1) {
+        const row = tableNode.child(rowIndex);
+        let cellPos = rowPos + 1;
+        for (let colIndex = 0; colIndex < row.childCount; colIndex += 1) {
+          const cell = row.child(colIndex);
+          if (colIndex === columnIndex) {
+            updates.push({ pos: cellPos, attrs: { ...cell.attrs, alignment } });
+          }
+          cellPos += cell.nodeSize;
+        }
+        rowPos += row.nodeSize;
+      }
+      if (updates.length === 0) return;
+      const tr = state.tr;
+      for (const update of updates) tr.setNodeMarkup(update.pos, undefined, update.attrs);
+      view.dispatch(tr);
       view.focus();
     }) as never);
   };
@@ -808,13 +856,13 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(deleteColumn)}>
               {t("editor.tableDeleteCol")}
             </button>
-            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "left")}>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => setColumnAlign("left")}>
               {t("editor.tableAlignLeft")}
             </button>
-            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "center")}>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => setColumnAlign("center")}>
               {t("editor.tableAlignCenter")}
             </button>
-            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "right")}>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => setColumnAlign("right")}>
               {t("editor.tableAlignRight")}
             </button>
             <button type="button" className="btn btn-sm" onClick={closePanel}>

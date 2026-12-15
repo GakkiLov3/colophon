@@ -151,6 +151,25 @@ test("preserves unknown HTML, combined styles, table-cell marks and stray closin
   assert.match(cellTypes, /"type":"strong"/);
 });
 
+test("supported inline HTML tags with extra attributes stay verbatim", () => {
+  const processor = createProcessor();
+  const source = [
+    `<span class="x" style="color:red">a</span>`,
+    `<span style="color:red" class="x">b</span>`,
+    `<u class="x">under</u>`,
+    `<mark id="m">hi</mark>`,
+    `<span style='color: blue; font-size: 18px'>both</span>`,
+    "",
+  ].join("\n");
+  const output = String(processor.processSync(source));
+  assert.match(output, /<span class="x" style="color:red">a<\/span>/);
+  assert.match(output, /<span style="color:red" class="x">b<\/span>/);
+  assert.match(output, /<u class="x">under<\/u>/);
+  assert.match(output, /<mark id="m">hi<\/mark>/);
+  assert.match(output, /<span style="color:blue"><span style="font-size:18px">both<\/span><\/span>/);
+  assert.equal(String(processor.processSync(output)), output);
+});
+
 test("nested admonitions and unclosed spoiler serialize stably without data corruption", () => {
   const processor = createProcessor();
   const nested = ":::tip[Outer]\nouter text\n:::note[Inner]\ninner text\n:::\n:::\n";
