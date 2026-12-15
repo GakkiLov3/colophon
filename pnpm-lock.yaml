@@ -47,9 +47,6 @@ importers:
       '@milkdown/kit':
         specifier: 7.25.0
         version: 7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3)(typescript@5.9.3)
-      '@milkdown/react':
-        specifier: 7.25.0
-        version: 7.25.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -792,12 +789,6 @@ packages:
 
   '@milkdown/prose@7.25.0':
     resolution: {integrity: sha512-t/jk0oXoUd1rKJg78Ff4GrsdUIVa5eSqNE1oIcgu+g+K1fRSOFQesZoQdpQqR28rOrVfmtcwp9LRecnfDRl5AQ==}
-
-  '@milkdown/react@7.25.0':
-    resolution: {integrity: sha512-R094YMYfwR2FnIVK4Pb2u0XnlvrLwec4VCzNBU5GCadKx+IZZ0HN7iFqPtsMnq8+Z3KRBUrcJ3Qd6gX7XtGnCA==}
-    peerDependencies:
-      react: '*'
-      react-dom: '*'
 
   '@milkdown/transformer@7.25.0':
     resolution: {integrity: sha512-a7E9xbyJxrIgy5cdhhBU70fmGoDgIYkq/Kn7nqoRoISUl0TPOaymDj7DzRgpJgUfQSHaHQDxcTufgPysFBCcYw==}
@@ -2555,14 +2546,6 @@ snapshots:
       prosemirror-tables: 1.8.5
       prosemirror-transform: 1.13.0
       prosemirror-view: 1.44.3
-
-  '@milkdown/react@7.25.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@milkdown/core': 7.25.0
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    transitivePeerDependencies:
-      - supports-color
 
   '@milkdown/transformer@7.25.0':
     dependencies:

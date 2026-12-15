@@ -2,9 +2,14 @@ import katex from "katex";
 import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
-import { $markSchema, $nodeSchema, $remark } from "@milkdown/kit/utils";
+import { $markSchema, $nodeSchema, $prose, $remark } from "@milkdown/kit/utils";
+import { Plugin } from "@milkdown/kit/prose/state";
+import { addRowAfter, goToNextCell, isInTable } from "@milkdown/kit/prose/tables";
 import { isSafeHttpUrl, resolveVideo } from "@colophon/core";
 import { colophonEditorRemarkPlugin } from "./remark-directives";
+import { isExternalHref, safeImageSrc, safeLinkHref } from "./url-safety";
+
+export { safeImageSrc, safeLinkHref };
 
 const ADMONITION_LABELS: Record<string, string> = {
   note: "提示",
@@ -141,6 +146,55 @@ export const spoilerSchema = $markSchema("colophonSpoiler", () => ({
   },
 }));
 
+/** Link mark with URL whitelist and safe external target attributes. */
+export const safeLinkSchema = $markSchema("link", () => ({
+  attrs: {
+    href: { validate: "string" },
+    title: { default: null, validate: "string|null" },
+  },
+  inclusive: false,
+  parseDOM: [
+    {
+      tag: "a[href]",
+      getAttrs: (dom: HTMLElement) => ({
+        href: safeLinkHref(dom.getAttribute("href")),
+        title: dom.getAttribute("title"),
+      }),
+    },
+  ],
+  toDOM: (mark: any) => {
+    const href = safeLinkHref(mark.attrs.href);
+    const attrs: Record<string, string> = {};
+    if (href) attrs.href = href;
+    if (mark.attrs.title) attrs.title = String(mark.attrs.title);
+    if (isExternalHref(href)) {
+      attrs.target = "_blank";
+      attrs.rel = "noopener noreferrer";
+    }
+    return ["a", attrs, 0];
+  },
+  parseMarkdown: {
+    match: (node: { type: string }) => node.type === "link",
+    runner: (state: any, node: any, markType: any) => {
+      state.openMark(markType, {
+        href: safeLinkHref(node.url),
+        title: node.title ?? null,
+      });
+      state.next(node.children);
+      state.closeMark(markType);
+    },
+  },
+  toMarkdown: {
+    match: (mark: any) => mark.type.name === "link",
+    runner: (state: any, mark: any) => {
+      state.withMark(mark, "link", undefined, {
+        title: mark.attrs.title ?? null,
+        url: safeLinkHref(mark.attrs.href),
+      });
+    },
+  },
+}));
+
 /* --------------------------------- nodes --------------------------------- */
 
 // Override commonmark's image schema: its DOM parser falls back `title` to
@@ -164,14 +218,23 @@ export const imageSchema = $nodeSchema("image", () => ({
     {
       tag: "img[src]",
       getAttrs: (dom: HTMLElement) => ({
-        src: dom.getAttribute("src") || "",
+        src: safeImageSrc(dom.getAttribute("src")),
         alt: dom.getAttribute("alt") || "",
         title: dom.getAttribute("title") || "",
       }),
     },
   ],
   toDOM: (node: any) => {
-    const attrs: Record<string, string> = { src: String(node.attrs.src || ""), alt: String(node.attrs.alt || "") };
+    const src = safeImageSrc(node.attrs.src);
+    const alt = String(node.attrs.alt || "");
+    if (!src) {
+      const span = document.createElement("span");
+      span.className = "wys-image-invalid";
+      span.textContent = alt || "图片地址无效";
+      span.contentEditable = "false";
+      return span;
+    }
+    const attrs: Record<string, string> = { src, alt };
     if (node.attrs.title) attrs.title = String(node.attrs.title);
     return ["img", attrs];
   },
@@ -179,7 +242,7 @@ export const imageSchema = $nodeSchema("image", () => ({
     match: ({ type }: { type: string }) => type === "image",
     runner: (state: any, node: any, type: any) => {
       state.addNode(type, {
-        src: node.url ?? "",
+        src: safeImageSrc(node.url),
         alt: node.alt ?? "",
         title: node.title ?? "",
       });
@@ -190,7 +253,7 @@ export const imageSchema = $nodeSchema("image", () => ({
     runner: (state: any, node: any) => {
       state.addNode("image", undefined, undefined, {
         title: node.attrs.title || undefined,
-        url: node.attrs.src,
+        url: safeImageSrc(node.attrs.src),
         alt: node.attrs.alt || "",
       });
     },
@@ -432,16 +495,35 @@ export const mathBlockSchema = $nodeSchema("math_block", () => ({
   },
 }));
 
+export const tableTabPlugin = $prose(
+  () =>
+    new Plugin({
+      props: {
+        handleKeyDown(view, event) {
+          if (event.key !== "Tab" || !isInTable(view.state)) return false;
+          if (event.shiftKey) return goToNextCell(-1)(view.state, view.dispatch, view);
+          if (goToNextCell(1)(view.state, view.dispatch, view)) return true;
+          // Tab at the last cell appends a new row and moves into it.
+          if (!addRowAfter(view.state, view.dispatch)) return false;
+          goToNextCell(1)(view.state, view.dispatch, view);
+          return true;
+        },
+      },
+    }),
+);
+
 export const colophonSchemaPlugins = [
   underlineSchema,
   highlightSchema,
   colorSchema,
   fontSizeSchema,
   spoilerSchema,
+  safeLinkSchema,
   imageSchema,
   admonitionSchema,
   githubSchema,
   videoSchema,
   mathInlineSchema,
   mathBlockSchema,
+  tableTabPlugin,
 ].flat() as unknown as MilkdownPlugin[];

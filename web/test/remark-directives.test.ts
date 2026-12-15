@@ -119,6 +119,52 @@ test("GitHub alerts become clean admonitions without stray newline entities", ()
   assert.equal(output.includes("&#xA;"), false);
 });
 
+test("preserves unknown HTML, combined styles, table-cell marks and stray closing tags", () => {
+  const processor = createProcessor();
+  const source = [
+    `<span class="x">raw</span>`,
+    "",
+    `<span style="font-weight:bold">unknown style</span>`,
+    "",
+    `<span style="color:#c0392b; font-size:20px">combined</span>`,
+    "",
+    "| <u>u</u> **b** |",
+    "| --- |",
+    `| <span class="x">raw</span> |`,
+    "",
+    "stray </u> </mark> </span> end",
+    "",
+  ].join("\n");
+  const first = String(processor.processSync(source));
+  assert.match(first, /<span class="x">raw<\/span>/);
+  assert.match(first, /<span style="font-weight:bold">unknown style<\/span>/);
+  assert.match(first, /<span style="color:#c0392b">/);
+  assert.match(first, /<span style="font-size:20px">combined<\/span>/);
+  assert.match(first, /<u>u<\/u>/);
+  assert.match(first, /stray <\/u> <\/mark> <\/span> end/);
+  assert.equal(String(processor.processSync(first)), first);
+
+  const tableTree = processor.runSync(processor.parse("| <u>u</u> **b** |\n| --- |\n| x |\n")) as any;
+  const table = tableTree.children[0];
+  const cellTypes = JSON.stringify(table);
+  assert.match(cellTypes, /colophonUnderline/);
+  assert.match(cellTypes, /"type":"strong"/);
+});
+
+test("nested admonitions and unclosed spoiler serialize stably without data corruption", () => {
+  const processor = createProcessor();
+  const nested = ":::tip[Outer]\nouter text\n:::note[Inner]\ninner text\n:::\n:::\n";
+  const nestedOut = String(processor.processSync(nested));
+  assert.match(nestedOut, /:::tip\[Outer\]/);
+  assert.match(nestedOut, /:::note\[Inner\]/);
+  assert.equal(String(processor.processSync(nestedOut)), nestedOut);
+
+  const unclosed = String(processor.processSync(":spoiler[unclosed\n"));
+  assert.equal(unclosed.includes("spoiler"), true);
+  assert.equal(unclosed.includes("unclosed"), true);
+  assert.equal(String(processor.processSync(unclosed)), unclosed);
+});
+
 test("escapes attribute characters in video/github directives", () => {
   const processor = createProcessor();
   const markdown = `::video{src="https://example.com/watch?v=1&list=2"}\n\n::github{repo="a/b"}\n`;

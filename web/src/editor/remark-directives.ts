@@ -66,52 +66,105 @@ function directiveTitle(node: AnyNode): { title: string; children: AnyNode[] } {
   return { title: "", children };
 }
 
-function htmlMarkOpening(value: string): { type: string; closeTag: string; attrs?: Record<string, string> } | null {
+function htmlMarkOpening(value: string): { wrappers: Array<{ type: string; attrs?: Record<string, string> }>; closeTag: string } | null {
   const trimmed = value.trim();
-  if (/^<u>$/i.test(trimmed)) return { type: "colophonUnderline", closeTag: "u" };
-  if (/^<mark>$/i.test(trimmed)) return { type: "colophonHighlight", closeTag: "mark" };
-  const span = trimmed.match(/^<span\s+style\s*=\s*"([^"]*)"\s*>$/i);
-  if (!span) return null;
-  const style = span[1] ?? "";
-  const color = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)?.[1]?.trim();
-  if (color) return { type: "colophonColor", closeTag: "span", attrs: { color } };
-  const fontSize = style.match(/(?:^|;)\s*font-size\s*:\s*([^;]+)/i)?.[1]?.trim();
-  if (fontSize) return { type: "colophonFontSize", closeTag: "span", attrs: { size: fontSize } };
-  return null;
+  const tag = trimmed.match(/^<([a-zA-Z][\w-]*)(?:\s[^>]*)?>$/)?.[1]?.toLowerCase();
+  if (!tag) return null;
+  if (tag === "u") return { wrappers: [{ type: "colophonUnderline" }], closeTag: "u" };
+  if (tag === "mark") return { wrappers: [{ type: "colophonHighlight" }], closeTag: "mark" };
+  if (tag !== "span") return null;
+  const style = trimmed.match(/\bstyle\s*=\s*"([^"]*)"/i)?.[1] ?? "";
+  const props = style
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (props.length === 0) return null;
+  const recognized: Array<{ type: string; attrs?: Record<string, string> }> = [];
+  let unknown = false;
+  for (const part of props) {
+    const index = part.indexOf(":");
+    if (index < 0) continue;
+    const name = part.slice(0, index).trim().toLowerCase();
+    const val = part.slice(index + 1).trim();
+    if (!val) continue;
+    if (name === "color") recognized.push({ type: "colophonColor", attrs: { color: val } });
+    else if (name === "font-size") recognized.push({ type: "colophonFontSize", attrs: { size: val } });
+    else unknown = true;
+  }
+  // Unknown span markup (class, font-weight, mixed with unsupported props) is preserved verbatim.
+  if (recognized.length === 0 || unknown) return null;
+  return { wrappers: recognized, closeTag: "span" };
 }
+
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 
 function wrapInlineHtmlMarks(children: AnyNode[]): AnyNode[] {
   const root: AnyNode = { type: "root", children: [] };
-  const stack: Array<{ node: AnyNode; closeTag?: string }> = [{ node: root }];
+  type StackEntry =
+    | { kind: "wrapper"; node: AnyNode; closeTag: string; groupId: number }
+    | { kind: "pass"; closeTag: string; groupId: number };
+  const stack: StackEntry[] = [{ kind: "wrapper", node: root, closeTag: "", groupId: 0 }];
+  let groupSeq = 0;
+  const currentParent = (): AnyNode => {
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      const entry = stack[index]!;
+      if (entry.kind === "wrapper") return entry.node;
+    }
+    return root;
+  };
   for (const child of children) {
     if (!child || typeof child !== "object") continue;
     if (child.type === "html" && typeof child.value === "string") {
-      const opening = htmlMarkOpening(child.value);
-      if (opening) {
-        const wrapper: AnyNode = {
-          type: opening.type,
-          ...(opening.attrs ?? {}),
-          children: [],
-        };
-        stack[stack.length - 1]!.node.children.push(wrapper);
-        stack.push({ node: wrapper, closeTag: opening.closeTag });
+      const trimmed = child.value.trim();
+      const openTag = trimmed.match(/^<([a-zA-Z][\w-]*)(?:\s[^>]*)?\/?>$/)?.[1]?.toLowerCase();
+      const closeTag = trimmed.match(/^<\/([a-zA-Z][\w-]*)>$/)?.[1]?.toLowerCase();
+      if (openTag && !closeTag) {
+        const opening = htmlMarkOpening(trimmed);
+        if (opening) {
+          const groupId = ++groupSeq;
+          for (const wrapperSpec of opening.wrappers) {
+            const wrapper: AnyNode = { type: wrapperSpec.type, ...(wrapperSpec.attrs ?? {}), children: [] };
+            currentParent().children.push(wrapper);
+            stack.push({ kind: "wrapper", node: wrapper, closeTag: opening.closeTag, groupId });
+          }
+          continue;
+        }
+        // Unknown or unsupported HTML stays verbatim, including its matching closing tag.
+        currentParent().children.push(child);
+        if (!VOID_TAGS.has(openTag) && !trimmed.endsWith("/>")) {
+          stack.push({ kind: "pass", closeTag: openTag, groupId: ++groupSeq });
+        }
         continue;
       }
-      const closing = child.value.trim().match(/^<\/(u|mark|span)>$/i)?.[1]?.toLowerCase();
-      if (closing) {
+      if (closeTag) {
+        let found = -1;
         for (let index = stack.length - 1; index > 0; index -= 1) {
-          if (stack[index]!.closeTag === closing) {
-            stack.length = index;
+          if (stack[index]!.closeTag === closeTag) {
+            found = index;
             break;
           }
         }
+        if (found > 0) {
+          const entry = stack[found]!;
+          if (entry.kind === "pass") {
+            stack.splice(found, 1);
+            currentParent().children.push(child);
+            continue;
+          }
+          // Close matching wrapper group (color + font-size may share one span tag).
+          while (stack.length > found && stack[stack.length - 1]!.groupId === entry.groupId) stack.pop();
+          if (stack.length > found) stack.length = found;
+          continue;
+        }
+        // Stray closing tag: preserve it verbatim.
+        currentParent().children.push(child);
         continue;
       }
     }
     if (Array.isArray(child.children)) {
       child.children = wrapInlineHtmlMarks(child.children);
     }
-    stack[stack.length - 1]!.node.children.push(child);
+    currentParent().children.push(child);
   }
   return root.children;
 }
@@ -121,9 +174,15 @@ function transformInline(children: AnyNode[]): AnyNode[] {
   for (const child of children) {
     if (!child || typeof child !== "object") continue;
     if (child.type === "textDirective" && String(child.name || "").toLowerCase() === "spoiler") {
+      const innerChildren = Array.isArray(child.children) ? child.children : [];
+      if (innerChildren.length === 0) {
+        // Unclosed directive (`:spoiler[unclosed`): preserve the text literally.
+        out.push({ type: "text", value: ":spoiler" });
+        continue;
+      }
       out.push({
         type: "colophonSpoiler",
-        children: transformInline(Array.isArray(child.children) ? child.children : []),
+        children: transformInline(innerChildren),
       });
       continue;
     }
@@ -168,6 +227,15 @@ function transformBlockChildren(children: AnyNode[]): AnyNode[] {
   const out: AnyNode[] = [];
   for (const node of children) {
     if (!node || typeof node !== "object") continue;
+    // Stray closing fence left over from ambiguous nested `:::` blocks.
+    if (
+      node.type === "paragraph" &&
+      /^:{3,}$/.test(textOf(node).trim()) &&
+      out.length > 0 &&
+      out[out.length - 1]?.type === "colophonAdmonition"
+    ) {
+      continue;
+    }
     if (node.type === "containerDirective") {
       const name = String(node.name || "").toLowerCase();
       if (ADMONITION_TYPES.has(name)) {
@@ -223,7 +291,10 @@ function transformBlockChildren(children: AnyNode[]): AnyNode[] {
         node.type === "link"
       ) {
         const transformed = transformInline(node.children);
-        node.children = node.type === "paragraph" || node.type === "heading" ? wrapInlineHtmlMarks(transformed) : transformed;
+        node.children =
+          node.type === "paragraph" || node.type === "heading" || node.type === "tableCell"
+            ? wrapInlineHtmlMarks(transformed)
+            : transformed;
       } else if (node.type !== "code" && node.type !== "inlineCode" && node.type !== "html") {
         node.children = transformBlockChildren(node.children);
       }
@@ -267,7 +338,7 @@ function containerPhrasing(node: AnyNode, state: AnyNode, info: AnyNode): string
 export const colophonStringifyHandlers: Record<string, (node: AnyNode, parent: AnyNode, state: AnyNode, info: AnyNode) => string> = {
   colophonAdmonition(node, _parent, state, info) {
     const kind = String(node.kind || "note").toLowerCase();
-    const title = String(node.title || "").trim();
+    const title = String(node.title || "").trim().replace(/\]/g, "\\]").replace(/[\r\n]+/g, " ");
     const header = `:::${kind}${title ? `[${title}]` : ""}`;
     const body = containerFlow(node, state, info);
     return `${header}\n${body}\n:::`;

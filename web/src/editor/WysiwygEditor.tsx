@@ -1,19 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Editor, defaultValueCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { commonmark, createCodeBlockCommand, insertHrCommand, toggleBlockquoteCommand, toggleBulletListCommand, toggleEmphasisCommand, toggleOrderedListCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
-import { gfm, insertTableCommand, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
+import { gfm, insertTableCommand, setAlignCommand, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
-import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
+import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { cursor } from "@milkdown/kit/plugin/cursor";
 import { trailing } from "@milkdown/kit/plugin/trailing";
-import { callCommand, insert, replaceAll } from "@milkdown/kit/utils";
+import { callCommand, getMarkdown, insert, replaceAll } from "@milkdown/kit/utils";
 import { setBlockType, toggleMark as pmToggleMark } from "@milkdown/kit/prose/commands";
 import { TextSelection } from "@milkdown/kit/prose/state";
+import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, isInTable } from "@milkdown/kit/prose/tables";
 import type { UploadContext } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import { imageMarkdown } from "../lib/markdown-image";
-import { colophonRemarkPlugins, colophonSchemaPlugins } from "./schema";
+import { colophonRemarkPlugins, colophonSchemaPlugins, safeLinkHref } from "./schema";
 import "@milkdown/kit/prose/view/style/prosemirror.css";
 import "@milkdown/kit/prose/gapcursor/style/gapcursor.css";
 import "katex/dist/katex.min.css";
@@ -31,7 +32,7 @@ export interface WysiwygEditorProps {
   placeholder?: string;
 }
 
-type Panel = "none" | "color" | "font" | "video" | "github" | "admonition" | "math" | "link";
+type Panel = "none" | "color" | "font" | "video" | "github" | "admonition" | "math" | "link" | "table";
 
 const COLORS = ["#c0392b", "#d35400", "#b7950b", "#1e8449", "#1a5276", "#6c3483", "#2c3e50"];
 const FONT_SIZES = ["14px", "16px", "20px", "24px", "32px"];
@@ -117,8 +118,9 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const [admonitionBody, setAdmonitionBody] = useState("");
   const [mathType, setMathType] = useState<"inline" | "block">("inline");
   const [mathLatex, setMathLatex] = useState("");
-  const [mathError, setMathError] = useState("");
   const [editingMathPos, setEditingMathPos] = useState<number | null>(null);
+  const [mathError, setMathError] = useState("");
+  const [styleLevel, setStyleLevel] = useState("0");
   const zh = getLocale() === "zh";
 
   const runAction = useCallback((action: (ctx: never) => unknown) => {
@@ -216,6 +218,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           .config((ctx: any) => {
             ctx.set(rootCtx, host);
             ctx.set(defaultValueCtx, lastValueRef.current);
+            ctx.update(listenerConfigCtx, () => ({ debounce: 0 }));
             ctx.get(listenerCtx).markdownUpdated((_ctx: any, markdown: string) => {
               lastValueRef.current = markdown;
               onChangeRef.current(markdown);
@@ -342,9 +345,18 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     closePanel();
   };
 
+  const runTable = (fn: (state: any, dispatch: any) => boolean) => {
+    runAction(((ctx: any) => {
+      const view = ctx.get(editorViewCtx);
+      if (!isInTable(view.state)) return;
+      fn(view.state, view.dispatch);
+      view.focus();
+    }) as never);
+  };
+
   const submitAdmonition = () => {
-    const title = admonitionTitle.trim();
-    const body = admonitionBody.trim() || (zh ? "在这里写内容" : "Write something here");
+    const title = admonitionTitle.trim().replace(/[\[\]\r\n]+/g, " ");
+    const body = admonitionBody.trim().replace(/:::/g, "：：：") || (zh ? "在这里写内容" : "Write something here");
     insertMarkdown(`:::${admonitionKind}${title ? `[${title}]` : ""}\n${body}\n:::\n`);
     setAdmonitionTitle("");
     setAdmonitionBody("");
@@ -373,14 +385,55 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   };
 
   const submitLink = () => {
-    const url = linkUrl.trim();
-    if (!/^(https?:\/\/|mailto:)/i.test(url)) return;
-    const text = linkText.trim() || url;
-    insertMarkdown(`[${text.replace(/]/g, "\\]")}](${url.replace(/\)/g, "%29")})`, true);
+    const url = safeLinkHref(linkUrl);
+    if (!url) return;
+    const text = linkText.trim();
+    runAction(((ctx: any) => {
+      const view = ctx.get(editorViewCtx);
+      const linkType = view.state.schema.marks.link;
+      if (!linkType) return;
+      const { state } = view;
+      const { from, to, empty } = state.selection;
+      const mark = linkType.create({ href: url, title: null });
+      const tr = state.tr;
+      if (empty) {
+        const label = text || url;
+        tr.replaceSelectionWith(state.schema.text(label, [mark]), false);
+      } else if (text) {
+        tr.replaceWith(from, to, state.schema.text(text, [mark]));
+      } else {
+        tr.addMark(from, to, mark);
+      }
+      view.dispatch(tr);
+      view.focus();
+    }) as never);
     setLinkUrl("");
     setLinkText("");
     closePanel();
   };
+
+  const flushMarkdown = useCallback(() => {
+    runAction(((ctx: any) => {
+      try {
+        const markdown = getMarkdown()(ctx);
+        if (typeof markdown === "string" && markdown !== lastValueRef.current) {
+          lastValueRef.current = markdown;
+          onChangeRef.current(markdown);
+        }
+      } catch {
+        // Editor not ready yet; parent already has the latest value.
+      }
+    }) as never);
+  }, [runAction]);
+
+  const enterSourceMode = () => {
+    flushMarkdown();
+    setSourceMode(true);
+  };
+
+  const sourceUpload = onUpload
+    ? (file: File) => (uploadContext ? onUpload(file, uploadContext) : onUpload(file))
+    : undefined;
 
   if (sourceMode) {
     return (
@@ -388,12 +441,19 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         <div className="md-toolbar">
           <span className="wys-mode-label">{t("editor.sourceMode")}</span>
           <span className="grow" />
-          <button type="button" className="btn btn-sm" onClick={() => setSourceMode(false)}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              flushMarkdown();
+              setSourceMode(false);
+            }}
+          >
             {t("editor.backToWysiwyg")}
           </button>
         </div>
         <Suspense fallback={<div className="md-loading">{t("editor.loadingEditor")}</div>}>
-          <LazySourceEditor value={value} onChange={onChange} onUpload={onUpload} placeholder={placeholder} hideMarkers={false} />
+          <LazySourceEditor value={value} onChange={onChange} onUpload={sourceUpload} placeholder={placeholder} hideMarkers={false} />
         </Suspense>
       </div>
     );
@@ -407,10 +467,10 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             className="select wys-style-select"
             aria-label={t("editor.style")}
             title={t("editor.style")}
-            defaultValue="0"
+            value={styleLevel}
             onChange={(event) => {
+              setStyleLevel(event.target.value);
               setStyle(Number(event.target.value));
-              event.target.value = "0";
             }}
           >
             <option value="0">{t("editor.paragraph")}</option>
@@ -475,7 +535,6 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             ["task", "editor.task", () => runCommand(toggleTaskListCommand)],
             ["quote", "editor.quote", () => runCommand(toggleBlockquoteCommand)],
             ["code", "editor.codeBlock", () => runCommand(createCodeBlockCommand)],
-            ["table", "editor.table", () => runCommand(insertTableCommand)],
             ["hr", "editor.hr", () => runCommand(insertHrCommand)],
           ].map(([key, label, action]) => (
             <button
@@ -491,6 +550,18 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               {icon(key as string)}
             </button>
           ))}
+          <button
+            type="button"
+            className={`md-tool ${panel === "table" ? "is-on" : ""}`}
+            title={t("editor.table")}
+            aria-label={t("editor.table")}
+            data-tip={t("editor.table")}
+            aria-expanded={panel === "table"}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => openPanel("table")}
+          >
+            {icon("table")}
+          </button>
         </div>
         <span className="md-tool-sep" aria-hidden="true" />
         <div className="md-tool-group">
@@ -536,7 +607,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           aria-label={t("editor.sourceModeBtn")}
           data-tip={t("editor.sourceModeBtn")}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setSourceMode(true)}
+          onClick={enterSourceMode}
         >
           {icon("source")}
         </button>
@@ -658,6 +729,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           <div className="md-panel-row">
             <input
               className="input md-panel-input"
+              aria-label={t("editor.videoLink")}
               placeholder={t("editor.videoPlaceholder")}
               autoFocus
               value={videoUrl}
@@ -681,6 +753,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           <div className="md-panel-row">
             <input
               className="input md-panel-input"
+              aria-label={t("editor.githubRepo")}
               placeholder="owner/repo"
               autoFocus
               value={repo}
@@ -702,6 +775,56 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         </div>
       )}
 
+      {panel === "table" && (
+        <div className="md-panel md-panel-form">
+          <span className="md-panel-title">{t("editor.tableTools")}</span>
+          <div className="md-panel-row">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                runCommand(insertTableCommand);
+                closePanel();
+              }}
+            >
+              {t("editor.tableInsert")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(addRowAfter)}>
+              {t("editor.tableRowBelow")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(addRowBefore)}>
+              {t("editor.tableRowAbove")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(addColumnAfter)}>
+              {t("editor.tableColRight")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(addColumnBefore)}>
+              {t("editor.tableColLeft")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(deleteRow)}>
+              {t("editor.tableDeleteRow")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runTable(deleteColumn)}>
+              {t("editor.tableDeleteCol")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "left")}>
+              {t("editor.tableAlignLeft")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "center")}>
+              {t("editor.tableAlignCenter")}
+            </button>
+            <button type="button" className="btn btn-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand(setAlignCommand, "right")}>
+              {t("editor.tableAlignRight")}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={closePanel}>
+              {t("editor.cancel")}
+            </button>
+          </div>
+          <span className="hint">{t("editor.tableHint")}</span>
+        </div>
+      )}
+
       {panel === "admonition" && (
         <div className="md-panel md-panel-form">
           <span className="md-panel-title">{t("editor.admonition")}</span>
@@ -713,8 +836,21 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
                 </option>
               ))}
             </select>
-            <input className="input md-panel-input" placeholder={t("editor.admonitionTitle")} value={admonitionTitle} onChange={(event) => setAdmonitionTitle(event.target.value)} />
-            <input className="input md-panel-input" placeholder={t("editor.admonitionBody")} value={admonitionBody} onChange={(event) => setAdmonitionBody(event.target.value)} onKeyDown={(event) => event.key === "Enter" && submitAdmonition()} />
+            <input
+              className="input md-panel-input"
+              aria-label={t("editor.admonitionTitle")}
+              placeholder={t("editor.admonitionTitle")}
+              value={admonitionTitle}
+              onChange={(event) => setAdmonitionTitle(event.target.value.replace(/[\[\]\r\n]+/g, " "))}
+            />
+            <input
+              className="input md-panel-input"
+              aria-label={t("editor.admonitionBody")}
+              placeholder={t("editor.admonitionBody")}
+              value={admonitionBody}
+              onChange={(event) => setAdmonitionBody(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && submitAdmonition()}
+            />
             <button type="button" className="btn btn-sm btn-primary" onClick={submitAdmonition}>
               {t("editor.insert")}
             </button>
@@ -733,7 +869,15 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               <option value="inline">{t("editor.mathInline")}</option>
               <option value="block">{t("editor.mathBlock")}</option>
             </select>
-            <input className="input md-panel-input mono" placeholder="E = mc^2" autoFocus value={mathLatex} onChange={(event) => setMathLatex(event.target.value)} onKeyDown={(event) => event.key === "Enter" && submitMath()} />
+            <input
+              className="input md-panel-input mono"
+              aria-label={t("editor.math")}
+              placeholder="E = mc^2"
+              autoFocus
+              value={mathLatex}
+              onChange={(event) => setMathLatex(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && submitMath()}
+            />
             <button type="button" className="btn btn-sm btn-primary" disabled={!mathLatex.trim()} onClick={submitMath}>
               {t("editor.insert")}
             </button>
@@ -748,9 +892,22 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         <div className="md-panel md-panel-form">
           <span className="md-panel-title">{t("editor.link")}</span>
           <div className="md-panel-row">
-            <input className="input md-panel-input" placeholder={t("editor.linkText")} value={linkText} onChange={(event) => setLinkText(event.target.value)} />
-            <input className="input md-panel-input" placeholder="https://…" value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} onKeyDown={(event) => event.key === "Enter" && submitLink()} />
-            <button type="button" className="btn btn-sm btn-primary" disabled={!/^(https?:\/\/|mailto:)/i.test(linkUrl.trim())} onClick={submitLink}>
+            <input
+              className="input md-panel-input"
+              aria-label={t("editor.linkText")}
+              placeholder={t("editor.linkText")}
+              value={linkText}
+              onChange={(event) => setLinkText(event.target.value)}
+            />
+            <input
+              className="input md-panel-input"
+              aria-label={t("editor.link")}
+              placeholder="https://…"
+              value={linkUrl}
+              onChange={(event) => setLinkUrl(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && submitLink()}
+            />
+            <button type="button" className="btn btn-sm btn-primary" disabled={!safeLinkHref(linkUrl)} onClick={submitLink}>
               {t("editor.insert")}
             </button>
             <button type="button" className="btn btn-sm" onClick={closePanel}>
@@ -772,7 +929,12 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             {t("editor.loadFailed")}: {error}
           </div>
         )}
-        <div ref={rootRef} className={`wys-root ${ready ? "is-ready" : "is-loading"}`} aria-label={t("editor.body")} />
+        <div
+          ref={rootRef}
+          className={`wys-root ${ready ? "is-ready" : "is-loading"} ${value.trim() === "" ? "is-empty" : ""}`}
+          data-placeholder={placeholder ?? ""}
+          aria-label={t("editor.body")}
+        />
       </div>
     </div>
   );
