@@ -104,11 +104,13 @@ pnpm --filter @colophon/core test
 
 ## 5. 最终验收与已知边界
 
-- **最终生产对抗式验收**：见本节下方 subagent 结果（对 `a14a66b`、生产实测与本文档复核）。
+- **最终生产对抗式验收：PASS**（subagent 对 `53dbd5d`、生产实测与本文档逐项复核）：确认 `a14a66b` 连续插入 GitHub/YouTube/Bilibili/Admonition/表格全部保留且光标位置正确，行内插入无回归；线上 `colophonapp.pages.dev` 资产 `app-B17gn9tK.js` / `WysiwygEditor-DlRS5oez.js` 与本地分支构建 **SHA-256 逐字节一致**；`wysiwyg-live` 与 `post-20261214-guv2` 的页面内容、提交 run（`e3815b9`/`49463928334`、`e2ff002`/`49464970710`、`db12c9e`/`49465232306`）、主题页/站点页回归均核实；web 12/12、core 154/154、typecheck、build、frozen install 通过。
 - 已知边界 / 非阻断：
   - 源码模式（高级回退）图片上传传递了 `uploadContext` 但仍直接插入 `![]()`，没有 alt 弹窗；
   - `.wys-image-invalid` 无独立样式；未知 HTML 在 WYSIWYG 中以原始标签文本节点呈现（源码模式可编辑）；
   - WYSIWYG chunk 约 839KB / gzip 255KB，触发既有 >500KB Vite 警告；主包反而降到约 490KB；
   - 工具栏 tooltip 伪元素导致 `scrollWidth` 多 28px（页面无横向溢出）；
   - 编辑器展示统一的富文本排版；不同主题最终视觉仍需发布后看真站。
-  - 生产 app 当前部署的是分支构建（供真实环境验收）；PR 合并后相同代码进入 `main`，未合并前 main 不含 WYSIWYG 改动。
+  - `insertBlockMarkdown` 在原子块/表格后追加空段落以放置光标；若后面原本已有内容，保存后可能留下一个 `<br />` 空段落（不丢内容、往返幂等，用户在新段落输入后消失），后续可清理。
+  - 线上 Sphere 的 Admonition 内容中写行内公式 `$E=mc^2$` 时，主题行内 KaTeX 渲染为纯文本（块级公式正常）；原始 Markdown 正确，属于 Sphere 主题既有行为，与编辑器无关。
+  - 生产 app 当前部署的是分支构建（供真实环境验收）；PR 已提交到 `main` 等待合并，合并后 main 与线上代码一致。
