@@ -15,7 +15,7 @@ export function resolve(mode: Mode): "light" | "dark" {
 export function applyMode(mode: Mode = getMode()): void {
   document.documentElement.dataset.theme = resolve(mode);
   const meta = document.querySelector('meta[name="theme-color"]');
-  const color = resolve(mode) === "dark" ? "#171716" : "#ffffff";
+  const color = resolve(mode) === "dark" ? "#151a17" : "#f3efe6";
   if (meta) meta.setAttribute("content", color);
 }
 

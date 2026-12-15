@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3efe6" />
     <title>Colophon · Studio</title>
     <meta name="description" content="用 GitHub 发布你自己的网站。" />
     <meta property="og:type" content="website" />
@@ -24,6 +25,8 @@
           var mode = localStorage.getItem("colophon.mode") || "system";
           var dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.dataset.theme = dark ? "dark" : "light";
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", dark ? "#151a17" : "#f3efe6");
         } catch (e) {}
       })();
     </script>

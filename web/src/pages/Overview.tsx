@@ -223,7 +223,7 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
               <span className="muted small">{t("nav.projects").toLowerCase()}</span>
             </span>
           </div>
-          <button className="btn btn--secondary" style={{ width: "100%" }} onClick={() => go("posts/new")}>
+          <button className="btn btn--primary" style={{ width: "100%" }} onClick={() => go("posts/new")}>
             {t("posts.new")}
           </button>
         </section>
