@@ -232,36 +232,31 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
   );
 }
 
-/** 用 1280px 的 iframe 渲染桌面版，再按容器宽度缩放，避免预览被挤成手机版。 */
+/**
+ * 用 1280px 的 iframe 渲染桌面版，再按容器宽度等比缩放，避免预览被挤成手机版。
+ * 容器高度由 CSS aspect-ratio 固定为 1280:760，不随窗口高度裁剪底部内容。
+ */
 function PreviewFrame({ url, title }: { url: string; title: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ scale: 0.66, height: 480 });
+  const [scale, setScale] = useState(0.66);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => {
-      const width = el.clientWidth;
-      const scale = width / 1280;
-      setBox({ scale, height: Math.min(760 * scale, window.innerHeight * 0.66) });
-    };
+    const update = () => setScale(el.clientWidth / 1280);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
-    window.addEventListener("resize", update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-    };
+    return () => observer.disconnect();
   }, []);
 
   return (
-    <div className="browser__view" ref={ref} style={{ height: box.height }}>
+    <div className="browser__view" ref={ref}>
       <iframe
         src={url}
         title={title}
         loading="lazy"
-        style={{ width: 1280, height: 760, transform: `scale(${box.scale})` }}
+        style={{ width: 1280, height: 760, transform: `scale(${scale})` }}
       />
     </div>
   );
