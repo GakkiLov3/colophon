@@ -254,10 +254,10 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     [runAction],
   );
 
-  const syncStyleFromCtx = useCallback((ctx: any) => {
+  const syncStyleFromSelection = useCallback((selection: any) => {
     try {
-      const view = ctx.get(editorViewCtx);
-      const { $from } = view.state.selection;
+      const $from = selection?.$from;
+      if (!$from) return;
       let level = "0";
       for (let depth = $from.depth; depth > 0; depth -= 1) {
         const node = $from.node(depth);
@@ -268,9 +268,21 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       }
       setStyleLevel((current) => (current === level ? current : level));
     } catch {
-      // Editor view not ready yet.
+      // Selection not available yet.
     }
   }, []);
+
+  const syncStyleFromCtx = useCallback(
+    (ctx: any) => {
+      try {
+        const view = ctx.get(editorViewCtx);
+        syncStyleFromSelection(view.state.selection);
+      } catch {
+        // Editor view not ready yet.
+      }
+    },
+    [syncStyleFromSelection],
+  );
 
   const setStyle = useCallback(
     (level: number) => {
@@ -351,7 +363,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               lastValueRef.current = markdown;
               onChangeRef.current(markdown);
             });
-            ctx.get(listenerCtx).selectionUpdated((c: any) => syncStyleFromCtx(c));
+            ctx.get(listenerCtx).selectionUpdated((_c: any, selection: any) => syncStyleFromSelection(selection));
             ctx.get(listenerCtx).updated((c: any) => syncStyleFromCtx(c));
           })
           .use(commonmark)
@@ -380,7 +392,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       editorRef.current = null;
       if (editorInstance) void editorInstance.destroy();
     };
-  }, [sourceMode, syncStyleFromCtx]);
+  }, [sourceMode, syncStyleFromCtx, syncStyleFromSelection]);
 
   // Source mode edits go straight to onChange; keep the last value in sync so
   // switching back to WYSIWYG mounts with the edited Markdown.
