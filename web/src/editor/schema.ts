@@ -2,14 +2,24 @@ import katex from "katex";
 import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
-import { $markSchema, $nodeSchema, $prose, $remark } from "@milkdown/kit/utils";
+import { $ctx, $markSchema, $nodeSchema, $prose, $remark } from "@milkdown/kit/utils";
 import { Plugin } from "@milkdown/kit/prose/state";
 import { addRowAfter, goToNextCell, isInTable } from "@milkdown/kit/prose/tables";
 import { isSafeHttpUrl, resolveVideo } from "@colophon/core";
 import { colophonEditorRemarkPlugin } from "./remark-directives";
-import { isExternalHref, safeImageSrc, safeLinkHref } from "./url-safety";
+import {
+  isExternalHref,
+  resolveEditorImageSrc,
+  safeImageSrc,
+  safeLinkHref,
+  serializeImageMarkdownUrl,
+  serializeLinkMarkdownUrl,
+  type EditorImageContext,
+} from "./url-safety";
 
-export { safeImageSrc, safeLinkHref };
+export { safeImageSrc, safeLinkHref, type EditorImageContext };
+
+export const imageContextCtx = $ctx<EditorImageContext | null, "colophonImageContext">(null, "colophonImageContext");
 
 const ADMONITION_LABELS: Record<string, string> = {
   note: "提示",
@@ -177,7 +187,7 @@ export const safeLinkSchema = $markSchema("link", () => ({
     match: (node: { type: string }) => node.type === "link",
     runner: (state: any, node: any, markType: any) => {
       state.openMark(markType, {
-        href: safeLinkHref(node.url),
+        href: serializeLinkMarkdownUrl(node.url),
         title: node.title ?? null,
       });
       state.next(node.children);
@@ -189,7 +199,7 @@ export const safeLinkSchema = $markSchema("link", () => ({
     runner: (state: any, mark: any) => {
       state.withMark(mark, "link", undefined, {
         title: mark.attrs.title ?? null,
-        url: safeLinkHref(mark.attrs.href),
+        url: serializeLinkMarkdownUrl(mark.attrs.href),
       });
     },
   },
@@ -200,7 +210,7 @@ export const safeLinkSchema = $markSchema("link", () => ({
 // Override commonmark's image schema: its DOM parser falls back `title` to
 // `alt`, which would pollute Markdown with duplicated titles after inline
 // insertion through the markdown-to-slice helper.
-export const imageSchema = $nodeSchema("image", () => ({
+export const imageSchema = $nodeSchema("image", (ctx) => ({
   inline: true,
   group: "inline",
   selectable: true,
@@ -218,14 +228,14 @@ export const imageSchema = $nodeSchema("image", () => ({
     {
       tag: "img[src]",
       getAttrs: (dom: HTMLElement) => ({
-        src: safeImageSrc(dom.getAttribute("src")),
+        src: serializeImageMarkdownUrl(dom.getAttribute("data-markdown-src") || dom.getAttribute("src")),
         alt: dom.getAttribute("alt") || "",
         title: dom.getAttribute("title") || "",
       }),
     },
   ],
   toDOM: (node: any) => {
-    const src = safeImageSrc(node.attrs.src);
+    const src = serializeImageMarkdownUrl(node.attrs.src);
     const alt = String(node.attrs.alt || "");
     if (!src) {
       const span = document.createElement("span");
@@ -234,7 +244,9 @@ export const imageSchema = $nodeSchema("image", () => ({
       span.contentEditable = "false";
       return span;
     }
-    const attrs: Record<string, string> = { src, alt };
+    const displaySrc = resolveEditorImageSrc(src, ctx.get(imageContextCtx.key));
+    const attrs: Record<string, string> = { src: displaySrc, alt };
+    if (displaySrc !== src) attrs["data-markdown-src"] = src;
     if (node.attrs.title) attrs.title = String(node.attrs.title);
     return ["img", attrs];
   },
@@ -242,7 +254,7 @@ export const imageSchema = $nodeSchema("image", () => ({
     match: ({ type }: { type: string }) => type === "image",
     runner: (state: any, node: any, type: any) => {
       state.addNode(type, {
-        src: safeImageSrc(node.url),
+        src: serializeImageMarkdownUrl(node.url),
         alt: node.alt ?? "",
         title: node.title ?? "",
       });
@@ -253,7 +265,7 @@ export const imageSchema = $nodeSchema("image", () => ({
     runner: (state: any, node: any) => {
       state.addNode("image", undefined, undefined, {
         title: node.attrs.title || undefined,
-        url: safeImageSrc(node.attrs.src),
+        url: serializeImageMarkdownUrl(node.attrs.src),
         alt: node.attrs.alt || "",
       });
     },
@@ -513,6 +525,7 @@ export const tableTabPlugin = $prose(
 );
 
 export const colophonSchemaPlugins = [
+  imageContextCtx,
   underlineSchema,
   highlightSchema,
   colorSchema,

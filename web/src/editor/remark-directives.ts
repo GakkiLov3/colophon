@@ -148,9 +148,14 @@ function wrapInlineHtmlMarks(children: AnyNode[]): AnyNode[] {
             currentParent().children.push(child);
             continue;
           }
-          // Close matching wrapper group (color + font-size may share one span tag).
-          while (stack.length > found && stack[stack.length - 1]!.groupId === entry.groupId) stack.pop();
-          if (stack.length > found) stack.length = found;
+          // Close the entire wrapper group (color + font-size may share one span tag).
+          let groupStart = found;
+          while (groupStart > 0) {
+            const previous = stack[groupStart - 1]!;
+            if (previous.kind === "wrapper" && previous.groupId === entry.groupId) groupStart -= 1;
+            else break;
+          }
+          stack.length = groupStart;
           continue;
         }
         // Stray closing tag: preserve it verbatim.

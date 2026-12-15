@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import type { UploadContext } from "@colophon/core";
+import type { Site, UploadContext } from "@colophon/core";
 import { t } from "../lib/i18n";
 
 // Milkdown is split into its own chunk; the editor opens lazily with the post form.
@@ -11,13 +11,14 @@ interface Props {
   onUpload?: (file: File, context?: UploadContext) => Promise<string | null>;
   uploadContext?: UploadContext;
   placeholder?: string;
+  site?: Pick<Site, "owner" | "repo" | "branch" | "url"> | null;
 }
 
 /**
  * Colophon body editor: default is a direct WYSIWYG surface (Milkdown/ProseMirror).
  * The raw Markdown source editor is available as an opt-in mode for debugging.
  */
-export function MarkdownField({ value, onChange, onUpload, uploadContext, placeholder }: Props) {
+export function MarkdownField({ value, onChange, onUpload, uploadContext, placeholder, site }: Props) {
   return (
     <Suspense fallback={<div className="md-loading">{t("editor.loadingEditor")}</div>}>
       <WysiwygEditor
@@ -26,6 +27,7 @@ export function MarkdownField({ value, onChange, onUpload, uploadContext, placeh
         onUpload={onUpload}
         uploadContext={uploadContext}
         placeholder={placeholder}
+        site={site}
       />
     </Suspense>
   );
