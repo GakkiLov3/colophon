@@ -114,3 +114,19 @@ pnpm --filter @colophon/core test
   - `insertBlockMarkdown` 在原子块/表格后追加空段落以放置光标；若后面原本已有内容，保存后可能留下一个 `<br />` 空段落（不丢内容、往返幂等，用户在新段落输入后消失），后续可清理。
   - 线上 Sphere 的 Admonition 内容中写行内公式 `$E=mc^2$` 时，主题行内 KaTeX 渲染为纯文本（块级公式正常）；原始 Markdown 正确，属于 Sphere 主题既有行为，与编辑器无关。
   - 生产 app 当前部署的是分支构建（供真实环境验收）；PR 已提交到 `main` 等待合并，合并后 main 与线上代码一致。
+
+## 6. Copilot PR 评论查证与跟进（branch `fix/wysiwyg-review`）
+
+PR #2 合并后 Copilot 提出 7 条 inline 评论，逐条查证**全部属实**并在跟进分支修复（提交 `3de150d`、`32e515b`）：
+
+| # | Copilot 指出 | 查证结论 / 修复 |
+|---|---|---|
+| 1 | 颜色/字号复用 `toggleMark` 按类型开关，选红改蓝会清除 mark | 属实。新增 `setMark`（按属性替换：range 先 remove 同类型再 add 新 attrs；折叠光标 `setStoredMarks` 替换同类型），红→蓝、24→14 均生效 |
+| 2 | 段落样式下拉不同步当前选区，无法把标题改回正文/正文改标题 | 属实。`selectionUpdated` 回调里的 `selection.$from` 计算标题级别（`view.state` 在回调时尚未更新，`32e515b` 修正），初始/点击/键盘移动同步；正文→H2→正文正常 |
+| 3 | 插入面板 Enter/Escape 未判断 IME 组合输入 | 属实。所有面板输入统一 `isImeComposing`（`isComposing` 或 keyCode 229），中文选词回车不误提交，正常 Enter/Escape 正常 |
+| 4 | 折叠光标清除颜色未处理 stored marks | 属实。`clearMark` 对空选区过滤 `storedMarks`/当前 marks 并 `setStoredMarks`；光标处继续输入不再带颜色 |
+| 5 | 组合 `color + font-size` span 关闭时只弹出一层 | 属实。闭合时找到整个 group 起点并一次弹出所有同组 wrapper，`</span>` 后普通文字不再被染进外层 color span |
+| 6 | `safeLinkHref`/`safeImageSrc` 在 parse/serialize 时丢弃 `#section`、`./file.pdf`、`./diagram.png` 等相对 URL | 属实。拆分为安全渲染函数与 Markdown 序列化函数：相对路径/锚点/合法 http(s)/mailto 原样往返，危险协议（`javascript:`/`data:`/`//`/反斜杠/`https:evil`）仍被拒绝 |
+| 7 | Studio 把 `/uploads/...` 当工作台域名相对地址导致图片损坏 | 属实。新增 `imageContextCtx`（`siteUrl` + `repo rawBase`）与 `resolveEditorImageSrc`：`/uploads/...` 解析到 raw.githubusercontent 的 repo public 文件、站内 `/...` 解析到学生站点 URL、外链不变；`data-markdown-src` 与 Markdown 输出保留原 `/uploads/...` 路径。生产实测 `naturalWidth=640` |
+
+验证：web 测试 **14/14**（新增相对 URL/锚点往返、图片解析等用例）、core **154/154**、typecheck、build、frozen install 全部通过；生产部署分支构建实测图片显示、颜色替换（红→蓝）、标题同步（点击 正文/H2 下拉同步）、IME 回车拦截；独立 subagent 首轮发现标题下拉滞后（finding 2 修正不完整）→ `32e515b` 修复后复验 **PASS**（初始 H1=1 / P→0 / H2→2 / P→0 / H1→1 与方向键移动全部正确，无回归）。
