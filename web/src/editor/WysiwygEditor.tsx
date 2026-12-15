@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Editor, defaultValueCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
+import { Editor, defaultValueCtx, editorViewCtx, parserCtx, rootCtx } from "@milkdown/kit/core";
 import { commonmark, createCodeBlockCommand, insertHrCommand, toggleBlockquoteCommand, toggleBulletListCommand, toggleEmphasisCommand, toggleOrderedListCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
-import { gfm, insertTableCommand, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
+import { gfm, toggleStrikethroughCommand, toggleTaskListCommand } from "@milkdown/kit/preset/gfm";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/kit/plugin/listener";
@@ -137,6 +137,53 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const insertMarkdown = useCallback(
     (markdown: string, inline = false) => {
       runAction(insert(markdown, inline) as never);
+    },
+    [runAction],
+  );
+
+  /**
+   * Insert a block-level Markdown snippet after the current top-level block.
+   * Unlike the generic `insert` macro, this never replaces a previously
+   * inserted atom block and leaves the cursor in an editable textblock.
+   */
+  const insertBlockMarkdown = useCallback(
+    (markdown: string) => {
+      runAction(((ctx: any) => {
+        const view = ctx.get(editorViewCtx);
+        const parser = ctx.get(parserCtx);
+        const doc = parser(markdown);
+        if (!doc || doc.childCount === 0) return;
+        const { state } = view;
+        const { $from } = state.selection;
+        const tr = state.tr;
+        let insertPos = $from.pos;
+        const topNode = $from.depth >= 1 ? $from.node(1) : null;
+        const start = $from.depth >= 1 ? $from.before(1) : null;
+        const end = $from.depth >= 1 ? $from.after(1) : null;
+        if (topNode && start !== null && end !== null && topNode.type.name === "paragraph" && topNode.content.size === 0) {
+          insertPos = start;
+          tr.replaceWith(start, end, doc.content);
+        } else if (end !== null) {
+          insertPos = end;
+          tr.insert(insertPos, doc.content);
+        } else {
+          tr.insert(insertPos, doc.content);
+        }
+        const afterInsert = insertPos + doc.content.size;
+        const last = doc.lastChild;
+        if (last && last.isTextblock) {
+          tr.setSelection(TextSelection.create(tr.doc, Math.max(insertPos + 1, afterInsert - 1)));
+        } else if (last && (last.type.name === "colophonAdmonition" || last.type.name === "blockquote")) {
+          const near = TextSelection.near(tr.doc.resolve(Math.max(1, afterInsert - 1)), -1);
+          tr.setSelection(near);
+        } else {
+          const paragraph = state.schema.nodes.paragraph.create();
+          tr.insert(afterInsert, paragraph);
+          tr.setSelection(TextSelection.create(tr.doc, afterInsert + 1));
+        }
+        view.dispatch(tr.scrollIntoView());
+        view.focus();
+      }) as never);
     },
     [runAction],
   );
@@ -332,7 +379,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const submitVideo = () => {
     const url = videoUrl.trim();
     if (!/^https?:\/\//i.test(url)) return;
-    insertMarkdown(`::video{src="${url.replace(/}/g, "%7D").replace(/"/g, "%22")}"}\n`);
+    insertBlockMarkdown(`::video{src="${url.replace(/}/g, "%7D").replace(/"/g, "%22")}"}\n`);
     setVideoUrl("");
     closePanel();
   };
@@ -340,7 +387,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const submitGithub = () => {
     const clean = repo.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean)) return;
-    insertMarkdown(`::github{repo="${clean}"}\n`);
+    insertBlockMarkdown(`::github{repo="${clean}"}\n`);
     setRepo("");
     closePanel();
   };
@@ -405,7 +452,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const submitAdmonition = () => {
     const title = admonitionTitle.trim().replace(/[\[\]\r\n]+/g, " ");
     const body = admonitionBody.trim().replace(/:::/g, "：：：") || (zh ? "在这里写内容" : "Write something here");
-    insertMarkdown(`:::${admonitionKind}${title ? `[${title}]` : ""}\n${body}\n:::\n`);
+    insertBlockMarkdown(`:::${admonitionKind}${title ? `[${title}]` : ""}\n${body}\n:::\n`);
     setAdmonitionTitle("");
     setAdmonitionBody("");
     closePanel();
@@ -426,7 +473,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     } else if (mathType === "inline") {
       insertMarkdown(`$${latex}$`, true);
     } else {
-      insertMarkdown(`$$\n${latex}\n$$\n`);
+      insertBlockMarkdown(`$$\n${latex}\n$$\n`);
     }
     setMathLatex("");
     closePanel();
@@ -832,7 +879,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               className="btn btn-sm btn-primary"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                runCommand(insertTableCommand);
+                insertBlockMarkdown("| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
                 closePanel();
               }}
             >
