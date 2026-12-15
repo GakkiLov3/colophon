@@ -221,6 +221,8 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 `options[]` 用 `requires` 声明依赖能力（如 `postsPerPage → pagination`、`themeColorHue → themeColor`、`features.katex → katex`）。应用只显示主题声明提供的能力对应选项；未声明就不显示（不是置灰）。能力目录的地板 / 天花板见 `colophon-themes/THEMES.md`。
 
+**能力必须对应可见效果（所有现有及以后的主题）**：`capabilities.provides` 与 `options[].requires` 不是“主题会读这个字段”，而是“用户在成品站上能明确看到这个设置生效”。只把变量接到 `accent-color`、`:focus-visible`、`::selection` 等几乎不可见的属性不算提供能力。`themeColorHue` 仅在主题的主色（链接 / 按钮 / 强调 / 主视觉）随色相明显变化时声明 `themeColor`；以黑白极简为身份的主题不得声明 `themeColorHue` / `themeColor`（Sphere 即如此，应用自动隐藏该项；`site.json` 旧值保留供切回其他主题）。检查器对声明 `themeColor` 的主题校验构建 CSS 中色相变量用于可见主色。
+
 凡 `packageManager: "pnpm"`，`package.json` 必须写 `"packageManager": "pnpm@<ver>"`，否则 `pnpm/action-setup` 立即失败。`astro.config.*` 必须读 `site: process.env.SITE_URL || …` 与 `base: process.env.BASE_PATH || "/"`。
 
 `options[]` 每项：`key`、`label`、`labelEn?`、`type`（`number` / `boolean` / `string` / `select` / `image`）、`default`、可选 `min/max/step/choices/group/hint/requires`。`type: "image"` 渲染为路径输入 + 上传 + 清除（上传文件名「标题/区块-日期」可读并去重）。工作台只渲染 `group` 为 `look` / `content` / `features` 且所需能力已提供的项（省略 `group` 默认 `look`）。
@@ -273,7 +275,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ### 8.8 接入新主题
 
-0. 主题共享实现由 `cd ../colophon-themes && pnpm sync:kit` 同步；契约检查 `pnpm check:theme <id>`（含根路径 `/` 与子路径 `/demo/` 构建、head / 多语言 / 通用 Markdown / 社交 / 归档时间线）；最小合规主题是 `colophon-themes/themes/template`（独立模板仓 `colophon-theme-template`）。
+0. 主题共享实现由 `cd ../colophon-themes && pnpm sync:kit` 同步；契约检查 `pnpm check:theme <id>`（含根路径 `/` 与子路径 `/demo/` 构建、head / 多语言 / 通用 Markdown / 社交 / 归档时间线 / 选项可见效果）；最小合规主题是 `colophon-themes/themes/template`（独立模板仓 `colophon-theme-template`；它是开发模板与 CI/检查器样例，**不在应用面向用户的 `themes.json` 列表里**，不要当作用户可选主题重新登记）。
 1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.7 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
 2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由存在、`h1=1`、无 `localhost` / 上游占位文案；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
 3. 在 `colophon-themes/themes.json` 加一条（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
