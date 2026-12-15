@@ -28,3 +28,11 @@
 - **动效与偏好**：`atelier.css` 的 `prefers-reduced-motion` 也关闭按钮 hover 位移；落地页保留 `scroll-padding-top` 避免锚点被固定导航遮挡。
 - **落地页检查**：`copy-lint.mjs --kind software` 0 FAIL，仅余 2 条非阻断 WARN（步骤编号、区域眉题）；`layout/check.mjs` 320px 无横向溢出；其对自定义 landing 结构打印的 `edge-left` / `section-height` / `screen-short` 属已知偏差，不阻塞发布。
 - **真实应用本地核对**（开发服务器 + 浏览器）：登录态下核对了概览、主题、编辑文章、站点、资料页实际渲染（暖纸底、衬线标题、森林绿主色、WYSIWYG、主题卡片/选项、表单标签均正常）。
+
+## 上线与验收
+
+- 2026-12-15 合并 `6075839` 到 `main`，并用 `npx wrangler pages deploy dist --project-name colophonapp --branch main` 部署到 `https://colophonapp.pages.dev/`。
+- 线上检查：`/` 返回 200，标题与新文案均已生效，页面不含“学生 / 毕业 / 大一 / 课程 / 学期”等字样；Fuwari / Sphere / Cactus 三套主题演示链接均可访问（200）。
+- `/app/` 返回 200 并加载含 Atelier 样式的新构建；真实登录态下打开概览、主题、编辑文章、站点页面，暖纸背景、衬线标题、森林绿主色与 WYSIWYG 均正常，无错误提示。
+- 本地检查：`@colophon/web` typecheck、build、14 项测试通过，`@colophon/core` 154 项测试通过；落地页 `copy-lint` 0 FAIL（2 条非阻断 WARN）。
+- Cactus 演示站导航纯中文已在线上复核。
