@@ -21,12 +21,14 @@ import {
   type RunInfo,
   type RunStage,
   type Site,
+  type SiteSummary,
   type SiteState,
   type Post,
   type Profile,
   type Project,
   type ThemeInfo,
   getThemeRegistry,
+  listSites as listUserSites,
   applyPendingChanges,
   applyTheme,
   loadSiteState,
@@ -83,6 +85,10 @@ export interface AppApi {
   create: (repoName: string, themeId: string) => Promise<boolean>;
   connect: (repoName: string) => Promise<void>;
   checkRepo: (repoName: string) => Promise<boolean>;
+  listSites: () => Promise<SiteSummary[]>;
+  openSite: (owner: string, repo: string) => Promise<boolean>;
+  startSetup: () => Promise<void>;
+  cancelSetup: () => void;
   saveProfile: (profile: Profile) => void;
   savePost: (post: Post) => void;
   deletePost: (slug: string) => void;
@@ -379,6 +385,7 @@ export function useApp(): AppApi {
       rememberSite(created);
       setSite(created);
       await loadState(created, { clearPending: true });
+      setSetup(null);
       setPhase("ready");
       return true;
     } catch (e) {
@@ -398,6 +405,7 @@ export function useApp(): AppApi {
       rememberSite(connected);
       setSite(connected);
       await loadState(connected);
+      setSetup(null);
       setPhase("ready");
     } catch (e) {
       fail(e);
@@ -411,6 +419,61 @@ export function useApp(): AppApi {
     const repo = await getRepo(gh(), user.login, repoName);
     return repo !== null;
   }, [gh, user]);
+
+  const listSites = useCallback(async (): Promise<SiteSummary[]> => {
+    return listUserSites(gh());
+  }, [gh]);
+
+  const openSite = useCallback(
+    async (owner: string, repo: string): Promise<boolean> => {
+      const active = siteRef.current;
+      if (
+        active &&
+        active.owner.toLowerCase() === owner.toLowerCase() &&
+        active.repo.toLowerCase() === repo.toLowerCase()
+      ) {
+        return true;
+      }
+      setBusy("switch");
+      setError(null);
+      try {
+        const connected = await connectSite(gh(), owner, repo);
+        rememberSite(connected);
+        setSite(connected);
+        await loadState(connected);
+        setSetup(null);
+        setPhase("ready");
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      } finally {
+        setBusy("");
+      }
+    },
+    [gh, loadState, fail],
+  );
+
+  const startSetup = useCallback(async () => {
+    if (!user) return;
+    setBusy("setup");
+    setError(null);
+    try {
+      const root = await getRepo(gh(), user.login, userSiteRepo(user.login));
+      setSetup({ login: user.login, userSiteExists: root !== null, userSiteIsColophon: false });
+      setPhase("setup");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy("");
+    }
+  }, [gh, user, fail]);
+
+  const cancelSetup = useCallback(() => {
+    setError(null);
+    setSetup(null);
+    setPhase("ready");
+  }, []);
 
   const stage = useCallback((change: Change) => {
     setPending((prev) => {
@@ -773,6 +836,10 @@ export function useApp(): AppApi {
     create,
     connect,
     checkRepo,
+    listSites,
+    openSite,
+    startSetup,
+    cancelSetup,
     saveProfile,
     savePost,
     deletePost,

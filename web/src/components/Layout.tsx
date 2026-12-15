@@ -1,6 +1,7 @@
 import { prePublishWarnings, type PrePublishWarning, type SiteState } from "@colophon/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { goToField } from "../lib/focus-field";
+import { SiteSwitcher } from "./SiteSwitcher";
 import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
@@ -163,11 +164,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           </svg>
           Colophon
         </a>
-        {site && (
-          <a className="site-link" href={site.url} target="_blank" rel="noreferrer">
-            {site.url.replace("https://", "")}
-          </a>
-        )}
+        {site && <SiteSwitcher app={app} site={site} />}
         <span className="spacer" />
         <button
           className="icon-btn"

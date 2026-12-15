@@ -59,8 +59,18 @@ export function Setup({ app }: { app: AppApi }) {
   return (
     <div className="center">
       <div className="card auth-card" style={{ maxWidth: 560 }}>
-        <h1>{t("setup.title")}</h1>
-        <p>{t("setup.lede")}</p>
+        {app.site && (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            style={{ marginBottom: 8, paddingLeft: 0 }}
+            onClick={app.cancelSetup}
+          >
+            ← {t("setup.back")}
+          </button>
+        )}
+        <h1>{app.site ? t("setup.newTitle") : t("setup.title")}</h1>
+        <p>{app.site ? t("setup.newLede") : t("setup.lede")}</p>
 
         <div className="stack">
           <label className="item" style={{ cursor: rootAvailable ? "pointer" : "not-allowed" }}>

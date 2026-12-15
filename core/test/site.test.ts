@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64, toBase64 } from "../src/github";
-import { applyTheme, createSite, migrateContentChanges, siteUrl } from "../src/site";
+import { applyTheme, createSite, listSites, migrateContentChanges, siteUrl } from "../src/site";
 import { CoreError } from "../src/errors";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
@@ -776,4 +776,88 @@ describe("applyTheme", () => {
     expect(withoutDefaults.byPath.get("src/data/site.json")).not.toBeNull();
   });
 
+});
+
+describe("listSites", () => {
+  it("lists public repos with .site.json and follows pagination", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path !== "/graphql") return { status: 404, body: { message: "not found" } };
+      const cursor = (call.body as { variables?: { cursor?: string | null } }).variables?.cursor ?? null;
+      if (!cursor) {
+        return {
+          body: {
+            data: {
+              viewer: {
+                login: "student",
+                repositories: {
+                  nodes: [
+                    {
+                      name: "my-site",
+                      description: "My corner of the web",
+                      updatedAt: "2026-12-15T08:00:00Z",
+                      manifest: { oid: "a" },
+                    },
+                    {
+                      name: "old-notes",
+                      description: null,
+                      updatedAt: "2026-12-14T08:00:00Z",
+                      manifest: null,
+                    },
+                  ],
+                  pageInfo: { hasNextPage: true, endCursor: "page-2" },
+                },
+              },
+            },
+          },
+        };
+      }
+      return {
+        body: {
+          data: {
+            viewer: {
+              login: "student",
+              repositories: {
+                nodes: [
+                  {
+                    name: "my-site",
+                    description: "duplicate",
+                    updatedAt: "2026-12-15T08:00:00Z",
+                    manifest: { oid: "a" },
+                  },
+                  {
+                    name: "notes",
+                    description: null,
+                    updatedAt: "2026-12-13T08:00:00Z",
+                    manifest: { oid: "b" },
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        },
+      };
+    });
+
+    const sites = await listSites(gh);
+
+    expect(sites).toEqual([
+      {
+        owner: "student",
+        repo: "my-site",
+        url: "https://student.github.io/my-site/",
+        description: "My corner of the web",
+        updatedAt: "2026-12-15T08:00:00Z",
+      },
+      {
+        owner: "student",
+        repo: "notes",
+        url: "https://student.github.io/notes/",
+        updatedAt: "2026-12-13T08:00:00Z",
+      },
+    ]);
+    expect(calls).toHaveLength(2);
+    const second = calls[1]!;
+    expect((second.body as { variables: { cursor: string } }).variables.cursor).toBe("page-2");
+  });
 });

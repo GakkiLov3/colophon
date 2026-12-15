@@ -43,6 +43,79 @@ export async function getRepo(gh: GitHub, owner: string, repo: string): Promise<
   }
 }
 
+export interface SiteSummary {
+  owner: string;
+  repo: string;
+  url: string;
+  description?: string;
+  updatedAt?: string;
+}
+
+interface SiteListResult {
+  viewer: {
+    login: string;
+    repositories: {
+      nodes: ({
+        name: string;
+        description: string | null;
+        updatedAt: string;
+        manifest: { oid: string } | null;
+      } | null)[];
+      pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    };
+  } | null;
+}
+
+const SITE_LIST_QUERY = `
+query ColophonSites($cursor: String) {
+  viewer {
+    login
+    repositories(first: 100, after: $cursor, ownerAffiliations: OWNER, privacy: PUBLIC, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes {
+        name
+        description
+        updatedAt
+        manifest: object(expression: "HEAD:.site.json") { ... on Blob { oid } }
+      }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`;
+
+/** 列出当前登录账号下带 .site.json 的公开仓库，供工作台切换站点。 */
+export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
+  const sites: SiteSummary[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+
+  for (let page = 0; page < 10; page += 1) {
+    const data: SiteListResult = await gh.graphql<SiteListResult>(SITE_LIST_QUERY, { cursor });
+    const viewer = data.viewer;
+    if (!viewer) break;
+    const repositories = viewer.repositories;
+
+    for (const node of repositories.nodes) {
+      if (!node?.manifest?.oid || !node.name) continue;
+      const key = node.name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sites.push({
+        owner: viewer.login,
+        repo: node.name,
+        url: siteUrl(viewer.login, node.name),
+        ...(node.description ? { description: node.description } : {}),
+        updatedAt: node.updatedAt,
+      });
+    }
+
+    if (!repositories.pageInfo.hasNextPage) break;
+    cursor = repositories.pageInfo.endCursor;
+    if (!cursor) break;
+  }
+
+  return sites;
+}
+
 export async function createSite(gh: GitHub, options: CreateSiteOptions): Promise<Site> {
   const user = await gh.user();
   const existing = await getRepo(gh, user.login, options.repoName);

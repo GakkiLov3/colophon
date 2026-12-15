@@ -28,11 +28,26 @@ const dict = {
   "login.exchanging": ["正在登录…", "Signing in…"],
   "login.failed": ["登录失败", "Sign-in failed"],
 
+  "sites.switch": ["切换网站", "Switch site"],
+  "sites.loading": ["正在读取你的网站…", "Loading your sites…"],
+  "sites.empty": ["还没有其他网站。", "No other sites yet."],
+  "sites.error": ["读取网站列表失败，请重试。", "Could not load your sites. Try again."],
+  "sites.switchFailed": ["切换网站失败，请重试。", "Could not switch sites. Try again."],
+  "sites.current": ["当前", "Current"],
+  "sites.switching": ["切换中…", "Switching…"],
+  "sites.new": ["新建网站", "New site"],
+
   "setup.title": ["给你的网站取个地址", "Pick an address for your site"],
   "setup.lede": [
     "先检查名字，再创建仓库。创建过程约 10 秒。",
     "We check the name first, then create the repo. About 10 seconds.",
   ],
+  "setup.newTitle": ["新建另一个网站", "Create another site"],
+  "setup.newLede": [
+    "新网站会创建在同一个 GitHub 账号下，之后可以随时从顶栏切换。",
+    "The new site will live under the same GitHub account, and you can switch sites from the top bar at any time.",
+  ],
+  "setup.back": ["返回当前网站", "Back to current site"],
   "setup.rootLabel": ["根地址", "Root address"],
   "setup.rootNote": ["最好记，但每个账号只有一个。", "The nicest one, but each account has only one."],
   "setup.subLabel": ["子路径", "Sub-path"],
