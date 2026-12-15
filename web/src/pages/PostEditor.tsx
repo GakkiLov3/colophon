@@ -149,6 +149,7 @@ export function PostEditor({ app, slug, go }: Props) {
               onUpload={app.uploadImage}
               uploadContext={{ title: post.title, date: post.published }}
               placeholder={t("editor.bodyPlaceholder")}
+              site={app.site}
             />
           </div>
         </div>

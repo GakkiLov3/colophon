@@ -234,6 +234,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
               onUpload={app.uploadImage}
               uploadContext={{ title: project.title }}
               placeholder={t("editor.bodyPlaceholder")}
+              site={app.site}
             />
           </div>
         </div>

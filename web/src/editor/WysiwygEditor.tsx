@@ -11,10 +11,10 @@ import { callCommand, getMarkdown, insert, replaceAll } from "@milkdown/kit/util
 import { setBlockType, toggleMark as pmToggleMark } from "@milkdown/kit/prose/commands";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, isInTable } from "@milkdown/kit/prose/tables";
-import type { UploadContext } from "@colophon/core";
+import type { Site, UploadContext } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import { imageMarkdown } from "../lib/markdown-image";
-import { colophonRemarkPlugins, colophonSchemaPlugins, safeLinkHref } from "./schema";
+import { colophonRemarkPlugins, colophonSchemaPlugins, imageContextCtx, safeLinkHref } from "./schema";
 import "@milkdown/kit/prose/view/style/prosemirror.css";
 import "@milkdown/kit/prose/gapcursor/style/gapcursor.css";
 import "katex/dist/katex.min.css";
@@ -30,6 +30,12 @@ export interface WysiwygEditorProps {
   onUpload?: (file: File, context?: UploadContext) => Promise<string | null>;
   uploadContext?: UploadContext;
   placeholder?: string;
+  /** Current student site; used only to resolve `/uploads/...` image display URLs in the Studio. */
+  site?: Pick<Site, "owner" | "repo" | "branch" | "url"> | null;
+}
+
+function isImeComposing(event: { nativeEvent: { isComposing?: boolean; keyCode?: number } }): boolean {
+  return Boolean(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229);
 }
 
 type Panel = "none" | "color" | "font" | "video" | "github" | "admonition" | "math" | "link" | "table";
@@ -91,7 +97,7 @@ function icon(name: string): ReactNode {
   }
 }
 
-export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeholder }: WysiwygEditorProps) {
+export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeholder, site }: WysiwygEditorProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -99,9 +105,11 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const onChangeRef = useRef(onChange);
   const onUploadRef = useRef(onUpload);
   const uploadContextRef = useRef(uploadContext);
+  const siteRef = useRef(site);
   onChangeRef.current = onChange;
   onUploadRef.current = onUpload;
   uploadContextRef.current = uploadContext;
+  siteRef.current = site;
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -201,6 +209,81 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     [runAction],
   );
 
+  /** Replace an attributed mark (colour/font-size) instead of toggling by mark type. */
+  const setMark = useCallback(
+    (name: string, attrs: Record<string, unknown>) => {
+      runAction(((ctx: any) => {
+        const view = ctx.get(editorViewCtx);
+        const type = view.state.schema.marks[name];
+        if (!type) return;
+        const { state } = view;
+        const { from, to, empty } = state.selection;
+        const tr = state.tr;
+        if (empty) {
+          const base = (state.storedMarks ?? state.selection.$from.marks()).filter((mark: any) => mark.type !== type);
+          tr.setStoredMarks([...base, type.create(attrs)]);
+        } else {
+          tr.removeMark(from, to, type).addMark(from, to, type.create(attrs));
+        }
+        view.dispatch(tr);
+        view.focus();
+      }) as never);
+    },
+    [runAction],
+  );
+
+  const clearMark = useCallback(
+    (name: string) => {
+      runAction(((ctx: any) => {
+        const view = ctx.get(editorViewCtx);
+        const type = view.state.schema.marks[name];
+        if (!type) return;
+        const { state } = view;
+        const { from, to, empty } = state.selection;
+        const tr = state.tr;
+        if (empty) {
+          const base = (state.storedMarks ?? state.selection.$from.marks()).filter((mark: any) => mark.type !== type);
+          tr.setStoredMarks(base);
+        } else {
+          tr.removeMark(from, to, type);
+        }
+        view.dispatch(tr);
+        view.focus();
+      }) as never);
+    },
+    [runAction],
+  );
+
+  const syncStyleFromSelection = useCallback((selection: any) => {
+    try {
+      const $from = selection?.$from;
+      if (!$from) return;
+      let level = "0";
+      for (let depth = $from.depth; depth > 0; depth -= 1) {
+        const node = $from.node(depth);
+        if (node.type.name === "heading") {
+          level = String(node.attrs.level);
+          break;
+        }
+      }
+      setStyleLevel((current) => (current === level ? current : level));
+    } catch {
+      // Selection not available yet.
+    }
+  }, []);
+
+  const syncStyleFromCtx = useCallback(
+    (ctx: any) => {
+      try {
+        const view = ctx.get(editorViewCtx);
+        syncStyleFromSelection(view.state.selection);
+      } catch {
+        // Editor view not ready yet.
+      }
+    },
+    [syncStyleFromSelection],
+  );
+
   const setStyle = useCallback(
     (level: number) => {
       runAction(((ctx: any) => {
@@ -266,10 +349,22 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             ctx.set(rootCtx, host);
             ctx.set(defaultValueCtx, lastValueRef.current);
             ctx.update(listenerConfigCtx, () => ({ debounce: 0 }));
+            const currentSite = siteRef.current;
+            ctx.set(
+              imageContextCtx.key,
+              currentSite
+                ? {
+                    siteUrl: currentSite.url,
+                    rawRepoBase: `https://raw.githubusercontent.com/${currentSite.owner}/${currentSite.repo}/${currentSite.branch}/`,
+                  }
+                : null,
+            );
             ctx.get(listenerCtx).markdownUpdated((_ctx: any, markdown: string) => {
               lastValueRef.current = markdown;
               onChangeRef.current(markdown);
             });
+            ctx.get(listenerCtx).selectionUpdated((_c: any, selection: any) => syncStyleFromSelection(selection));
+            ctx.get(listenerCtx).updated((c: any) => syncStyleFromCtx(c));
           })
           .use(commonmark)
           .use(gfm)
@@ -286,6 +381,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           return;
         }
         editorRef.current = editorInstance;
+        editorInstance.action((ctx: any) => syncStyleFromCtx(ctx));
         setReady(true);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -296,7 +392,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       editorRef.current = null;
       if (editorInstance) void editorInstance.destroy();
     };
-  }, [sourceMode]);
+  }, [sourceMode, syncStyleFromCtx, syncStyleFromSelection]);
 
   // Source mode edits go straight to onChange; keep the last value in sync so
   // switching back to WYSIWYG mounts with the edited Markdown.
@@ -736,6 +832,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               value={altValue}
               onChange={(event) => setAltValue(event.target.value)}
               onKeyDown={(event) => {
+                if (isImeComposing(event)) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
                   confirmAlt(altValue);
@@ -769,7 +866,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
                 title={color}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  toggleMark("colophonColor", { color });
+                  setMark("colophonColor", { color });
                   closePanel();
                 }}
               />
@@ -778,15 +875,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               type="button"
               className="btn btn-sm"
               onClick={() => {
-                runAction(((ctx: any) => {
-                  const view = ctx.get(editorViewCtx);
-                  const type = view.state.schema.marks.colophonColor;
-                  if (!type) return;
-                  const { from, to } = view.state.selection;
-                  const tr = view.state.tr.removeMark(from, to, type);
-                  view.dispatch(tr);
-                  view.focus();
-                }) as never);
+                clearMark("colophonColor");
                 closePanel();
               }}
             >
@@ -807,7 +896,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
                 className="md-panel-item"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  toggleMark("colophonFontSize", { size });
+                  setMark("colophonFontSize", { size });
                   closePanel();
                 }}
               >
@@ -829,7 +918,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               autoFocus
               value={videoUrl}
               onChange={(event) => setVideoUrl(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitVideo()}
+              onKeyDown={(event) => event.key === "Enter" && !isImeComposing(event) && submitVideo()}
             />
             <button type="button" className="btn btn-sm btn-primary" disabled={!/^https?:\/\//i.test(videoUrl.trim())} onClick={submitVideo}>
               {t("editor.insert")}
@@ -853,7 +942,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               autoFocus
               value={repo}
               onChange={(event) => setRepo(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitGithub()}
+              onKeyDown={(event) => event.key === "Enter" && !isImeComposing(event) && submitGithub()}
             />
             <button
               type="button"
@@ -944,7 +1033,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               placeholder={t("editor.admonitionBody")}
               value={admonitionBody}
               onChange={(event) => setAdmonitionBody(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitAdmonition()}
+              onKeyDown={(event) => event.key === "Enter" && !isImeComposing(event) && submitAdmonition()}
             />
             <button type="button" className="btn btn-sm btn-primary" onClick={submitAdmonition}>
               {t("editor.insert")}
@@ -971,7 +1060,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               autoFocus
               value={mathLatex}
               onChange={(event) => setMathLatex(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitMath()}
+              onKeyDown={(event) => event.key === "Enter" && !isImeComposing(event) && submitMath()}
             />
             <button type="button" className="btn btn-sm btn-primary" disabled={!mathLatex.trim()} onClick={submitMath}>
               {t("editor.insert")}
@@ -1000,7 +1089,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               placeholder="https://…"
               value={linkUrl}
               onChange={(event) => setLinkUrl(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitLink()}
+              onKeyDown={(event) => event.key === "Enter" && !isImeComposing(event) && submitLink()}
             />
             <button type="button" className="btn btn-sm btn-primary" disabled={!safeLinkHref(linkUrl)} onClick={submitLink}>
               {t("editor.insert")}

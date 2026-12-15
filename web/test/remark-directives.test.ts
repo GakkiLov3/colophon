@@ -126,7 +126,7 @@ test("preserves unknown HTML, combined styles, table-cell marks and stray closin
     "",
     `<span style="font-weight:bold">unknown style</span>`,
     "",
-    `<span style="color:#c0392b; font-size:20px">combined</span>`,
+    `<span style="color:#c0392b; font-size:20px">combined</span> plain`,
     "",
     "| <u>u</u> **b** |",
     "| --- |",
@@ -139,7 +139,7 @@ test("preserves unknown HTML, combined styles, table-cell marks and stray closin
   assert.match(first, /<span class="x">raw<\/span>/);
   assert.match(first, /<span style="font-weight:bold">unknown style<\/span>/);
   assert.match(first, /<span style="color:#c0392b">/);
-  assert.match(first, /<span style="font-size:20px">combined<\/span>/);
+  assert.match(first, /<span style="font-size:20px">combined<\/span><\/span> plain/);
   assert.match(first, /<u>u<\/u>/);
   assert.match(first, /stray <\/u> <\/mark> <\/span> end/);
   assert.equal(String(processor.processSync(first)), first);
