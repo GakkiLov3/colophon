@@ -1554,3 +1554,251 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   .project-dates .field { width: 100%; }
   .selfcheck-item { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------------------------- WYSIWYG editor ---------------------------- */
+
+.wys-field {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  overflow: visible;
+}
+.wys-field .md-toolbar { border-radius: var(--r-md) var(--r-md) 0 0; }
+.wys-style-select {
+  width: auto;
+  min-width: 88px;
+  height: 30px;
+  padding: 0 24px 0 8px;
+  border-color: transparent;
+  background-color: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.wys-style-select:hover { border-color: var(--line); background-color: var(--panel); }
+.wys-style-select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wys-mode-label { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 0 6px; }
+.wys-editor-shell {
+  position: relative;
+  max-height: 65vh;
+  overflow: auto;
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+.wys-root { position: relative; min-height: 360px; }
+.wys-root.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  right: 22px;
+  color: var(--muted);
+  font-size: 15px;
+  pointer-events: none;
+}
+.wys-root.is-loading { display: none; }
+.wys-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.wys-loading-fallback { font-size: 12px; opacity: .7; }
+.wys-root .ProseMirror {
+  min-height: 360px;
+  padding: 18px 22px 30px;
+  outline: none;
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.wys-root .ProseMirror > :first-child { margin-top: 0; }
+.wys-root .ProseMirror > :last-child { margin-bottom: 0; }
+.wys-root .ProseMirror p { margin: 0.65em 0; }
+.wys-root .ProseMirror h1,
+.wys-root .ProseMirror h2,
+.wys-root .ProseMirror h3,
+.wys-root .ProseMirror h4 {
+  line-height: 1.3;
+  margin: 1.35em 0 0.5em;
+  font-weight: 700;
+}
+.wys-root .ProseMirror h1 { font-size: 1.8em; }
+.wys-root .ProseMirror h2 { font-size: 1.42em; }
+.wys-root .ProseMirror h3 { font-size: 1.2em; }
+.wys-root .ProseMirror h4 { font-size: 1.05em; }
+.wys-root .ProseMirror ul,
+.wys-root .ProseMirror ol { margin: 0.65em 0; padding-left: 1.5em; }
+.wys-root .ProseMirror ul { list-style: disc; }
+.wys-root .ProseMirror ol { list-style: decimal; }
+.wys-root .ProseMirror li > p { margin: 0.15em 0; }
+.wys-root .ProseMirror blockquote {
+  margin: 0.9em 0;
+  padding: 2px 0 2px 13px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+.wys-root .ProseMirror code {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9em;
+  background: var(--surface);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+.wys-root .ProseMirror pre {
+  margin: 0.9em 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: auto;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.wys-root .ProseMirror pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+.wys-root .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r-sm);
+  margin: 0.5em 0;
+}
+.wys-root .ProseMirror a { color: var(--ink); text-decoration: underline; }
+.wys-root .ProseMirror hr { border: none; border-top: 1px solid var(--line); margin: 1.5em 0; }
+.wys-root .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.9em 0;
+  table-layout: fixed;
+}
+.wys-root .ProseMirror th,
+.wys-root .ProseMirror td {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  vertical-align: top;
+  min-width: 60px;
+}
+.wys-root .ProseMirror th { background: var(--surface); font-weight: 600; }
+.wys-root .ProseMirror .selectedCell { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.wys-root .ProseMirror u { text-decoration: underline; }
+.wys-root .ProseMirror mark { background: color-mix(in srgb, #f6c945 55%, transparent); color: inherit; padding: 0 .05em; }
+.wys-root .ProseMirror img.ProseMirror-selectednode,
+.wys-root .ProseMirror .ProseMirror-selectednode > * { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wys-root .ProseMirror .colophon-admonition {
+  --colophon-admonition-color: var(--md-note);
+  margin: 1em 0;
+  padding: 0.85rem 1rem;
+  border-inline-start: 3px solid var(--colophon-admonition-color);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--colophon-admonition-color) 9%, transparent);
+  color: var(--ink);
+}
+.wys-root .ProseMirror .colophon-admonition-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--colophon-admonition-color);
+}
+.wys-root .ProseMirror .colophon-admonition-content > :first-child { margin-top: 0; }
+.wys-root .ProseMirror .colophon-admonition-content > :last-child { margin-bottom: 0; }
+.wys-root .ProseMirror .colophon-admonition[data-admonition-type="note"] { --colophon-admonition-color: var(--md-note); }
+.wys-root .ProseMirror .colophon-admonition[data-admonition-type="tip"] { --colophon-admonition-color: var(--ok); }
+.wys-root .ProseMirror .colophon-admonition[data-admonition-type="important"] { --colophon-admonition-color: var(--md-important); }
+.wys-root .ProseMirror .colophon-admonition[data-admonition-type="warning"] { --colophon-admonition-color: var(--warn); }
+.wys-root .ProseMirror .colophon-admonition[data-admonition-type="caution"] { --colophon-admonition-color: var(--danger); }
+.wys-root .ProseMirror .colophon-spoiler {
+  position: relative;
+  border-radius: 4px;
+  padding: 0 0.18em;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  color: transparent;
+  cursor: pointer;
+  transition: color 150ms var(--ease), background 150ms var(--ease);
+}
+.wys-root .ProseMirror .colophon-spoiler:hover,
+.wys-root .ProseMirror .colophon-spoiler:focus-visible,
+.wys-root .ProseMirror .colophon-spoiler.is-revealed {
+  color: inherit;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 2px;
+}
+.wys-root .ProseMirror .colophon-github-card {
+  display: block;
+  margin: 1em 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.wys-root .ProseMirror .colophon-github-card a { text-decoration: none; pointer-events: none; font-weight: 600; }
+.wys-root .ProseMirror .colophon-github-card::before {
+  content: "GitHub";
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wys-root .ProseMirror .colophon-video {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 1em 0;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.wys-root .ProseMirror .colophon-video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+.wys-root .ProseMirror .colophon-video-fallback {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  text-decoration: none;
+  pointer-events: none;
+}
+.wys-root .ProseMirror .wys-math-inline { padding: 0 0.12em; }
+.wys-root .ProseMirror .wys-math-block {
+  margin: 1em 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+  overflow-x: auto;
+  text-align: center;
+  background: var(--surface);
+}
+.wys-root .ProseMirror .ProseMirror-selectednode.wys-math-inline,
+.wys-root .ProseMirror .ProseMirror-selectednode.wys-math-block { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wys-alt-panel { border-bottom: 1px solid var(--line); background: var(--panel); }
+.wys-field .md-panel { border-radius: 0; }
+.wys-field .md-panel-row { flex-wrap: wrap; }
+.wys-field .md-panel-input { min-width: 160px; }
+
+@media (max-width: 1024px) {
+  .wys-root .ProseMirror { padding: 16px 16px 24px; }
+  .wys-root.is-empty::before { left: 16px; right: 16px; top: 16px; }
+  .wys-style-select { min-width: 76px; }
+}
