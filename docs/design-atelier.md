@@ -13,6 +13,10 @@
 - **Cactus 演示站导航中英混用**：`GakkiLov3/colophon-cactus` 仓库 `src/site.config.ts` 的旧硬编码菜单 `Home / About / Blog / 作品` 改为 `首页 / 关于 / 文章 / 作品`（commit `40cccde`，Actions run `49479737814` success），线上已核实纯中文；`colophon-themes` 的 Cactus 源码默认菜单已走 i18n。
 - **落地页 Sphere 主题演示链接 404**：`web/index.html` 中 `colophon-theme-sphere/` 改为实际演示站 `colophon-sphere/`（200），Fuwari 卡片同步到 `colophon-fuwari/`。
 
+## 上线后修复
+
+- **概览页布局被压到左侧**：`atelier.css` 的 `.main { max-width: 1080px }` 在加载顺序上覆盖了基础样式给概览页的 `.main--wide { max-width: none }`，导致内容与右侧信息面板只占页面左侧。补充 `.main--wide { max-width: none }` 后恢复全宽工作台布局（1440 / 1920 / 2000 宽度验证，右侧面板回到页面右侧）。
+
 ## web-design-guidelines UX 审查与优化（上线前）
 
 审查对象：`web/index.html`、`web/src/atelier.css`、`web/src/main.tsx` 以及受样式影响的 `Layout.tsx` / 登录 / 编辑器等页面。

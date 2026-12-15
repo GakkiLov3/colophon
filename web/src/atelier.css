@@ -178,6 +178,11 @@ a:focus-visible {
   padding: 38px 40px 64px;
 }
 
+/* Overview uses the full workspace width; keep base `.main--wide` winning. */
+.main--wide {
+  max-width: none;
+}
+
 .main h1,
 .studio h1,
 .auth-card h1,
