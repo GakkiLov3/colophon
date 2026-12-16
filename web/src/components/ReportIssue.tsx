@@ -55,7 +55,10 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     first?.focus();
     const focusables = () => [...(node?.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input:not(:disabled), select, textarea") ?? [])];
     const redirectFocus = (event: FocusEvent) => {
-      if (!node || (event.target instanceof Node && node.contains(event.target))) return;
+      if (!node || event.target === node || (event.target instanceof Node && node.contains(event.target))) {
+        if (node && event.target === node) (focusables()[0] ?? node).focus();
+        return;
+      }
       (focusables()[0] ?? node).focus();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -70,10 +73,12 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
         node.focus();
         return;
       }
-      if (event.shiftKey && (document.activeElement === list[0] || !node.contains(document.activeElement))) {
+      const active = document.activeElement;
+      const outside = active === node || !node.contains(active);
+      if (event.shiftKey && (active === list[0] || outside)) {
         event.preventDefault();
         list[list.length - 1]!.focus();
-      } else if (!event.shiftKey && (document.activeElement === list[list.length - 1] || !node.contains(document.activeElement))) {
+      } else if (!event.shiftKey && (active === list[list.length - 1] || outside)) {
         event.preventDefault();
         list[0]!.focus();
       }
@@ -119,7 +124,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
         tabIndex={-1}
         onMouseDown={(event) => {
           const target = event.target as HTMLElement;
-          if (!target.closest("button, a, input, select, textarea, [tabindex]")) event.preventDefault();
+          if (!target.closest("button, a, input, select, textarea, [contenteditable='true']")) event.preventDefault();
         }}
       >
         <h2 style={{ marginTop: 0 }}>{t("run.reportTitle")}</h2>
