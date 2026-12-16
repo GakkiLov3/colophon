@@ -639,6 +639,7 @@ describe("applyTheme", () => {
             { path: "astro.config.mjs", type: "blob" },
             { path: "src/old-fuwari.ts", type: "blob" },
             { path: "public/robots.txt", type: "blob" },
+            { path: "src/pages/notes/tag/[tag].astro", type: "blob" },
             { path: "src/content/posts/hello.md", type: "blob" },
             { path: "src/data/profile.json", type: "blob" },
           ];
@@ -671,6 +672,7 @@ describe("applyTheme", () => {
     // Stale theme file and deprecated static public/robots.txt ARE deleted
     expect(byPathKeep.get("src/old-fuwari.ts")).toBeNull();
     expect(byPathKeep.get("public/robots.txt")).toBeNull();
+    expect(byPathKeep.get("src/pages/notes/tag/[tag].astro")).toBeNull();
 
     // Case 2: legacy student repo lacks about.md -> seed starter with non-null sha and exact content
     const seedSrv = withSpecServer(false);

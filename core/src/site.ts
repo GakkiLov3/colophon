@@ -481,6 +481,7 @@ const OPTIONS_PATH = "src/data/site.json";
 
 const DEPRECATED_THEME_FILES = [
   "public/robots.txt",
+  "src/pages/notes/tag/[tag].astro",
   "src/pages/legal/[...slug].astro",
   "src/content/legal/privacy.md",
   "src/content/legal/terms.md",
