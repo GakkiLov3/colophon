@@ -378,7 +378,7 @@ export function Site({ app }: { app: AppApi }) {
         <div className="field">
           <div className="row-between">
             <div>
-              <div className="field-label">{t("theme.language")}</div>
+              <label className="field-label" htmlFor="site-lang">{t("theme.language")}</label>
               <span className="hint">{t("theme.languageHint")}</span>
             </div>
             <select
@@ -509,8 +509,11 @@ export function Site({ app }: { app: AppApi }) {
           <div className="row">
             <input
               id="gc-key"
+              name="goatcounter-key"
               className="input grow mono"
               type="password"
+              autoComplete="off"
+              spellCheck={false}
               value={keyDraft}
               placeholder="read-only key"
               onChange={(event) => {
@@ -541,7 +544,7 @@ export function Site({ app }: { app: AppApi }) {
             </button>
           </div>
           <span className="hint">{t("analytics.keyHint")}</span>
-          {keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}
+          <span role="status" aria-live="polite">{keySaved && <span className="badge ok">{t("analytics.keySaved")}</span>}</span>
         </div>
 
         {dashboardUrl(site.analyticsId) && (
@@ -557,7 +560,7 @@ export function Site({ app }: { app: AppApi }) {
         <button className="btn btn-primary" disabled={app.busy !== ""} onClick={save}>
           {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
         </button>
-        {savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}
+        <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
       </div>
     </>
   );
@@ -596,17 +599,19 @@ export function Switch({
 export function FieldRow({
   label,
   hint,
+  htmlFor,
   children,
 }: {
   label: string;
   hint?: string;
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="field">
       <div className="row-between">
         <div style={{ minWidth: 0 }}>
-          <div className="field-label">{label}</div>
+          <label className="field-label" htmlFor={htmlFor}>{label}</label>
           {hint && <span className="hint">{hint}</span>}
         </div>
         {children}

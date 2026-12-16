@@ -13,7 +13,7 @@ export function UploadButton({ onUpload, onDone, context }: Props) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <label className="btn btn-sm upload-btn" style={{ cursor: busy ? "wait" : "pointer" }}>
+    <label className="btn btn-sm upload-btn" aria-busy={busy} style={{ cursor: busy ? "wait" : "pointer" }}>
       {busy ? t("editor.uploading") : t("editor.upload")}
       <input
         type="file"

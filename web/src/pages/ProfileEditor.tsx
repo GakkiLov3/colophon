@@ -91,6 +91,10 @@ export function ProfileEditor({ app }: { app: AppApi }) {
           <label htmlFor="email">{t("profile.email")}</label>
           <input
             id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
             className="input"
             value={profile.email}
             aria-invalid={hasError("profile.email") || undefined}
@@ -132,7 +136,9 @@ export function ProfileEditor({ app }: { app: AppApi }) {
                 }}
               />
               <button
+                type="button"
                 className="btn btn-sm btn-ghost btn-danger"
+                aria-label={`${t("common.delete")} ${link.name || t("profile.linkUrl")} ${index + 1}`}
                 onClick={() => set("social", profile.social.filter((_, i) => i !== index))}
               >
                 {t("common.delete")}
@@ -162,7 +168,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         <button className="btn btn-primary" onClick={save}>
           {t("editor.save")}
         </button>
-        {saved && <span className="badge ok">{t("editor.staged")}</span>}
+        <span role="status" aria-live="polite">{saved && <span className="badge ok">{t("editor.staged")}</span>}</span>
       </div>
     </>
   );

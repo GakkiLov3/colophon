@@ -5,6 +5,7 @@ import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useUnsavedGuard } from "../lib/useUnsavedGuard";
 import { FieldRow, Switch } from "./Site";
+import { themePreviewSrc } from "../lib/theme-thumb";
 
 const GROUP_LABEL: Record<string, string> = {
   look: "theme.groupLook",
@@ -21,7 +22,8 @@ export function Theme({ app }: { app: AppApi }) {
   const manifest = app.site?.manifest;
   const saved = app.state?.options ?? {};
   const savedKey = useMemo(() => JSON.stringify(saved), [saved]);
-  const zh = getLocale() === "zh";
+  const locale = getLocale();
+  const zh = locale === "zh";
 
   const options = useMemo(
     () => (manifest?.options ?? []).filter((option) => (manifest ? optionSupported(manifest, option) : true)),
@@ -75,21 +77,23 @@ export function Theme({ app }: { app: AppApi }) {
           const current = theme.id === (manifest?.id ?? "");
           return (
             <article className={`theme-card ${current ? "is-current" : ""}`} key={theme.id}>
-              {theme.thumb ? (
+              {themePreviewSrc(theme) ? (
                 <img
-                  src={theme.thumb}
+                  src={themePreviewSrc(theme)}
                   alt={`${theme.name} ${t("theme.preview")}`}
                   width={1720}
                   height={1334}
                   loading="lazy"
                   decoding="async"
+                  onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                 />
               ) : (
                 <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
               )}
               <div className="body">
                 <div className="name">{theme.name}</div>
-                {theme.description && <div className="desc">{theme.description}</div>}
+                {/* descriptions fallback to the default when no translated value exists */}
+                {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
               </div>
               <div className="foot">
                 {theme.demo && (
@@ -125,7 +129,7 @@ export function Theme({ app }: { app: AppApi }) {
       </div>
 
       {switched && (
-        <div className="banner" style={{ marginTop: 16 }}>
+        <div className="banner" role="status" aria-live="polite" style={{ marginTop: 16 }}>
           {t("theme.updated")}
         </div>
       )}
@@ -157,7 +161,7 @@ export function Theme({ app }: { app: AppApi }) {
             <button className="btn btn-primary" disabled={app.busy !== ""} onClick={save}>
               {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
             </button>
-            {savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}
+            <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
           </div>
         </section>
       )}
@@ -235,7 +239,7 @@ function OptionControl({
 
   if (option.type === "image") {
     return (
-      <FieldRow label={label} hint={hint}>
+      <FieldRow label={label} hint={hint} htmlFor={id}>
         <div className="image-option-control">
           <input
             id={id}
@@ -255,7 +259,7 @@ function OptionControl({
 
   if (option.type === "boolean") {
     return (
-      <FieldRow label={label} hint={hint}>
+      <FieldRow label={label} hint={hint} htmlFor={id}>
         <Switch id={id} label={label} checked={Boolean(value)} onChange={onChange} />
       </FieldRow>
     );
@@ -263,7 +267,7 @@ function OptionControl({
 
   if (option.type === "number") {
     return (
-      <FieldRow label={label} hint={hint}>
+      <FieldRow label={label} hint={hint} htmlFor={id}>
         <input
           id={id}
           className="input"
@@ -281,7 +285,7 @@ function OptionControl({
 
   if (option.type === "select") {
     return (
-      <FieldRow label={label} hint={hint}>
+      <FieldRow label={label} hint={hint} htmlFor={id}>
         <select
           id={id}
           className="select"
@@ -300,7 +304,7 @@ function OptionControl({
   }
 
   return (
-    <FieldRow label={label} hint={hint}>
+    <FieldRow label={label} hint={hint} htmlFor={id}>
       <input
         id={id}
         className="input"

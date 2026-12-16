@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { t } from "../lib/i18n";
+import { themePreviewSrc } from "../lib/theme-thumb";
 import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
 import type { AppApi } from "../lib/useApp";
 
@@ -141,8 +142,8 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           )}
 
-          <div className="field">
-            <label>{t("nav.theme")}</label>
+          <div className="field" role="group" aria-labelledby="setup-theme-label">
+            <label id="setup-theme-label" className="field-label">{t("nav.theme")}</label>
             <div className="theme-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
               {app.themes.map((theme) => (
                 <button
@@ -152,14 +153,15 @@ export function Setup({ app }: { app: AppApi }) {
                   aria-pressed={themeId === theme.id}
                   onClick={() => setThemeId(theme.id)}
                 >
-                  {theme.thumb ? (
+                  {themePreviewSrc(theme) ? (
                     <img
-                      src={theme.thumb}
+                      src={themePreviewSrc(theme)}
                       alt={`${theme.name} ${t("theme.preview")}`}
                       width={1720}
                       height={1334}
                       loading="lazy"
                       decoding="async"
+                      onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                     />
                   ) : (
                     <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
@@ -189,9 +191,11 @@ export function Setup({ app }: { app: AppApi }) {
           </button>
 
           <div className="field">
-            <label>{t("setup.connect")}</label>
+            <label htmlFor="setup-connect">{t("setup.connect")}</label>
             <div className="row">
               <input
+                id="setup-connect"
+                name="existing-site"
                 className="input grow"
                 placeholder="my-site"
                 value={existing}

@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
-export function Projects({ app, go }: { app: AppApi; go: (path: string) => void }) {
+export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) {
   const projects = app.state?.projects ?? [];
 
   return (
@@ -10,9 +10,9 @@ export function Projects({ app, go }: { app: AppApi; go: (path: string) => void 
         <h1 className="grow" style={{ margin: 0 }}>
           {t("projects.title")}
         </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => go("projects/new")}>
+        <a className="btn btn-primary btn-sm" href="#/projects/new">
           {t("projects.new")}
-        </button>
+        </a>
       </div>
       <p className="lede">{t("overview.tip")}</p>
 
@@ -29,11 +29,13 @@ export function Projects({ app, go }: { app: AppApi; go: (path: string) => void 
                   {project.link ? ` · ${project.link}` : ""}
                 </div>
               </div>
-              <button className="btn btn-sm" onClick={() => go(`projects/${project.slug}`)}>
+              <a className="btn btn-sm" href={`#/projects/${project.slug}`}>
                 {t("common.edit")}
-              </button>
+              </a>
               <button
+                type="button"
                 className="btn btn-sm btn-ghost btn-danger"
+                aria-label={`${t("common.delete")} ${project.title || project.slug}`}
                 onClick={() => {
                   if (confirm(t("projects.confirmDelete", { title: project.title || project.slug }))) {
                     app.deleteProject(project.slug);

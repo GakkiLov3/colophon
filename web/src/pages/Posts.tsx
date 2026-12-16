@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
-export function Posts({ app, go }: { app: AppApi; go: (path: string) => void }) {
+export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
   const posts = app.state?.posts ?? [];
 
   return (
@@ -10,9 +10,9 @@ export function Posts({ app, go }: { app: AppApi; go: (path: string) => void }) 
         <h1 className="grow" style={{ margin: 0 }}>
           {t("posts.title")}
         </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => go("posts/new")}>
+        <a className="btn btn-primary btn-sm" href="#/posts/new">
           {t("posts.new")}
-        </button>
+        </a>
       </div>
       <p className="lede">{t("overview.tip")}</p>
 
@@ -29,11 +29,13 @@ export function Posts({ app, go }: { app: AppApi; go: (path: string) => void }) 
                   {post.tags.length > 0 ? ` · ${post.tags.join(" / ")}` : ""}
                 </div>
               </div>
-              <button className="btn btn-sm" onClick={() => go(`posts/${post.slug}`)}>
+              <a className="btn btn-sm" href={`#/posts/${post.slug}`}>
                 {t("common.edit")}
-              </button>
+              </a>
               <button
+                type="button"
                 className="btn btn-sm btn-ghost btn-danger"
+                aria-label={`${t("common.delete")} ${post.title || post.slug}`}
                 onClick={() => {
                   if (confirm(t("posts.confirmDelete", { title: post.title || post.slug }))) {
                     app.deletePost(post.slug);

@@ -7,6 +7,7 @@ import { useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
+import { localDateString } from "../lib/notes-view";
 
 interface Props {
   app: AppApi;
@@ -28,6 +29,7 @@ export function PostEditor({ app, slug, go }: Props) {
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+  const missing = Boolean(slug) && app.state !== null && !existing;
 
   const set = <K extends keyof Post>(key: K, value: Post[K]) => {
     setPost((prev) => ({ ...prev, [key]: value }));
@@ -47,6 +49,18 @@ export function PostEditor({ app, slug, go }: Props) {
     dismissUnsavedGuard();
     go("posts");
   };
+
+  if (missing) {
+    return (
+      <>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <h1 className="grow" style={{ margin: 0 }}>{t("editor.notFoundTitle")}</h1>
+          <button className="btn btn-sm" onClick={() => go("posts")}>{t("editor.backToList")}</button>
+        </div>
+        <div className="card"><p style={{ margin: 0 }}>{t("editor.notFoundPost")}</p></div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -178,7 +192,7 @@ export function PostEditor({ app, slug, go }: Props) {
 }
 
 function blankPost(): Post {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString(new Date());
   return { slug: "", title: "", published: today, description: "", tags: [], cover: "", body: "" };
 }
 

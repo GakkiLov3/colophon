@@ -94,7 +94,7 @@ export function TableEditor({ model, onCancel, onSave }: Props) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
+    <div className="modal-backdrop" onClick={(event) => event.stopPropagation()}>
       <div
         ref={dialogRef}
         className="modal"
@@ -121,7 +121,7 @@ export function TableEditor({ model, onCancel, onSave }: Props) {
                       onFocus={() => setCell({ row: -1, column })}
                       aria-label={`${t("table.header")} ${column + 1}`}
                     />
-                    <button type="button" className="table-align" onClick={() => align(column)} title={t("table.align")}>
+                    <button type="button" className="table-align" aria-label={t("table.align")} onClick={() => align(column)} title={t("table.align")}>
                       {table.align[column] === "center" ? "≡" : table.align[column] === "right" ? "⇥" : table.align[column] === "left" ? "⇤" : "—"}
                     </button>
                   </th>

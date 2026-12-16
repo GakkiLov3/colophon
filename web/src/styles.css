@@ -370,7 +370,8 @@ img { max-width: 100%; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 38px; padding: 0 16px;
-  border-radius: var(--r-sm); border: 1px solid transparent;
+  border-radius: var(--r-sm); border: 1px solid var(--line);
+  background: transparent; color: var(--ink);
   font-size: 15px; font-weight: 500; cursor: pointer; white-space: nowrap;
 }
 .btn--primary { background: var(--action); color: var(--action-ink); border-color: var(--action); }
@@ -2037,3 +2038,9 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   .lock-card h2 { font-size: 24px; }
   .conflict-actions .btn { flex: 1 1 auto; }
 }
+
+/* Visible keyboard focus for rich fields (0.4.3) */
+.wys-field:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; }
+.md-editor:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; }
+.tag-input:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; border-color: var(--ok); }
+.md-panel[role="dialog"] { outline: none; }

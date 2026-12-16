@@ -29,6 +29,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+  const missing = Boolean(slug) && app.state !== null && !existing;
 
   // 日期顺序之类的提醒在保存前就要看得见，所以直接按当前值校验 start / end 两个字段
   const dateIssues = validateProject({
@@ -65,6 +66,18 @@ export function ProjectEditor({ app, slug, go }: Props) {
     dismissUnsavedGuard();
     go("projects");
   };
+
+  if (missing) {
+    return (
+      <>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <h1 className="grow" style={{ margin: 0 }}>{t("editor.notFoundTitle")}</h1>
+          <button className="btn btn-sm" onClick={() => go("projects")}>{t("editor.backToList")}</button>
+        </div>
+        <div className="card"><p style={{ margin: 0 }}>{t("editor.notFoundProject")}</p></div>
+      </>
+    );
+  }
 
   return (
     <>

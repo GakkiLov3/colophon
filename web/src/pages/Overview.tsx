@@ -44,7 +44,7 @@ function formatRunTime(iso: string): { short: string; full: string } {
   };
 }
 
-export function Overview({ app, go }: { app: AppApi; go: (path: string) => void }) {
+export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) {
   const { site, state } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
@@ -249,9 +249,9 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
               <span className="muted small">{t("nav.projects").toLowerCase()}</span>
             </span>
           </div>
-          <button className="btn btn--primary" style={{ width: "100%" }} onClick={() => go("posts/new")}>
+          <a className="btn btn--primary" style={{ width: "100%" }} href="#/posts/new">
             {t("posts.new")}
-          </button>
+          </a>
         </section>
       </aside>
     </div>

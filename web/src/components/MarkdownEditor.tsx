@@ -10,7 +10,7 @@ import {
   rectangularSelection,
 } from "@codemirror/view";
 import { indentOnInput } from "@codemirror/language";
-import { history, historyKeymap } from "@codemirror/commands";
+import { history } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, placeholder as placeholderExt } from "@codemirror/view";
@@ -117,6 +117,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
           markdown(),
           placeholderExt(placeholder ?? ""),
           EditorView.lineWrapping,
+          EditorView.contentAttributes.of({ "aria-label": t("editor.body"), "aria-multiline": "true" }),
           theme,
           markerHiding.of(hideMarkers ? [hideMarkersExtension] : []),
           keymap.of([

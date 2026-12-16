@@ -737,11 +737,41 @@ const dict = {
   "common.sending": ["发送中…", "Sending…"],
   "common.edit": ["编辑", "Edit"],
   "common.required": ["必填", "Required"],
+  "editor.notFoundTitle": ["找不到这篇内容", "Content not found"],
+  "editor.notFoundPost": ["找不到这篇文章，可能已在另一个标签页删除。", "This post could not be found. It may have been deleted in another tab."],
+  "editor.notFoundProject": ["找不到这个作品，可能已在另一个标签页删除。", "This project could not be found. It may have been deleted in another tab."],
+  "editor.backToList": ["返回列表", "Back to list"],
+  "theme.switchFailed": ["切换主题失败，请重试。", "Could not switch themes. Try again."],
+  "history.fileList": ["回退涉及的文件", "Files affected by rollback"],
 } as const;
 
 export type MessageKey = keyof typeof dict;
 
-let locale: Locale = (localStorage.getItem("colophon.locale") as Locale) || "zh";
+function readStoredLocale(): Locale | null {
+  try {
+    const stored = localStorage.getItem("colophon.locale");
+    if (stored === "zh" || stored === "en") return stored;
+  } catch {
+    // Storage can be unavailable in private mode; fall back to navigator.
+  }
+  return null;
+}
+
+function detectLocale(): Locale {
+  const stored = readStoredLocale();
+  if (stored) return stored;
+  if (typeof navigator !== "undefined") {
+    const list = navigator.languages && navigator.languages.length > 0 ? navigator.languages : [navigator.language];
+    for (const value of list) {
+      const tag = String(value ?? "").toLowerCase();
+      if (tag.startsWith("zh")) return "zh";
+      if (tag.startsWith("en")) return "en";
+    }
+  }
+  return "zh";
+}
+
+let locale: Locale = detectLocale();
 
 export function getLocale(): Locale {
   return locale;
@@ -749,15 +779,25 @@ export function getLocale(): Locale {
 
 export function setLocale(next: Locale): void {
   locale = next;
-  localStorage.setItem("colophon.locale", next);
-  document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
+  try {
+    localStorage.setItem("colophon.locale", next);
+  } catch {
+    // Ignore storage errors (private mode / disabled storage).
+  }
+  if (typeof document !== "undefined") document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
 }
 
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
   const entry = dict[key];
   let text: string = entry[locale === "zh" ? 0 : 1];
   if (vars) {
-    for (const [name, value] of Object.entries(vars)) text = text.replace(`{${name}}`, String(value));
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.split(`{${name}}`).join(String(value));
+    }
   }
   return text;
 }
+
+export const AUTH_STRINGS = {
+  toggleTheme: ["切换深浅色", "Toggle light and dark mode"],
+} as const;

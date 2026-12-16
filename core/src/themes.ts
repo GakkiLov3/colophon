@@ -5,6 +5,7 @@ export interface ThemeInfo {
   id: string;
   name: string;
   description?: string;
+  descriptionEn?: string;
   demo?: string;
   /** 主题缩略图的公开地址 */
   thumb?: string;

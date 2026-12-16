@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
-import { getLocale, setLocale, type Locale } from "./lib/i18n";
+import { getLocale, setLocale, t, type Locale } from "./lib/i18n";
+import { AuthTools } from "./components/AuthTools";
 import { useApp } from "./lib/useApp";
 import { navigateHash } from "./lib/useUnsavedGuard";
 import { Login } from "./pages/Login";
@@ -46,6 +47,20 @@ export function App() {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
   }, [locale]);
 
+  useEffect(() => {
+    const first = route.split("/")[0];
+    const label =
+      first === "" ? t("nav.overview") :
+      first === "profile" ? t("nav.profile") :
+      first === "posts" ? t("nav.posts") :
+      first === "notes" ? t("nav.notes") :
+      first === "projects" ? t("nav.projects") :
+      first === "site" ? t("nav.site") :
+      first === "history" ? t("nav.history") :
+      first === "theme" ? t("nav.theme") : t("nav.overview");
+    document.title = `${label} · Colophon`;
+  }, [route, locale]);
+
   // 落地页的按钮带 ?signin=1 过来：不用再点一次，直接去 GitHub
   const signinStarted = useRef(false);
   useEffect(() => {
@@ -62,11 +77,21 @@ export function App() {
   }
 
   if (app.phase === "login") {
-    return <Login app={app} />;
+    return (
+      <>
+        <AuthTools locale={locale} onLocale={changeLocale} />
+        <Login app={app} />
+      </>
+    );
   }
 
   if (app.phase === "setup") {
-    return <Setup app={app} />;
+    return (
+      <>
+        <AuthTools locale={locale} onLocale={changeLocale} />
+        <Setup app={app} />
+      </>
+    );
   }
 
   return (

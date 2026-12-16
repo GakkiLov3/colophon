@@ -41,8 +41,6 @@ export const ACTIVITY_CACHE_VERSION = 1;
 export const ACTIVITY_CACHE_TTL_MS = 30 * 60 * 1000;
 export const ACTIVITY_CACHE_PREFIX = "colophon.activity.v1.";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** 用本地年月日拼日期键，避免 toISOString 被 UTC 偏移到前一天 / 后一天 */
 export function localDateKey(date: Date): string {
   const year = date.getFullYear();
@@ -63,10 +61,6 @@ function addDays(date: Date, days: number): Date {
 }
 
 /** 用 UTC 日历日序号算相差天数，规避夏令时 23 / 25 小时日 */
-function dayNumber(date: Date): number {
-  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS);
-}
-
 export function activityLevel(count: number): ActivityLevel {
   if (!Number.isFinite(count) || count <= 0) return 0;
   if (count === 1) return 1;

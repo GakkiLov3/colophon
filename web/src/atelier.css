@@ -5,7 +5,7 @@
   --panel: #fbf8f1;
   --surface: #eae3d5;
   --ink: #1c241f;
-  --muted: #626c63;
+  --muted: #565f57;
   --line: rgba(28, 36, 31, 0.15);
   --line-strong: rgba(28, 36, 31, 0.3);
   --accent: #275c48;
@@ -14,10 +14,10 @@
   --action-ink: #f8faf6;
   --danger: #a33a2a;
   --ok: #275c48;
-  --warn: #8a6a1f;
+  --warn: #7a5c14;
   --md-note: #2f6b57;
   --md-important: #8a5a1f;
-  --tok-comment: #6b746c;
+  --tok-comment: #58615a;
   --tok-string: #275c48;
   --tok-number: #8a5a1f;
   --tok-keyword: #8b3f2c;
@@ -28,7 +28,7 @@
   --tok-attr: #275c48;
   --tok-property: #2c5e7a;
   --tok-variable: #8a5a1f;
-  --tok-punctuation: #626c63;
+  --tok-punctuation: #565f57;
   --r-lg: 18px;
   --r-md: 14px;
   --r-sm: 10px;
@@ -1038,3 +1038,5 @@ html[data-theme="dark"] .note-card {
     animation: none;
   }
 }
+
+.auth-tools { position: fixed; top: 14px; right: 20px; display: flex; align-items: center; gap: 8px; z-index: 20; }

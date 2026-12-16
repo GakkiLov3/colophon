@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64, toBase64 } from "../src/github";
 import { applyTheme, createSite, listSites, migrateContentChanges, siteUrl } from "../src/site";
-import { CoreError } from "../src/errors";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
 

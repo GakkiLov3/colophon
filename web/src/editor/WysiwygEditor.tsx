@@ -127,8 +127,9 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const [mathType, setMathType] = useState<"inline" | "block">("inline");
   const [mathLatex, setMathLatex] = useState("");
   const [editingMathPos, setEditingMathPos] = useState<number | null>(null);
-  const [mathError, setMathError] = useState("");
   const [styleLevel, setStyleLevel] = useState("0");
+  const [activeMarks, setActiveMarks] = useState<Record<string, boolean>>({});
+  const panelTriggerRef = useRef<HTMLElement | null>(null);
   const zh = getLocale() === "zh";
 
   const runAction = useCallback((action: (ctx: never) => unknown) => {
@@ -267,6 +268,15 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         }
       }
       setStyleLevel((current) => (current === level ? current : level));
+      const marks = new Set<string>((selection?.$from?.marks?.() ?? []).map((mark: any) => mark.type?.name));
+      setActiveMarks({
+        bold: marks.has("strong"),
+        italic: marks.has("emphasis"),
+        strike: marks.has("strikethrough"),
+        underline: marks.has("colophonUnderline"),
+        highlight: marks.has("colophonHighlight"),
+        spoiler: marks.has("colophonSpoiler"),
+      });
     } catch {
       // Selection not available yet.
     }
@@ -438,7 +448,6 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       setMathType(type);
       setMathLatex(current);
       setEditingMathPos(position);
-      setMathError("");
       setPanel("math");
       event.preventDefault();
     };
@@ -455,14 +464,69 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
   const closePanel = () => {
     setPanel("none");
     setEditingMathPos(null);
-    setMathError("");
   };
 
   const openPanel = (next: Panel) => {
     setEditingMathPos(null);
-    setMathError("");
     setPanel((current) => (current === next ? "none" : next));
   };
+
+  useEffect(() => {
+    if (panel === "none") return;
+    const host = rootRef.current?.closest(".wys-field");
+    const node = host?.querySelector<HTMLElement>("[data-wys-panel]");
+    if (!node) return;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-label", t("editor.toolbar"));
+    const focusables = () => [...node.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])")];
+    (focusables()[0] ?? node).focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePanel();
+        panelTriggerRef.current?.focus?.();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (list.length === 0) return;
+      if (event.shiftKey && document.activeElement === list[0]) {
+        event.preventDefault();
+        list[list.length - 1]!.focus();
+      } else if (!event.shiftKey && document.activeElement === list[list.length - 1]) {
+        event.preventDefault();
+        list[0]!.focus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (node.contains(target) || (target instanceof Element && target.closest(".md-toolbar"))) return;
+      closePanel();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, [panel]);
+
+  useEffect(() => {
+    const host = rootRef.current;
+    if (!host) return;
+    const apply = () => {
+      const editable = host.querySelector<HTMLElement>(".ProseMirror");
+      if (!editable) return;
+      editable.setAttribute("role", "textbox");
+      editable.setAttribute("aria-multiline", "true");
+      editable.setAttribute("aria-label", t("editor.body"));
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(host, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   const confirmAlt = (alt: string) => {
     const [path, ...rest] = altQueue;
@@ -686,6 +750,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               className="md-tool"
               title={t(label as never)}
               aria-label={t(label as never)}
+              aria-pressed={Boolean(activeMarks[key as string])}
               data-tip={t(label as never)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={action as () => void}
@@ -853,7 +918,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "color" && (
-        <div className="md-panel">
+        <div className="md-panel" data-wys-panel>
           <span className="md-panel-title">{t("editor.color")}</span>
           <div className="md-swatches">
             {COLORS.map((color) => (
@@ -862,7 +927,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
                 type="button"
                 className="md-swatch"
                 style={{ background: color }}
-                aria-label={color}
+                aria-label={`${t("editor.color")} ${color}`}
                 title={color}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
@@ -886,7 +951,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "font" && (
-        <div className="md-panel">
+        <div className="md-panel" data-wys-panel>
           <span className="md-panel-title">{t("editor.fontSize")}</span>
           <div className="md-swatches">
             {FONT_SIZES.map((size) => (

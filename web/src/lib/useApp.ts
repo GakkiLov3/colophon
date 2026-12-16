@@ -38,7 +38,6 @@ import {
   applyTheme,
   loadSiteState,
   manifestNotesDir,
-  makeNoteSlug,
   noteChange,
   notesEnabled,
   removeNoteChange,
@@ -100,7 +99,6 @@ import {
   releaseLease,
   renewLease,
   sameSite,
-  type LeaseRecord,
   type SiteRef,
   type TabMessage,
 } from "./tabSync";

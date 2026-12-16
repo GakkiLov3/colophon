@@ -60,7 +60,8 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
     : root === "site" ? "site"
     : root === "history" ? "history"
     : root === "theme" ? "theme"
-    : "projects";
+    : root === "projects" ? "projects"
+    : "overview";
   const {
     state,
     pending,
@@ -294,7 +295,14 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         >
           <ModeIcon mode={mode} />
         </button>
-        <button className="icon-btn" style={{ width: "auto", padding: "0 8px", fontSize: 13, fontWeight: 600 }} onClick={() => onLocale(locale === "zh" ? "en" : "zh")}>
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ width: "auto", padding: "0 8px", fontSize: 13, fontWeight: 600 }}
+          aria-label={locale === "zh" ? "Switch to English" : "切换到中文"}
+          title={locale === "zh" ? "Switch to English" : "切换到中文"}
+          onClick={() => onLocale(locale === "zh" ? "en" : "zh")}
+        >
           {locale === "zh" ? "EN" : "中文"}
         </button>
         <span className="who">{app.user?.login}</span>
@@ -366,7 +374,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
             <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
               <div className="row row--between">
                 <span className="grow">{error}</span>
-                <button className="btn btn--sm btn--ghost" onClick={clearError}>
+                <button type="button" className="btn btn--sm btn--ghost" aria-label={t("common.close")} onClick={clearError}>
                   ×
                 </button>
               </div>

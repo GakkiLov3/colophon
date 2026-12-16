@@ -305,7 +305,7 @@ export function History({ app }: { app: AppApi }) {
                         ? t("history.willRestoreOnlyOne")
                         : t("history.willRestoreOnly", { n: plan.files.restore.length })}
                     </div>
-                    <ul className="file-list" tabIndex={0}>
+                    <ul className="file-list" tabIndex={0} aria-label={t("history.fileList")}>
                       {plan.files.restore.map((item) => (
                         <li key={item.path} className="mono small">{item.path}</li>
                       ))}
@@ -320,7 +320,7 @@ export function History({ app }: { app: AppApi }) {
                         ? t("history.willOverwriteOne")
                         : t("history.willOverwrite", { n: plan.files.overwrite.length })}
                     </div>
-                    <ul className="file-list" tabIndex={0}>
+                    <ul className="file-list" tabIndex={0} aria-label={t("history.fileList")}>
                       {plan.files.overwrite.map((item) => (
                         <li key={item.path} className="mono small">{item.path}</li>
                       ))}
@@ -335,7 +335,7 @@ export function History({ app }: { app: AppApi }) {
                         ? t("history.willDeleteOne")
                         : t("history.willDelete", { n: plan.files.remove.length })}
                     </div>
-                    <ul className="file-list" tabIndex={0}>
+                    <ul className="file-list" tabIndex={0} aria-label={t("history.fileList")}>
                       {plan.files.remove.map((path) => (
                         <li key={path} className="mono small">{path}</li>
                       ))}

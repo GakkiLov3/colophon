@@ -54,7 +54,20 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     const first = node?.querySelector<HTMLElement>("button, [href], input, select, textarea");
     first?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        close();
+        return;
+      }
+      if (event.key !== "Tab" || !node) return;
+      const list = [...node.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input:not(:disabled), select, textarea")];
+      if (list.length === 0) return;
+      if (event.shiftKey && document.activeElement === list[0]) {
+        event.preventDefault();
+        list[list.length - 1]!.focus();
+      } else if (!event.shiftKey && document.activeElement === list[list.length - 1]) {
+        event.preventDefault();
+        list[0]!.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

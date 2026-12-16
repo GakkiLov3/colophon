@@ -118,10 +118,11 @@
       .nav-links a, .preview-links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--muted); font-size: 15px; font-weight: 500; padding: 0; }
       .nav-links a:hover { color: var(--ink); box-shadow: inset 0 -1px 0 var(--ink); }
       .grow { flex: 1; }
-      .icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+      .icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; white-space: nowrap; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
       .icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
       .icon-btn:focus-visible, .btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
       .icon-btn svg { width: 18px; height: 18px; }
+      [data-lang-toggle] { width: auto; padding: 0 10px; font-size: 13px; font-weight: 600; }
       html[data-theme="light"] .sun, html[data-theme="dark"] .moon { display: none; }
       .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 21px; border-radius: 999px; border: 1px solid transparent; font: 600 15px/1.2 var(--font); text-decoration: none; cursor: pointer; transition: transform 160ms var(--ease), background 160ms var(--ease), border-color 160ms var(--ease); }
       .btn:hover { transform: translateY(-1px); }
@@ -316,11 +317,11 @@
     <a class="skip-link" href="#main"><span data-l="zh">跳到正文</span><span data-l="en">Skip to content</span></a>
     <header class="nav">
       <div class="wrap nav-in">
-        <a class="brand" href="/" aria-label="Colophon">
+        <a class="brand" href="/" aria-label="Colophon" translate="no">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" fill="currentColor" /></svg>
           <span>Colophon</span>
         </a>
-        <nav class="nav-links" aria-label="Main">
+        <nav class="nav-links" aria-label="主导航">
           <a href="#how"><span data-l="zh">怎么用</span><span data-l="en">How it works</span></a>
           <a href="#editor"><span data-l="zh">编辑器</span><span data-l="en">Editor</span></a>
           <a href="#more"><span data-l="zh">功能</span><span data-l="en">Features</span></a>
@@ -332,7 +333,7 @@
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" stroke-linecap="round" /></svg>
         </button>
-        <button class="icon-btn" type="button" data-lang-toggle aria-label="Switch language">EN</button>
+        <button class="icon-btn" type="button" data-lang-toggle aria-label="切换语言">EN</button>
         <a class="btn btn-primary btn-sm nav-cta" href="/app/?signin=1"><span class="long" data-l="zh">用 GitHub 登录</span><span class="long" data-l="en">Sign in with GitHub</span><span class="short" data-l="zh">登录</span><span class="short" data-l="en">Sign in</span></a>
       </div>
     </header>
@@ -354,7 +355,7 @@
               <div class="fact"><b><span data-l="zh">0 行</span><span data-l="en">0 lines</span></b><span><span data-l="zh">需要记住的命令</span><span data-l="en">of commands to remember</span></span></div>
             </div>
           </div>
-          <div class="studio-shell" role="group" aria-label="Colophon 工作台界面示意">
+          <div class="studio-shell" role="group" data-aria-key="studio" aria-label="Colophon 工作台界面示意">
             <div class="app-frame">
               <div class="app-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">colophonapp.pages.dev/app/#/</span><span class="dots" aria-hidden="true"><i></i></span></div>
               <div class="app-body">
@@ -424,7 +425,7 @@
               <li><span data-l="zh">需要 Markdown 源码时一键切换，再切回所见即所得。</span><span data-l="en">Switch to Markdown source whenever you need it, then back to WYSIWYG.</span></li>
             </ul>
           </div>
-          <div class="editor-window" role="group" aria-label="所见即所得编辑器界面示意">
+          <div class="editor-window" role="group" data-aria-key="editor" aria-label="所见即所得编辑器界面示意">
             <div class="ed-toolbar" aria-hidden="true">
               <span class="pill active">正文 ▾</span><span class="sep"></span><span class="pill"><b>B</b></span><span class="pill"><i>I</i></span><span class="pill"><u>U</u></span><span class="pill">高亮</span><span class="sep"></span><span class="pill">列表</span><span class="pill">引用</span><span class="pill">代码块</span><span class="pill">视频</span><span class="pill">公式</span><span class="sep"></span><span class="pill">源码</span>
             </div>
@@ -561,19 +562,32 @@
           var color = getComputedStyle(root).getPropertyValue("--bg").trim();
           if (color) meta.setAttribute("content", color);
         }
-        function applyLang(next) {
+        function applyLang(next, persist) {
           root.dataset.lang = next;
           root.lang = next === "zh" ? "zh-CN" : "en";
           document.title = META[next].title;
           var meta = document.querySelector('meta[name="description"]');
           if (meta) meta.setAttribute("content", META[next].desc);
+          var ogTitle = document.querySelector('meta[property="og:title"]');
+          if (ogTitle) ogTitle.setAttribute("content", META[next].title);
+          var ogDesc = document.querySelector('meta[property="og:description"]');
+          if (ogDesc) ogDesc.setAttribute("content", META[next].desc);
+          var nav = document.querySelector("header nav");
+          if (nav) nav.setAttribute("aria-label", next === "zh" ? "主导航" : "Main navigation");
+          var aria = next === "zh"
+            ? { studio: "Colophon 工作台界面示意", editor: "所见即所得编辑器界面示意" }
+            : { studio: "Colophon studio interface preview", editor: "WYSIWYG editor interface preview" };
+          document.querySelectorAll("[data-aria-key]").forEach(function (element) {
+            var label = aria[element.getAttribute("data-aria-key")];
+            if (label) element.setAttribute("aria-label", label);
+          });
           document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
             button.setAttribute("aria-label", next === "zh" ? "Switch to English" : "切换到中文");
             button.textContent = next === "zh" ? "EN" : "中文";
           });
-          try { localStorage.setItem("colophon.locale", next); } catch (e) {}
+          if (persist) { try { localStorage.setItem("colophon.locale", next); } catch (e) {} }
         }
-        function applyTheme(next) {
+        function applyTheme(next, persist) {
           root.dataset.theme = next;
           root.style.colorScheme = next;
           document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
@@ -581,15 +595,15 @@
             button.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
           });
           syncThemeColor();
-          try { localStorage.setItem("colophon.mode", next); } catch (e) {}
+          if (persist) { try { localStorage.setItem("colophon.mode", next); } catch (e) {} }
         }
-        applyLang(root.dataset.lang === "en" ? "en" : "zh");
-        applyTheme(root.dataset.theme === "dark" ? "dark" : "light");
+        applyLang(root.dataset.lang === "en" ? "en" : "zh", false);
+        applyTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
         document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
-          button.addEventListener("click", function () { applyLang(root.dataset.lang === "zh" ? "en" : "zh"); });
+          button.addEventListener("click", function () { applyLang(root.dataset.lang === "zh" ? "en" : "zh", true); });
         });
         document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
-          button.addEventListener("click", function () { applyTheme(root.dataset.theme === "dark" ? "light" : "dark"); });
+          button.addEventListener("click", function () { applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true); });
         });
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (event) {
           var stored = null;

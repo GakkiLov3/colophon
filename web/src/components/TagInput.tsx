@@ -55,6 +55,7 @@ export function TagInput({ value, onChange, maxLength = 30 }: Props) {
       <input
         id="tag-entry"
         className="tag-entry"
+        aria-label={t("editor.tags")}
         value={draft}
         placeholder={value.length === 0 ? t("editor.tagPlaceholder") : ""}
         onChange={(event) => {
@@ -90,7 +91,7 @@ export function TagInput({ value, onChange, maxLength = 30 }: Props) {
           }
         }}
       />
-      {tooLong && <span className="hint" style={{ flexBasis: "100%" }}>{t("editor.tagTooLong")}</span>}
+      {tooLong && <span className="hint" role="status" aria-live="polite" style={{ flexBasis: "100%" }}>{t("editor.tagTooLong")}</span>}
     </div>
   );
 }
