@@ -1,6 +1,7 @@
 import { GitHub, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import type { Change, Site } from "./types";
+import { notesEnabled } from "./content";
 
 export interface PublishResult {
   commitSha: string;
@@ -198,6 +199,7 @@ function assertAllowedPath(site: Site, path: string): void {
     site.manifest.content.posts,
     site.manifest.content.projects,
     site.manifest.content.profile,
+    ...(notesEnabled(site.manifest) && site.manifest.content.notes ? [site.manifest.content.notes] : []),
   ].map((root) => root.replace(/^\/+|\/+$/g, ""));
 
   const allowed = roots.some((root) => path === root || path.startsWith(`${root}/`));

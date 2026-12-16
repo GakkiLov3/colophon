@@ -1,7 +1,20 @@
 import { fromBase64, GitHub } from "./github";
 import { pruneMenu, writeOption } from "./options";
 import { CoreError } from "./errors";
-import { parsePost, parseProfile, parseProject, serializePost, serializeProfile, serializeProject, profilePath } from "./content";
+import {
+  parseNote,
+  parsePost,
+  parseProfile,
+  parseProject,
+  serializeNote,
+  serializePost,
+  serializeProfile,
+  serializeProject,
+  profilePath,
+  manifestNotesDir,
+  notesEnabled,
+  sortNotes,
+} from "./content";
 import { getLatestRun } from "./runs";
 import { commitChanges, commitChangesDetailed, type CommitOptions, type CommitResult, type FileChange } from "./publish";
 import { getBranchHead } from "./concurrency";
@@ -185,7 +198,7 @@ export interface ExistingBlob {
 export async function migrateContentChanges(
   gh: GitHub,
   site: Site,
-  state: Pick<SiteState, "posts" | "projects" | "profile">,
+  state: Pick<SiteState, "posts" | "projects" | "profile"> & { notes?: SiteState["notes"] },
   targetContent: SiteManifest["content"],
   existingBlobs: ExistingBlob[],
 ): Promise<FileChange[]> {
@@ -196,6 +209,8 @@ export async function migrateContentChanges(
   const newPosts = trimSlash(targetContent.posts);
   const oldProjects = trimSlash(site.manifest.content.projects);
   const newProjects = trimSlash(targetContent.projects);
+  const oldNotes = typeof site.manifest.content.notes === "string" ? trimSlash(site.manifest.content.notes) : "";
+  const newNotes = typeof targetContent.notes === "string" ? trimSlash(targetContent.notes) : "";
   const oldProfile = trimSlash(site.manifest.content.profile);
   const newProfile = trimSlash(targetContent.profile);
 
@@ -257,6 +272,14 @@ export async function migrateContentChanges(
     newProjects,
     new Map(state.projects.map((project) => [`${project.slug}.md`, serializeProject(project)])),
   );
+  // 小笺：仅当两边都声明了 notes 目录且不同时搬迁；目标主题没有 notes 时保留旧目录不删
+  if (oldNotes && newNotes) {
+    await moveDir(
+      oldNotes,
+      newNotes,
+      new Map((state.notes ?? []).map((note) => [`${note.slug}.md`, serializeNote(note)])),
+    );
+  }
 
   if (oldProfile !== newProfile) {
     if (existingByPath.has(oldProfile)) {
@@ -326,6 +349,9 @@ export async function applyTheme(
   if (!target.content?.posts || !target.content?.projects || !target.content?.profile) {
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 缺少 content 目录声明。");
   }
+  if (target.capabilities?.provides?.includes("notes") && !target.content.notes?.trim()) {
+    throw new CoreError("invalid_manifest", "目标主题声明了 notes 能力但缺少 content.notes 目录。");
+  }
 
   // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家
   const tree = await gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
@@ -343,18 +369,22 @@ export async function applyTheme(
   const contentRoots = [
     target.content.posts,
     target.content.projects,
+    target.content.notes ?? "",
     site.manifest.content.posts,
     site.manifest.content.projects,
-  ].map(trimSlash);
+    site.manifest.content.notes ?? "",
+  ].map(trimSlash).filter(Boolean);
   const isContent = (path: string) =>
     path === trimSlash(target.content.profile) ||
     path === trimSlash(site.manifest.content.profile) ||
     contentRoots.some((root) => path === root || path.startsWith(`${root}/`));
+  // src/content/notes 即使清单未声明也保护：绝不让主题切换 / 更新删掉学生的小笺
+  const isProtectedNotes = (path: string) => path === "src/content/notes" || path.startsWith("src/content/notes/");
   // src/content/spec/about.md 是学生的「关于」内容：仓库里已有则绝不覆盖，缺失时才补主题样板
   const isExistingSpec = (path: string) => path.startsWith("src/content/spec/") && existing.has(path);
 
   const changes: FileChange[] = files
-    .filter((file) => !isContent(file.path) && !isExistingSpec(file.path))
+    .filter((file) => !isContent(file.path) && !isProtectedNotes(file.path) && !isExistingSpec(file.path))
     .map((file) => ({ path: file.path, content: file.content }));
 
   // 主题自带的 src/data/site.json 是"新主题的默认值"；学生已经设置过的值必须留下，
@@ -391,6 +421,7 @@ export async function applyTheme(
   const keepPath = (path: string) =>
     targetPaths.has(path) ||
     isContent(path) ||
+    isProtectedNotes(path) ||
     path.startsWith("src/content/spec/") ||
     path === "src/data/site.json" ||
     path === ".site.json";
@@ -519,11 +550,13 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
   }
   const ref = headSha ?? site.branch;
 
-  const [profileRaw, optionsRaw, postFiles, projectFiles] = await Promise.all([
+  const notesDir = notesEnabled(site.manifest) ? manifestNotesDir(site.manifest) : null;
+  const [profileRaw, optionsRaw, postFiles, projectFiles, notesFiles] = await Promise.all([
     readFile(gh, site, profilePath(site.manifest), ref),
     readFile(gh, site, OPTIONS_PATH, ref),
     listMarkdown(gh, site, site.manifest.content.posts, ref),
     listMarkdown(gh, site, site.manifest.content.projects, ref),
+    notesDir ? listMarkdown(gh, site, notesDir, ref) : Promise.resolve([]),
   ]);
 
   const broken: { path: string; reason: string }[] = [];
@@ -552,11 +585,24 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     })
   ).filter((project): project is NonNullable<typeof project> => project !== null);
 
+  const notes = (
+    await mapLimit(notesFiles, 6, async (entry) => {
+      const raw = await readFile(gh, site, entry.path, ref);
+      try {
+        return parseNote(slugOf(entry.name), raw ?? "");
+      } catch (e) {
+        broken.push({ path: entry.path, reason: reasonOf(e) });
+        return null;
+      }
+    })
+  ).filter((note): note is NonNullable<typeof note> => note !== null);
+
   return {
     site,
     profile: parseProfile(profileRaw ?? "{}"),
     posts: posts.sort((a, b) => b.published.localeCompare(a.published)),
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
+    notes: sortNotes(notes),
     options: parseOptions(optionsRaw),
     lastRun,
     broken,

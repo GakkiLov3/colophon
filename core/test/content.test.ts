@@ -138,6 +138,7 @@ describe("applyPendingChanges", () => {
       { slug: "p1", title: "P1", cover: "", link: "", description: "", order: 2, body: "" },
       { slug: "p2", title: "P2", cover: "", link: "", description: "", order: 1, body: "" },
     ],
+    notes: [],
     options: {},
     lastRun: null,
   });

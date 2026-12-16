@@ -1,5 +1,5 @@
 import type { GitHub } from "./github";
-import { parsePost, parseProfile, parseProject } from "./content";
+import { notesEnabled, parseNote, parsePost, parseProfile, parseProject, sortNotes } from "./content";
 import { getLatestRun } from "./runs";
 import type { Site, SiteState } from "./types";
 
@@ -19,17 +19,19 @@ interface QueryResult {
     options: Blob | null;
     posts: { entries: TreeEntry[] } | null;
     projects: { entries: TreeEntry[] } | null;
+    notes: { entries: TreeEntry[] } | null;
   } | null;
 }
 
 const QUERY = `
-query SiteState($owner: String!, $repo: String!, $ref: String!, $profile: String!, $options: String!, $posts: String!, $projects: String!) {
+query SiteState($owner: String!, $repo: String!, $ref: String!, $profile: String!, $options: String!, $posts: String!, $projects: String!, $notes: String!) {
   repository(owner: $owner, name: $repo) {
     ref(qualifiedName: $ref) { target { ... on Commit { oid } } }
     profile: object(expression: $profile) { ... on Blob { text } }
     options: object(expression: $options) { ... on Blob { text } }
     posts: object(expression: $posts) { ... on Tree { entries { name object { ... on Blob { text } } } } }
     projects: object(expression: $projects) { ... on Tree { entries { name object { ... on Blob { text } } } } }
+    notes: object(expression: $notes) { ... on Tree { entries { name object { ... on Blob { text } } } } }
   }
 }`;
 
@@ -59,6 +61,7 @@ export async function getSiteStateGraphQL(
       options: expr("src/data/site.json"),
       posts: expr(site.manifest.content.posts),
       projects: expr(site.manifest.content.projects),
+      notes: expr(site.manifest.content.notes ?? "src/content/notes"),
     });
   } catch {
     return null;
@@ -70,6 +73,8 @@ export async function getSiteStateGraphQL(
 
   const postsDir = trimSlash(site.manifest.content.posts);
   const projectsDir = trimSlash(site.manifest.content.projects);
+  const notesDir = site.manifest.content.notes ? trimSlash(site.manifest.content.notes) : "src/content/notes";
+  const withNotes = notesEnabled(site.manifest);
 
   const posts = (data.repository.posts?.entries ?? [])
     .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
@@ -95,6 +100,20 @@ export async function getSiteStateGraphQL(
     })
     .filter((project): project is NonNullable<typeof project> => project !== null);
 
+  const notes = withNotes
+    ? (data.repository.notes?.entries ?? [])
+        .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
+        .map((entry) => {
+          try {
+            return parseNote(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+          } catch (e) {
+            broken.push({ path: `${notesDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+            return null;
+          }
+        })
+        .filter((note): note is NonNullable<typeof note> => note !== null)
+    : [];
+
   let options: Record<string, unknown> = {};
   if (data.repository.options?.text) {
     try {
@@ -111,6 +130,7 @@ export async function getSiteStateGraphQL(
     profile: parseProfile(data.repository.profile?.text ?? "{}"),
     posts: posts.sort((a, b) => b.published.localeCompare(a.published)),
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
+    notes: sortNotes(notes),
     options,
     lastRun,
     broken,
@@ -128,6 +148,7 @@ interface LoadResult {
     postsCanonical: { entries: TreeEntry[] } | null;
     postsBlog: { entries: TreeEntry[] } | null;
     projects: { entries: TreeEntry[] } | null;
+    notes: { entries: TreeEntry[] } | null;
   } | null;
 }
 
@@ -142,6 +163,7 @@ query Load($owner: String!, $repo: String!) {
     postsCanonical: object(expression: "HEAD:src/content/posts") { ... on Tree { entries { name object { ... on Blob { text } } } } }
     postsBlog: object(expression: "HEAD:src/content/blog") { ... on Tree { entries { name object { ... on Blob { text } } } } }
     projects: object(expression: "HEAD:src/content/projects") { ... on Tree { entries { name object { ... on Blob { text } } } } }
+    notes: object(expression: "HEAD:src/content/notes") { ... on Tree { entries { name object { ... on Blob { text } } } } }
   }
 }`;
 
@@ -195,10 +217,12 @@ export async function loadSiteState(
   const postsDir = trimSlash(manifest.content?.posts ?? "");
   const projectsDir = trimSlash(manifest.content?.projects ?? "");
   const profileDir = trimSlash(manifest.content?.profile ?? "");
+  const notesDir = trimSlash(manifest.content?.notes ?? "");
   if (
     (postsDir !== "src/content/posts" && postsDir !== "src/content/blog") ||
     projectsDir !== "src/content/projects" ||
-    profileDir !== "src/data/profile.json"
+    profileDir !== "src/data/profile.json" ||
+    (notesDir !== "" && notesDir !== "src/content/notes")
   ) {
     return null;
   }
@@ -241,6 +265,9 @@ export async function loadSiteState(
     projects: parseTree(data.repository.projects?.entries, parseProject, site.manifest.content.projects).sort(
       (a, b) => a.order - b.order || a.title.localeCompare(b.title),
     ),
+    notes: notesEnabled(manifest)
+      ? sortNotes(parseTree(data.repository.notes?.entries, parseNote, manifest.content?.notes ?? "src/content/notes"))
+      : [],
     options,
     lastRun,
     broken,

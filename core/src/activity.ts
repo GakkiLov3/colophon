@@ -1,0 +1,79 @@
+import type { GitHub } from "./github";
+import type { Site } from "./types";
+
+export interface ActivityCommit {
+  sha: string;
+  /** ISO 时间戳（commit author date，缺失时退回 committer date） */
+  authoredAt: string;
+}
+
+export interface SiteActivity {
+  commits: ActivityCommit[];
+  /** 达到分页上限仍有更多提交时为 true */
+  truncated: boolean;
+}
+
+export interface ActivityOptions {
+  /** 用于测试 / 固定窗口；默认当前时间 */
+  now?: Date;
+  /** 统计窗口，默认 365 天 */
+  days?: number;
+  /** 最多翻页数（每页 100 条），默认 5 */
+  maxPages?: number;
+}
+
+interface CommitItem {
+  sha?: string;
+  commit?: {
+    author?: { date?: string } | null;
+    committer?: { date?: string } | null;
+  };
+  author?: { login?: string } | null;
+}
+
+/**
+ * 读取站点仓库默认分支上由仓库 owner 提交、最近 12 个月内的提交。
+ * 只读公开仓库元数据（public_repo 足够），不引入任何服务端存储。
+ * 作者按 API 返回的 author.login 过滤（GitHub 会把通过 OAuth App 创建的提交关联到对应用户）。
+ */
+export async function getSiteActivity(
+  gh: GitHub,
+  site: Site,
+  options: ActivityOptions = {},
+): Promise<SiteActivity> {
+  const now = options.now ?? new Date();
+  const days = options.days ?? 365;
+  const maxPages = Math.max(1, Math.floor(options.maxPages ?? 5));
+  const sinceIso = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+  const owner = site.owner.toLowerCase();
+  const bySha = new Map<string, ActivityCommit>();
+  let truncated = false;
+
+  for (let page = 1; page <= maxPages; page += 1) {
+    const query =
+      `sha=${encodeURIComponent(site.branch)}` +
+      `&since=${encodeURIComponent(sinceIso)}` +
+      `&per_page=100&page=${page}`;
+    const items = await gh.request<CommitItem[]>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/commits?${query}`,
+    );
+    if (!Array.isArray(items) || items.length === 0) break;
+
+    for (const item of items) {
+      if (!item?.sha) continue;
+      const login = item.author?.login?.toLowerCase();
+      if (login !== owner) continue;
+      const authoredAt = item.commit?.author?.date ?? item.commit?.committer?.date ?? "";
+      if (!authoredAt || Number.isNaN(new Date(authoredAt).getTime())) continue;
+      if (authoredAt < sinceIso) continue;
+      bySha.set(item.sha, { sha: item.sha, authoredAt });
+    }
+
+    if (items.length < 100) break;
+    if (page === maxPages) truncated = true;
+  }
+
+  const commits = [...bySha.values()].sort((a, b) => b.authoredAt.localeCompare(a.authoredAt));
+  return { commits, truncated };
+}

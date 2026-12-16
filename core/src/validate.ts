@@ -1,5 +1,5 @@
 import { isValidSlug } from "./content";
-import type { Issue, Profile, Project, Post, SiteManifest } from "./types";
+import type { Issue, Note, Profile, Project, Post, SiteManifest } from "./types";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -48,6 +48,47 @@ export function validatePost(post: Post): Issue[] {
     }
   }
   issues.push(...checkImage(post.cover, at("cover"), "封面"));
+  return issues;
+}
+
+export function validateNote(note: Note): Issue[] {
+  const issues: Issue[] = [];
+  const at = (field: string) => `notes/${note.slug || "(未命名)"}.md#${field}`;
+
+  if (!isValidSlug(note.slug)) {
+    issues.push({
+      level: "error",
+      path: at("slug"),
+      code: "note_slug_invalid",
+      message: "小笺的文件名只能用英文小写、数字和连字符。",
+    });
+  }
+  if (!DATE.test(note.date) || Number.isNaN(new Date(note.date).getTime())) {
+    issues.push({
+      level: "error",
+      path: at("date"),
+      code: "note_date_invalid",
+      message: "小笺日期必须是 YYYY-MM-DD。",
+      hint: "例如 2026-12-16。",
+    });
+  }
+  if (!note.body.trim()) {
+    issues.push({
+      level: "error",
+      path: at("body"),
+      code: "note_empty",
+      message: "小笺正文不能为空。",
+      hint: "写一句今天发生的事再保存。",
+    });
+  }
+  if (note.tags.length > 10) {
+    issues.push({ level: "warning", path: at("tags"), code: "note_tags_many", message: "标签超过 10 个，建议精简。" });
+  }
+  for (const tag of note.tags) {
+    if (tag.trim() === "" || tag.length > 30) {
+      issues.push({ level: "warning", path: at("tags"), code: "note_tag_invalid", message: `标签「${tag}」为空或太长。` });
+    }
+  }
   return issues;
 }
 
@@ -153,6 +194,21 @@ export function validateManifest(manifest: SiteManifest): Issue[] {
   need(!!manifest.content?.posts, ".site.json#content.posts", "缺少文章目录。");
   need(!!manifest.content?.projects, ".site.json#content.projects", "缺少作品目录。");
   need(!!manifest.content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
+  const providesNotes = Array.isArray(manifest.capabilities?.provides) && manifest.capabilities.provides.includes("notes");
+  if (manifest.content?.notes !== undefined) {
+    need(
+      typeof manifest.content.notes === "string" && manifest.content.notes.trim() !== "",
+      ".site.json#content.notes",
+      "content.notes 必须是非空字符串。",
+    );
+  }
+  if (providesNotes) {
+    need(
+      typeof manifest.content?.notes === "string" && manifest.content.notes.trim() !== "",
+      ".site.json#content.notes",
+      "声明了 notes 能力但缺少 content.notes 目录。",
+    );
+  }
   need(Array.isArray(manifest.postFields) && manifest.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
   if (manifest.capabilities !== undefined) {
     const caps = manifest.capabilities;

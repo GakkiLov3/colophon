@@ -1,5 +1,5 @@
 import { parse as parseYaml } from "yaml";
-import type { Change, Post, Profile, Project, SiteManifest, SiteState } from "./types";
+import type { Change, Note, Post, Profile, Project, SiteManifest, SiteState } from "./types";
 
 export interface RawDoc {
   data: Record<string, unknown>;
@@ -53,6 +53,19 @@ export function serializeProject(project: Project): string {
   return lines.join("\n");
 }
 
+export function serializeNote(note: Note): string {
+  const lines = [
+    "---",
+    `date: ${note.date}`,
+    `tags: ${inlineList(note.tags)}`,
+    "---",
+    "",
+    note.body.trim(),
+    "",
+  ];
+  return lines.join("\n");
+}
+
 export function serializeProfile(profile: Profile): string {
   return `${JSON.stringify(profile, null, 2)}\n`;
 }
@@ -85,6 +98,48 @@ export function parseProject(slug: string, raw: string): Project {
     ...(end ? { end } : {}),
     body,
   };
+}
+
+export function parseNote(slug: string, raw: string): Note {
+  const { data, body } = splitFrontmatter(raw);
+  return {
+    slug,
+    date: normalizeDate(data.date),
+    tags: strArray(data.tags),
+    body,
+  };
+}
+
+/** 按日期倒序；同一天按 slug 倒序（创建时间新的在前） */
+export function sortNotes(notes: Note[]): Note[] {
+  return [...notes].sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
+}
+
+/** 小笺目录声明（不判断能力）；没有声明返回 null */
+export function manifestNotesDir(manifest: Pick<SiteManifest, "content">): string | null {
+  const dir = typeof manifest.content?.notes === "string" ? trimSlash(manifest.content.notes) : "";
+  return dir || null;
+}
+
+/** 当前主题是否启用小笺：能力声明含 notes 且 content.notes 非空 */
+export function notesEnabled(manifest: Pick<SiteManifest, "content" | "capabilities">): boolean {
+  const provides = Array.isArray(manifest.capabilities?.provides) ? manifest.capabilities.provides : [];
+  return !!manifestNotesDir(manifest) && provides.includes("notes");
+}
+
+/**
+ * 创建小笺时的文件名（不含 .md）：UTC 的 YYYYMMDD-HHmm，同分钟冲突追加 -2 / -3。
+ * 生成后编辑日期不重命名，保持草稿基准与历史路径稳定。
+ */
+export function makeNoteSlug(now: Date = new Date(), existing: Iterable<string> = []): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const base = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}-${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}`;
+  const taken = new Set(existing);
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }
 
 /** 是否为合法的 YYYY-MM 月份 */
@@ -139,6 +194,12 @@ export function parseProfile(raw: string): Profile {
 
 export function postPath(manifest: SiteManifest, slug: string): string {
   return `${trimSlash(manifest.content.posts)}/${slug}.md`;
+}
+
+export function notePath(manifest: SiteManifest, slug: string): string {
+  const dir = manifestNotesDir(manifest);
+  if (!dir) throw new Error("manifest.content.notes is not set");
+  return `${dir}/${slug}.md`;
 }
 
 export function projectPath(manifest: SiteManifest, slug: string): string {
@@ -213,6 +274,14 @@ export function removePostChange(manifest: SiteManifest, slug: string): Change {
   return { path: postPath(manifest, slug), content: null };
 }
 
+export function noteChange(manifest: SiteManifest, note: Note): Change {
+  return { path: notePath(manifest, note.slug), content: serializeNote(note) };
+}
+
+export function removeNoteChange(manifest: SiteManifest, slug: string): Change {
+  return { path: notePath(manifest, slug), content: null };
+}
+
 export function projectChange(manifest: SiteManifest, project: Project): Change {
   return { path: projectPath(manifest, project.slug), content: serializeProject(project) };
 }
@@ -234,6 +303,8 @@ export function sanitizePendingChanges(manifest: SiteManifest, changes: Change[]
 
   const postsPrefix = `${trimSlash(manifest.content.posts)}/`;
   const projectsPrefix = `${trimSlash(manifest.content.projects)}/`;
+  const notesDir = notesEnabled(manifest) ? manifestNotesDir(manifest) : null;
+  const notesPrefix = notesDir ? `${notesDir}/` : null;
   const profPath = trimSlash(manifest.content.profile);
 
   // 同路径保留最后一条
@@ -290,6 +361,22 @@ export function sanitizePendingChanges(manifest: SiteManifest, changes: Change[]
           // 丢弃损坏的 YAML frontmatter
         }
       }
+      continue;
+    }
+
+    if (notesPrefix && change.path.startsWith(notesPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(notesPrefix.length, -3);
+      if (!isValidSlug(slug)) continue;
+      if (change.content === null) {
+        valid.push(change);
+      } else {
+        try {
+          parseNote(slug, change.content);
+          valid.push(change);
+        } catch {
+          // 丢弃损坏的 YAML frontmatter
+        }
+      }
     }
   }
 
@@ -307,11 +394,14 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
   const { manifest } = state.site;
   const postsPrefix = `${trimSlash(manifest.content.posts)}/`;
   const projectsPrefix = `${trimSlash(manifest.content.projects)}/`;
+  const notesDir = notesEnabled(manifest) ? manifestNotesDir(manifest) : null;
+  const notesPrefix = notesDir ? `${notesDir}/` : null;
   const profPath = trimSlash(manifest.content.profile);
 
   let profile = state.profile;
   const postsBySlug = new Map(state.posts.map((post) => [post.slug, post]));
   const projectsBySlug = new Map(state.projects.map((project) => [project.slug, project]));
+  const notesBySlug = new Map((state.notes ?? []).map((note) => [note.slug, note]));
 
   for (const change of valid) {
     if (change.path === profPath && change.content !== null) {
@@ -330,11 +420,19 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
       const slug = change.path.slice(projectsPrefix.length, -3);
       if (change.content === null) projectsBySlug.delete(slug);
       else projectsBySlug.set(slug, parseProject(slug, change.content));
+      continue;
+    }
+
+    if (notesPrefix && change.path.startsWith(notesPrefix) && change.path.endsWith(".md")) {
+      const slug = change.path.slice(notesPrefix.length, -3);
+      if (change.content === null) notesBySlug.delete(slug);
+      else notesBySlug.set(slug, parseNote(slug, change.content));
     }
   }
 
   const posts = [...postsBySlug.values()].sort((a, b) => b.published.localeCompare(a.published));
   const projects = [...projectsBySlug.values()].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  const notes = sortNotes([...notesBySlug.values()]);
 
-  return { ...state, profile, posts, projects };
+  return { ...state, profile, posts, projects, notes };
 }

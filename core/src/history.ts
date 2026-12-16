@@ -125,9 +125,11 @@ interface TreeEntry {
  */
 export function contentRoots(site: Site): string[] {
   const trim = (value: string) => value.replace(/^\/+|\/+$/g, "");
+  const notesRoot = typeof site.manifest.content.notes === "string" ? trim(site.manifest.content.notes) : "";
   return [
     trim(site.manifest.content.posts),
     trim(site.manifest.content.projects),
+    ...(notesRoot ? [notesRoot] : []),
     trim(site.manifest.content.profile),
     "src/data/site.json",
   ];
@@ -173,8 +175,16 @@ function isContentPath(path: string, roots: string[]): boolean {
   return roots.some((root) => path === root || path.startsWith(`${root}/`));
 }
 
+interface ManifestRootsAt {
+  posts: string;
+  projects: string;
+  profile: string;
+  notes: string;
+  roots: string[];
+}
+
 /** 读某个提交里的 .site.json，用来判断那一版的内容目录 */
-async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<string[] | null> {
+async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<ManifestRootsAt | null> {
   try {
     const entry = await gh.request<{ content?: string; encoding?: string }>(
       "GET",
@@ -182,15 +192,16 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<str
     );
     if (!entry?.content) return null;
     const raw = fromBase64(entry.content);
-    const manifest = JSON.parse(raw) as { content?: { posts?: string; projects?: string; profile?: string } };
-    const trim = (value: string) => value.replace(/^\/+|\/+$/g, "");
-    const roots = [
-      manifest.content?.posts,
-      manifest.content?.projects,
-      manifest.content?.profile,
-      "src/data/site.json",
-    ].filter((item): item is string => typeof item === "string" && item.length > 0);
-    return roots.map(trim);
+    const manifest = JSON.parse(raw) as {
+      content?: { posts?: string; projects?: string; profile?: string; notes?: string };
+    };
+    const trim = (value: string | undefined) => (typeof value === "string" ? value.replace(/^\/+|\/+$/g, "") : "");
+    const posts = trim(manifest.content?.posts);
+    const projects = trim(manifest.content?.projects);
+    const profile = trim(manifest.content?.profile);
+    const notes = trim(manifest.content?.notes);
+    const roots = [posts, projects, profile, notes, "src/data/site.json"].filter((item) => item.length > 0);
+    return { posts, projects, profile, notes, roots };
   } catch (error) {
     if (
       error instanceof CoreError &&
@@ -204,12 +215,21 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<str
 
 /** 算一次回退会改动什么，给确认框用（不写任何东西） */
 export async function planRollback(gh: GitHub, site: Site, targetSha: string): Promise<RollbackPlan> {
-  const roots = contentRoots(site);
+  const currentRoots = contentRoots(site);
+  const trim = (value: string | undefined) => (typeof value === "string" ? value.replace(/^\/+|\/+$/g, "") : "");
+  const currentDirs = {
+    posts: trim(site.manifest.content.posts),
+    projects: trim(site.manifest.content.projects),
+    profile: trim(site.manifest.content.profile),
+    notes: trim(site.manifest.content.notes),
+  };
 
-  // 跨主题回退：内容目录不一样，直接回退会把当前内容全删掉，所以拒绝并说清楚
+  // 跨主题回退：内容目录不一样，直接回退会把当前内容全删掉，所以拒绝并说清楚。
+  // notes 是 0.4 后加入的可选目录：仅当两边都声明且不同才算跨主题；一边没有 notes 时允许回退（该版本本来就没有小笺）。
+  let targetRoots: ManifestRootsAt;
   {
-    const targetRoots = await manifestRootsAt(gh, site, targetSha);
-    if (!targetRoots) {
+    const found = await manifestRootsAt(gh, site, targetSha);
+    if (!found) {
       // 读不到那一版的清单就不能冒险：宁可拒绝，也不能把现有内容删光
       throw new CoreError(
         "unknown",
@@ -217,16 +237,23 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
         { details: { targetSha } },
       );
     }
-    const differs = targetRoots.length !== roots.length || targetRoots.some((root, index) => root !== roots[index]);
+    targetRoots = found;
+    const notesDiffer = currentDirs.notes !== "" && targetRoots.notes !== "" && currentDirs.notes !== targetRoots.notes;
+    const differs =
+      targetRoots.posts !== currentDirs.posts ||
+      targetRoots.projects !== currentDirs.projects ||
+      targetRoots.profile !== currentDirs.profile ||
+      notesDiffer;
     if (differs) {
       throw new CoreError(
         "unknown",
         "这一版是用另一套主题发布的，内容目录和现在不同（旧版可能把文章放在别处），直接回退会删掉现有文章。请先切回那套主题再回退。",
-        { details: { targetRoots, roots } },
+        { details: { targetRoots: targetRoots.roots, roots: currentRoots } },
       );
     }
   }
 
+  const roots = [...new Set([...currentRoots, ...targetRoots.roots])];
   const keep = (path: string) => isContentPath(path, roots);
 
   // 先锁定分支当前 HEAD 的不可变提交 sha，再读树，防止规划到执行之间仓库漂移
@@ -236,14 +263,14 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
   );
   const baseSha = ref.object.sha;
 
-  const [currentAll, targetAll] = await Promise.all([
+  const targetMap = await Promise.all([
     readTree(gh, site, baseSha),
     readTree(gh, site, targetSha),
   ]);
 
-  const current = new Map([...currentAll].filter(([path]) => keep(path)));
-  const target = new Map([...targetAll].filter(([path]) => keep(path)));
-  return { ...diffTrees(current, target), baseSha };
+  const currentFiles = new Map([...targetMap[0]].filter(([path]) => keep(path)));
+  const targetFiles = new Map([...targetMap[1]].filter(([path]) => keep(path)));
+  return { ...diffTrees(currentFiles, targetFiles), baseSha };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {

@@ -36,6 +36,7 @@ const baseState = (overrides: Partial<SiteState> = {}): SiteState => ({
   profile: { name: "Student", tagline: "", avatar: "", bio: "", email: "", social: [] },
   posts: [emptyPost()],
   projects: [],
+  notes: [],
   options: {},
   lastRun: null,
   ...overrides,

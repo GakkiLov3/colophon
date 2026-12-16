@@ -14,3 +14,4 @@ export * from "./concurrency";
 export * from "./runs";
 export * from "./themes";
 export * from "./graphql-site";
+export * from "./activity";

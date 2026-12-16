@@ -27,6 +27,16 @@ export interface Project {
   body: string;
 }
 
+/** 小笺：短内容，按 date 归入站点日历；无标题 / 摘要 / 封面 */
+export interface Note {
+  slug: string;
+  /** YYYY-MM-DD，日历归属唯一依据 */
+  date: string;
+  tags: string[];
+  /** 不含 frontmatter 的 Markdown */
+  body: string;
+}
+
 export interface SocialLink {
   name: string;
   url: string;
@@ -59,6 +69,8 @@ export interface SiteManifest {
     posts: string;
     projects: string;
     profile: string;
+    /** 小笺目录；0.4 起内置主题与模板必填，旧站点可缺省 */
+    notes?: string;
   };
   postFields: string[];
   projectFields?: string[];
@@ -150,6 +162,8 @@ export interface SiteState {
   profile: Profile;
   posts: Post[];
   projects: Project[];
+  /** 小笺；主题不支持或目录缺失时为空数组 */
+  notes: Note[];
   /** src/data/site.json 里的主题选项 */
   options: Record<string, unknown>;
   lastRun: RunInfo | null;
