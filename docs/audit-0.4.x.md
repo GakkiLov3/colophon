@@ -44,8 +44,8 @@
 - 保留：历史验收文本、真实截图证据、共享 `_colophon` 副本（契约要求）、有效示例与测试 fixture。
 
 ## 3. 已知残余 / 需要运维决策
-- 三个上游主题演示快照（`colophon-fuwari` / `colophon-cactus` / `colophon-sphere`）及 `colophon-demo` 的线上主题文件刷新属于发布后运维（需推送主题仓并逐站更新）；`colophon-04-test` 与 `colophon-demo` 是工作台真实 Fuwari 验收站。
-- 隐私/低风险项（Pagefind 分语言 binary 扫描、Fuwari 少量剩余外文 aria、新语言需要扩展共享标签表、极少数月末热力图月份标签轻微挤压）不阻塞 0.4.x。
+- 官方演示映射已在 0.4.5 收口：`themes.json` 指向已刷新并验证的 `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere`；`colophon-theme-template` 同步验证；`colophon-fuwari` 仅保留为未链接的历史 upstream fork，未归档 GitHub 仓库本身（归档/停 Pages 需 owner 明确确认）。
+- 明确保留的非阻断 Low 残余：Cactus Webmentions/Pagefind 模态少量英文文案、Sphere 日期工具仅 zh/en（按声明语言回退）、共享视频 iframe title 仍为通用英文、KaTeX 字体与多语言 `_astro` 产物重复、移动端热力图初始视口停在较早月份、Web 部分未用 i18n/CSS 小项与旧本地 worktree/未跟踪 `design/`、legacy 仓库未真正 Archive（需 owner 确认）。这些不影响 0.4.x 契约、构建、数据完整性或主要可访问性。
 - 审计截图与历史记录保留在 `docs/acceptance-0.4/` 与 `/tmp/colophon-audit/`。
 
 ## 4. 0.4.x 生产部署与真站验证（2026-12-17）
@@ -57,3 +57,20 @@
 - `colophon-demo` 旧站真实更新：生产工作台点击 Fuwari “Update theme files”，提交 `05029af` 首次失败（包管理器不兼容，已回退主题仓）；主题仓修复后再次点击得到提交 `b4e9b3b`，Actions run `49889631455` **success**；`curl https://gakkilov3.github.io/colophon-demo/notes/?v=…` HTTP 200 / 75,729 B：365 个 `data-notes-heatmap-cell`、13 个月份标签、`href="#note-2026-12-16"` 与当天 `id` 存在、`h1=1`、`data-note-tag` 0、`/notes/tag/` 0、sitemap 中 `notes/tag/` 0、archive 无小笺正文。
 - 独立模板仓：`a69bb2a` 部署 Actions `49887979961` **success**；`curl https://gakkilov3.github.io/colophon-theme-template/notes/` HTTP 200 / 47,638 B，含 `data-notes-heatmap`、365 日期格、无 `data-note-tag`/`/notes/tag/`。
 - 清理：本机 ego-browser 多余 task spaces 已全部 `finish({keep:[]})`，仅剩用户空间；临时验证服务已停止。
+
+## 5. 0.4.5 — 剩余审计项收口与 0.4.4 独立验收
+
+- App `f3a325b`；主题仓 `79ea5ba`；独立模板仓 `dd346d7`；刷新演示仓 `colophon-cactus@ede68ed`、`colophon-sphere@2e29ab5`；`colophon-demo@6808cb8`、`colophon-04-test@3b8fcc1`（均含旧站清理后的最终状态）；骨架仓 `colophon-template@c07e120`。
+- **演示站映射/内容收口（04 F-03/F-13/F-14）**：`themes.json` 与 `themes/*/.site.json`、README 两语统一：Fuwari → `colophon-demo`，Cactus → `colophon-cactus`，Sphere → `colophon-sphere`；`colophon-fuwari` 保留为历史 upstream fork，不再作为官方 demo 链接。`colophon-cactus`/`colophon-sphere` 用当前主题与 starter 内容刷新（保留/同步 universal workflow + `scripts/colophon-base.mjs`），推送后 Actions run `49891978682` / `49891978103` 均 **success**。
+- **真站结果**：四套官方演示（`colophon-demo` / `colophon-cactus` / `colophon-sphere` / `colophon-theme-template`）与 `colophon-04-test` 的 `/notes/` 全为 HTTP 200，浏览器实测每个页面 `h1=1`、365 个日期格、1–2 个可点击活动日、0 个标签/`/notes/tag/`、无页面横向溢出；template 非默认语言 `<link rel=sitemap>` 指向根 `/sitemap-index.xml` 且 HTTP 200。`colophon-04-test` 刷新提交 `cef17bb`，Actions run `49892624969` **success**；暗色下内容卡/文章链接 computed color `rgba(255,255,255,0.9)`、`colorScheme=dark`。随后清掉旧站残留的已移除 Fuwari 文件并同步 manifest/README（`colophon-demo@6808cb8` run `49893792722` success；`colophon-04-test@3b8fcc1` run `49893806091` success），二站 `/notes/` 仍 200 / 365 格 / 无标签 / h1=1。
+- **剩余精简/低风险项**：删除 `web` 未使用 `codemirror` 依赖与锁条目；删除 Core 8 个无引用导出；Fuwari README 补小笺/about/site/uploads，Cactus/Sphere README 修正 `BASE_PATH`/链接；主题仓与模板补 MIT `LICENSE`，骨架仓 `colophon-template@c07e120` 补 MIT `LICENSE`；删除 Sphere 无效 `eslint` script；App 新增 `.github/workflows/ci.yml`，主题 CI 按各主题 `.site.json#build.node` 设置 20/22/24 Node。AGENTS §9 截图规则、架构树、PLAN/README/AGENTS/core README 命令块、验收摘要数字已与实现对齐。
+- 落地页门禁：`copy-lint` exit 0 / 0 FAIL；`layout/check.mjs --sizes 1440x900` 只打印既有 waivers 清单中的 `screen-short`/`screen-height`/`neighbour` 偏差（与修改前相同的 `.taste/chrome` 已知豁免，未新增布局问题）。
+- **CI**：App CI `49891783511` **success**（pnpm 11.28.5 / Node 24：安装、Core/Web typecheck、221+48 tests、Web build）；Theme Contract CI `49891781485` **success**（四主题矩阵）；模板仓 `dd346d7` deployment success。
+- **生产工作台真实浏览器验收（ego-browser，`https://colophonapp.pages.dev/app/`，最终部署 `https://17410c0d.colophonapp.pages.dev`）**：
+  - 落地页：首次加载 `localStorage.keys=[]`；语言切换按钮 37.7×44 → 48×44，scroll/client 高度匹配；点击后中英 title/OG/html lang 同步，`themeLabel` 本地化。
+  - 登录：AuthTools 按钮 `Appearance/外观`、语言按钮 `Switch to English/切换到中文`；切换后标题即时双语重渲染。
+  - Theme（04-test）：三主题英文 `descriptionEn` 与本地 `/landing/theme-*.png` 缩略图可见；点击 `Update theme files` 等待 `Switching…` → `Update theme files`，提示 `Updated. Live in about a minute.`，生成 `cef17bb` 并构建成功。
+  - 文章编辑：`.ProseMirror` 为 `role=textbox`、`aria-label=Body`、`aria-multiline=true`；六个 mark 按钮均有 `aria-pressed`；打开 `Text colour` 面板得到 `role=dialog`、`aria-label=Formatting toolbar`、焦点在面板内、`aria-expanded=true`；Escape 关闭后 `aria-expanded=false` 且焦点回到 `Text colour` 触发按钮。
+  - 未保存守卫：在 `#/posts/hello-world` 修改标题为 `第一篇文章 (unsaved verify)` 后点击侧栏 `#/notes`，`window.confirm` 收到 “You have unsaved changes. Leave this page?”，取消后 hash 仍为 `#/posts/hello-world` 且输入保留；未写入仓库。
+  - 缺失 slug：`#/posts/not-real-045` / `#/projects/not-real-045` 均显示 `Content not found`、无 `#title` 表单、提供返回列表入口。
+- **独立对抗式验收（0.4.4 + 0.4.5）：PASS**（报告 `/tmp/colophon-audit/audit-044-045-review.md`，无阻断/Medium 发现）。独立复核通过：Core typecheck + 221/221 tests；Web typecheck + 48/48 tests + strict `tsc --noUnusedLocals --noUnusedParameters` 干净 + Vite build；`sync:kit:check` 4×16；`check-theme.mjs all` 四主题 PASS；四主题 `astro check` 0 errors / 0 warnings（共享 kit 1 hint）；五站 `/notes/` 200 / 365 cells / h1=1 / 13 个月份标签 / 0 标签产物，`/notes/tag/test/` 404 且 sitemap 无 `notes/tag/`；template `/en/` sitemap 根链接 200；demo 子页/RSS/sitemap 与 15 个本地资产全 200，无 deleted-asset 依赖；`codemirror`/死导出/CI/文档/LICENSE/README/脚本检查全部通过。仅保留下列已记录的 Low 残余，验收方确认可接受。
