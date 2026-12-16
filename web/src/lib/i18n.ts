@@ -308,9 +308,11 @@ const dict = {
   "notes.slugInvalid": ["小笺文件名不合法。", "The note filename is invalid."],
   "notes.filterLabel": ["按标签筛选", "Filter by tag"],
   "notes.switchBlocked": [
-    "还有 {n} 条未发布的小笺草稿。目标主题不支持小笺；请先发布，或在小笺页放弃草稿后再换主题。",
-    "You have {n} unpublished note draft(s). The target theme does not support notes; publish them or discard the drafts on the Notes page before switching.",
+    "还有 {n} 条未发布的小笺草稿。换主题或更新主题文件前，请先发布，或在小笺页放弃这些草稿。",
+    "You have {n} unpublished note draft(s). Publish them first, or discard the drafts on the Notes page, before switching or updating the theme.",
   ],
+  "notes.notFound": ["找不到这条小笺，可能已在另一个标签页删除。", "This note could not be found — it may have been deleted in another tab."],
+  "notes.backToList": ["返回小笺列表", "Back to notes"],
   "projects.title": ["作品", "Projects"],
   "projects.new": ["添加作品", "New project"],
   "projects.empty": ["还没有作品。", "No projects yet."],

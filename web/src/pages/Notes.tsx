@@ -52,8 +52,10 @@ function issueText(issue: Issue): string {
 function formatMonth(month: string, locale: string): string {
   const [year, m] = month.split("-").map(Number);
   if (!year || !m) return month;
-  if (locale === "zh") return `${year} 年 ${m} 月`;
-  return new Date(year, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return new Date(year, m - 1, 1).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-GB", {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 function formatDay(date: string, locale: string): string {
@@ -105,6 +107,7 @@ export function Notes({ app, slug, go }: Props) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const issuesId = useId();
   const locale = getLocale();
@@ -126,7 +129,8 @@ export function Notes({ app, slug, go }: Props) {
 
   const hasError = (field: string) =>
     issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
-  const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+  const errorIssues = issues.filter((issue) => issue.level === "error");
+  const warningIssues = issues.filter((issue) => issue.level !== "error");
 
   const setField = <K extends keyof Note>(key: K, value: Note[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -165,6 +169,8 @@ export function Notes({ app, slug, go }: Props) {
       return;
     }
     if (!app.saveNote(candidate)) return;
+    // 重新挂载编辑器来清空已保存的新小笺，避免外部改 value 触发编辑器回写把 dirty/saved 弄反
+    setIssues([]);
     setDirty(false);
     if (editingSlug) {
       go("notes");
@@ -173,6 +179,7 @@ export function Notes({ app, slug, go }: Props) {
     setSaved(true);
     setEditingSlug(null);
     setDraft((prev) => ({ ...blankNote(), date: prev.date }));
+    setEditorKey((key) => key + 1);
   };
 
   const startEdit = (note: Note) => {
@@ -196,6 +203,22 @@ export function Notes({ app, slug, go }: Props) {
           <div className="row">
             <button className="btn btn--primary" onClick={() => go("theme")}>
               {t("notes.goTheme")}
+            </button>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  if (slug && !initial) {
+    return (
+      <>
+        <h1>{t("notes.title")}</h1>
+        <section className="card stack">
+          <p style={{ margin: 0 }}>{t("notes.notFound")}</p>
+          <div className="row">
+            <button className="btn btn--primary" onClick={() => go("notes")}>
+              {t("notes.backToList")}
             </button>
           </div>
         </section>
@@ -234,7 +257,7 @@ export function Notes({ app, slug, go }: Props) {
               type="date"
               value={draft.date}
               aria-invalid={hasError("date") || undefined}
-              aria-describedby={hasIssue("date") ? issuesId : undefined}
+              aria-describedby={hasError("date") ? issuesId : undefined}
               onChange={(event) => setField("date", event.target.value)}
             />
             <button
@@ -258,6 +281,7 @@ export function Notes({ app, slug, go }: Props) {
           <label>{t("notes.bodyLabel")}</label>
           <div id="note-body" tabIndex={-1} className="focus-anchor">
             <MarkdownField
+              key={editorKey}
               value={draft.body}
               onChange={(body) => setField("body", body)}
               onUpload={app.uploadImage}
@@ -273,9 +297,16 @@ export function Notes({ app, slug, go }: Props) {
           <TagInput value={draft.tags} onChange={(tags) => setField("tags", tags)} />
         </div>
 
-        {issues.length > 0 && (
+        {errorIssues.length > 0 && (
           <div id={issuesId} className="banner bad" role="alert">
-            {issues.map((issue, index) => (
+            {errorIssues.map((issue, index) => (
+              <div key={index}>· {issueText(issue)}</div>
+            ))}
+          </div>
+        )}
+        {warningIssues.length > 0 && (
+          <div className="banner warn" role="status">
+            {warningIssues.map((issue, index) => (
               <div key={index}>· {issueText(issue)}</div>
             ))}
           </div>

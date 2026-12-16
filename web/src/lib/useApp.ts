@@ -31,7 +31,6 @@ import {
   type CommitConflictInfo,
   type PublishResult,
   getThemeRegistry,
-  getThemeManifest,
   listSites as listUserSites,
   applyPendingChanges,
   applyTheme,
@@ -70,6 +69,7 @@ import {
   remainingPendingAfterPublish,
   remainingPendingAfterRemote,
 } from "./concurrency-rules";
+import { pendingNoteSlugs } from "./notes-view";
 import { t } from "./i18n";
 import {
   clearAllPending,
@@ -1110,19 +1110,12 @@ export function useApp(): AppApi {
       setError(null);
       setNotice(null);
       try {
-        // 小笺草稿保护：目标主题不支持 notes 时先拦截，不能悄悄丢弃草稿或改动已发布的小笺文件
-        if (themeId !== target.manifest.id) {
-          const notesDir = manifestNotesDir(target.manifest);
-          const pendingNotes = notesDir
-            ? pendingRef.current.filter((change) => change.path.startsWith(`${notesDir}/`))
-            : [];
-          if (pendingNotes.length > 0) {
-            const targetManifest = await getThemeManifest(gh(), THEMES.owner, THEMES.repo, themeId);
-            if (!notesEnabled(targetManifest)) {
-              setError(t("notes.switchBlocked", { n: pendingNotes.length }));
-              return false;
-            }
-          }
+        // 小笺草稿保护：任何换主题 / 更新主题文件都会清理待发布草稿；
+        // 只要还有未发布的小笺改动就先拦截，要求学生先发布或在小笺页放弃。
+        const pendingNoteDrafts = pendingNoteSlugs(pendingRef.current, manifestNotesDir(target.manifest));
+        if (pendingNoteDrafts.size > 0) {
+          setError(t("notes.switchBlocked", { n: pendingNoteDrafts.size }));
+          return false;
         }
         let expected = stateRef.current?.headSha;
         let inspectedFresh = false;
