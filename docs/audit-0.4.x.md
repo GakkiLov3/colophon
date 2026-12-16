@@ -25,7 +25,7 @@
 - 自动验证：Core `typecheck` + **16 files / 221 tests**；Web `typecheck` + **48 tests** + `vite build`；`pnpm sync:kit:check` 4 主题 × 16 文件；`node scripts/check-theme.mjs all` 四主题 PASS。
 
 ### 0.4.2 — 主题可用性、可访问性与本地化
-- 主题仓 commit：`f004a30`；独立对抗式审计首轮 **FAIL**：唯一阻断项为 Fuwari 移动端主题切换因面板 `hidden lg:block` 失效（`LightDarkSwitch.svelte`）；另有 Sphere 空 about 回退、Fuwari color-scheme/地标 `rel`/ko aria 等低风险项。修复与 0.4.4 清理合并于主题仓 `dec1f2f`，并重新通过 checker all、astro check（Fuwari 0 errors）。
+- 主题仓 commit：`f004a30`；独立对抗式审计首轮 **FAIL**：唯一阻断项为 Fuwari 移动端主题切换因面板 `hidden lg:block` 失效（`LightDarkSwitch.svelte`）；另有 Sphere 空 about 回退、Fuwari color-scheme/地标 `rel`/ko aria 等低风险项。修复与 0.4.4 清理合并于主题仓 `dec1f2f`，独立复审 **PASS**（`audit-042-review.md` 已更新）；仅剩 README 相对路径/BASE_PATH 两处文档小问题，已在 `af956c2` 修正。重新通过 checker all、astro check（Fuwari 0 errors）。
 - 共享：跳过链接样式、标题 scroll-margin、表格横向滚动、reduced-motion/touch、任务列表复选框 SSR aria-label、单段 `:::note` fallback 保留行内 Markdown、GitHub 卡片检查 `response.ok`、小笺热力图单元格尺寸/焦点/对比。
 - Fuwari：暗色内容卡与页脚文字、重复 Footer/ID、可访问搜索与菜单、BackToTop/ButtonLink/分页/相邻文章死链、空头像占位、日期与 aria/alt/复制按钮本地化、系统主题/存储异常保护、`color-scheme`、字体与构建配置类型检查。
 - Cactus：页脚内容卡与导航换行、Analytics views、ThemeProvider 系统/手动偏好、空 about 回退、Biome 排除同步 kit 并清零错误。
@@ -34,12 +34,12 @@
 - 验证：四主题 `astro check` 0 errors（各 1 个共享 `execCommand` hint）；Cactus `biome check` 0 errors/6 warnings；`sync:kit:check` + `check-theme all` 四主题 PASS。
 
 ### 0.4.3 — 工作台与落地页 WIG/可访问性
-- App commit：`56fa01f`；独立对抗式审计首轮 **FAIL**（6 Medium）：仅 color/font 内联面板接 dialog/Escape/Tab/外点关闭、`aria-pressed` 未读 ProseMirror stored marks、Source→WYSIWYG 后内容区 aria 名称丢失、英文主题描述未消费 `descriptionEn`、AuthTools 语言按钮 aria-label 误用“主题”、ReportIssue 焦点可逃逸到 body。全部修复于本次 App 提交：所有内联面板加 `data-wys-panel` 并传入触发按钮、恢复焦点；selection 读取 `state.storedMarks`；内容区 effect 依赖 `[sourceMode, ready]`；`themes.json` 提供 `descriptionEn` 且 Theme/Setup 使用；语言按钮改为明确切语言文案；ReportIssue 加 focusin 重定向、Tab 回绕、`tabIndex=-1` 与 mousedown 防失焦。
+- App commit：`56fa01f`；独立对抗式审计首轮 **FAIL**（6 Medium）：仅 color/font 内联面板接 dialog/Escape/Tab/外点关闭、`aria-pressed` 未读 ProseMirror stored marks、Source→WYSIWYG 后内容区 aria 名称丢失、英文主题描述未消费 `descriptionEn`、AuthTools 语言按钮 aria-label 误用“主题”、ReportIssue 焦点可逃逸到 body。前 5 项修复于 `2f1175d`；ReportIssue 的 modal 根 tabIndex 仍命中 mousedown 排除条件，最终修复于 `2c7358a`（根焦点重定向、root/outside-aware Tab 回绕、mousedown 选择器不再匹配 `.modal[tabindex=-1]`），独立复审 **PASS**（`audit-043-review.md` 已更新，CDP 焦点探针通过）。
 - 路由级未保存守卫接入所有表单；缺失文章/作品 slug 呈现本地化 not-found 并禁止回退保存；浅色 token 对比度、按钮/上传按钮统一样式、编辑区/TagInput 可见焦点与 AX 名称；WYSIWYG 内联面板 dialog/焦点/Escape/外点关闭与格式按钮 `aria-pressed`；主题/站点/Setup 表单 label 关联和本地化；登录/Setup 语言与明暗控制；浏览器语言回退与 t() 占位符安全；落地页按钮不换行、初始不写 localStorage、OG/aria 本地化；主题缩略图本地资源 + 失败占位；History 日期 locale、ReportIssue 焦点圈闭、TableEditor 遮罩不丢编辑；列表编辑改为链接、删除加条目 aria-label；新建文章默认本地日期；清理未使用符号。
 - 验证：Core typecheck + 221 tests；Web typecheck + 48 tests + build；`tsc --noUnusedLocals --noUnusedParameters` 无输出。
 
 ### 0.4.4 — 精简、文档与仓库卫生
-- 已落地（主题仓 `dec1f2f` 与本次 App 提交）：清理主题死资源（Fuwari 未引用 demo banner/avatar、死脚本与两个死组件、Cactus `.github` 6 文件/测试标签/未用字体、Sphere 重复锁文件与未引用预览资源、`previews/template.png`）及 App 落地页 4 张未引用图片，共删除约 **2.14 MB** 源文件；更新 Cactus/Sphere README、主题路由数 11、core/README 模块与测试说明、PLAN/README/AGENTS；统一 Fuwari `packageManager` 为 `pnpm@11.28.5`（主题仓已提交）与 Web deploy 使用 `npx wrangler`；清理 `AUTH_STRINGS`、重复 skip-link CSS、未使用 `theme.switchFailed` 等本次引入冗余。
+- 已落地（主题仓 `dec1f2f`、`af956c2`、`4c08e4f` 与 App 本次提交）：清理主题死资源（Fuwari 未引用 demo banner/avatar、死脚本与两个死组件、Cactus `.github` 6 文件/测试标签/未用字体、Sphere 重复锁文件与未引用预览资源、`previews/template.png`）及 App 落地页 4 张未引用图片，共删除约 **2.14 MB** 源文件；更新 Cactus/Sphere README、主题路由数 11、core/README 模块与测试说明、PLAN/README/AGENTS；Web deploy 使用 `npx wrangler`；清理 `AUTH_STRINGS`、重复 skip-link CSS、未使用 `theme.switchFailed` 等本次引入冗余。**Fuwari `packageManager` 曾尝试统一为 `pnpm@11.28.5`，但生产旧站刷新主题后 Actions 在 pnpm 11 因旧 lockfile 的 `ERR_PNPM_IGNORED_BUILDS` 失败，已回退 `4c08e4f` 保留 `pnpm@9.14.4` 以兼容旧站，并重新更新 demo 站构建成功。**
 - 最终自动验证：Core typecheck + 221/221 tests；Web typecheck + 48/48 tests + `tsc --noUnusedLocals --noUnusedParameters` 干净 + Vite build；`pnpm sync:kit:check` 4×16；`node scripts/check-theme.mjs all` 四主题 PASS；Fuwari/Sphere astro check 0 errors（共享 CodeCopy execCommand 1 hint）。
 - 保留：历史验收文本、真实截图证据、共享 `_colophon` 副本（契约要求）、有效示例与测试 fixture。
 
@@ -47,3 +47,13 @@
 - 三个上游主题演示快照（`colophon-fuwari` / `colophon-cactus` / `colophon-sphere`）及 `colophon-demo` 的线上主题文件刷新属于发布后运维（需推送主题仓并逐站更新）；`colophon-04-test` 与 `colophon-demo` 是工作台真实 Fuwari 验收站。
 - 隐私/低风险项（Pagefind 分语言 binary 扫描、Fuwari 少量剩余外文 aria、新语言需要扩展共享标签表、极少数月末热力图月份标签轻微挤压）不阻塞 0.4.x。
 - 审计截图与历史记录保留在 `docs/acceptance-0.4/` 与 `/tmp/colophon-audit/`。
+
+## 4. 0.4.x 生产部署与真站验证（2026-12-17）
+
+- 推送：App `2c7358a`（0.4.1/0.4.3/0.4.4）、主题仓 `4c08e4f`（0.4.1/0.4.2/0.4.4）、独立模板仓 `a69bb2a`（模板同步 0.4.2），均推送到 `origin/main`。
+- 部署：App 生产部署 `https://fa0bcb52.colophonapp.pages.dev`（别名 `https://colophonapp.pages.dev`）；真站直接用本机 `ego-browser` 验证。
+- 落地页：首屏不写 localStorage（keys=[]），语言按钮无换行/裁切（约 37.7×44px → 48×44px，scroll/client 匹配）；点击后文案、`<title>`、OG title、`<html lang>`、localStorage 按 opt-in 写入；未见中文/英文空白。
+- 登录/工作台：生产 Login/Setup 显示 `.auth-tools`，语言切换即时重渲染（中文 ↔ 英文），第一按钮 aria-label 为 localized Appearance，第二按钮为明确的 “Switch to English / 切换到中文”；生产 Theme 页英文下显示 English descriptions（`descriptionEn`）、本地 `/landing/theme-*.png` 缩略图与正确 label。
+- `colophon-demo` 旧站真实更新：生产工作台点击 Fuwari “Update theme files”，提交 `05029af` 首次失败（包管理器不兼容，已回退主题仓）；主题仓修复后再次点击得到提交 `b4e9b3b`，Actions run `49889631455` **success**；`curl https://gakkilov3.github.io/colophon-demo/notes/?v=…` HTTP 200 / 75,729 B：365 个 `data-notes-heatmap-cell`、13 个月份标签、`href="#note-2026-12-16"` 与当天 `id` 存在、`h1=1`、`data-note-tag` 0、`/notes/tag/` 0、sitemap 中 `notes/tag/` 0、archive 无小笺正文。
+- 独立模板仓：`a69bb2a` 部署 Actions `49887979961` **success**；`curl https://gakkilov3.github.io/colophon-theme-template/notes/` HTTP 200 / 47,638 B，含 `data-notes-heatmap`、365 日期格、无 `data-note-tag`/`/notes/tag/`。
+- 清理：本机 ego-browser 多余 task spaces 已全部 `finish({keep:[]})`，仅剩用户空间；临时验证服务已停止。
