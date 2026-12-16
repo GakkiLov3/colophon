@@ -81,14 +81,6 @@ export function validateNote(note: Note): Issue[] {
       hint: "写一句今天发生的事再保存。",
     });
   }
-  if (note.tags.length > 10) {
-    issues.push({ level: "warning", path: at("tags"), code: "note_tags_many", message: "标签超过 10 个，建议精简。" });
-  }
-  for (const tag of note.tags) {
-    if (tag.trim() === "" || tag.length > 30) {
-      issues.push({ level: "warning", path: at("tags"), code: "note_tag_invalid", message: `标签「${tag}」为空或太长。` });
-    }
-  }
   return issues;
 }
 

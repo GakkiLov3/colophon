@@ -27,12 +27,11 @@ export interface Project {
   body: string;
 }
 
-/** 小笺：短内容，按 date 归入站点日历；无标题 / 摘要 / 封面 */
+/** 小笺：短内容，按 date 归入最近一年的活动热力图；无标题 / 摘要 / 封面 / 标签 */
 export interface Note {
   slug: string;
-  /** YYYY-MM-DD，日历归属唯一依据 */
+  /** YYYY-MM-DD，热力图与时间线归属唯一依据 */
   date: string;
-  tags: string[];
   /** 不含 frontmatter 的 Markdown */
   body: string;
 }

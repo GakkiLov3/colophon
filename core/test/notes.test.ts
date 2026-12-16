@@ -31,39 +31,33 @@ const notesManifest: SiteManifest = {
 
 const notesSite: Site = { ...site, manifest: notesManifest };
 
-const noteText = (date: string, body: string, tags: string[] = []): string =>
-  serializeNote({ slug: "x", date, tags, body });
+const noteText = (date: string, body: string): string =>
+  serializeNote({ slug: "x", date, body });
 
 const note = (overrides: Partial<Note> = {}): Note => ({
   slug: "20261216-1730",
   date: "2026-12-16",
-  tags: ["课堂"],
   body: "今天试了一个新的互动方式。",
   ...overrides,
 });
 
 describe("notes contract", () => {
-  it("parses and serializes notes with contract fields only", () => {
-    const parsed = parseNote("20261216-1730", noteText("2026-12-16", "第一行\n\n第二行", ["课堂", "灵感"]));
+  it("parses and serializes notes with contract fields only (no tags)", () => {
+    const parsed = parseNote("20261216-1730", noteText("2026-12-16", "第一行\n\n第二行"));
     expect(parsed).toEqual({
       slug: "20261216-1730",
       date: "2026-12-16",
-      tags: ["课堂", "灵感"],
       body: "第一行\n\n第二行",
     });
-    expect(serializeNote(parsed).startsWith("---\ndate: 2026-12-16\ntags: [\"课堂\", \"灵感\"]\n---\n")).toBe(true);
+    expect(serializeNote(parsed)).toBe("---\ndate: 2026-12-16\n---\n\n第一行\n\n第二行\n");
   });
 
-  it("accepts quoted, unquoted and missing tags in frontmatter", () => {
-    const unquoted = parseNote("a", "---\ndate: 2026-12-16\ntags:\n  - 校园\n  - 课堂\n---\n正文");
-    expect(unquoted.date).toBe("2026-12-16");
-    expect(unquoted.tags).toEqual(["校园", "课堂"]);
+  it("accepts quoted/unquoted dates and ignores legacy tags frontmatter", () => {
+    const legacy = parseNote("a", "---\ndate: 2026-12-16\ntags:\n  - 校园\n  - 课堂\n---\n正文");
+    expect(legacy).toEqual({ slug: "a", date: "2026-12-16", body: "正文" });
 
-    const messy = parseNote("m", '---\ndate: 2026-12-16\ntags: [" 课堂 ", "课堂", "  ", "", 3]\n---\n正文');
-    expect(messy.tags).toEqual(["课堂"]);
-
-    const noTags = parseNote("b", "---\ndate: \"2026-01-02\"\n---\n正文");
-    expect(noTags.tags).toEqual([]);
+    const quoted = parseNote("b", '---\ndate: "2026-01-02"\n---\n正文');
+    expect(quoted).toEqual({ slug: "b", date: "2026-01-02", body: "正文" });
 
     const missing = parseNote("c", "正文没有 frontmatter");
     expect(missing.date).toBe("");
@@ -143,11 +137,8 @@ describe("validateNote", () => {
     expect(codes).toEqual(["note_date_invalid", "note_empty", "note_slug_invalid"]);
   });
 
-  it("warns on too many or invalid tags", () => {
-    const issues = validateNote(note({ tags: [...Array.from({ length: 11 }, (_, i) => `t${i}`), " ", "x".repeat(31)] }));
-    expect(issues.every((issue) => issue.level === "warning")).toBe(true);
-    expect(issues.map((issue) => issue.code)).toContain("note_tags_many");
-    expect(issues.map((issue) => issue.code)).toContain("note_tag_invalid");
+  it("accepts any non-empty body and reports no tag warnings", () => {
+    expect(validateNote(note({ body: "一行也够" }))).toEqual([]);
   });
 
   it("validates manifest notes declarations", () => {
@@ -293,7 +284,7 @@ describe("note publishing and rollback", () => {
 });
 
 describe("GraphQL and loadSiteState read notes", () => {
-  const noteMd = noteText("2026-12-16", "GraphQL 里的小笺", ["课堂"]);
+  const noteMd = noteText("2026-12-16", "GraphQL 里的小笺");
   const noteEntry = { name: "20261216-1730.md", object: { text: noteMd } };
 
   it("getSiteStateGraphQL returns sorted notes and broken note files", async () => {

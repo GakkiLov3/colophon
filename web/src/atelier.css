@@ -602,45 +602,6 @@ html[data-theme="dark"] .card {
   gap: 24px;
 }
 
-.notes-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.note-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 13px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-
-.note-tag:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-
-.note-tag.is-active {
-  border-color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 14%, var(--panel));
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.note-tag__count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-}
-
 .note-month {
   display: grid;
   gap: 16px;
@@ -692,27 +653,6 @@ html[data-theme="dark"] .note-card {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
-}
-
-.note-card__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.note-chip {
-  min-height: 26px;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--accent) 10%, transparent);
-  color: var(--accent);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.note-chip:hover {
-  background: color-mix(in oklab, var(--accent) 18%, transparent);
 }
 
 .note-card__body {

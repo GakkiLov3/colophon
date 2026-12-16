@@ -176,7 +176,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 |---|---|
 | `src/content/posts/*.md` | `title`、`published`、`description`、`tags`、`cover`。只允许扁平 `*.md`，禁止 `<slug>/index.md`。schema 要接受空字符串、未加引号的 `YYYY-MM-DD`、`tags` trim 去空 |
 | `src/content/projects/*.md` | `title`、`cover`、`link`、`description`、`order`；可选 `start` / `end`（`YYYY-MM`，`end: present` 表示至今）。只允许扁平 `*.md`。**不要**要求 `published`、`tags`、`repoUrl` |
-| `src/content/notes/*.md` | 小笺：`date`（`YYYY-MM-DD`，接受引号 / 未引号 / YAML Date）、`tags`（默认 `[]`，trim 去空去重）、正文 Markdown。只允许扁平 `*.md`；无标题 / 摘要 / 封面字段。slug 由工作台生成 `YYYYMMDD-HHmm`（冲突 `-2`），编辑不改文件名；排序 `date` 倒序，同日 slug 倒序 |
+| `src/content/notes/*.md` | 小笺：`date`（`YYYY-MM-DD`，接受引号 / 未引号 / YAML Date）、正文 Markdown。只允许扁平 `*.md`；无标题 / 摘要 / 封面 / `tags` 字段（旧文件残留 tags 字段自然忽略）。slug 由工作台生成 `YYYYMMDD-HHmm`（冲突 `-2`），编辑不改文件名；排序 `date` 倒序，同日 slug 倒序 |
 | `src/content/spec/about.md` | 关于页正文；允许空 frontmatter；缺失时回退 `profile.bio \|\| profile.tagline`，不允许构建报错 |
 | `src/data/profile.json` | `name`、`tagline`、`avatar`、`bio`、`email`、`social[{name,url}]`。首页、关于回退、页脚、RSS、JSON-LD 都读它，禁止写死上游姓名 |
 | `src/data/site.json` | 站点设置与主题选项。主题必须自带默认值，读取嵌套键时仍要防缺省 |
@@ -192,9 +192,8 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `/projects/` | 作品列表，`h1=1`，按 `order` 升序，SSR 直接输出真实作品；带 `start`/`end` 的显示本地化时间段（如 `2024.09 — 至今` / `Sep 2024 — Present`） |
 | `/about/` | 关于页，`h1=1`，读 `spec/about.md` |
 | `/archive/` | 内容时间线，`h1=1`，同时 SSR 输出文章时间线与作品时间线（`data-timeline="posts"` / `"projects"`，锚点 `#posts` / `#projects`）；文章按 `published` 倒序，作品按 `start` 倒序、`end: present` 标「至今 / Present」、无日期作品按 `order` 排在末尾 |
-| `/tags/` | 标签索引，`h1=1`；标签 slug 必须是安全单段，`A/B` 与 `A B` 规范化后合并；只收文章标签（0.4 起小笺标签不混入） |
-| `/notes/` | 小笺日历页（地板要求），`h1=1`：SSR 输出月份日历网格（`data-notes-calendar`、月份 `data-notes-month="YYYY-MM"`、有内容的日期 `data-notes-day="YYYY-MM-DD"` 带条数）、按「月 → 日」聚合时间线（`data-note-month-group` / `data-note-day`）、`data-note-slug`、标签链接 `data-note-tag="<slug>"` 与本地化空状态；导航与 `BASE_PATH` / 语言前缀正确；小笺**不进** `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
-| `/notes/tag/<slug>/` | 小笺标签筛选页（地板要求），`h1=1`，只含带该标签的小笺；标签 slug 与文章同样安全单段，`A/B` 与 `A B` 合并；每种声明语言与 `BASE_PATH` 都有产物 |
+| `/tags/` | 文章标签索引，`h1=1`；标签 slug 必须是安全单段，`A/B` 与 `A B` 规范化后合并；只收文章标签（小笺不支持标签） |
+| `/notes/` | 小笺热力图页（地板要求），`h1=1`：SSR 输出 GitHub / flomo 风格最近一年活动热力图（`data-notes-heatmap`、53 列 × 7 行、窗口内 365 个日期格 `data-notes-heatmap-cell`、本地化月份标签 `data-notes-heatmap-month`、0–4 级图例；有内容的日期格带 `data-notes-day="YYYY-MM-DD"` / `data-note-count` / `data-note-level`，`href="#note-YYYY-MM-DD"` 点击跳到时间线当天）、按「月 → 日」聚合时间线（`data-note-month-group` / `data-note-day`、`data-note-slug`、当天分组 `id="note-YYYY-MM-DD"`）与本地化空状态；酷似参考图，套用主题主色 / accent（Sphere 保持单色）；无标签 UI、无 `/notes/tag/` 页面；导航与 `BASE_PATH` / 语言前缀正确；小笺**不进** `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
 | `/404` | `dist/404.html`，`h1=1`，带返回首页链接与完整 `<head>`；**不做语言重定向** |
 | `/rss.xml` | 有效 XML，过滤草稿，链接带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏自动发现标签 |
 | `/robots.txt` | 动态生成（`_shared/robots.ts`）；`features.robots === false` 时 `Disallow: /`。有 `astro-robots-txt` 集成时给集成传 policy，不要再写会被遮蔽的路由 |
@@ -222,11 +221,11 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 `.site.json` 必填：`id`（与 `colophon-themes/themes.json` 一致）、`build`（`packageManager` / `node` / `command` / `output` / `rewriteBase`）、`content`（`posts` / `projects` / `profile` / `notes`；`notes` 在内置主题与模板中必填）、`postFields`、`projectFields`、`languages`、`options`、`routes`（`{path,label,labelEn?}[]`，`path` 尾斜杠与页面一致，含 `/notes/`）、`capabilities`（`{ catalog: 1, provides: string[] }`，含 `notes`）。
 
-**小笺能力是地板（0.4 起）**：Fuwari / Cactus / Sphere / template 与所有新主题都必须声明 `capabilities.provides` 含 `notes`、声明 `content.notes` 并实现 `/notes/` 与标签页；导航默认含本地化「小笺」入口，内容卡片（`data-content-card`）含 `data-count="notes"` 与 `/notes/` 链接（带 base / 语言前缀）。应用仍按"`provides` 含 `notes` 且 `content.notes` 非空"判定是否显示工作台入口：这是为了让未更新主题文件的旧站点安全降级（不显示、不报错、不删已有 `src/content/notes/`），不是允许新主题不提供。
+**小笺能力是地板（0.4 起）**：Fuwari / Cactus / Sphere / template 与所有新主题都必须声明 `capabilities.provides` 含 `notes`、声明 `content.notes` 并实现 `/notes/` 的热力图与点击跳转；不支持或缺失的主题契约说明我们自己改造主题，不接受只做月历或只做部分主题；导航默认含本地化「小笺」入口，内容卡片（`data-content-card`）含 `data-count="notes"` 与 `/notes/` 链接（带 base / 语言前缀）。应用仍按"`provides` 含 `notes` 且 `content.notes` 非空"判定是否显示工作台入口：这是为了让未更新主题文件的旧站点安全降级（不显示、不报错、不删已有 `src/content/notes/`），不是允许新主题不提供。
 
 `options[]` 用 `requires` 声明依赖能力（如 `postsPerPage → pagination`、`themeColorHue → themeColor`、`features.katex → katex`）。应用只显示主题声明提供的能力对应选项；未声明就不显示（不是置灰）。能力目录的地板 / 天花板见 `colophon-themes/THEMES.md`。
 
-**小笺内容契约**：`src/content/notes/*.md` 的 `date` 是日历归属唯一字段；正文走主题现有 Markdown 渲染链路（含 `_shared` 通用扩展与 KaTeX 开关）；标签筛选页与日历页分组 / 排序 / URL 由 `_shared/notes.ts` 统一，样式可用主题自己的设计语言但标记契约不变；无小笺（含目录不存在）时构建必须成功并显示本地化空状态；缺失目录的旧站点升级主题文件后不得注入 starter 小笺、不得删除已有内容。
+**小笺内容契约**：`src/content/notes/*.md` 只有 `date` 是归属字段（不支持 tags）；正文走主题现有 Markdown 渲染链路（含 `_shared` 通用扩展与 KaTeX 开关）；热力图矩阵 / 强度分级 / 点击跳转目标与时间线分组 / 排序 / URL 由 `_shared/notes.ts` 统一，基础样式在 `_shared/notes.css`，主题用 `--notes-accent` 等变量套用自己的主色与设计语言（Sphere 单色），标记契约不变；无小笺（含目录不存在）时构建必须成功并显示本地化空状态且不输出空热力图；缺失目录的旧站点升级主题文件后不得注入 starter 小笺、不得删除已有内容。
 
 **能力必须对应可见效果（所有现有及以后的主题）**：`capabilities.provides` 与 `options[].requires` 不是“主题会读这个字段”，而是“用户在成品站上能明确看到这个设置生效”。只把变量接到 `accent-color`、`:focus-visible`、`::selection` 等几乎不可见的属性不算提供能力。`themeColorHue` 仅在主题的主色（链接 / 按钮 / 强调 / 主视觉）随色相明显变化时声明 `themeColor`；以黑白极简为身份的主题不得声明 `themeColorHue` / `themeColor`（Sphere 即如此，应用自动隐藏该项；`site.json` 旧值保留供切回其他主题）。检查器对声明 `themeColor` 的主题校验构建 CSS 中色相变量用于可见主色。
 
@@ -276,7 +275,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ### 8.7 允许的差异
 
-配色、字体、字号、间距、圆角、卡片形态、明暗细节、首页排布、搜索交互形态、阅读时间 / 目录 / 置顶 / 上下篇 / 作品详情 / 评论位、小笺日历与时间线的视觉样式（不换聚合 / 排序 / 筛选行为与标记契约）。
+配色、字体、字号、间距、圆角、卡片形态、明暗细节、首页排布、搜索交互形态、阅读时间 / 目录 / 置顶 / 上下篇 / 作品详情 / 评论位、小笺热力图与时间线的配色细节（不换热力图 / 点击跳转 / 聚合 / 排序行为与标记契约）。
 
 **不允许**差异：路径、必需路由、设置项行为、头部标签、语言覆盖、多语言外壳构建与语言切换。
 
@@ -284,9 +283,9 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 0. 主题共享实现由 `cd ../colophon-themes && pnpm sync:kit` 同步；契约检查 `pnpm check:theme <id>`（含根路径 `/` 与子路径 `/demo/` 构建、head / 多语言 / 通用 Markdown / 社交 / 归档时间线 / 选项可见效果）；最小合规主题是 `colophon-themes/themes/template`（独立模板仓 `colophon-theme-template`；它是开发模板与 CI/检查器样例，**不在应用面向用户的 `themes.json` 列表里**，不要当作用户可选主题重新登记）。
 1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.7 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`notes/*.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
-2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由（含 `/notes/` 与标签页、无小笺空状态）存在、`h1=1`、无 `localhost` / 上游占位文案；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
+2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由（含 `/notes/` 热力图与点击跳转、无小笺空状态）存在、`h1=1`、无 `localhost` / 上游占位文案；无 `/notes/tag/` 页面；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
 3. 在 `colophon-themes/themes.json` 加一条（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
-4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/notes/`、`/notes/tag/<tag>/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`
+4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/notes/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`；确认热力图日期格可点击跳转、无标签页
 
 ---
 

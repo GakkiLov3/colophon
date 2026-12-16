@@ -57,7 +57,7 @@ Three trade-offs:
 
 ## Where it is now
 
-0.4 is delivered: notes across all four themes (calendar / tag pages, shared checker contract), the Studio notes editor, and the daily activity heatmap. Concurrency protection and rollback (0.3.8) remain in place. Next is 0.5, the agent contract.
+0.4 is delivered: notes across all four themes (GitHub/flomo-style activity heatmap with click-to-jump to the day, theme accent or monochrome, shared checker contract, no tags), the Studio notes editor, and the daily activity heatmap. Concurrency protection and rollback (0.3.8) remain in place. Next is 0.5, the agent contract.
 Acceptance evidence is in [docs/acceptance-0.4.md](./docs/acceptance-0.4.md).
 
 Scope, acceptance criteria, and open questions are in [PLAN.md](./PLAN.md) (Chinese).

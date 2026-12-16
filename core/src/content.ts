@@ -54,15 +54,7 @@ export function serializeProject(project: Project): string {
 }
 
 export function serializeNote(note: Note): string {
-  const lines = [
-    "---",
-    `date: ${note.date}`,
-    `tags: ${inlineList(note.tags)}`,
-    "---",
-    "",
-    note.body.trim(),
-    "",
-  ];
+  const lines = ["---", `date: ${note.date}`, "---", "", note.body.trim(), ""];
   return lines.join("\n");
 }
 
@@ -105,24 +97,8 @@ export function parseNote(slug: string, raw: string): Note {
   return {
     slug,
     date: normalizeDate(data.date),
-    tags: cleanNoteTags(data.tags),
     body,
   };
-}
-
-/** 小笺标签：trim、去空、去重（保留首次出现顺序）；非数组返回 [] */
-export function cleanNoteTags(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const item of value) {
-    if (typeof item !== "string") continue;
-    const tag = item.trim();
-    if (!tag || seen.has(tag)) continue;
-    seen.add(tag);
-    out.push(tag);
-  }
-  return out;
 }
 
 /** 按日期倒序；同一天按 slug 倒序（创建时间新的在前） */

@@ -36,21 +36,6 @@ export function groupNotesByMonth(notes: Note[]): NoteMonthGroup[] {
   return months;
 }
 
-export function noteTagCounts(notes: Note[]): { tag: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const note of notes) {
-    for (const tag of note.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-}
-
-export function filterNotesByTag(notes: Note[], tag: string | null): Note[] {
-  if (!tag) return notes;
-  return notes.filter((note) => note.tags.includes(tag));
-}
-
 /** 待发布草稿涉及的便笺 slug（基于现有 pending 路径，不读 storage） */
 export function pendingNoteSlugs(pending: Change[], notesDir: string | null | undefined): Set<string> {
   const slugs = new Set<string>();

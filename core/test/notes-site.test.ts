@@ -6,7 +6,7 @@ import type { Site, SiteManifest } from "../src/types";
 import { makeGitHub, manifest, site } from "./helpers";
 
 const b64 = (text: string) => toBase64(text);
-const noteMd = serializeNote({ slug: "20261216-1730", date: "2026-12-16", tags: ["课堂"], body: "旧小笺" });
+const noteMd = serializeNote({ slug: "20261216-1730", date: "2026-12-16", body: "旧小笺" });
 
 const notesManifest: SiteManifest = {
   ...manifest,
@@ -249,7 +249,7 @@ describe("theme switch note protection", () => {
         posts: [],
         projects: [],
         profile: { name: "S", tagline: "", avatar: "", bio: "", email: "", social: [] },
-        notes: [{ slug: "20261216-1730", date: "2026-12-16", tags: [], body: "old" }],
+        notes: [{ slug: "20261216-1730", date: "2026-12-16", body: "old" }],
       },
       { ...notesManifest.content, notes: "src/content/journal" },
       [{ path: "src/content/notes/20261216-1730.md", sha: "noteSha" }],
@@ -299,7 +299,7 @@ describe("REST fallback reads notes", () => {
     });
 
     const state = await getSite(gh, notesSite);
-    expect(state.notes).toEqual([{ slug: "20261216-1730", date: "2026-12-16", tags: ["课堂"], body: "旧小笺" }]);
+    expect(state.notes).toEqual([{ slug: "20261216-1730", date: "2026-12-16", body: "旧小笺" }]);
     expect(calls.some((call) => call.path.includes("src/content/notes"))).toBe(true);
     expect(state.headSha).toBe("head1");
   });

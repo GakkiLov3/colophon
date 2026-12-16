@@ -8,14 +8,11 @@ import {
   type Note,
 } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
-import { TagInput } from "../components/TagInput";
 import { getLocale, t } from "../lib/i18n";
 import { renderPreviewHtml } from "../lib/markdown-preview";
 import {
-  filterNotesByTag,
   groupNotesByMonth,
   localDateString,
-  noteTagCounts,
   pendingNoteSlugs,
   shiftDate,
 } from "../lib/notes-view";
@@ -29,7 +26,7 @@ interface Props {
 }
 
 function blankNote(): Note {
-  return { slug: "", date: localDateString(new Date()), tags: [], body: "" };
+  return { slug: "", date: localDateString(new Date()), body: "" };
 }
 
 function issueText(issue: Issue): string {
@@ -38,10 +35,6 @@ function issueText(issue: Issue): string {
       return t("notes.invalidDate");
     case "note_empty":
       return t("notes.emptyBody");
-    case "note_tags_many":
-      return t("notes.tagMany");
-    case "note_tag_invalid":
-      return t("notes.tagInvalid");
     case "note_slug_invalid":
       return t("notes.slugInvalid");
     default:
@@ -108,13 +101,10 @@ export function Notes({ app, slug, go }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
-  const [activeTag, setActiveTag] = useState<string | null>(null);
   const issuesId = useId();
   const locale = getLocale();
   const pendingSlugs = useMemo(() => pendingNoteSlugs(app.pending, notesDir), [app.pending, notesDir]);
-  const tagCounts = useMemo(() => noteTagCounts(notes), [notes]);
-  const filtered = useMemo(() => filterNotesByTag(notes, activeTag), [notes, activeTag]);
-  const grouped = useMemo(() => groupNotesByMonth(filtered), [filtered]);
+  const grouped = useMemo(() => groupNotesByMonth(notes), [notes]);
   const pendingDeletions = useMemo(
     () => [...pendingSlugs].filter((noteSlug) => !notes.some((note) => note.slug === noteSlug)),
     [pendingSlugs, notes],
@@ -122,10 +112,6 @@ export function Notes({ app, slug, go }: Props) {
 
   useBeforeUnload(dirty);
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
-
-  useEffect(() => {
-    if (activeTag && !tagCounts.some((entry) => entry.tag === activeTag)) setActiveTag(null);
-  }, [activeTag, tagCounts]);
 
   const hasError = (field: string) =>
     issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
@@ -149,8 +135,6 @@ export function Notes({ app, slug, go }: Props) {
         (editable ?? wrap)?.focus();
       } else if (field === "date") {
         document.getElementById("note-date")?.focus();
-      } else if (field === "tags") {
-        document.getElementById("tag-entry")?.focus();
       }
     }, 0);
   };
@@ -292,11 +276,6 @@ export function Notes({ app, slug, go }: Props) {
           </div>
         </div>
 
-        <div className="field">
-          <label htmlFor="tag-entry">{t("notes.tags")}</label>
-          <TagInput value={draft.tags} onChange={(tags) => setField("tags", tags)} />
-        </div>
-
         {errorIssues.length > 0 && (
           <div id={issuesId} className="banner bad" role="alert">
             {errorIssues.map((issue, index) => (
@@ -323,30 +302,6 @@ export function Notes({ app, slug, go }: Props) {
       </section>
 
       <section className="notes-book" aria-label={t("notes.title")}>
-        <div className="notes-filter" role="group" aria-label={t("notes.filterLabel")}>
-          <button
-            type="button"
-            className={`note-tag ${activeTag === null ? "is-active" : ""}`}
-            aria-pressed={activeTag === null}
-            onClick={() => setActiveTag(null)}
-          >
-            {t("notes.allTags")}
-            <span className="note-tag__count">{notes.length}</span>
-          </button>
-          {tagCounts.map(({ tag, count }) => (
-            <button
-              type="button"
-              key={tag}
-              className={`note-tag ${activeTag === tag ? "is-active" : ""}`}
-              aria-pressed={activeTag === tag}
-              onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-            >
-              {tag}
-              <span className="note-tag__count">{count}</span>
-            </button>
-          ))}
-        </div>
-
         {pendingDeletions.length > 0 && (
           <div className="note-ghosts" role="status">
             <span className="small muted">{t("notes.pendingDeletions")}</span>
@@ -363,8 +318,6 @@ export function Notes({ app, slug, go }: Props) {
 
         {notes.length === 0 ? (
           <div className="card muted note-empty">{t("notes.empty")}</div>
-        ) : filtered.length === 0 ? (
-          <div className="card muted note-empty">{t("notes.emptyFilter")}</div>
         ) : (
           grouped.map((month) => (
             <section className="note-month" key={month.month} aria-labelledby={`note-month-${month.month}`}>
@@ -381,25 +334,11 @@ export function Notes({ app, slug, go }: Props) {
                       const pending = pendingSlugs.has(note.slug);
                       return (
                         <article className="note-card" key={note.slug} aria-label={note.date}>
-                          <div className="note-card__meta">
-                            {note.tags.length > 0 && (
-                              <div className="note-card__tags">
-                                {note.tags.map((tag) => (
-                                  <button
-                                    type="button"
-                                    key={tag}
-                                    className="note-chip"
-                                    onClick={() => setActiveTag(tag)}
-                                    aria-label={`${t("notes.filterLabel")}: ${tag}`}
-                                  >
-                                    #{tag}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            <span className="grow" />
-                            {pending && <span className="badge pending">{t("notes.pending")}</span>}
-                          </div>
+                          {pending && (
+                            <div className="note-card__meta">
+                              <span className="badge pending">{t("notes.pending")}</span>
+                            </div>
+                          )}
                           <NoteMarkdown markdown={note.body} />
                           <div className="note-card__actions">
                             <button className="btn btn--sm btn--secondary" onClick={() => startEdit(note)}>

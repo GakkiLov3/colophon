@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  filterNotesByTag,
   groupNotesByMonth,
   hasPendingNoteChanges,
-  noteTagCounts,
   pendingNoteSlugs,
   shiftDate,
 } from "../src/lib/notes-view.ts";
 
-const note = (slug: string, date: string, tags: string[] = []) => ({
+const note = (slug: string, date: string) => ({
   slug,
   date,
-  tags,
   body: slug,
 });
 
@@ -39,21 +36,6 @@ test("groups notes by month then day, newest first, same-day slug desc", () => {
       { month: "2026-11", days: [["2026-11-30", ["20261130-0900"]]] },
     ],
   );
-});
-
-test("tag counts and filtering", () => {
-  const notes = [
-    note("a", "2026-12-16", ["课堂", "灵感"]),
-    note("b", "2026-12-15", ["课堂"]),
-    note("c", "2026-12-14", []),
-  ];
-  assert.deepEqual(noteTagCounts(notes), [
-    { tag: "课堂", count: 2 },
-    { tag: "灵感", count: 1 },
-  ]);
-  assert.equal(filterNotesByTag(notes, "课堂").length, 2);
-  assert.equal(filterNotesByTag(notes, null).length, 3);
-  assert.equal(filterNotesByTag(notes, "不存在").length, 0);
 });
 
 test("pending path detection only counts note files under the notes root", () => {
