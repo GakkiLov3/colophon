@@ -96,16 +96,17 @@ web/     落地页（静态）+ 工作台（Vite + React）；functions/api/toke
 ```bash
 pnpm install
 
-# 测试与类型检查
-cd core && pnpm test && pnpm typecheck
-cd ../web && pnpm typecheck
+# 测试与类型检查（在仓库根目录执行）
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/web typecheck
 
 # 真实 GitHub 冒烟（只读）
-cd core && pnpm smoke
+(cd core && pnpm smoke)
 
 # 工作台：需要 Pages Functions，先构建再用 wrangler 起本地服务
-cd web && pnpm build
-npx wrangler pages dev dist --compatibility-date 2026-01-01
+pnpm --filter @colophon/web build
+(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
 ```
 
 OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里；本地开发写在 `web/.dev.vars`（已在 `.gitignore`）。`GITHUB_CLIENT_ID` 是公开的，写在 `web/src/lib/session.ts`。

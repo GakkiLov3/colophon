@@ -46,7 +46,3 @@ export class CoreError extends Error {
     if (options?.details !== undefined) this.details = options.details;
   }
 }
-
-export function isCoreError(error: unknown): error is CoreError {
-  return error instanceof CoreError;
-}

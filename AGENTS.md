@@ -78,7 +78,9 @@
                  学生仓库（他自己拥有）
                  ├── src/content/posts/*.md
                  ├── src/content/projects/*.md
+                 ├── src/content/notes/*.md
                  ├── src/content/spec/about.md
+                 ├── public/uploads/**
                  ├── src/data/profile.json、site.json
                  ├── .site.json
                  └── .github/workflows/deploy.yml
@@ -151,12 +153,13 @@ scope 只有 `public_repo`；模板走"从骨架仓生成"，所以不需要 `wo
 
 ```bash
 pnpm install
-cd core && pnpm test && pnpm typecheck
-cd ../web && pnpm typecheck
-cd core && pnpm smoke            # 真实 GitHub 冒烟（只读）
-cd core && pnpm smoke -- --publish
-cd web && pnpm build
-npx wrangler pages dev dist --compatibility-date 2026-01-01
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/web typecheck
+(cd core && pnpm smoke)             # 真实 GitHub 冒烟（只读）
+(cd core && pnpm smoke -- --publish)
+pnpm --filter @colophon/web build
+(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
 ```
 
 OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写在 `web/.dev.vars`（已 gitignore）。`GITHUB_CLIENT_ID` 是公开的，写在 `web/src/lib/session.ts`。
@@ -305,7 +308,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 登录按钮指向 `/app/?signin=1`；不要改成直接连 GitHub，那会动 OAuth 配置。
 - 双语文案：每段两个节点 `data-l="zh"` / `data-l="en"`，CSS 按 `<html data-lang>` 只显示一个。缺一个就是空白。`<title>` 与 description 在页面底部 `META` 表里，改文案要一起改。默认跟浏览器，手动切换写 `localStorage["colophon.locale"]`，与 app 共用。
 - 明暗：默认跟随系统，顶栏可切；色值写在 `:root` 与 `html[data-theme="dark"]`，**新增区块两边都要写值**。手动选择写 `localStorage["colophon.mode"]`。主色只有浅色深绿 `#2f6b57` 与深色薄荷 `#a1ffcb`，**不加第三个主色，不用紫色**。`prefers-reduced-motion` 下所有动效静止。
-- 产品截图必须成对（明 / 暗），都是 **1440×900**，文件名固定 `studio-overview-{light,dark}.png`、`editor-{light,dark}.png`，放同一个 `.frame`，`aspect-ratio: 16/10`；切换明暗时容器宽高与位置不能变。主题预览图只有一张，是主题自己的默认样子；抓图前 `localStorage.clear()`，文件名 `theme-<id>.png`。
+- 主题预览图只有一张，是主题自己的默认样子；抓图前 `localStorage.clear()`，文件名 `theme-<id>.png`，位于 `web/public/landing/` 并必须被落地页实际引用。Atelier 重设计后的落地页用 inline HTML 示意界面，不再维护旧的 `studio-*`/`editor-*` 成对产品截图；新增截图规则以落地页现状与 `docs/design-atelier.md` 为准。
 - 截图里不能出现 token、真名、别人的仓库；正文用示例文章。
 - 版式：1440×900 下一屏一段；左右沿 1200px 版心；按钮 / 链接高度 ≥44px；hover 抬起 1–2px，图片放大 1.02；不做滚动动画、视差、自动轮播。
 - 改完必须跑：

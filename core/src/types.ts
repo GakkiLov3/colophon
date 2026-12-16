@@ -120,13 +120,6 @@ export interface SiteOption {
 
 export type SiteOptionGroup = "look" | "content" | "features" | "identity" | "menu";
 
-/** 写进 src/data/site.json 的站点身份 */
-export interface SiteIdentity {
-  logo?: string;
-  favicon?: string;
-  footer?: string;
-}
-
 /** 写进 src/data/site.json 的自定义菜单项 */
 export interface SiteMenuLink {
   label: string;

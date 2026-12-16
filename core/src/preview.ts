@@ -161,8 +161,6 @@ export function renderLeafDirectiveHtml(name: string, attrs: Record<string, stri
   return `<span>${escapeHtml(`::${kind}{...}`)}</span>`;
 }
 
-export const videoHtml = renderVideoHtml;
-export const githubCardHtml = renderGithubCardHtml;
 
 export interface ParsedAdmonition {
   type: AdmonitionType;
@@ -236,7 +234,6 @@ export function renderAdmonitionHtml(type: string, title: string, contentHtml: s
   ].join("");
 }
 
-export const admonitionHtml = renderAdmonitionHtml;
 
 export interface GithubAlert {
   type: AdmonitionType;
@@ -280,7 +277,6 @@ export function renderSpoilerHtml(text: string): string {
   return `<span class="colophon-spoiler" tabindex="0">${escapeHtml(text)}</span>`;
 }
 
-export const spoilerHtml = renderSpoilerHtml;
 
 /** 纯文本里的 :spoiler[...] 转成安全 HTML（文本与剧透内容都已转义） */
 export function transformSpoilers(input: string, wrap: (inner: string) => string = renderSpoilerHtml): string {

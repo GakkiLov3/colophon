@@ -98,16 +98,17 @@ Two separate repositories (not in this one):
 ```bash
 pnpm install
 
-# Tests and type checking
-cd core && pnpm test && pnpm typecheck
-cd ../web && pnpm typecheck
+# Tests and type checking (run from the repository root)
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/web typecheck
 
 # Real GitHub smoke test (read-only)
-cd core && pnpm smoke
+(cd core && pnpm smoke)
 
 # Studio: it needs Pages Functions, so build first and serve with wrangler
-cd web && pnpm build
-npx wrangler pages dev dist --compatibility-date 2026-01-01
+pnpm --filter @colophon/web build
+(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
 ```
 
 The OAuth `GITHUB_CLIENT_SECRET` lives in the Cloudflare Pages project; for local development put it in `web/.dev.vars` (already gitignored). `GITHUB_CLIENT_ID` is public and lives in `web/src/lib/session.ts`.

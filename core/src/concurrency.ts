@@ -38,12 +38,6 @@ interface TreeResponse {
   truncated?: boolean;
 }
 
-export interface CommitConflictDetails {
-  expectedParentSha?: string;
-  parentSha?: string;
-  [key: string]: unknown;
-}
-
 /** 读取分支当前 HEAD sha */
 export async function getBranchHead(gh: GitHub, target: RepoTarget): Promise<string> {
   const ref = await gh.request<{ object?: { sha?: string } } | null>(

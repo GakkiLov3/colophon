@@ -136,11 +136,6 @@ export function makeNoteSlug(now: Date = new Date(), existing: Iterable<string> 
   }
 }
 
-/** 是否为合法的 YYYY-MM 月份 */
-export function isYearMonth(value: string | undefined): boolean {
-  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-}
-
 /** 站点语言对应的作品时间段文案（中文 2024.09 — 至今；英文 Sep 2024 — Present） */
 export function formatProjectPeriod(start: string | undefined, end: string | undefined, lang: string): string {
   if (!start && !end) return "";

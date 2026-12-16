@@ -39,7 +39,7 @@
 | 站点身份可配置 | logo / 图标 / 页脚 / 菜单在应用内完成 | ✅ 三套主题 |
 | 按标签组织内容 | 标签聚合 + 反查 | ✅ 不做分类 |
 | 小笺（年度热力图 / 日 / 月 / 点击跳转，无标签） | 写一条选日期 → 发布 → 站点 `/notes/` 热力图当天格子出现，点击跳到当天时间线；每套内置主题都有入口与页面 | ✅ 0.4（四主题地板；热力图改版真站验证） |
-| 工作台每日活动 | 概览显示过去一年站点仓库提交热力图；发布后当天 +1 | ✅ 0.4（真实提交 15/15；断网重试） |
+| 工作台每日活动 | 概览显示过去一年站点仓库提交热力图；发布后当天 +1 | ✅ 0.4（真站热力图与断网重试验证） |
 
 ---
 
@@ -157,14 +157,16 @@
 
 ```bash
 pnpm install
-cd core && pnpm test && pnpm typecheck
-cd ../web && pnpm test && pnpm typecheck
-cd core && pnpm smoke            # 真实 GitHub 冒烟（只读）
-cd core && pnpm smoke -- --publish
-cd web && pnpm build
-npx wrangler pages dev dist --compatibility-date 2026-01-01
-cd ../colophon-themes && pnpm sync:kit:check && pnpm check:theme all
-cd ../web && npx wrangler pages deploy dist --project-name colophonapp
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/web test
+pnpm --filter @colophon/web typecheck
+pnpm --filter @colophon/web build
+(cd core && pnpm smoke)             # read-only GitHub smoke
+(cd core && pnpm smoke -- --publish)
+(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
+(cd ../colophon-themes && pnpm sync:kit:check && pnpm check:theme all)
+(cd web && npx wrangler pages deploy dist --project-name colophonapp)
 ```
 
 环境变量与回调地址见 [AGENTS.md](./AGENTS.md) §7。内部账号 ID、D1 库名、部署令牌不写进仓库。
