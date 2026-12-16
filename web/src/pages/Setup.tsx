@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { t } from "../lib/i18n";
+import { getLocale, t } from "../lib/i18n";
 import { themePreviewSrc } from "../lib/theme-thumb";
 import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
 import type { AppApi } from "../lib/useApp";
 
 export function Setup({ app }: { app: AppApi }) {
+  const locale = getLocale();
   const login = app.setup?.login ?? app.user?.login ?? "";
   const rootRepo = userSiteRepo(login);
 
@@ -168,7 +169,7 @@ export function Setup({ app }: { app: AppApi }) {
                   )}
                   <div className="body">
                     <div className="name">{theme.name}</div>
-                    {theme.description && <div className="desc">{theme.description}</div>}
+                    {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
                   </div>
                 </button>
               ))}

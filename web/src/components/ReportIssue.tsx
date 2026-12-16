@@ -53,24 +53,37 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     const node = dialog.current;
     const first = node?.querySelector<HTMLElement>("button, [href], input, select, textarea");
     first?.focus();
+    const focusables = () => [...(node?.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input:not(:disabled), select, textarea") ?? [])];
+    const redirectFocus = (event: FocusEvent) => {
+      if (!node || (event.target instanceof Node && node.contains(event.target))) return;
+      (focusables()[0] ?? node).focus();
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         close();
         return;
       }
       if (event.key !== "Tab" || !node) return;
-      const list = [...node.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input:not(:disabled), select, textarea")];
-      if (list.length === 0) return;
-      if (event.shiftKey && document.activeElement === list[0]) {
+      const list = focusables();
+      if (list.length === 0) {
+        event.preventDefault();
+        node.focus();
+        return;
+      }
+      if (event.shiftKey && (document.activeElement === list[0] || !node.contains(document.activeElement))) {
         event.preventDefault();
         list[list.length - 1]!.focus();
-      } else if (!event.shiftKey && document.activeElement === list[list.length - 1]) {
+      } else if (!event.shiftKey && (document.activeElement === list[list.length - 1] || !node.contains(document.activeElement))) {
         event.preventDefault();
         list[0]!.focus();
       }
     };
+    document.addEventListener("focusin", redirectFocus);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("focusin", redirectFocus);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const send = async () => {
@@ -99,7 +112,16 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("run.reportTitle")}>
-      <div className="modal" style={{ maxWidth: 640 }} ref={dialog}>
+      <div
+        className="modal"
+        style={{ maxWidth: 640 }}
+        ref={dialog}
+        tabIndex={-1}
+        onMouseDown={(event) => {
+          const target = event.target as HTMLElement;
+          if (!target.closest("button, a, input, select, textarea, [tabindex]")) event.preventDefault();
+        }}
+      >
         <h2 style={{ marginTop: 0 }}>{t("run.reportTitle")}</h2>
         <p className="hint">{t("run.reportNote")}</p>
 

@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "deploy": "vite build && wrangler pages deploy dist --project-name colophonapp"
+    "deploy": "vite build && npx wrangler pages deploy dist --project-name colophonapp"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

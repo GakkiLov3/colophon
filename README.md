@@ -38,6 +38,7 @@ Student's agent/MCP─┘        │
                              ▼  GitHub REST API
                   Student's repository (owned by the student)
                   ├── src/content/posts/*.md
+                  ├── src/content/notes/*.md
                   ├── src/content/projects/*.md
                   ├── src/data/profile.json, site.json
                   ├── .site.json        ← theme manifest, read by the app
@@ -57,7 +58,7 @@ Three trade-offs:
 
 ## Where it is now
 
-0.4 is delivered: notes across all four themes (GitHub/flomo-style activity heatmap with click-to-jump to the day, theme accent or monochrome, shared checker contract, no tags), the Studio notes editor, and the daily activity heatmap. Concurrency protection and rollback (0.3.8) remain in place. Next is 0.5, the agent contract.
+0.4 is delivered: notes across all four themes (GitHub/flomo-style activity heatmap with click-to-jump to the day, theme accent or monochrome, shared checker contract, no tags), the Studio notes editor, and the daily activity heatmap. The 0.4.x hardening series (security/data integrity, theme availability & accessibility, Web workbench WIG, cleanup/docs) is recorded in [docs/audit-0.4.x.md](./docs/audit-0.4.x.md). Concurrency protection and rollback (0.3.8) remain in place. Next is 0.5, the agent contract.
 Acceptance evidence is in [docs/acceptance-0.4.md](./docs/acceptance-0.4.md).
 
 Scope, acceptance criteria, and open questions are in [PLAN.md](./PLAN.md) (Chinese).

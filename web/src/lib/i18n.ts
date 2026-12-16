@@ -741,7 +741,6 @@ const dict = {
   "editor.notFoundPost": ["找不到这篇文章，可能已在另一个标签页删除。", "This post could not be found. It may have been deleted in another tab."],
   "editor.notFoundProject": ["找不到这个作品，可能已在另一个标签页删除。", "This project could not be found. It may have been deleted in another tab."],
   "editor.backToList": ["返回列表", "Back to list"],
-  "theme.switchFailed": ["切换主题失败，请重试。", "Could not switch themes. Try again."],
   "history.fileList": ["回退涉及的文件", "Files affected by rollback"],
 } as const;
 
@@ -797,7 +796,3 @@ export function t(key: MessageKey, vars?: Record<string, string | number>): stri
   }
   return text;
 }
-
-export const AUTH_STRINGS = {
-  toggleTheme: ["切换深浅色", "Toggle light and dark mode"],
-} as const;

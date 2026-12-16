@@ -255,7 +255,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     [runAction],
   );
 
-  const syncStyleFromSelection = useCallback((selection: any) => {
+  const syncStyleFromSelection = useCallback((selection: any, storedMarks?: readonly any[] | null) => {
     try {
       const $from = selection?.$from;
       if (!$from) return;
@@ -268,7 +268,8 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         }
       }
       setStyleLevel((current) => (current === level ? current : level));
-      const marks = new Set<string>((selection?.$from?.marks?.() ?? []).map((mark: any) => mark.type?.name));
+      const markSource = Array.isArray(storedMarks) ? storedMarks : (selection?.$from?.marks?.() ?? []);
+      const marks = new Set<string>(markSource.map((mark: any) => mark.type?.name));
       setActiveMarks({
         bold: marks.has("strong"),
         italic: marks.has("emphasis"),
@@ -286,7 +287,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     (ctx: any) => {
       try {
         const view = ctx.get(editorViewCtx);
-        syncStyleFromSelection(view.state.selection);
+        syncStyleFromSelection(view.state.selection, view.state.storedMarks);
       } catch {
         // Editor view not ready yet.
       }
@@ -373,7 +374,11 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               lastValueRef.current = markdown;
               onChangeRef.current(markdown);
             });
-            ctx.get(listenerCtx).selectionUpdated((_c: any, selection: any) => syncStyleFromSelection(selection));
+            ctx.get(listenerCtx).selectionUpdated((c: any, selection: any) => {
+              let storedMarks: readonly any[] | null = null;
+              try { storedMarks = c.get(editorViewCtx).state.storedMarks; } catch {}
+              syncStyleFromSelection(selection, storedMarks);
+            });
             ctx.get(listenerCtx).updated((c: any) => syncStyleFromCtx(c));
           })
           .use(commonmark)
@@ -466,7 +471,8 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     setEditingMathPos(null);
   };
 
-  const openPanel = (next: Panel) => {
+  const openPanel = (next: Panel, trigger?: HTMLElement) => {
+    panelTriggerRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setEditingMathPos(null);
     setPanel((current) => (current === next ? "none" : next));
   };
@@ -526,7 +532,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
     const observer = new MutationObserver(apply);
     observer.observe(host, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [sourceMode, ready]);
 
   const confirmAlt = (alt: string) => {
     const [path, ...rest] = altQueue;
@@ -766,7 +772,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             data-tip={t("editor.color")}
             aria-expanded={panel === "color"}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => openPanel("color")}
+            onClick={(event) => openPanel("color", event.currentTarget)}
           >
             {icon("color")}
           </button>
@@ -778,7 +784,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             data-tip={t("editor.fontSize")}
             aria-expanded={panel === "font"}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => openPanel("font")}
+            onClick={(event) => openPanel("font", event.currentTarget)}
           >
             {icon("font")}
           </button>
@@ -814,7 +820,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             data-tip={t("editor.table")}
             aria-expanded={panel === "table"}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => openPanel("table")}
+            onClick={(event) => openPanel("table", event.currentTarget)}
           >
             {icon("table")}
           </button>
@@ -849,7 +855,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               data-tip={t(label as never)}
               aria-expanded={panel === key}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => openPanel(key as Panel)}
+              onClick={(event) => openPanel(key as Panel, event.currentTarget)}
             >
               {icon(key as string)}
             </button>
@@ -973,7 +979,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "video" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.videoLink")}</span>
           <div className="md-panel-row">
             <input
@@ -997,7 +1003,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "github" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.githubCard")}</span>
           <div className="md-panel-row">
             <input
@@ -1025,7 +1031,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "table" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.tableTools")}</span>
           <div className="md-panel-row">
             <button
@@ -1075,7 +1081,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "admonition" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.admonition")}</span>
           <div className="md-panel-row">
             <select className="select" aria-label={t("editor.admonitionType")} value={admonitionKind} onChange={(event) => setAdmonitionKind(event.target.value)}>
@@ -1111,7 +1117,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "math" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.math")}</span>
           <div className="md-panel-row">
             <select className="select" aria-label={t("editor.mathType")} value={mathType} onChange={(event) => setMathType(event.target.value as "inline" | "block")}>
@@ -1138,7 +1144,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
       )}
 
       {panel === "link" && (
-        <div className="md-panel md-panel-form">
+        <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.link")}</span>
           <div className="md-panel-row">
             <input

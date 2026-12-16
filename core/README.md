@@ -8,7 +8,7 @@ Colophon 的唯一实现。不依赖 DOM、React 或环境变量，浏览器和 
 
 ```bash
 cd core
-pnpm test          # 105 个用例，覆盖序列化 / 校验 / 单次提交 / 构建匹配 / 回退 / 选项
+pnpm test          # 全部单测：序列化 / 校验 / 单次提交 / 构建匹配 / 回退 / 选项 / 小笺 / 活动 / 审计回归
 pnpm typecheck
 ```
 
@@ -55,6 +55,8 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 | `src/history.ts` | 发布历史、回退计划、内容根 |
 | `src/table.ts` | Markdown 表格解析与序列化 |
 | `src/options.ts` | 主题选项与站点设置的合并 / 校验 |
+| `src/url.ts` | Core URL 白名单（资源 / 导航链接）|
+| `src/activity.ts` | 站点 owner 最近一年活动提交（分页、去重、截断）|
 | `src/validate.ts` | 中文校验提示 |
 | `src/publish.ts` | 单次 commit + 冲突重试 |
 | `src/runs.ts` | 按 commit 找构建、轮询、阶段映射 |
@@ -62,6 +64,6 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 
 ## 约定
 
-- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`site.json`，路径越界直接抛错。
+- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`content.notes`（声明小笺能力时）与 `site.json`，路径越界直接抛错。
 - 发布永远是**一个 commit**；逐文件写会触发 N 次构建。
 - 错误一律是 `CoreError`，带 `code`（UI/MCP 按它本地化）和中文 `message`。

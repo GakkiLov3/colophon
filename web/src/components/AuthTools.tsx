@@ -30,7 +30,8 @@ export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (nex
         type="button"
         className="icon-btn"
         style={{ width: "auto", padding: "0 10px", fontSize: 13, fontWeight: 600 }}
-        aria-label={t("nav.theme")}
+        aria-label={locale === "zh" ? "Switch to English" : "切换到中文"}
+        title={locale === "zh" ? "Switch to English" : "切换到中文"}
         onClick={() => {
           const next: Locale = locale === "zh" ? "en" : "zh";
           setLocale(next);

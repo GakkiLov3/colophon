@@ -289,6 +289,15 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ---
 
+### 8.9 0.4.x 审计加固约定
+
+- URL 白名单唯一规则：资源仅 `/...`（拒绝 `//`、`/\`、反斜杠、控制字符）与合法 http(s)；导航/联系链接额外允许合法 `mailto:`。Core `core/src/url.ts` 与主题共享层执行同一规则。
+- 所有 JSON 边界（`.site.json` / 主题 manifest / 选项）必须解析校验后抛 `CoreError` 的明确错误码，不允许 raw TypeError；`updateOptions` 显式空 identity/menu 删除旧值并按目标主题 `languages` 归一化 `lang`。
+- 回退跨主题必须按 manifest `id` 拒绝并提示先切回主题；回退会删除当前小笺时 `removesNotes` 必须触发输入确认词。
+- 上传拒绝 SVG；按扩展名校验 MIME/魔数与 5MB 二进制上限；上传失败冲突重试不得覆盖同名文件。GitHub 客户端不得向第三方 origin 发送 token。
+- 换主题/更新主题文件前存在任何未发布小笺草稿一律阻止；发布轮询必须带总 deadline、连续失败容忍与告警，已成功提交不得误报发布失败。
+- 每套主题的小笺 `/notes/` 为地板能力（热力图 + 点击当天），共享 `_shared` kit 同步字节一致；主题和 Web 工作台的无障碍/本地化规则继续按本文件 §8–§9 与 Web Interface Guidelines 执行。
+
 ## 9. 落地页与截图
 
 - 根地址 `/` 是静态落地页（不加载 React）；应用在 `/app/`，hash 路由不变。

@@ -107,7 +107,6 @@
       img { max-width: 100%; display: block; }
       button { font: inherit; color: inherit; }
       .wrap { width: min(100% - 2 * var(--pad), var(--wrap)); margin: 0 auto; }
-      .skip-link { background: var(--ink); color: var(--bg); }
 
       /* nav */
       header.nav { position: fixed; inset: 0 0 auto; height: var(--nav); z-index: 20; background: var(--bar); border-bottom: 1px solid var(--line); backdrop-filter: none; }
@@ -585,6 +584,10 @@
             button.setAttribute("aria-label", next === "zh" ? "Switch to English" : "切换到中文");
             button.textContent = next === "zh" ? "EN" : "中文";
           });
+          document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+            var dark = root.dataset.theme === "dark";
+            button.setAttribute("aria-label", next === "zh" ? (dark ? "切换到浅色模式" : "切换到深色模式") : (dark ? "Switch to light mode" : "Switch to dark mode"));
+          });
           if (persist) { try { localStorage.setItem("colophon.locale", next); } catch (e) {} }
         }
         function applyTheme(next, persist) {
@@ -592,7 +595,7 @@
           root.style.colorScheme = next;
           document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
             button.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
-            button.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
+            button.setAttribute("aria-label", root.dataset.lang === "zh" ? (next === "dark" ? "切换到浅色模式" : "切换到深色模式") : (next === "dark" ? "Switch to light mode" : "Switch to dark mode"));
           });
           syncThemeColor();
           if (persist) { try { localStorage.setItem("colophon.mode", next); } catch (e) {} }
