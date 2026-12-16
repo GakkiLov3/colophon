@@ -83,6 +83,18 @@ test("calendar always has 53 weeks × 7 days and covers 365 local dates", () => 
   );
 });
 
+test("calendar month labels include the current partial month when it starts mid-week", () => {
+  const dec1 = buildActivityCalendar([], new Date(2026, 11, 1, 12, 0, 0), "en");
+  assert.equal(dec1.months[dec1.months.length - 1]?.label, "Dec");
+  assert.equal(dec1.months[dec1.months.length - 1]?.week, 52);
+  assert.equal(dec1.months[dec1.months.length - 1]?.align, "end");
+  assert.equal(dec1.months[dec1.months.length - 2]?.label, "Nov");
+
+  const jan1 = buildActivityCalendar([], new Date(2026, 0, 1, 12, 0, 0), "zh");
+  assert.equal(jan1.months[jan1.months.length - 1]?.label, "1月");
+  assert.equal(jan1.months[jan1.months.length - 1]?.week, 52);
+});
+
 test("commits bucket by browser-local day, count duplicates, and ignore invalid/out-of-window dates", () => {
   const now = new Date(2026, 11, 16, 12, 0, 0);
   const early = new Date(2026, 11, 16, 0, 15, 0);
@@ -132,6 +144,19 @@ test("shiftActivityDate crosses month, year, and leap boundaries in local dates"
   assert.equal(shiftActivityDate("2026-01-01", -7), "2025-12-25");
 });
 
+test("English activity total uses singular for one commit", async () => {
+  (globalThis as unknown as { document: unknown }).document = {
+    documentElement: { lang: "" },
+  };
+  const { setLocale, t } = await import("../src/lib/i18n.ts");
+  setLocale("en");
+  assert.equal(t("activity.totalOne", { n: 1 }), "1 commit in the past year");
+  assert.equal(t("activity.total", { n: 2 }), "2 commits in the past year");
+  setLocale("zh");
+  assert.equal(t("activity.totalOne", { n: 1 }), "过去一年共 1 次提交");
+  assert.equal(t("activity.total", { n: 5 }), "过去一年共 5 次提交");
+});
+
 test("activity cache is reused only for the same headSha and within TTL", () => {
   localStorage.clear();
   const now = 1_000_000;
@@ -155,6 +180,20 @@ test("activity cache is reused only for the same headSha and within TTL", () => 
 
   localStorage.setItem(activityCacheKey("Alice", "site"), "{bad json");
   assert.equal(readActivityCache("Alice", "site", "head-2", now + 300), null);
+
+  writeActivityCache("Alice", "site", "head-2", data, now + 400);
+  const key = activityCacheKey("Alice", "site");
+  const valid = JSON.parse(localStorage.getItem(key)!) as {
+    data: { commits: unknown[]; truncated: boolean };
+  };
+  valid.data.commits.push({ sha: "broken", authoredAt: "not-a-date" });
+  localStorage.setItem(key, JSON.stringify(valid));
+  assert.equal(readActivityCache("Alice", "site", "head-2", now + 500), null);
+
+  valid.data.commits.splice(1, 1, { sha: "", authoredAt: "2026-12-16T00:00:00Z" });
+  localStorage.setItem(key, JSON.stringify(valid));
+  assert.equal(readActivityCache("Alice", "site", "head-2", now + 500), null);
+
   clearActivityCache("Alice", "site");
-  assert.equal(localStorage.getItem(activityCacheKey("Alice", "site")), null);
+  assert.equal(localStorage.getItem(key), null);
 });

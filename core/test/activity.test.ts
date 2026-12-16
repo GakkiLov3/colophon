@@ -53,8 +53,23 @@ describe("getSiteActivity", () => {
     const url = new URL(calls[0]!.path, "https://api.github.com");
     expect(url.searchParams.get("sha")).toBe(site.branch);
     expect(url.searchParams.get("since")).toBe("2025-12-16T12:00:00.000Z");
+    expect(url.searchParams.get("until")).toBe("2026-12-16T12:00:00.000Z");
     expect(url.searchParams.get("per_page")).toBe("100");
     expect(url.searchParams.get("page")).toBe("1");
+  });
+
+  it("excludes commits authored after the current time even if the API returns them", async () => {
+    const { gh, calls } = makeGitHub(() => ({
+      body: [
+        item({ sha: "future", login: site.owner, authorDate: "2027-06-01T00:00:00Z" }),
+        item({ sha: "boundary", login: site.owner, authorDate: "2026-12-16T12:00:00Z" }),
+        item({ sha: "now-past", login: site.owner, authorDate: "2026-12-16T11:59:59Z" }),
+      ],
+    }));
+    const result = await getSiteActivity(gh, site, { now });
+    expect(result.commits.map((commit) => commit.sha)).toEqual(["boundary", "now-past"]);
+    const url = new URL(calls[0]!.path, "https://api.github.com");
+    expect(url.searchParams.get("until")).toBe(now.toISOString());
   });
 
   it("falls back to committer date when author date is missing or invalid and skips undated commits", async () => {

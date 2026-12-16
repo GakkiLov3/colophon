@@ -88,6 +88,7 @@ const dict = {
   ],
   "activity.title": ["最近一年的活动", "Activity over the last year"],
   "activity.total": ["过去一年共 {n} 次提交", "{n} commits in the past year"],
+  "activity.totalOne": ["过去一年共 1 次提交", "1 commit in the past year"],
   "activity.calendar": ["过去一年每日提交活动", "Daily commit activity over the past year"],
   "activity.legend": ["提交次数从少到多", "Commit activity from less to more"],
   "activity.less": ["少", "Less"],

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { SiteActivity } from "@colophon/core";
 import {
   buildActivityCalendar,
@@ -23,8 +23,9 @@ interface LoadedActivity {
 
 interface TooltipState {
   text: string;
-  x: number;
-  y: number;
+  anchorX: number;
+  anchorTop: number;
+  anchorBottom: number;
 }
 
 const SHOWN_WEEKDAYS = new Set([1, 3, 5]);
@@ -55,7 +56,10 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
   const [reloadToken, setReloadToken] = useState(0);
   const [activeDate, setActiveDate] = useState("");
   const [tip, setTip] = useState<TooltipState | null>(null);
+  const [tipPos, setTipPos] = useState<{ left: number; top: number } | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const tipFrameRef = useRef<number | null>(null);
 
   const owner = app.site?.owner ?? "";
   const repo = app.site?.repo ?? "";
@@ -107,12 +111,51 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
   useEffect(() => {
     if (!tip) return;
     const hide = () => setTip(null);
-    window.addEventListener("scroll", hide, true);
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      // 热力图容器滚动由 onGridScroll 处理：若焦点仍在格子上需重新定位 tooltip，
+      // 否则键盘聚焦/方向键自动滚动会把刚显示的 tooltip 立刻隐藏。
+      if (target instanceof HTMLElement && target.classList.contains("activity-scroll")) return;
+      hide();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", hide);
     return () => {
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", hide);
     };
+  }, [tip]);
+
+  useEffect(
+    () => () => {
+      if (tipFrameRef.current !== null) cancelAnimationFrame(tipFrameRef.current);
+    },
+    [],
+  );
+
+  // tooltip 宽度可变，按实际尺寸夹在视口内；上方放不下时翻到格子下方。
+  useLayoutEffect(() => {
+    if (!tip) {
+      setTipPos(null);
+      return;
+    }
+    const node = tipRef.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    const pad = 8;
+    const gap = 8;
+    const left = Math.min(
+      Math.max(tip.anchorX - rect.width / 2, pad),
+      Math.max(pad, window.innerWidth - rect.width - pad),
+    );
+    let top = tip.anchorTop - rect.height - gap;
+    if (top < pad) {
+      top = Math.min(
+        Math.max(tip.anchorBottom + gap, pad),
+        Math.max(pad, window.innerHeight - rect.height - pad),
+      );
+    }
+    setTipPos({ left, top });
   }, [tip]);
 
   const calendar = useMemo(
@@ -126,15 +169,41 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
 
   const showTip = (element: HTMLElement, day: ActivityDay) => {
     const rect = element.getBoundingClientRect();
-    const half = 86;
-    const x = Math.min(
-      Math.max(rect.left + rect.width / 2, half),
-      Math.max(half, window.innerWidth - half),
-    );
-    setTip({ text: formatActivityTooltip(day, locale), x, y: rect.top });
+    setTip({
+      text: formatActivityTooltip(day, locale),
+      anchorX: rect.left + rect.width / 2,
+      anchorTop: rect.top,
+      anchorBottom: rect.bottom,
+    });
   };
 
   const hideTip = () => setTip(null);
+
+  const showFocusedCellTip = () => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || !gridRef.current?.contains(el) || !el.dataset.date) {
+      setTip(null);
+      return;
+    }
+    showTip(el, {
+      date: el.dataset.date,
+      count: Number(el.dataset.count ?? "0"),
+      level: Number(el.dataset.level ?? "0") as ActivityDay["level"],
+    });
+  };
+
+  const onGridScroll = () => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !gridRef.current?.contains(active) || !active.dataset.date) {
+      setTip(null);
+      return;
+    }
+    if (tipFrameRef.current !== null) cancelAnimationFrame(tipFrameRef.current);
+    tipFrameRef.current = requestAnimationFrame(() => {
+      tipFrameRef.current = null;
+      showFocusedCellTip();
+    });
+  };
 
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -171,7 +240,11 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
         <h2 id={titleId} className="activity-title">
           {t("activity.title")}
         </h2>
-        {data && <p className="activity-total">{t("activity.total", { n: calendar.total })}</p>}
+        {data && (
+          <p className="activity-total">
+            {t(calendar.total === 1 ? "activity.totalOne" : "activity.total", { n: calendar.total })}
+          </p>
+        )}
       </div>
 
       {!data ? (
@@ -182,14 +255,18 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
         )
       ) : (
         <>
-          <div className="activity-scroll" onScroll={hideTip}>
+          <div className="activity-scroll" onScroll={onGridScroll}>
             <div className="activity-chart">
               <div className="activity-chart__months" aria-hidden="true">
                 {calendar.months.map((month) => (
                   <span
                     key={`${month.week}-${month.label}`}
                     className="activity-month-label"
-                    style={{ gridColumn: month.week + 1, gridRow: 1 }}
+                    style={{
+                      gridColumn: month.week + 1,
+                      gridRow: 1,
+                      justifySelf: month.align === "end" ? "end" : undefined,
+                    }}
                   >
                     {month.label}
                   </span>
@@ -279,9 +356,15 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
 
       {tip && (
         <div
+          ref={tipRef}
           className="activity-tooltip"
           role="tooltip"
-          style={{ left: tip.x, top: tip.y }}
+          style={{
+            left: tipPos?.left ?? 0,
+            top: tipPos?.top ?? 0,
+            visibility: tipPos ? "visible" : "hidden",
+            transform: "none",
+          }}
         >
           {tip.text}
         </div>

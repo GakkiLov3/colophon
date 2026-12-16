@@ -19,6 +19,8 @@ export interface ActivityMonthLabel {
   /** 列索引（0–52） */
   week: number;
   label: string;
+  /** 右侧月份（如 1 日位于最后一周）右对齐，避免标签溢出热力图 */
+  align?: "end";
 }
 
 export interface ActivityCalendar {
@@ -157,6 +159,15 @@ export function buildActivityCalendar(
   }
 
   const months: ActivityMonthLabel[] = [];
+  const pushMonth = (week: number, monthKey: string) => {
+    const [year, month] = monthKey.split("-").map(Number);
+    const label = formatMonthLabel(year ?? 1970, month ?? 1, locale);
+    months.push(
+      week >= ACTIVITY_CALENDAR_WEEKS - 2
+        ? { week, label, align: "end" }
+        : { week, label },
+    );
+  };
   let lastMonth = "";
   for (let week = 0; week < weeks.length; week += 1) {
     const firstDay = weeks[week]?.find((day): day is ActivityDay => day !== null);
@@ -164,8 +175,21 @@ export function buildActivityCalendar(
     const monthKey = firstDay.date.slice(0, 7);
     if (monthKey === lastMonth) continue;
     lastMonth = monthKey;
-    const [year, month] = monthKey.split("-").map(Number);
-    months.push({ week, label: formatMonthLabel(year ?? 1970, month ?? 1, locale) });
+    pushMonth(week, monthKey);
+  }
+  // 当前月若从周日/周中开始，所在周的第一个有效日期可能仍是上月；
+  // 最后一周之后没有下一周可补标签，因此显式补上当前不满的月份。
+  const endMonth = endKey.slice(0, 7);
+  if (lastMonth !== endMonth) {
+    let endWeek = ACTIVITY_CALENDAR_WEEKS - 1;
+    for (let week = weeks.length - 1; week >= 0; week -= 1) {
+      const day = weeks[week]?.find((item): item is ActivityDay => item !== null);
+      if (day) {
+        endWeek = week;
+        break;
+      }
+    }
+    pushMonth(endWeek, endMonth);
   }
 
   return {
@@ -210,19 +234,24 @@ export function readActivityCache(
     const age = now - parsed.savedAt;
     if (age < 0 || age >= ACTIVITY_CACHE_TTL_MS) return null;
     const payload = parsed.data;
-    if (!payload || !Array.isArray(payload.commits)) return null;
+    if (!payload || !Array.isArray(payload.commits) || typeof payload.truncated !== "boolean") {
+      return null;
+    }
     const commits: ActivityCommit[] = [];
     for (const item of payload.commits) {
       if (
-        item &&
-        typeof item.sha === "string" &&
-        typeof item.authoredAt === "string" &&
-        !Number.isNaN(Date.parse(item.authoredAt))
+        !item ||
+        typeof item.sha !== "string" ||
+        item.sha.length === 0 ||
+        typeof item.authoredAt !== "string" ||
+        Number.isNaN(Date.parse(item.authoredAt))
       ) {
-        commits.push({ sha: item.sha, authoredAt: item.authoredAt });
+        // 结构损坏的缓存整体作废，不能用残缺数据冒充完整年度活动
+        return null;
       }
+      commits.push({ sha: item.sha, authoredAt: item.authoredAt });
     }
-    return { commits, truncated: payload.truncated === true };
+    return { commits, truncated: payload.truncated };
   } catch {
     return null;
   }

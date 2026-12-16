@@ -44,8 +44,10 @@ export async function getSiteActivity(
   const now = options.now ?? new Date();
   const days = options.days ?? 365;
   const maxPages = Math.max(1, Math.floor(options.maxPages ?? 5));
-  const sinceIso = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
-  const sinceMs = now.getTime() - days * 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  const sinceMs = nowMs - days * 24 * 60 * 60 * 1000;
+  const sinceIso = new Date(sinceMs).toISOString();
+  const untilIso = now.toISOString();
   const owner = site.owner.toLowerCase();
   const bySha = new Map<string, ActivityCommit>();
   let truncated = false;
@@ -54,6 +56,7 @@ export async function getSiteActivity(
     const query =
       `sha=${encodeURIComponent(site.branch)}` +
       `&since=${encodeURIComponent(sinceIso)}` +
+      `&until=${encodeURIComponent(untilIso)}` +
       `&per_page=100&page=${page}`;
     const items = await gh.request<CommitItem[]>(
       "GET",
@@ -75,7 +78,7 @@ export async function getSiteActivity(
         stamp = authoredAt ? new Date(authoredAt).getTime() : Number.NaN;
       }
       if (!authoredAt || Number.isNaN(stamp)) continue;
-      if (stamp < sinceMs) continue;
+      if (stamp < sinceMs || stamp > nowMs) continue;
       bySha.set(item.sha, { sha: item.sha, authoredAt });
     }
 
