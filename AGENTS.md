@@ -181,7 +181,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `src/data/profile.json` | `name`、`tagline`、`avatar`、`bio`、`email`、`social[{name,url}]`。首页、关于回退、页脚、RSS、JSON-LD 都读它，禁止写死上游姓名 |
 | `src/data/site.json` | 站点设置与主题选项。主题必须自带默认值，读取嵌套键时仍要防缺省 |
 
-工作台只序列化上述 6 个内容位置里声明的契约字段，扩展字段（`draft`、`pinned`、`repoUrl` 等）必须可选且有默认值，且不能因为 `validate()` 只发 warning 的输入（如标题超 120 字）而拒绝构建。换主题时 `applyTheme` 只补缺省、保留学生已有值（含 `false` / `0` / `""` / 数组），并保护 `site.json` 与 `src/content/spec/*`。
+工作台只序列化上述 6 个内容位置里声明的契约字段，扩展字段（`draft`、`pinned`、`repoUrl` 等）必须可选且有默认值，且不能因为 `validate()` 只发 warning 的输入（如标题超 120 字）而拒绝构建。换主题时 `applyTheme` 只补缺省、保留学生已有值（含 `false` / `0` / `""` / 数组），并保护 `site.json` 与 `src/content/spec/*`。工作台存在任何未发布小笺草稿（新增 / 编辑 / 待删除）时，换主题或「更新主题文件」一律先拦截并提示先发布或放弃（换主题会清空待发布草稿）；已发布的小笺文件绝不删除。
 
 ### 8.2 必需路由
 
