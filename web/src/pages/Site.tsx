@@ -5,7 +5,8 @@ import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics
 import { useFocusField } from "../lib/focus-field";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
-import { useBeforeUnload } from "../lib/useUnsavedGuard";
+import { useUnsavedGuard } from "../lib/useUnsavedGuard";
+import { buildSiteOptionsPayload } from "../lib/site-payload";
 
 const LANG_LABEL: Record<string, string> = {
   zh_CN: "中文",
@@ -52,7 +53,7 @@ export function Site({ app }: { app: AppApi }) {
   const [savedAt, setSavedAt] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  useBeforeUnload(dirty);
+  useUnsavedGuard(dirty);
   useFocusField();
 
   const markDirty = () => {
@@ -100,23 +101,18 @@ export function Site({ app }: { app: AppApi }) {
   }, [savedKey, languages]);
 
   const save = async () => {
-    const payload: Record<string, unknown> = {
-      "verification.google": site.google,
-      "verification.bing": site.bing,
-      "features.robots": site.robots,
-      "analytics.id": site.analyticsId,
-      "analytics.showOnSite": site.showOnSite,
-      shareImage: site.shareImage.trim(),
-    };
-    if (languages.length > 0) payload.lang = lang;
-    if (identity.logo || identity.favicon || identity.footer) {
-      payload.identity = {
-        ...(identity.logo ? { logo: identity.logo } : {}),
-        ...(identity.favicon ? { favicon: identity.favicon } : {}),
-        ...(identity.footer ? { footer: identity.footer } : {}),
-      };
-    }
-    if (menu.length > 0) payload.menu = menu;
+    const payload = buildSiteOptionsPayload({
+      identity,
+      menu,
+      lang,
+      languages,
+      google: site.google,
+      bing: site.bing,
+      robots: site.robots,
+      analyticsId: site.analyticsId,
+      showOnSite: site.showOnSite,
+      shareImage: site.shareImage,
+    });
     const outcome = await app.updateOptions(payload as Record<string, string | number | boolean>);
     setSavedAt(outcome === "saved");
     if (outcome === "saved" || outcome === "remote") setDirty(false);

@@ -3,6 +3,7 @@ import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, type Locale } from "./lib/i18n";
 import { useApp } from "./lib/useApp";
+import { navigateHash } from "./lib/useUnsavedGuard";
 import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
 import { PostEditor } from "./pages/PostEditor";
@@ -28,7 +29,7 @@ function useRoute(): string {
 }
 
 const go = (path: string) => {
-  location.hash = path === "" ? "#/" : `#/${path}`;
+  navigateHash(path === "" ? "#/" : `#/${path}`);
 };
 
 export function App() {

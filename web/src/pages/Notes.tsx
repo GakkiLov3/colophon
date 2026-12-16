@@ -16,7 +16,7 @@ import {
   pendingNoteSlugs,
   shiftDate,
 } from "../lib/notes-view";
-import { useBeforeUnload } from "../lib/useUnsavedGuard";
+import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 import type { AppApi } from "../lib/useApp";
 
 interface Props {
@@ -110,7 +110,7 @@ export function Notes({ app, slug, go }: Props) {
     [pendingSlugs, notes],
   );
 
-  useBeforeUnload(dirty);
+  useUnsavedGuard(dirty);
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   const hasError = (field: string) =>
@@ -157,6 +157,7 @@ export function Notes({ app, slug, go }: Props) {
     setIssues([]);
     setDirty(false);
     if (editingSlug) {
+      dismissUnsavedGuard();
       go("notes");
       return;
     }
@@ -173,7 +174,10 @@ export function Notes({ app, slug, go }: Props) {
   const discard = (noteSlug: string) => {
     if (!confirm(t("notes.confirmDiscard"))) return;
     app.discardNoteDraft(noteSlug);
-    if (editingSlug === noteSlug) go("notes");
+    if (editingSlug === noteSlug) {
+      dismissUnsavedGuard();
+      go("notes");
+    }
   };
 
   if (!supported) {
@@ -354,7 +358,10 @@ export function Notes({ app, slug, go }: Props) {
                               onClick={() => {
                                 if (!confirm(t("notes.confirmDelete", { date: note.date }))) return;
                                 app.deleteNote(note.slug);
-                                if (editingSlug === note.slug) go("notes");
+                                if (editingSlug === note.slug) {
+                                  dismissUnsavedGuard();
+                                  go("notes");
+                                }
                               }}
                             >
                               {t("notes.delete")}

@@ -224,7 +224,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-const IMAGE_EXT = /^(png|jpe?g|gif|webp|svg|avif)$/i;
+const IMAGE_EXT = /^(png|jpe?g|gif|webp|avif)$/i;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export interface UploadImageOptions {
   /** 原始文件名：用它取扩展名，也是没有标题时的名字来源 */
@@ -289,37 +290,93 @@ export function uploadFileName(input: {
   return candidate;
 }
 
+function decodeBase64Bytes(base64: string): string {
+  let binary: string;
+  try {
+    binary = atob(base64);
+  } catch {
+    throw new CoreError("invalid_input", "图片数据不是合法的 base64。");
+  }
+  return binary;
+}
+
+function matchesImageMagic(ext: string, binary: string): boolean {
+  const byte = (index: number) => binary.charCodeAt(index);
+  const ascii = (start: number, length: number) => binary.slice(start, start + length);
+  const lower = ext.toLowerCase();
+  if (lower === "png") {
+    return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((value, index) => byte(index) === value);
+  }
+  if (lower === "jpg" || lower === "jpeg") {
+    return byte(0) === 0xff && byte(1) === 0xd8 && byte(2) === 0xff;
+  }
+  if (lower === "gif") {
+    const header = ascii(0, 6);
+    return header === "GIF87a" || header === "GIF89a";
+  }
+  if (lower === "webp") {
+    return ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP";
+  }
+  if (lower === "avif") {
+    const brand = ascii(8, 4);
+    return ascii(4, 4) === "ftyp" && (brand === "avif" || brand === "avis");
+  }
+  return false;
+}
+
 /** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
 export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOptions): Promise<string> {
-  const ext = options.name.split(".").pop() ?? "";
-  if (!IMAGE_EXT.test(ext)) throw new CoreError("invalid_input", "只支持 png / jpg / gif / webp / svg / avif。");
-
-  const bytes = options.base64.replace(/\s+/g, "");
-  if (bytes.length > 7_000_000) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
-
-  const existing: string[] = [];
-  try {
-    const listing = await gh.request<{ name?: string }[]>(
-      "GET",
-      `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(site.branch)}`,
-    );
-    if (Array.isArray(listing)) {
-      for (const entry of listing) if (entry && typeof entry.name === "string") existing.push(entry.name);
-    }
-  } catch (error) {
-    if (!(error instanceof CoreError) || error.code !== "not_found") throw error;
+  const ext = options.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!IMAGE_EXT.test(ext)) {
+    throw new CoreError("invalid_input", "只支持 png / jpg / gif / webp / avif，不支持 SVG。");
   }
 
-  const file = uploadFileName({ title: options.title, name: options.name, date: options.date, existing });
-  const path = `public/uploads/${file}`;
+  const bytes = options.base64.replace(/\s+/g, "");
+  if (!bytes) throw new CoreError("invalid_input", "图片文件是空的。");
+  const decodedLength = Math.floor((bytes.length * 3) / 4) - (bytes.endsWith("==") ? 2 : bytes.endsWith("=") ? 1 : 0);
+  if (decodedLength > MAX_UPLOAD_BYTES) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
+  const binary = decodeBase64Bytes(bytes);
+  if (!matchesImageMagic(ext, binary)) {
+    throw new CoreError("invalid_input", "文件内容与图片扩展名不一致。");
+  }
 
-  const committed = await commitChangesDetailed(
-    gh,
-    { owner: site.owner, repo: site.repo, branch: site.branch },
-    [{ path, content: { base64: bytes } }],
-    `colophon: upload ${file}`,
-  );
-  options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const ref = await gh.request<{ object: { sha: string } }>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/git/ref/heads/${encodeURIComponent(site.branch)}`,
+    );
+    const parentSha = ref.object.sha;
+    const existing: string[] = [];
+    try {
+      const listing = await gh.request<{ name?: string }[]>(
+        "GET",
+        `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(parentSha)}`,
+      );
+      if (Array.isArray(listing)) {
+        for (const entry of listing) if (entry && typeof entry.name === "string") existing.push(entry.name);
+      }
+    } catch (error) {
+      if (!(error instanceof CoreError) || error.code !== "not_found") throw error;
+    }
 
-  return `/uploads/${file}`;
+    const file = uploadFileName({ title: options.title, name: options.name, date: options.date, existing });
+    const path = `public/uploads/${file}`;
+
+    try {
+      const committed = await commitChangesDetailed(
+        gh,
+        { owner: site.owner, repo: site.repo, branch: site.branch },
+        [{ path, content: { base64: bytes } }],
+        `colophon: upload ${file}`,
+        { expectedParentSha: parentSha, conflictMessage: "上传时仓库刚有新提交，请重试。" },
+      );
+      options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
+      return `/uploads/${file}`;
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof CoreError) || error.code !== "commit_conflict" || attempt === 2) throw error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new CoreError("commit_conflict", "上传失败，请重试。");
 }

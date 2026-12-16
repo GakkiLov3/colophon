@@ -51,18 +51,23 @@ export async function getSiteActivity(
   const owner = site.owner.toLowerCase();
   const bySha = new Map<string, ActivityCommit>();
   let truncated = false;
+  let lastPageFull = false;
+
+  const pageQuery = (page: number) =>
+    `sha=${encodeURIComponent(site.branch)}` +
+    `&since=${encodeURIComponent(sinceIso)}` +
+    `&until=${encodeURIComponent(untilIso)}` +
+    `&per_page=100&page=${page}`;
 
   for (let page = 1; page <= maxPages; page += 1) {
-    const query =
-      `sha=${encodeURIComponent(site.branch)}` +
-      `&since=${encodeURIComponent(sinceIso)}` +
-      `&until=${encodeURIComponent(untilIso)}` +
-      `&per_page=100&page=${page}`;
     const items = await gh.request<CommitItem[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/commits?${query}`,
+      `/repos/${site.owner}/${site.repo}/commits?${pageQuery(page)}`,
     );
-    if (!Array.isArray(items) || items.length === 0) break;
+    if (!Array.isArray(items) || items.length === 0) {
+      lastPageFull = false;
+      break;
+    }
 
     for (const item of items) {
       if (!item?.sha) continue;
@@ -82,8 +87,17 @@ export async function getSiteActivity(
       bySha.set(item.sha, { sha: item.sha, authoredAt });
     }
 
-    if (items.length < 100) break;
-    if (page === maxPages) truncated = true;
+    lastPageFull = items.length === 100;
+    if (!lastPageFull) break;
+  }
+
+  if (lastPageFull) {
+    // 多探一页，避免恰好 maxPages × 100 条时误报“只显示最近 N 条”。
+    const probe = await gh.request<CommitItem[]>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/commits?${pageQuery(maxPages + 1)}`,
+    );
+    truncated = Array.isArray(probe) && probe.length > 0;
   }
 
   const commits = [...bySha.values()].sort(

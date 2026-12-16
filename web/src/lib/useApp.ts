@@ -71,7 +71,10 @@ import {
   remainingPendingAfterPublish,
   remainingPendingAfterRemote,
 } from "./concurrency-rules";
+import { clearAllActivityCaches } from "./activity";
+import { isPermanentSiteError, isUnauthorizedError } from "./boot-policy";
 import { pendingNoteSlugs } from "./notes-view";
+import { pollPublishRun } from "./publish-poll";
 import { t } from "./i18n";
 import {
   clearAllPending,
@@ -420,8 +423,9 @@ export function useApp(): AppApi {
         await loadState(connected);
         setPhase("ready");
         return;
-      } catch {
-        localStorage.removeItem(SITE_KEY);
+      } catch (error) {
+        if (isPermanentSiteError(error)) localStorage.removeItem(SITE_KEY);
+        else throw error;
       }
     }
 
@@ -462,6 +466,7 @@ export function useApp(): AppApi {
 
   const boot = useCallback(async () => {
     setBusy("boot");
+    let hasCached = false;
     try {
       const token = await handleCallback();
       const freshLogin = token !== null;
@@ -477,6 +482,7 @@ export function useApp(): AppApi {
       const remembered = rememberedSite();
       const cached = !freshLogin && remembered ? readCache(remembered.owner, remembered.repo) : null;
       if (cached) {
+        hasCached = true;
         freshStateRef.current = cached.state;
         const restored = restorePending(cached.site, cached.state);
         pendingRef.current = restored.pending;
@@ -542,10 +548,18 @@ export function useApp(): AppApi {
         await locate(client, me.login);
       }
     } catch (e) {
-      // 只有权限真的失效才登出；网络抖一下不应该把人踢回登录页
-      const unauthorized = e instanceof CoreError && (e.code === "unauthorized" || e.code === "forbidden");
-      if (unauthorized) clearToken();
-      setPhase("login");
+      // 只有权限真的失效才登出；网络抖一下不应该把人踢回登录页或丢掉缓存的站点。
+      const unauthorized = isUnauthorizedError(e);
+      if (unauthorized) {
+        clearToken();
+        setPhase("login");
+      } else if (hasCached || phaseRef.current === "ready") {
+        // 已有缓存快照正在显示：保留它并展示错误，后台重试由用户刷新/重连完成
+        fail(e);
+        return;
+      } else {
+        setPhase("login");
+      }
       fail(e);
     } finally {
       setBusy("");
@@ -574,6 +588,7 @@ export function useApp(): AppApi {
     localStorage.removeItem(SITE_KEY);
     clearAllPending();
     clearAllCache();
+    clearAllActivityCaches();
     setAnalyticsKey("");
     pendingBaseRef.current = null;
     freshStateRef.current = null;
@@ -1064,42 +1079,41 @@ export function useApp(): AppApi {
       remoteUpdateRef.current = null;
       setRemoteUpdate(null);
 
-      const deadline = Date.now() + 60_000;
-      let run: RunInfo | null = null;
-      while (!run && Date.now() < deadline) {
-        if (lostLease()) {
-          announceProgress(null, target);
-          return;
-        }
-        run = await getRunForCommit(gh(), target.owner, target.repo, result.commitSha);
-        if (!run) await sleep(1500);
+      const poll = await pollPublishRun({
+        sha: result.commitSha,
+        getRunForCommit: (sha) => getRunForCommit(gh(), target.owner, target.repo, sha),
+        getRun: (runId) => getRun(gh(), target.owner, target.repo, runId),
+        getRunJobs: (runId) => getRunJobs(gh(), target.owner, target.repo, runId),
+        stageOf: runStage,
+        isCancelled: lostLease,
+        onProgress: (progress) => {
+          if (!lostLease()) announceProgress(progress, target);
+        },
+      });
+      if (poll.cancelled || lostLease()) {
+        announceProgress(null, target);
+        return;
+      }
+      if (poll.warning) {
+        // 提交已经成功：轮询超时/失败只给提示，不把成功提交报成“发布失败”，也不阻塞后续编辑。
+        announceProgress(null, target);
+        setNotice(t("publish.buildPending"));
+      }
+      try {
+        await loadState(target);
+      } catch (error) {
+        console.warn("[colophon] reload after publish failed", error);
+        if (!lostLease()) setNotice(t("publish.refreshFailed"));
       }
       if (lostLease()) {
         announceProgress(null, target);
         return;
       }
-      if (!run) throw new Error("提交成功，但没等到构建开始。");
-
-      while (run.status !== "completed") {
-        if (lostLease()) {
-          announceProgress(null, target);
-          return;
-        }
-        const jobs = await getRunJobs(gh(), target.owner, target.repo, run.id);
-        announceProgress({ stage: runStage(run, jobs), run }, target);
-        await sleep(2500);
-        run = await getRun(gh(), target.owner, target.repo, run.id);
+      if (poll.stage === "done") {
+        setTimeout(() => {
+          if (progressRef.current?.stage === "done") announceProgress(null, target);
+        }, 6000);
       }
-      if (lostLease()) {
-        announceProgress(null, target);
-        return;
-      }
-      const jobs = await getRunJobs(gh(), target.owner, target.repo, run.id);
-      announceProgress({ stage: runStage(run, jobs), run }, target);
-      await loadState(target);
-      setTimeout(() => {
-        if (progressRef.current?.stage === "done") announceProgress(null, target);
-      }, 6000);
     },
     [broadcast, gh, announceProgress, loadState, ownsActiveLease],
   );

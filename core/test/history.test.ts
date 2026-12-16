@@ -63,6 +63,7 @@ describe("requiresTypedRollbackConfirm", () => {
     expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 2 })).toBe(false); // 50%
     expect(requiresTypedRollbackConfirm({ remove: ["a.md", "b.md", "c.md"], currentCount: 20 })).toBe(true); // >=3
     expect(requiresTypedRollbackConfirm({ remove: ["a.md"], currentCount: 0 })).toBe(false);
+    expect(requiresTypedRollbackConfirm({ remove: ["src/content/notes/a.md"], currentCount: 20, removesNotes: true })).toBe(true);
   });
 });
 
@@ -176,8 +177,9 @@ describe("planRollback", () => {
     });
   });
 
-  it("allows rolling back from a unified Sphere commit while on Fuwari", async () => {
+  it("refuses rolling back to another theme even when content directories are unified", async () => {
     const { planRollback } = await import("../src/history");
+    const fuwariSite = { ...site, manifest: { ...site.manifest, id: "fuwari", name: "Fuwari" } };
     const unifiedSphereManifest = {
       ...site.manifest,
       id: "sphere",
@@ -191,9 +193,10 @@ describe("planRollback", () => {
         { "src/content/posts/a.md": "1" },
       ),
     );
-    const plan = await planRollback(gh, site, "abc1234");
-    expect(plan.write).toEqual([{ path: "src/content/posts/a.md", sha: "1" }]);
-    expect(plan.remove).toEqual(["src/content/posts/extra.md"]);
+    await expect(planRollback(gh, fuwariSite, "abc1234")).rejects.toMatchObject({
+      code: "unknown",
+      message: expect.stringMatching(/切回那套主题/),
+    });
   });
 });
 

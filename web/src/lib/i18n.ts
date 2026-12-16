@@ -448,6 +448,10 @@ const dict = {
   "history.willDelete": ["会删除 {n} 个文件", "Deletes {n} files"],
   "history.willDeleteOne": ["会删除 1 个文件", "Deletes 1 file"],
   "history.noChanges": ["这个版本和当前内容完全一致，不需要回退。", "This version matches the current content — nothing to roll back."],
+  "history.removesNotesWarn": [
+    "这次回退会删除当前所有小笺。小笺仍可从历史里的旧版本找回，但需要输入确认词后才能继续。",
+    "This rollback deletes all current notes. They can still be restored from history, but you must type the confirmation word to continue.",
+  ],
   "history.confirmNote": [
     "删掉的文件不会真的消失：它们仍然在提交历史里，再回退一次就能拿回来。",
     "Deleted files are not gone: they stay in the commit history, so rolling back again brings them back.",
@@ -715,6 +719,15 @@ const dict = {
     "Loaded the latest remote version and cancelled the theme switch.",
   ],
   "common.save": ["保存", "Save"],
+  "guard.unsaved": ["还有未保存的修改，确定离开当前页面吗？", "You have unsaved changes. Leave this page?"],
+  "publish.buildPending": [
+    "提交已经成功，但构建状态暂时没读到。稍后刷新页面即可看到结果。",
+    "Your commit succeeded, but the build status is temporarily unavailable. Refresh later to see the result.",
+  ],
+  "publish.refreshFailed": [
+    "提交已经成功，但页面状态没刷新成功。刷新页面查看最新内容。",
+    "Your commit succeeded, but the page could not refresh. Reload to see the latest content.",
+  ],
   "common.cancel": ["取消", "Cancel"],
   "common.delete": ["删除", "Delete"],
   "common.loading": ["加载中…", "Loading…"],

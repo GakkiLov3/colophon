@@ -1,12 +1,17 @@
 import type { Issue, SiteManifest, SiteOption } from "./types";
+import { isSafeAssetUrl, isSafeLinkUrl } from "./url";
 
 /**
  * 站点选项住在 src/data/site.json 里，key 支持点号路径（"features.rss"）。
  * 主题声明它能读哪些（.site.json#options），应用只渲染这些。
  */
 
+const FORBIDDEN_PATH_PARTS = new Set(["__proto__", "prototype", "constructor"]);
+
 function splitPath(path: string): string[] {
-  return path.split(".").filter(Boolean);
+  const parts = path.split(".").filter(Boolean);
+  if (parts.some((part) => FORBIDDEN_PATH_PARTS.has(part))) return [];
+  return parts;
 }
 
 export function readOption(options: Record<string, unknown>, key: string): unknown {
@@ -82,6 +87,26 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
     if (option.type === "number" && (typeof stored !== "number" || !Number.isFinite(stored))) {
       issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是数字。` });
     }
+    if (option.type === "number" && typeof stored === "number" && Number.isFinite(stored)) {
+      if (option.min !== undefined && stored < option.min) {
+        issues.push({ level: "error", path, code: "option_range", message: `「${option.label}」不能小于 ${option.min}。` });
+      }
+      if (option.max !== undefined && stored > option.max) {
+        issues.push({ level: "error", path, code: "option_range", message: `「${option.label}」不能大于 ${option.max}。` });
+      }
+      if (option.step !== undefined && option.step > 0) {
+        const base = option.min ?? 0;
+        const steps = (stored - base) / option.step;
+        if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+          issues.push({
+            level: "error",
+            path,
+            code: "option_step",
+            message: `「${option.label}」必须按 ${option.step} 递增。`,
+          });
+        }
+      }
+    }
     if (option.type === "boolean" && typeof stored !== "boolean") {
       issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是开或关。` });
     }
@@ -91,6 +116,14 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
         path,
         code: "option_type",
         message: option.type === "image" ? `「${option.label}」应该是图片地址。` : `「${option.label}」应该是文字。`,
+      });
+    }
+    if (option.type === "image" && typeof stored === "string" && stored.trim() !== "" && !isSafeAssetUrl(stored)) {
+      issues.push({
+        level: "error",
+        path,
+        code: "option_type",
+        message: `「${option.label}」必须是 http(s) 图片地址或以 / 开头的站内路径。`,
       });
     }
     if (option.type === "select") {
@@ -127,6 +160,19 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
             path: `site.json#identity.${key}`,
             code: "identity_invalid",
             message: `站点身份里的 ${key} 应该是文字。`,
+          });
+        }
+        if (
+          (key === "logo" || key === "favicon") &&
+          typeof value === "string" &&
+          value.trim() !== "" &&
+          !isSafeAssetUrl(value)
+        ) {
+          issues.push({
+            level: "error",
+            path: `site.json#identity.${key}`,
+            code: "identity_invalid",
+            message: `站点身份里的 ${key} 必须是 http(s) 图片地址或以 / 开头的站内路径。`,
           });
         }
       }
@@ -166,6 +212,15 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
           });
           return;
         }
+        if (!isSafeLinkUrl(link.href)) {
+          issues.push({
+            level: "error",
+            path: `site.json#menu[${index}].href`,
+            code: "menu_invalid",
+            message: `「${link.label}」的链接格式不安全。`,
+          });
+          return;
+        }
         if (allowed.size > 0 && !allowed.has(link.href)) {
           issues.push({
             level: "error",
@@ -179,6 +234,37 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
   }
 
   return issues;
+}
+
+export function validateLangOption(value: unknown, manifest: SiteManifest): Issue | null {
+  const languages = Array.isArray(manifest.languages) ? manifest.languages : [];
+  if (typeof value !== "string" || value.trim() === "") {
+    return { level: "error", path: "site.json#lang", code: "option_type", message: "站点默认语言必须是有效的语言代码。" };
+  }
+  if (languages.length > 0 && !languages.includes(value)) {
+    return {
+      level: "error",
+      path: "site.json#lang",
+      code: "lang_unsupported",
+      message: "这套主题不支持这个站点默认语言。",
+    };
+  }
+  return null;
+}
+
+/** 读取旧 site.json 或换主题合并后，丢掉目标主题不支持的语言，避免多生成不存在的外壳。 */
+export function normalizeLangOption(
+  options: Record<string, unknown>,
+  manifest: SiteManifest,
+): Record<string, unknown> {
+  if (options.lang === undefined) return options;
+  const languages = Array.isArray(manifest.languages) ? manifest.languages : [];
+  if (typeof options.lang === "string" && options.lang.trim() !== "" && (!languages.length || languages.includes(options.lang))) {
+    return options;
+  }
+  const next = { ...options };
+  delete next.lang;
+  return next;
 }
 
 const normalizeRoute = (value: string): string => {

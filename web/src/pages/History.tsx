@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { requiresTypedRollbackConfirm, type PublishEntry, type RollbackPlan } from "@colophon/core";
-import { t } from "../lib/i18n";
+import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+
+function formatHistoryDate(value: string): string {
+  const locale = getLocale() === "zh" ? "zh-CN" : "en-US";
+  return new Date(value).toLocaleString(locale);
+}
 
 const KIND_LABEL: Record<PublishEntry["kind"], string> = {
   publish: "history.kindPublish",
@@ -229,7 +234,7 @@ export function History({ app }: { app: AppApi }) {
                     <span className="badge">{t(KIND_LABEL[entry.kind] as never)}</span>
                     <span className="mono small">{entry.short}</span>
                     <span className="small muted">
-                      {entry.date ? new Date(entry.date).toLocaleString() : ""}
+                      {entry.date ? formatHistoryDate(entry.date) : ""}
                     </span>
                   </div>
                   <div className="small" style={{ marginTop: 4 }}>
@@ -274,7 +279,7 @@ export function History({ app }: { app: AppApi }) {
             <h2 id={titleId} style={{ marginTop: 0 }}>{t("history.confirmTitle")}</h2>
             <p className="hint" style={{ margin: 0 }}>
               <span className="mono">{plan.entry.short}</span>
-              {plan.entry.date ? ` · ${new Date(plan.entry.date).toLocaleString()}` : ""}
+              {plan.entry.date ? ` · ${formatHistoryDate(plan.entry.date)}` : ""}
             </p>
 
             {noChanges ? (
@@ -284,6 +289,12 @@ export function History({ app }: { app: AppApi }) {
                 {app.pending.length > 0 && (
                   <div className="banner warn" role="alert">
                     {t("history.pendingWarn", { n: app.pending.length })}
+                  </div>
+                )}
+
+                {plan.files.removesNotes && (
+                  <div className="banner warn" role="alert">
+                    {t("history.removesNotesWarn")}
                   </div>
                 )}
 

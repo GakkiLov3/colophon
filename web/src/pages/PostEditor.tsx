@@ -6,7 +6,7 @@ import { UploadButton } from "../components/UploadButton";
 import { useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
-import { useBeforeUnload } from "../lib/useUnsavedGuard";
+import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 interface Props {
   app: AppApi;
@@ -22,7 +22,7 @@ export function PostEditor({ app, slug, go }: Props) {
   const [dirty, setDirty] = useState(false);
   const issuesId = useId();
 
-  useBeforeUnload(dirty);
+  useUnsavedGuard(dirty);
   useFocusField();
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
@@ -44,6 +44,7 @@ export function PostEditor({ app, slug, go }: Props) {
     if (found.some((issue) => issue.level === "error")) return;
     if (!app.savePost(candidate)) return;
     setDirty(false);
+    dismissUnsavedGuard();
     go("posts");
   };
 

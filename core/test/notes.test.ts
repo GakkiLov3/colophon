@@ -264,6 +264,7 @@ describe("note publishing and rollback", () => {
     const plan = await planRollback(gh, notesSite, "old");
     expect(plan.write).toEqual([{ path: "src/data/site.json", sha: "o0" }]);
     expect(plan.remove).toEqual(["src/content/notes/20261216-1730.md"]);
+    expect(plan.removesNotes).toBe(true);
   });
 
   it("refuses rollback only when both sides declare different notes dirs", async () => {

@@ -1,3 +1,4 @@
+import { isSafeHttpUrl } from "./url";
 /**
  * 工作台阅读预览的纯辅助逻辑：不碰 DOM，也不依赖 marked。
  * 主题的共享实现（colophon-themes/_shared/markdown.ts）与本文件保持同一套语义：
@@ -23,14 +24,6 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-export function isSafeHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(String(value ?? "").trim());
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 export interface ResolvedVideo {
   provider: "youtube" | "bilibili";

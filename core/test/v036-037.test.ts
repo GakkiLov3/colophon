@@ -184,7 +184,7 @@ describe("readable upload filenames (0.3.7)", () => {
     const committed: { commitSha: string; previousSha: string }[] = [];
     const path = await uploadImage(gh, site, {
       name: "截图.png",
-      base64: "AAAA",
+      base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZBZsAAAAASUVORK5CYII=",
       title: "文章",
       date: "2026-12-15",
       onCommitted: (info) => committed.push(info),

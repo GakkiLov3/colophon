@@ -1,6 +1,7 @@
 import type { GitHub } from "./github";
 import { notesEnabled, parseNote, parsePost, parseProfile, parseProject, sortNotes } from "./content";
 import { getLatestRun } from "./runs";
+import { parseManifestText } from "./validate";
 import type { Site, SiteState } from "./types";
 
 interface Blob {
@@ -37,6 +38,18 @@ query SiteState($owner: String!, $repo: String!, $ref: String!, $profile: String
 
 function trimSlash(path: string): string {
   return path.replace(/^\/+|\/+$/g, "");
+}
+
+function parseOptionsObject(raw: string | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -114,15 +127,7 @@ export async function getSiteStateGraphQL(
         .filter((note): note is NonNullable<typeof note> => note !== null)
     : [];
 
-  let options: Record<string, unknown> = {};
-  if (data.repository.options?.text) {
-    try {
-      const parsed = JSON.parse(data.repository.options.text) as unknown;
-      if (parsed && typeof parsed === "object") options = parsed as Record<string, unknown>;
-    } catch {
-      options = {};
-    }
-  }
+  const options = parseOptionsObject(data.repository.options?.text);
 
   const headSha = data.repository.ref?.target?.oid;
   return {
@@ -193,12 +198,7 @@ export async function loadSiteState(
   }
   if (!data.repository?.manifest?.text) return null;
 
-  let manifest: Site["manifest"];
-  try {
-    manifest = JSON.parse(data.repository.manifest.text) as Site["manifest"];
-  } catch {
-    return null;
-  }
+  const manifest = parseManifestText(data.repository.manifest.text);
 
   const branch = data.repository.defaultBranchRef?.name ?? "main";
   const account = owner.toLowerCase();
@@ -243,15 +243,7 @@ export async function loadSiteState(
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  let options: Record<string, unknown> = {};
-  if (data.repository.options?.text) {
-    try {
-      const parsed = JSON.parse(data.repository.options.text) as unknown;
-      if (parsed && typeof parsed === "object") options = parsed as Record<string, unknown>;
-    } catch {
-      options = {};
-    }
-  }
+  const options = parseOptionsObject(data.repository.options?.text);
 
   const lastRun = await lastRunPromise;
   const headSha = data.repository.defaultBranchRef?.target?.oid;

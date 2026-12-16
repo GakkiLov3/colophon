@@ -1,5 +1,7 @@
 import { isValidSlug, normalizeDate } from "./content";
+import { CoreError } from "./errors";
 import type { Issue, Note, Profile, Project, Post, SiteManifest } from "./types";
+import { isSafeAssetUrl, isSafeLinkUrl } from "./url";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -27,7 +29,7 @@ export function validatePost(post: Post): Issue[] {
   } else if (post.title.length > 120) {
     issues.push({ level: "warning", path: at("title"), code: "title_long", message: "标题超过 120 个字，列表里会被截断。" });
   }
-  if (!DATE.test(post.published) || Number.isNaN(new Date(post.published).getTime())) {
+  if (!DATE.test(post.published) || normalizeDate(post.published) !== post.published) {
     issues.push({
       level: "error",
       path: at("published"),
@@ -102,12 +104,12 @@ export function validateProject(project: Project): Issue[] {
   if (!Number.isFinite(project.order)) {
     issues.push({ level: "error", path: at("order"), code: "order_invalid", message: "排序必须是数字。" });
   }
-  if (project.link && !isHttpUrl(project.link)) {
+  if (project.link && !isSafeLinkUrl(project.link)) {
     issues.push({
       level: "error",
       path: at("link"),
       code: "link_invalid",
-      message: "作品链接必须是 http(s) 地址。",
+      message: "作品链接必须是 http(s)、mailto: 或以 / 开头的站内地址。",
       hint: "没有线上地址就留空。",
     });
   }
@@ -162,12 +164,12 @@ export function validateProfile(profile: Profile): Issue[] {
     if (!link.name.trim()) {
       issues.push({ level: "warning", path: `profile.social[${index}].name`, code: "social_name", message: "社交链接缺少名称。" });
     }
-    if (link.url && !isWechatSocialName(link.name) && !isHttpUrl(link.url)) {
+    if (link.url && !isWechatSocialName(link.name) && !isSafeLinkUrl(link.url)) {
       issues.push({
         level: "error",
         path: `profile.social[${index}].url`,
         code: "social_url",
-        message: "社交链接必须是 http(s) 地址。",
+        message: "社交链接必须是 http(s)、mailto: 或以 / 开头的站内地址。",
         hint: "微信条目的链接位置直接填微信号。",
       });
     }
@@ -176,72 +178,112 @@ export function validateProfile(profile: Profile): Issue[] {
   return issues;
 }
 
-export function validateManifest(manifest: SiteManifest): Issue[] {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function validateManifest(manifest: unknown): Issue[] {
   const issues: Issue[] = [];
   const need = (ok: boolean, path: string, message: string) => {
     if (!ok) issues.push({ level: "error", path, code: "manifest_invalid", message });
   };
-  need(typeof manifest.name === "string" && manifest.name !== "", ".site.json#name", "缺少主题名称 name。");
-  need(!!manifest.build, ".site.json#build", "缺少 build 配置。");
-  need(!!manifest.content?.posts, ".site.json#content.posts", "缺少文章目录。");
-  need(!!manifest.content?.projects, ".site.json#content.projects", "缺少作品目录。");
-  need(!!manifest.content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
-  const providesNotes = Array.isArray(manifest.capabilities?.provides) && manifest.capabilities.provides.includes("notes");
-  if (manifest.content?.notes !== undefined) {
+  if (!isPlainRecord(manifest)) {
+    need(false, ".site.json", ".site.json 必须是一个 JSON 对象。");
+    return issues;
+  }
+  const m = manifest as Partial<SiteManifest> & Record<string, unknown>;
+  const content = isPlainRecord(m.content) ? m.content : null;
+  need(typeof m.name === "string" && m.name.trim() !== "", ".site.json#name", "缺少主题名称 name。");
+  need(isPlainRecord(m.build), ".site.json#build", "缺少 build 配置。");
+  need(!!content?.posts, ".site.json#content.posts", "缺少文章目录。");
+  need(!!content?.projects, ".site.json#content.projects", "缺少作品目录。");
+  need(!!content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
+  const providesNotes =
+    isPlainRecord(m.capabilities) &&
+    Array.isArray(m.capabilities.provides) &&
+    m.capabilities.provides.includes("notes");
+  if (content && content.notes !== undefined) {
     need(
-      typeof manifest.content.notes === "string" && manifest.content.notes.trim() !== "",
+      typeof content.notes === "string" && content.notes.trim() !== "",
       ".site.json#content.notes",
       "content.notes 必须是非空字符串。",
     );
   }
   if (providesNotes) {
     need(
-      typeof manifest.content?.notes === "string" && manifest.content.notes.trim() !== "",
+      !!content && typeof content.notes === "string" && content.notes.trim() !== "",
       ".site.json#content.notes",
       "声明了 notes 能力但缺少 content.notes 目录。",
     );
   }
-  need(Array.isArray(manifest.postFields) && manifest.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
-  if (manifest.capabilities !== undefined) {
-    const caps = manifest.capabilities;
-    need(!!caps && typeof caps === "object" && !Array.isArray(caps), ".site.json#capabilities", "capabilities 必须是对象。");
-    if (caps && typeof caps === "object") {
-      need(caps.catalog === undefined || (typeof caps.catalog === "number" && Number.isFinite(caps.catalog)), ".site.json#capabilities.catalog", "capabilities.catalog 必须是数字。");
+  need(Array.isArray(m.postFields) && m.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
+  if (m.capabilities !== undefined) {
+    const caps = isPlainRecord(m.capabilities) ? m.capabilities : null;
+    need(!!caps, ".site.json#capabilities", "capabilities 必须是对象。");
+    if (caps) {
       need(
-        caps.provides === undefined || (Array.isArray(caps.provides) && caps.provides.every((id) => typeof id === "string" && id !== "")),
+        caps.catalog === undefined || (typeof caps.catalog === "number" && Number.isFinite(caps.catalog)),
+        ".site.json#capabilities.catalog",
+        "capabilities.catalog 必须是数字。",
+      );
+      need(
+        caps.provides === undefined ||
+          (Array.isArray(caps.provides) && caps.provides.every((id) => typeof id === "string" && id !== "")),
         ".site.json#capabilities.provides",
         "capabilities.provides 必须是字符串数组。",
       );
     }
   }
-  if (manifest.languages !== undefined) {
+  if (m.languages !== undefined) {
     need(
-      Array.isArray(manifest.languages) && manifest.languages.every((lang) => typeof lang === "string" && lang !== ""),
+      Array.isArray(m.languages) && m.languages.every((lang) => typeof lang === "string" && lang !== ""),
       ".site.json#languages",
       "languages 必须是非空字符串数组。",
     );
   }
+  if (m.options !== undefined) {
+    need(Array.isArray(m.options), ".site.json#options", "options 必须是数组。");
+  }
+  if (m.routes !== undefined) {
+    need(Array.isArray(m.routes), ".site.json#routes", "routes 必须是数组。");
+  }
   return issues;
+}
+
+/** 解析任意值中的 .site.json；形状不符合契约时抛出统一的 invalid_manifest。 */
+export function parseManifestValue(value: unknown): SiteManifest {
+  if (!isPlainRecord(value)) {
+    throw new CoreError("invalid_manifest", ".site.json 必须是一个 JSON 对象。");
+  }
+  const issues = validateManifest(value).filter((issue) => issue.level === "error");
+  if (issues.length > 0) {
+    throw new CoreError("invalid_manifest", `.site.json 结构不正确：${issues[0]?.message ?? "格式不对"}`, {
+      details: { issues },
+    });
+  }
+  return value as unknown as SiteManifest;
+}
+
+/** 解析 .site.json 文本；JSON 损坏或不是对象时抛出 invalid_manifest。 */
+export function parseManifestText(raw: string): SiteManifest {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    throw new CoreError("invalid_manifest", ".site.json 不是合法的 JSON。");
+  }
+  return parseManifestValue(parsed);
 }
 
 function checkImage(value: string, path: string, label: string): Issue[] {
   if (!value) return [];
-  if (isHttpUrl(value) || value.startsWith("/")) return [];
+  if (isSafeAssetUrl(value)) return [];
   return [
     {
       level: "error",
       path,
       code: "image_invalid",
-      message: `${label}必须是 https 链接，或者以 / 开头的站内路径。`,
+      message: `${label}必须是 http(s) 链接或以 / 开头的站内路径。`,
     },
   ];
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
 }

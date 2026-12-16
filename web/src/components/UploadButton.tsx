@@ -19,7 +19,7 @@ export function UploadButton({ onUpload, onDone, context }: Props) {
         type="file"
         className="sr-only"
         disabled={busy}
-        accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
         onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;

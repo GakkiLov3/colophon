@@ -46,7 +46,25 @@ export class GitHub {
   }
 
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const url = path.startsWith("http") ? path : `${this.baseUrl}${path}`;
+    let url: string;
+    if (path.startsWith("/") && !path.startsWith("//")) {
+      url = `${this.baseUrl}${path}`;
+    } else if (/^https?:\/\//i.test(path)) {
+      let targetOrigin = "";
+      let baseOrigin = "";
+      try {
+        targetOrigin = new URL(path).origin;
+        baseOrigin = new URL(this.baseUrl).origin;
+      } catch {
+        throw new CoreError("invalid_input", "GitHub API 地址不合法。");
+      }
+      if (targetOrigin !== baseOrigin) {
+        throw new CoreError("invalid_input", "GitHub API 请求只能发往已配置的 API 源。");
+      }
+      url = path;
+    } else {
+      throw new CoreError("invalid_input", "GitHub API 路径必须以 / 开头。");
+    }
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.token}`,
       Accept: "application/vnd.github+json",

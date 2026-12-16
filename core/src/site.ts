@@ -1,5 +1,5 @@
 import { fromBase64, GitHub } from "./github";
-import { pruneMenu, writeOption } from "./options";
+import { normalizeLangOption, pruneMenu, validateIdentityAndMenu, validateLangOption, validateOptions, writeOption } from "./options";
 import { CoreError } from "./errors";
 import {
   parseNote,
@@ -20,6 +20,7 @@ import { commitChanges, commitChangesDetailed, type CommitOptions, type CommitRe
 import { getBranchHead } from "./concurrency";
 import { getThemeFiles, getThemePaths, getThemeRegistry } from "./themes";
 import { getSiteStateGraphQL } from "./graphql-site";
+import { parseManifestText, parseManifestValue } from "./validate";
 import type { Site, SiteManifest, SiteState } from "./types";
 
 interface RepoInfo {
@@ -139,6 +140,14 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
     });
   }
 
+  // 先确认主题可读、主题文件可用，再创建仓库：避免主题仓故障时留下一个半成品仓库。
+  const themes = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
+  const theme = themes.find((item) => item.id === options.themeId);
+  if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
+
+  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  if (files.length === 0) throw new CoreError("template_unavailable", `主题 ${theme.id} 是空的。`);
+
   try {
     await gh.request("POST", `/repos/${options.skeleton.owner}/${options.skeleton.repo}/generate`, {
       owner: user.login,
@@ -156,14 +165,6 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   }
 
   const repo = await waitForRepo(gh, user.login, options.repoName);
-
-  // 主题不在骨架仓里：从主题集合仓把选中的目录复制进新仓库，一个 commit 完成
-  const themes = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
-  const theme = themes.find((item) => item.id === options.themeId);
-  if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
-
-  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
-  if (files.length === 0) throw new CoreError("template_unavailable", `主题 ${theme.id} 是空的。`);
 
   await commitChanges(
     gh,
@@ -342,20 +343,10 @@ export async function applyTheme(
 
   let target: SiteManifest;
   try {
-    target = JSON.parse(fromBase64(manifestFile.content.base64)) as SiteManifest;
-  } catch {
+    target = parseManifestValue(JSON.parse(fromBase64(manifestFile.content.base64)) as unknown);
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "invalid_manifest") throw error;
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 不是合法 JSON。");
-  }
-  if (!target.content?.posts || !target.content?.projects || !target.content?.profile) {
-    throw new CoreError("invalid_manifest", "目标主题的 .site.json 缺少 content 目录声明。");
-  }
-  if (
-    typeof target.content?.notes !== "string" ||
-    target.content.notes.trim() === ""
-  ) {
-    if (target.capabilities?.provides?.includes("notes")) {
-      throw new CoreError("invalid_manifest", "目标主题声明了 notes 能力但缺少 content.notes 目录。");
-    }
   }
 
   // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家
@@ -403,7 +394,7 @@ export async function applyTheme(
     } catch {
       defaults = {};
     }
-    const merged = mergeOptionDefaults(defaults, state.options ?? {});
+    const merged = normalizeLangOption(mergeOptionDefaults(defaults, state.options ?? {}), target);
 
     // 换主题后，旧菜单里指向新主题没有的页面会被剪掉，避免死链接
     if (merged.menu !== undefined) {
@@ -414,11 +405,16 @@ export async function applyTheme(
 
     changes[optionsIndex] = { path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` };
   } else if (existing.has("src/data/site.json") && state.options?.menu !== undefined) {
-    const merged: Record<string, unknown> = { ...state.options };
+    const merged: Record<string, unknown> = normalizeLangOption({ ...state.options }, target);
     const kept = pruneMenu(merged.menu, target.routes);
     if (kept.length === 0) delete merged.menu;
     else merged.menu = kept;
     changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
+  } else if (existing.has("src/data/site.json")) {
+    const merged = normalizeLangOption({ ...state.options }, target);
+    if (JSON.stringify(merged) !== JSON.stringify(state.options ?? {})) {
+      changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
+    }
   }
 
   // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
@@ -499,10 +495,67 @@ function parseOptions(raw: string | null): Record<string, unknown> {
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    return isPlainObject(parsed) ? parsed : {};
   } catch {
     return {};
   }
+}
+
+function applyOptionPatch(
+  base: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  let merged = base;
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === "identity") {
+      if (value === undefined || value === null) {
+        const next = { ...merged };
+        delete next.identity;
+        merged = next;
+        continue;
+      }
+      if (!isPlainObject(value)) continue;
+      const cleaned: Record<string, string> = {};
+      for (const field of ["logo", "favicon", "footer"] as const) {
+        const raw = value[field];
+        if (typeof raw === "string" && raw.trim() !== "") cleaned[field] = raw.trim();
+      }
+      if (Object.keys(cleaned).length === 0) {
+        const next = { ...merged };
+        delete next.identity;
+        merged = next;
+      } else {
+        merged = { ...merged, identity: cleaned };
+      }
+      continue;
+    }
+    if (key === "menu") {
+      if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+        const next = { ...merged };
+        delete next.menu;
+        merged = next;
+        continue;
+      }
+      if (Array.isArray(value)) {
+        merged = {
+          ...merged,
+          menu: value.map((item) =>
+            isPlainObject(item)
+              ? {
+                  ...item,
+                  ...(typeof item.label === "string" ? { label: item.label.trim() } : {}),
+                  ...(typeof item.href === "string" ? { href: item.href.trim() } : {}),
+                }
+              : item,
+          ),
+        };
+      }
+      continue;
+    }
+    if (value === undefined) continue;
+    merged = writeOption(merged, key, value);
+  }
+  return merged;
 }
 
 /** 站点选项（主题色等）写进主题约定的 src/data/site.json */
@@ -512,21 +565,28 @@ export async function updateOptions(
   options: Record<string, unknown>,
   commitOptions?: CommitOptions,
 ): Promise<CommitResult> {
+  if (!isPlainObject(options)) {
+    throw new CoreError("invalid_input", "站点设置格式不对。");
+  }
   const current = await readFile(gh, site, OPTIONS_PATH);
-  let data: Record<string, unknown> = {};
-  if (current) {
-    try {
-      const parsed = JSON.parse(current) as unknown;
-      if (parsed && typeof parsed === "object") data = parsed as Record<string, unknown>;
-    } catch {
-      data = {};
-    }
+  const data = parseOptions(current);
+
+  // 用同一套校验器检查传入的设置：包括主题选项范围/步长、语言和站点身份/菜单。
+  const validationInput = applyOptionPatch({}, options);
+  const issues = [
+    ...validateOptions(validationInput, site.manifest),
+    ...validateIdentityAndMenu(validationInput, site.manifest),
+  ];
+  if (options.lang !== undefined) {
+    const langIssue = validateLangOption(options.lang, site.manifest);
+    if (langIssue) issues.push(langIssue);
   }
-  // key 支持点号路径（"features.rss"），逐条写进嵌套结构
-  let merged = data;
-  for (const [key, value] of Object.entries(options)) {
-    merged = writeOption(merged, key, value);
+  const firstError = issues.find((issue) => issue.level === "error");
+  if (firstError) {
+    throw new CoreError("invalid_input", firstError.message, { details: { issues } });
   }
+
+  const merged = normalizeLangOption(applyOptionPatch(data, options), site.manifest);
   return commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
@@ -643,11 +703,8 @@ export async function readManifest(gh: GitHub, owner: string, repo: string): Pro
       details: { owner, repo },
     });
   }
-  try {
-    return JSON.parse(raw) as SiteManifest;
-  } catch {
-    throw new CoreError("invalid_manifest", `.site.json 不是合法的 JSON。`, { details: { owner, repo } });
-  }
+  const manifest = parseManifestText(raw);
+  return manifest;
 }
 
 export async function enablePages(gh: GitHub, owner: string, repo: string): Promise<void> {

@@ -3,7 +3,7 @@ import { isWechatSocialName, validateProfile, type Issue, type Profile } from "@
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
-import { useBeforeUnload } from "../lib/useUnsavedGuard";
+import { useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 export function ProfileEditor({ app }: { app: AppApi }) {
   const initial = app.state?.profile;
@@ -13,7 +13,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
   const [dirty, setDirty] = useState(false);
   const issuesId = useId();
 
-  useBeforeUnload(dirty);
+  useUnsavedGuard(dirty);
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   if (!initial) return null;

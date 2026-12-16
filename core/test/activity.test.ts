@@ -133,9 +133,27 @@ describe("getSiteActivity", () => {
       };
     });
     const result = await getSiteActivity(gh, site, { now, maxPages: 3 });
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     expect(result.truncated).toBe(true);
     expect(result.commits).toHaveLength(300);
+  });
+
+  it("does not mark truncated when the maxPages-th page is exactly the last page", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      const page = Number(new URL(call.path, "https://api.github.com").searchParams.get("page"));
+      return {
+        body:
+          page <= 2
+            ? Array.from({ length: 100 }, (_, index) =>
+                item({ sha: `s-${page}-${index}`, login: site.owner, authorDate: recent }),
+              )
+            : [],
+      };
+    });
+    const result = await getSiteActivity(gh, site, { now, maxPages: 2 });
+    expect(calls).toHaveLength(3);
+    expect(result.truncated).toBe(false);
+    expect(result.commits).toHaveLength(200);
   });
 
   it("returns an empty activity list for an empty repo history", async () => {

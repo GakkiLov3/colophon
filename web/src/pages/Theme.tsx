@@ -3,7 +3,7 @@ import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption }
 import { UploadButton } from "../components/UploadButton";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
-import { useBeforeUnload } from "../lib/useUnsavedGuard";
+import { useUnsavedGuard } from "../lib/useUnsavedGuard";
 import { FieldRow, Switch } from "./Site";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -33,7 +33,7 @@ export function Theme({ app }: { app: AppApi }) {
   const [switched, setSwitched] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  useBeforeUnload(dirty);
+  useUnsavedGuard(dirty);
 
   useEffect(() => {
     void app.ensureThemes();

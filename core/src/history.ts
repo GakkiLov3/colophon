@@ -1,7 +1,9 @@
-import { fromBase64, GitHub } from "./github";
+import { fromBase64, GitHub, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import { commitChangesDetailed, type CommitResult } from "./publish";
 import type { Site } from "./types";
+import { normalizeLangOption } from "./options";
+import { parseManifestText } from "./validate";
 
 export type PublishKind = "publish" | "theme" | "rollback" | "settings" | "other";
 
@@ -95,6 +97,8 @@ export interface TreeDiff {
 export interface RollbackPlan extends TreeDiff {
   /** 比对时分支 HEAD 的不可变提交 sha（执行回退时校验未漂移，防止未确认删除） */
   baseSha: string;
+  /** 本次回退会不会删掉当前已发布的小笺（需要确认） */
+  removesNotes: boolean;
 }
 
 export interface RollbackOptions {
@@ -106,10 +110,11 @@ export type RollbackResult = CommitResult;
 
 /** 删除 ≥3 个文件，或删除数量超过当前内容总数一半时，需要输入确认词才能执行 */
 export function requiresTypedRollbackConfirm(
-  plan: Pick<RollbackPlan, "remove" | "currentCount">,
+  plan: Pick<RollbackPlan, "remove" | "currentCount"> & { removesNotes?: boolean },
 ): boolean {
   const removed = plan.remove.length;
   if (removed === 0) return false;
+  if (plan.removesNotes) return true;
   if (removed >= 3) return true;
   return plan.currentCount > 0 && removed * 2 > plan.currentCount;
 }
@@ -176,6 +181,8 @@ function isContentPath(path: string, roots: string[]): boolean {
 }
 
 interface ManifestRootsAt {
+  id: string;
+  name: string;
   posts: string;
   projects: string;
   profile: string;
@@ -183,7 +190,7 @@ interface ManifestRootsAt {
   roots: string[];
 }
 
-/** 读某个提交里的 .site.json，用来判断那一版的内容目录 */
+/** 读某个提交里的 .site.json，用来判断那一版的内容目录和主题身份 */
 async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<ManifestRootsAt | null> {
   try {
     const entry = await gh.request<{ content?: string; encoding?: string }>(
@@ -191,17 +198,22 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
       `/repos/${site.owner}/${site.repo}/contents/.site.json?ref=${encodeURIComponent(sha)}`,
     );
     if (!entry?.content) return null;
-    const raw = fromBase64(entry.content);
-    const manifest = JSON.parse(raw) as {
-      content?: { posts?: string; projects?: string; profile?: string; notes?: string };
-    };
+    const manifest = parseManifestText(fromBase64(entry.content));
     const trim = (value: string | undefined) => (typeof value === "string" ? value.replace(/^\/+|\/+$/g, "") : "");
     const posts = trim(manifest.content?.posts);
     const projects = trim(manifest.content?.projects);
     const profile = trim(manifest.content?.profile);
     const notes = trim(manifest.content?.notes);
     const roots = [posts, projects, profile, notes, "src/data/site.json"].filter((item) => item.length > 0);
-    return { posts, projects, profile, notes, roots };
+    return {
+      id: typeof manifest.id === "string" ? manifest.id : "",
+      name: typeof manifest.name === "string" ? manifest.name : "",
+      posts,
+      projects,
+      profile,
+      notes,
+      roots,
+    };
   } catch (error) {
     if (
       error instanceof CoreError &&
@@ -224,7 +236,7 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
     notes: trim(site.manifest.content.notes),
   };
 
-  // 跨主题回退：内容目录不一样，直接回退会把当前内容全删掉，所以拒绝并说清楚。
+  // 跨主题回退：内容目录或主题身份不同，直接回退会把当前内容/主题设置弄乱，所以拒绝并说清楚。
   // notes 是 0.4 后加入的可选目录：仅当两边都声明且不同才算跨主题；一边没有 notes 时允许回退（该版本本来就没有小笺）。
   let targetRoots: ManifestRootsAt;
   {
@@ -239,7 +251,10 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
     }
     targetRoots = found;
     const notesDiffer = currentDirs.notes !== "" && targetRoots.notes !== "" && currentDirs.notes !== targetRoots.notes;
+    const currentId = typeof site.manifest.id === "string" ? site.manifest.id : "";
+    const themeDiffers = currentId !== "" && targetRoots.id !== "" && currentId !== targetRoots.id;
     const differs =
+      themeDiffers ||
       targetRoots.posts !== currentDirs.posts ||
       targetRoots.projects !== currentDirs.projects ||
       targetRoots.profile !== currentDirs.profile ||
@@ -247,7 +262,7 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
     if (differs) {
       throw new CoreError(
         "unknown",
-        "这一版是用另一套主题发布的，内容目录和现在不同（旧版可能把文章放在别处），直接回退会删掉现有文章。请先切回那套主题再回退。",
+        "这一版是用另一套主题发布的，直接回退会删掉或弄乱现有内容。请先切回那套主题再回退。",
         { details: { targetRoots: targetRoots.roots, roots: currentRoots } },
       );
     }
@@ -270,7 +285,11 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
 
   const currentFiles = new Map([...targetMap[0]].filter(([path]) => keep(path)));
   const targetFiles = new Map([...targetMap[1]].filter(([path]) => keep(path)));
-  return { ...diffTrees(currentFiles, targetFiles), baseSha };
+  const diff = diffTrees(currentFiles, targetFiles);
+  const removesNotes =
+    currentDirs.notes !== "" &&
+    diff.remove.some((path) => path === currentDirs.notes || path.startsWith(`${currentDirs.notes}/`));
+  return { ...diff, baseSha, removesNotes };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -314,6 +333,21 @@ export async function rollbackTo(
       "GET",
       `/repos/${site.owner}/${site.repo}/git/blobs/${item.sha}`,
     );
+    if (item.path === "src/data/site.json") {
+      // 回退恢复的站点选项可能来自旧版本：丢掉当前主题不支持的语言。
+      try {
+        const parsed = JSON.parse(fromBase64(blob.content)) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const normalized = normalizeLangOption(parsed as Record<string, unknown>, site.manifest);
+          return {
+            path: item.path,
+            content: { base64: toBase64(`${JSON.stringify(normalized, null, 2)}\n`) },
+          };
+        }
+      } catch {
+        // 旧文件损坏时保持原字节，由用户处理
+      }
+    }
     return { path: item.path, content: { base64: blob.content.replace(/\s+/g, "") } };
   });
 

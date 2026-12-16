@@ -287,3 +287,17 @@ export function clearActivityCache(owner: string, repo: string): void {
     // ignore
   }
 }
+
+export function clearAllActivityCaches(): void {
+  try {
+    const prefix = ACTIVITY_CACHE_PREFIX;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // localStorage 不可用：无需清理
+  }
+}
