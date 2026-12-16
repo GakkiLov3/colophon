@@ -395,7 +395,7 @@ Actions run 49836356542  completed success
 
 ### 12.1 结论与提交
 
-修订完成并在真实生产环境复核通过：
+修订完成并在真实生产环境复核通过；独立只读 subagent 对抗式复验结论 **PASS（无阻断项）**，仅记录若干文档措辞/checker 覆盖低风险备注：
 
 - 小笺只保留 `date: YYYY-MM-DD` 与 Markdown 正文；不生成、不渲染、不校验 `tags`；旧小笺里的残留 `tags` frontmatter 被忽略，编辑保存后移除。四主题删除 `notes/tag` 页面与标签 UI，`/tags/` 仍只收文章标签。
 - 四套主题 `/notes/` 都是最近 365 天活动热力图（53 列 × 7 行，0–4 级基于每日条数 0 / 1 / 2 / 3–4 / ≥5），有内容的日期格为 `<a href="#note-YYYY-MM-DD">`，点击滚动到当天时间线条目并高亮；Fuwari / Cactus / template 套用主题 accent，Sphere 保持单色；空状态不输出热力图。
@@ -447,7 +447,7 @@ cd ../colophon-themes && node scripts/check-theme.mjs all
 
 最终 Fuwari 构建（`694c529` 修复旧页清理、`bc2d0188` 修复时区后；站点 HEAD `1012b890`）真实浏览器 `1440×900`：
 
-- `/notes/`：`h1=1`（小笺）、`</html>` 收尾；`[data-notes-heatmap-cell]` = **365** 个唯一日期；旧 `data-notes-calendar` = 0；标签引用 `data-note-tag` / `.notes-tag-link` / `/notes/tag/` = **0**；图例 `data-note-level` = `0,1,2,3,4`；月份标签完整 12 个月（12月…12月）。
+- `/notes/`：`h1=1`（小笺）、`</html>` 收尾；`[data-notes-heatmap-cell]` = **365** 个唯一日期；旧 `data-notes-calendar` = 0；标签引用 `data-note-tag` / `.notes-tag-link` / `/notes/tag/` = **0**；图例 `data-note-level` = `0,1,2,3,4`；月份标签 13 个（窗口跨 2025-12 至 2026-12，首尾均显示「12月」）。
 - 活动日期格：
   - `2026-12-16`：`data-note-count="2"`、`data-note-level="2"`、`href="#note-2026-12-16"`；
   - `2026-12-17`：`data-note-count="1"`、`data-note-level="1"`、`href="#note-2026-12-17"`，`title="12月17日 · 1 条小笺"`。
@@ -466,7 +466,7 @@ cd ../colophon-themes && node scripts/check-theme.mjs all
 | Cactus → Sphere | `2dfc1601468fd3224b178ff7f4f894f86c504411` | `49851058066` success | `/notes/` 365 格、同样两个活动日期、`tagStatus=404`、`--notes-accent = currentColor`、`--theme-hue` 规则 0、暗色 `bodyBg = rgb(0, 0, 0)`（保持黑白） |
 | Sphere → Fuwari | `1012b8900531cf94fea4dd9c212c8537e31347dd` | `49851540438` success | 3 条小笺与旧内容全部保留；12/16 与 12/17 活动格正确；见 §12.4 |
 
-- 截图：`redesign-cactus-notes.png`（暗色，1440×900）、`redesign-sphere-notes.png`（明色单色，1440×900）。
+- 截图：`redesign-cactus-notes.png`（暗色，1440×900）、`redesign-sphere-notes.png`（暗色单色，1440×900）。
 - 失败回归与修复：首次「更新主题文件」提交 `ef2b8ddf`（run `49847077562`）因旧 `src/pages/notes/tag/[tag].astro` 残留导致构建失败；App `34e144a` 将该页加入 `DEPRECATED_THEME_FILES`，再次更新主题 `694c529`（run `49847750717` success）后线上恢复并显示热力图，标签页产物不再存在。旧站 `colophon-demo` / `colophon-036-test` 的后续「更新主题文件」同样会清理该页（Core 单测 `site.test.ts` 增加断言）。
 
 ### 12.6 工作台每日活动热力图复核
@@ -482,13 +482,13 @@ cd ../colophon-themes && node scripts/check-theme.mjs all
 | `redesign-fuwari-notes-light.png` | 生产主测试站 Fuwari `/notes/` 明色：365 格热力图 + 12/16 level 2、12/17 level 1 + 时间线 |
 | `redesign-fuwari-notes-dark.png` | 同上暗色 |
 | `redesign-cactus-notes.png` | 生产 Cactus `/notes/` 暗色：主题色相 250 热力图 |
-| `redesign-sphere-notes.png` | 生产 Sphere `/notes/` 明色：单色热力图 |
+| `redesign-sphere-notes.png` | 生产 Sphere `/notes/` 暗色：单色热力图 |
 | `redesign-fuwari-jump-highlight.png` | 暗色点击日期格跳转后：当天分组高亮边框 |
 | `redesign-studio-notes.png` | 生产工作台 `#/notes`：无标签输入/筛选，3 条小笺，无待发布 |
 
 ### 12.8 修订契约决定与残余
 
 - 决定：`notes` 仅支持日期 + Markdown 正文；`/notes/tag/` 不再属于契约，`/tags/` 只服务文章；主题热力图与点击跳转保留为所有主题地板功能，视觉配色可主题化但标记/交互/排序/聚合不变。
-- 决定：热力图窗口按 UTC+1 宽限（365 天），避免 GitHub Actions UTC 构建漏掉东八区等时区的本地当天；代价是少数时区格子中会多一个空日期格，不影响任何日期归属。
+- 决定：热力图窗口按 UTC+1 宽限（365 天），避免 GitHub Actions UTC 构建漏掉东八区等时区的本地当天；代价是西侧时区窗口末端会比本地今天晚 1–2 天（出现最多 2 个空日期格，最老 1–2 个本地日期不在固定 365 天窗口内），不影响已纳入日期的归属。
 - 残余低风险：主题内热力图与工作台热力图同属纯 SSR 静态窗口，用户本地浏览器时区与构建 UTC 不同时，页面“今天”视觉不依赖 JS；所有小笺仍按 `date` 字段准确落到日历格，无时间推断。原 §9.2 的 checker 残余项继续保留。
 
