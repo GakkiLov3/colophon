@@ -95,7 +95,7 @@ export function Site({ app }: { app: AppApi }) {
       shareImage: typeof saved.shareImage === "string" ? saved.shareImage : "",
     });
 
-    setLang(typeof saved.lang === "string" ? saved.lang : languages[0] ?? "zh_CN");
+    setLang(typeof saved.lang === "string" && languages.includes(saved.lang) ? saved.lang : languages[0] ?? "zh_CN");
     setSavedAt(false);
     setDirty(false);
   }, [savedKey, languages]);

@@ -217,7 +217,11 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
   } catch (error) {
     if (
       error instanceof CoreError &&
-      (error.code === "unauthorized" || error.code === "forbidden" || error.code === "rate_limited" || error.code === "network")
+      (error.code === "invalid_manifest" ||
+        error.code === "unauthorized" ||
+        error.code === "forbidden" ||
+        error.code === "rate_limited" ||
+        error.code === "network")
     ) {
       throw error;
     }

@@ -92,3 +92,19 @@ test("boot policy only forgets a site on permanent errors and only logs out on a
   assert.equal(isUnauthorizedError({ code: "forbidden" }), true);
   assert.equal(isUnauthorizedError({ code: "network" }), false);
 });
+
+test("buildSiteOptionsPayload omits an unsupported language even when languages are declared", () => {
+  const payload = buildSiteOptionsPayload({
+    identity: { logo: "", favicon: "", footer: "" },
+    menu: [],
+    lang: "ko",
+    languages: ["zh_CN", "en"],
+    google: "",
+    bing: "",
+    robots: true,
+    analyticsId: "",
+    showOnSite: false,
+    shareImage: "",
+  });
+  assert.equal("lang" in payload, false);
+});

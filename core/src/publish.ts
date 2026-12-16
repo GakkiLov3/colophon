@@ -318,8 +318,12 @@ function matchesImageMagic(ext: string, binary: string): boolean {
     return ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP";
   }
   if (lower === "avif") {
-    const brand = ascii(8, 4);
-    return ascii(4, 4) === "ftyp" && (brand === "avif" || brand === "avis");
+    if (binary.length < 16 || ascii(4, 4) !== "ftyp") return false;
+    const boxSize = (byte(0) << 24) | (byte(1) << 16) | (byte(2) << 8) | byte(3);
+    const end = Math.min(binary.length, boxSize >= 16 ? boxSize : binary.length);
+    const brands: string[] = [ascii(8, 4)];
+    for (let offset = 16; offset + 4 <= end; offset += 4) brands.push(ascii(offset, 4));
+    return brands.some((item) => item === "avif" || item === "avis");
   }
   return false;
 }

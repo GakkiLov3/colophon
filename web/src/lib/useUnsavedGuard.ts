@@ -22,16 +22,25 @@ interface ActiveGuard {
   message: string;
 }
 
+interface AllowedHash {
+  from: string;
+  to: string;
+}
+
 const DEFAULT_MESSAGE = "有未保存的修改，确定离开当前页面吗？";
 
 let activeGuard: ActiveGuard = { owner: null, dirty: false, message: "" };
-let lastHash = typeof location !== "undefined" ? location.hash || "#/" : "#/";
-let allowedNextHash: string | null = null;
+let lastHash = typeof location !== "undefined" ? normalizeHash(location.hash) : "#/";
+let allowedHash: AllowedHash | null = null;
 let installed = false;
 
 function normalizeHash(hash: string): string {
   if (!hash || hash === "#") return "#/";
   return hash.startsWith("#") ? hash : `#${hash}`;
+}
+
+function currentHash(): string {
+  return normalizeHash(typeof location === "undefined" ? "" : location.hash);
 }
 
 function confirmLeave(): boolean {
@@ -48,12 +57,12 @@ export function dismissUnsavedGuard(): void {
 /** 通过代码切换站内 hash 路由；有未保存修改时先确认。 */
 export function navigateHash(hash: string): boolean {
   if (typeof location === "undefined") return false;
+  installGlobalGuard();
   const target = normalizeHash(hash);
-  const current = location.hash || "#/";
-  if (target === current) return true;
+  const from = currentHash();
+  if (target === from) return true;
   if (!confirmLeave()) return false;
-  allowedNextHash = target;
-  lastHash = target;
+  allowedHash = { from, to: target };
   location.hash = target;
   return true;
 }
@@ -61,6 +70,7 @@ export function navigateHash(hash: string): boolean {
 function installGlobalGuard(): void {
   if (installed || typeof window === "undefined" || typeof document === "undefined") return;
   installed = true;
+  lastHash = currentHash();
 
   document.addEventListener(
     "click",
@@ -74,13 +84,13 @@ function installGlobalGuard(): void {
       const href = target.getAttribute("href") ?? "";
       // 只拦截站内 hash 路由（#/...），页内锚点（#note-…、#main）不拦。
       if (href !== "#" && !href.startsWith("#/")) return;
+      const from = currentHash();
       const nextHash = normalizeHash(href);
-      if (nextHash === (location.hash || "#/")) return;
+      if (nextHash === from) return;
       event.preventDefault();
       event.stopPropagation();
       if (!confirmLeave()) return;
-      allowedNextHash = nextHash;
-      lastHash = nextHash;
+      allowedHash = { from, to: nextHash };
       location.hash = nextHash;
     },
     true,
@@ -89,9 +99,10 @@ function installGlobalGuard(): void {
   window.addEventListener(
     "hashchange",
     (event) => {
-      const next = location.hash || "#/";
-      if (allowedNextHash === next) {
-        allowedNextHash = null;
+      const next = currentHash();
+      const allowed = allowedHash;
+      allowedHash = null;
+      if (allowed && allowed.to === next && allowed.from === lastHash) {
         lastHash = next;
         return;
       }
@@ -101,7 +112,7 @@ function installGlobalGuard(): void {
       }
       const previous = lastHash;
       if (!confirmLeave()) {
-        // 浏览器前进/后退或其他代码直接改 hash：恢复原 URL，且不让路由状态更新。
+        // 浏览器前进/后退或其他代码直接改 hash：恢复原 URL，并且不让路由状态更新。
         event.stopImmediatePropagation();
         event.preventDefault();
         history.replaceState(null, "", `${location.pathname}${location.search}${previous}`);
@@ -111,6 +122,10 @@ function installGlobalGuard(): void {
     },
     true,
   );
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  installGlobalGuard();
 }
 
 /**

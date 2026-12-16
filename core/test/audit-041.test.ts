@@ -3,7 +3,7 @@ import { CoreError } from "../src/errors";
 import { toBase64 } from "../src/github";
 import { normalizeLangOption, validateIdentityAndMenu, validateOptions, writeOption } from "../src/options";
 import { applyTheme, createSite, readManifest, updateOptions } from "../src/site";
-import { rollbackTo } from "../src/history";
+import { planRollback, rollbackTo } from "../src/history";
 import { uploadImage } from "../src/publish";
 import { loadSiteState } from "../src/graphql-site";
 import { validatePost, validateProfile, validateProject, validateManifest, parseManifestText, parseManifestValue } from "../src/validate";
@@ -166,6 +166,35 @@ describe("updateOptions (0.4.1)", () => {
       const { gh } = makeGitHub(commitServer(null, captured));
       await expect(updateOptions(gh, constrained, payload)).rejects.toMatchObject({ code: "invalid_input" });
       expect(captured).toHaveLength(0);
+    }
+  });
+
+
+  it("validates every menu item even when the menu exceeds the recommended length", async () => {
+    const menu = Array.from({ length: 9 }, (_, index) => ({
+      label: `项 ${index}`,
+      href: "javascript:alert(1)",
+    }));
+    const issues = validateIdentityAndMenu({ menu }, { ...manifest, routes: [{ path: "/", label: "首页" }] });
+    expect(issues.some((issue) => issue.code === "menu_long" && issue.level === "warning")).toBe(true);
+    expect(issues.filter((issue) => issue.code === "menu_invalid")).toHaveLength(9);
+    const captured: string[] = [];
+    const { gh } = makeGitHub(commitServer(null, captured));
+    await expect(updateOptions(gh, site, { menu })).rejects.toMatchObject({ code: "invalid_input" });
+    expect(captured).toHaveLength(0);
+  });
+
+  it("rejects malformed manifest content paths and unreadable rollback manifests cleanly", async () => {
+    const weird = { ...manifest, content: { posts: 123, projects: true, profile: [] } };
+    expect(() => parseManifestValue(weird)).toThrowError(CoreError);
+    try {
+      parseManifestValue(weird);
+    } catch (error) {
+      expect((error as CoreError).code).toBe("invalid_manifest");
+    }
+    for (const bad of [null, [], {}, "broken", { ...manifest, content: { ...manifest.content, notes: 7 } }]) {
+      const { gh } = makeGitHub(() => ({ body: { content: toBase64(JSON.stringify(bad)), type: "file" } }));
+      await expect(planRollback(gh, site, "old")).rejects.toMatchObject({ code: "invalid_manifest" });
     }
   });
 
@@ -346,6 +375,23 @@ describe("upload safety and concurrency (0.4.1)", () => {
     expect(blobBodies).toHaveLength(1);
     const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
     expect((tree?.body as { tree: { path: string }[] }).tree[0]?.path).toBe("public/uploads/文章-2026-12-15-2.png");
+  });
+
+  it("accepts AVIF files whose compatible brands include avif even when major brand is mif1", async () => {
+    const binary = "\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00avifmif1";
+    const payload = b64(binary);
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/repos/student/student.github.io/git/ref/heads/main") return { body: { object: { sha: "parent" } } };
+      if (call.path.startsWith("/repos/student/student.github.io/contents/public/uploads")) return { status: 404, body: {} };
+      if (call.path === "/repos/student/student.github.io/git/commits/parent") return { body: { sha: "parent", tree: { sha: "base" } } };
+      if (call.path === "/repos/student/student.github.io/git/blobs") return { body: { sha: "blob" } };
+      if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "tree" } };
+      if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "commit" } };
+      if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
+      return { status: 404, body: { message: "not found" } };
+    });
+    const path = await uploadImage(gh, site, { name: "photo.avif", base64: payload, title: "文章", date: "2026-12-15" });
+    expect(path).toMatch(/^\/uploads\/.*\.avif$/);
   });
 });
 

@@ -183,14 +183,15 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
   if (menu !== undefined) {
     if (!Array.isArray(menu)) {
       issues.push({ level: "error", path: "site.json#menu", code: "menu_invalid", message: "菜单应该是一个列表。" });
-    } else if (menu.length > MENU_MAX) {
-      issues.push({
-        level: "warning",
-        path: "site.json#menu",
-        code: "menu_long",
-        message: `菜单超过 ${MENU_MAX} 项，导航会放不下。`,
-      });
     } else {
+      if (menu.length > MENU_MAX) {
+        issues.push({
+          level: "warning",
+          path: "site.json#menu",
+          code: "menu_long",
+          message: `菜单超过 ${MENU_MAX} 项，导航会放不下。`,
+        });
+      }
       const allowed = new Set((manifest.routes ?? []).map((route) => route.path));
       menu.forEach((item, index) => {
         const link = item as Record<string, unknown>;

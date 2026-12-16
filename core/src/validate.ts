@@ -195,28 +195,36 @@ export function validateManifest(manifest: unknown): Issue[] {
   const content = isPlainRecord(m.content) ? m.content : null;
   need(typeof m.name === "string" && m.name.trim() !== "", ".site.json#name", "缺少主题名称 name。");
   need(isPlainRecord(m.build), ".site.json#build", "缺少 build 配置。");
-  need(!!content?.posts, ".site.json#content.posts", "缺少文章目录。");
-  need(!!content?.projects, ".site.json#content.projects", "缺少作品目录。");
-  need(!!content?.profile, ".site.json#content.profile", "缺少个人资料文件路径。");
+  const nonEmptyString = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+  need(nonEmptyString(content?.posts), ".site.json#content.posts", "缺少文章目录。");
+  need(nonEmptyString(content?.projects), ".site.json#content.projects", "缺少作品目录。");
+  need(nonEmptyString(content?.profile), ".site.json#content.profile", "缺少个人资料文件路径。");
   const providesNotes =
     isPlainRecord(m.capabilities) &&
     Array.isArray(m.capabilities.provides) &&
     m.capabilities.provides.includes("notes");
   if (content && content.notes !== undefined) {
     need(
-      typeof content.notes === "string" && content.notes.trim() !== "",
+      nonEmptyString(content.notes),
       ".site.json#content.notes",
       "content.notes 必须是非空字符串。",
     );
   }
   if (providesNotes) {
     need(
-      !!content && typeof content.notes === "string" && content.notes.trim() !== "",
+      !!content && nonEmptyString(content.notes),
       ".site.json#content.notes",
       "声明了 notes 能力但缺少 content.notes 目录。",
     );
   }
   need(Array.isArray(m.postFields) && m.postFields.length > 0, ".site.json#postFields", "缺少 postFields。");
+  if (m.postFields !== undefined && Array.isArray(m.postFields)) {
+    need(
+      m.postFields.every((field) => nonEmptyString(field)),
+      ".site.json#postFields",
+      "postFields 必须只包含非空字符串。",
+    );
+  }
   if (m.capabilities !== undefined) {
     const caps = isPlainRecord(m.capabilities) ? m.capabilities : null;
     need(!!caps, ".site.json#capabilities", "capabilities 必须是对象。");

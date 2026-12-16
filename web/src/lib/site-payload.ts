@@ -40,6 +40,6 @@ export function buildSiteOptionsPayload(input: SiteOptionsPayloadInput): Record<
     },
     menu: input.menu.map((item) => ({ label: item.label.trim(), href: item.href.trim() })),
   };
-  if (input.languages.length > 0) payload.lang = input.lang;
+  if (input.languages.length > 0 && input.languages.includes(input.lang)) payload.lang = input.lang;
   return payload;
 }
