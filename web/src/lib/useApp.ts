@@ -9,6 +9,7 @@ import {
   getRunForCommit,
   getRunJobs,
   getSite,
+  getSiteActivity,
   postChange,
   profileChange,
   projectChange,
@@ -21,6 +22,7 @@ import {
   type RunInfo,
   type RunStage,
   type Site,
+  type SiteActivity,
   type SiteSummary,
   type SiteState,
   type Post,
@@ -189,6 +191,7 @@ export interface AppApi {
   refreshRun: (runId: number) => Promise<RunInfo | null>;
   history: PublishEntry[];
   loadHistory: () => Promise<void>;
+  loadActivity: () => Promise<SiteActivity>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
   rollback: (
     sha: string,
@@ -1358,6 +1361,11 @@ export function useApp(): AppApi {
     finishPublish,
   ]);
 
+  const loadActivity = useCallback(async (): Promise<SiteActivity> => {
+    if (!site) throw new Error("no site");
+    return getSiteActivity(gh(), site);
+  }, [site, gh]);
+
   const runJobs = useCallback(
     async (runId: number): Promise<RunJobInfo[] | null> => {
       if (!site) return null;
@@ -2044,6 +2052,7 @@ export function useApp(): AppApi {
     refreshRun,
     history,
     loadHistory,
+    loadActivity,
     rollbackPlan,
     rollback,
     createIssue,

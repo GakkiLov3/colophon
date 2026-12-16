@@ -1,10 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { getLocale, t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
 import { RunSteps } from "../components/RunSteps";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
+
+const ActivityHeatmap = lazy(() =>
+  import("../components/ActivityHeatmap").then((module) => ({ default: module.ActivityHeatmap })),
+);
+
+function ActivitySkeleton() {
+  return (
+    <section className="activity-panel" aria-busy="true">
+      <div className="activity-panel__head">
+        <h2 className="activity-title">{t("activity.title")}</h2>
+      </div>
+      <div className="activity-loading">
+        <div className="activity-skeleton" aria-hidden="true">
+          <span className="activity-skeleton__months" />
+          <span className="activity-skeleton__days" />
+          <span className="activity-skeleton__cells" />
+        </div>
+        <span className="sr-only">{t("activity.loading")}</span>
+      </div>
+    </section>
+  );
+}
 
 function formatRunTime(iso: string): { short: string; full: string } {
   const date = new Date(iso);
@@ -135,6 +157,10 @@ export function Overview({ app, go }: { app: AppApi; go: (path: string) => void 
           </div>
           <PreviewFrame url={site.url} title={t("overview.preview")} />
         </figure>
+
+        <Suspense fallback={<ActivitySkeleton />}>
+          <ActivityHeatmap app={app} />
+        </Suspense>
       </div>
 
       <aside className="inspect" aria-label={t("overview.inspect")}>
