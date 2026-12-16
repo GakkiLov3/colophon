@@ -110,27 +110,29 @@ body {
 }
 
 .site-picker {
-  padding-left: 2px;
-  border-left: 1px solid var(--line);
-  border-radius: 0 999px 999px 0;
+  border-color: var(--line-strong);
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(28, 36, 31, 0.05);
 }
 
 .site-picker:hover,
 .site-picker:focus-within {
-  border-color: transparent;
-  border-left-color: var(--line);
+  border-color: color-mix(in srgb, var(--action) 55%, var(--line-strong));
+  background: var(--panel);
 }
 
 .site-picker__link {
-  min-height: 40px;
-  padding-left: 12px;
-  max-width: 300px;
+  max-width: 320px;
+  padding: 0 12px 0 14px;
   font-size: 11.5px;
 }
 
 .site-picker__toggle {
-  width: 40px;
+  width: auto;
   height: 40px;
+  padding: 0 13px 0 11px;
+  gap: 6px;
+  font-size: 12px;
 }
 
 .icon-btn {

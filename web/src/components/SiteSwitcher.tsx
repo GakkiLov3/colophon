@@ -88,7 +88,7 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
   return (
     <div className="site-picker" ref={rootRef}>
       <a className="site-picker__link" href={site.url} target="_blank" rel="noreferrer" title={site.url}>
-        {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+        <span className="site-picker__url">{site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
       </a>
       <button
         ref={triggerRef}
@@ -101,7 +101,8 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+        <span>{t("sites.switch")}</span>
+        <svg className="site-picker__chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
           <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
