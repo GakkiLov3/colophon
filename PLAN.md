@@ -16,7 +16,7 @@
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.3.8 已完成**（并发保护：同浏览器多标签页协调 + 多设备乐观并发；工作台体验与视觉已交付） |
-| 下一版 | **0.4 小笺 + 主题统一便笺 + 工作台每日活动**（2–2.5 周） |
+| 下一版 | **0.4 小笺 + 主题统一小笺 + 工作台每日活动**（2–2.5 周） |
 | 之后 | 0.4 小笺 → 0.5 Agent 契约 → 0.6/1.0 |
 
 ---
@@ -80,23 +80,23 @@
 
 已完成。多标签页租约与同步、多设备乐观并发与冲突选择、远端更新提示、设置 / 主题 / 回退拦截及生产真实浏览器验收证据在 [docs/acceptance-0.3.8.md](./docs/acceptance-0.3.8.md)。
 
-### 3.5 v0.4 —— 小笺 + 全主题便笺 + 工作台每日活动（2–2.5 周）
+### 3.5 v0.4 —— 小笺 + 全主题小笺 + 工作台每日活动（2–2.5 周）
 
 **范围**
 
 | 模块 | 要做的事 |
 |---|---|
 | 内容契约 | 新内容类型 `notes`：`src/content/notes/*.md`，字段 `date: YYYY-MM-DD`、`tags`、正文；扁平目录、无标题/摘要/封面；slug 创建时生成 `YYYYMMDD-HHmm`（冲突 `-2`）且编辑不改名；排序 `date` 倒序、同日 slug 倒序 |
-| Core | `Note` / `SiteState.notes`；解析、序列化、校验、路径、待发布 sanitize/apply、GraphQL + REST 读取、发布允许路径、回退 `contentRoots`、换主题目录保留 / 搬迁 / 非便笺主题保护；`getSiteActivity`（默认分支 + owner 作者 + 最近 12 个月提交，分页 / 封顶 / 截断） |
+| Core | `Note` / `SiteState.notes`；解析、序列化、校验、路径、待发布 sanitize/apply、GraphQL + REST 读取、发布允许路径、回退 `contentRoots`、换主题目录保留 / 搬迁 / 非小笺主题保护；`getSiteActivity`（默认分支 + owner 作者 + 最近 12 个月提交，分页 / 封顶 / 截断） |
 | 工作台 | 「小笺」导航与 `#/notes`：快速输入（复用 Markdown 编辑组件、图片上传、日期选择默认今天 + 今天/昨天快捷、标签输入）、日 / 月记录本视图、标签筛选、编辑 / 删除、待发布 / 发布 / 冲突 / 回退复用现有链路；换到无 notes 主题时拦截未发布草稿、不删已发布文件；缓存版本升级；中英文文案 |
-| 主题（地板能力） | 0.4 起 `notes` 进入地板：Fuwari / Cactus / Sphere / template **全部**支持 `/notes/` 与 `/notes/tag/<slug>/`；默认导航（含移动抽屉）有本地化「小笺」；内容卡片显示便笺计数与链接；`routes` 含 `/notes/`；`_shared/notes.ts` + `notes.css` + `i18n.ts` 作为唯一共享实现；空状态、排序、聚合、`A/B` 与 `A B` 合并；小笺不进 `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
+| 主题（地板能力） | 0.4 起 `notes` 进入地板：Fuwari / Cactus / Sphere / template **全部**支持 `/notes/` 与 `/notes/tag/<slug>/`；默认导航（含移动抽屉）有本地化「小笺」；内容卡片显示小笺计数与链接；`routes` 含 `/notes/`；`_shared/notes.ts` + `notes.css` + `i18n.ts` 作为唯一共享实现；空状态、排序、聚合、`A/B` 与 `A B` 合并；小笺不进 `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
 | 活动热力图 | 工作台概览主列（预览下方）显示 GitHub 风格过去一年每日活动：按仓库提交次数 5 档强度、本地时区归日、月份 / 星期 / 悬停 tooltip / 少→多图例 / 年度总数；localStorage 缓存 + `headSha` 变化 / 发布后刷新；懒加载不阻塞启动；错误就地重试；无新依赖、明暗与键盘可达 |
-| 检查器与文档 | `check-theme` 对每套主题强制检查便笺字段 / 路由 / 标记 / 导航 / 内容卡片 / 语言外壳 / 空状态 / fixture 行为；`THEMES.md`、`CONTRIBUTING*.md`、`AGENTS.md §8`、`PLAN.md` 同步 |
+| 检查器与文档 | `check-theme` 对每套主题强制检查小笺字段 / 路由 / 标记 / 导航 / 内容卡片 / 语言外壳 / 空状态 / fixture 行为；`THEMES.md`、`CONTRIBUTING*.md`、`AGENTS.md §8`、`PLAN.md` 同步 |
 
 **不做**
 
 - 未来新主题没有豁免：新主题从 template 继承，不提供 `notes` 不过检查；0.4 内 Fuwari / Cactus / Sphere / template 全部实现
-- 便笺详情页、私有便笺、评论点赞、云草稿、服务端计数
+- 小笺详情页、私有小笺、评论点赞、云草稿、服务端计数
 - 小笺进 `/archive/`、`/rss.xml`、`/tags/`、站内搜索
 - 热力图统计未发布本地草稿；工作台移动端
 
@@ -105,9 +105,9 @@
 | Phase | 内容 | 估算 |
 |---|---|---|
 | P0 | 命名「小笺」与契约冻结（PLAN / AGENTS / THEMES / CONTRIBUTING） | 0.5 天 |
-| P1 | Core 便笺模型 + 测试 | 1.5 天 |
+| P1 | Core 小笺模型 + 测试 | 1.5 天 |
 | P2 | 工作台小笺界面 + 测试 | 3 天 |
-| P3A | `_shared` 便笺 kit + template 参考实现 + 检查器便笺检查 | 2 天 |
+| P3A | `_shared` 小笺 kit + template 参考实现 + 检查器小笺检查 | 2 天 |
 | P3B | Fuwari / Cactus / Sphere 三套主题接入 + 检查器全量通过 | 3 天 |
 | P4 | Core `getSiteActivity` + 工作台热力图 + 测试 | 2 天 |
 | P5 | 集成、真站全链路验收（三套主题 / 旧站升级 / 回退 / 并发）、部署、验收文档 | 2 天 |

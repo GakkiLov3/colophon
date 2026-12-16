@@ -58,7 +58,7 @@ Three trade-offs:
 ## Where it is now
 
 0.3.4 is done: the three themes now share the same content paths, routes, head output, and settings; publish progress is shown as three stages (prepare / render / deploy); rollback asks for explicit confirmation.
-Next is 0.3.5 (theme architecture and contribution rules), then 0.4 notes, 0.5 agent contract.
+0.4 is in progress: notes across all themes, the calendar/tag pages, Studio notes editor, and the daily activity heatmap; 0.3.8 delivered concurrency protection and rollback. Next is 0.5, the agent contract.
 
 Scope, acceptance criteria, and open questions are in [PLAN.md](./PLAN.md) (Chinese).
 

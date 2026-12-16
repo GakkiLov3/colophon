@@ -193,7 +193,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `/about/` | 关于页，`h1=1`，读 `spec/about.md` |
 | `/archive/` | 内容时间线，`h1=1`，同时 SSR 输出文章时间线与作品时间线（`data-timeline="posts"` / `"projects"`，锚点 `#posts` / `#projects`）；文章按 `published` 倒序，作品按 `start` 倒序、`end: present` 标「至今 / Present」、无日期作品按 `order` 排在末尾 |
 | `/tags/` | 标签索引，`h1=1`；标签 slug 必须是安全单段，`A/B` 与 `A B` 规范化后合并；只收文章标签（0.4 起小笺标签不混入） |
-| `/notes/` | 小笺日历页（地板要求），`h1=1`：SSR 输出月份日历网格（`data-notes-calendar`、有内容的日期 `data-notes-day="YYYY-MM-DD"` 带条数）、按「月 → 日」聚合时间线（`data-note-month-group` / `data-note-day`）、`data-note-slug`、标签链接 `data-note-tag="<slug>"` 与本地化空状态；导航与 `BASE_PATH` / 语言前缀正确；小笺**不进** `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
+| `/notes/` | 小笺日历页（地板要求），`h1=1`：SSR 输出月份日历网格（`data-notes-calendar`、月份 `data-notes-month="YYYY-MM"`、有内容的日期 `data-notes-day="YYYY-MM-DD"` 带条数）、按「月 → 日」聚合时间线（`data-note-month-group` / `data-note-day`）、`data-note-slug`、标签链接 `data-note-tag="<slug>"` 与本地化空状态；导航与 `BASE_PATH` / 语言前缀正确；小笺**不进** `/archive/`、`/rss.xml`、`/tags/`、站内搜索 |
 | `/notes/tag/<slug>/` | 小笺标签筛选页（地板要求），`h1=1`，只含带该标签的小笺；标签 slug 与文章同样安全单段，`A/B` 与 `A B` 合并；每种声明语言与 `BASE_PATH` 都有产物 |
 | `/404` | `dist/404.html`，`h1=1`，带返回首页链接与完整 `<head>`；**不做语言重定向** |
 | `/rss.xml` | 有效 XML，过滤草稿，链接带 `BASE_URL`；`features.rss === false` 时输出空条目并隐藏自动发现标签 |
@@ -272,7 +272,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 所有主题必须通过 `_shared/markdown.ts` + `_shared/markdown.css` 渲染：Admonitions（`:::note/tip/important/warning/caution` 与 `> [!NOTE]`）、GitHub 卡片 `::github{repo="..."}`、Spoiler `:spoiler[...]`、`::video{src="..."}`（YouTube / Bilibili 响应式 16:9，`loading="lazy"`，无法识别降级链接卡片）。原始 `<iframe>` 继续兼容。工作台阅读预览渲染同一套通用子集；Expressive Code 的行号 / 折叠 / 语言徽标等视觉增强属于发布站主题自由。
 - 代码块必须高亮并提供复制按钮（共享 `_shared/` 复制按钮脚本/样式，三套主题与模板一致）；KaTeX 受 `features.katex` 控制。
 - 社交链接用 `_shared/social.ts` 统一识别与内联 SVG；`profile.social` 非空时首页 / 关于 / 页脚至少一处可见；微信条目不生成 `<a>`，显示图标 + 微信号纯文本（`validate` 不要求微信条目是 http(s)）；未知平台回退通用链接图标。
-- 内容入口：Fuwari 侧栏在 Categories 原位置提供「内容」卡片（文章 N / 作品 N，链到 `/archive/#posts` 与 `/archive/#projects`），Cactus / Sphere 提供等价入口与 SSR 计数；Tags 卡片保持独立。
+- 内容入口：Fuwari 侧栏在 Categories 原位置提供「内容」卡片（文章 N / 作品 N / 小笺 N，链到 `/archive/#posts`、`/archive/#projects` 与 `/notes/`），Cactus / Sphere / template 在页脚提供等价入口与 SSR 计数（`data-count="posts|projects|notes"`）；Tags 卡片保持独立。
 
 ### 8.7 允许的差异
 
@@ -286,7 +286,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 1. 在 `colophon-themes/themes/<id>/` 放入主题源码，补齐 §8.1–§8.7 与 starter 内容（`posts/hello-world.md`、`projects/sample-project.md`、`notes/*.md`、`spec/about.md`、`data/profile.json`、`data/site.json`）
 2. 分别以根路径与子路径构建（`SITE_URL=… BASE_PATH=/` 与 `/demo/`），跑 `astro check`；确认必需路由（含 `/notes/` 与标签页、无小笺空状态）存在、`h1=1`、无 `localhost` / 上游占位文案；每种声明语言都有产物，切换语言不重复 base，404 无语言重定向
 3. 在 `colophon-themes/themes.json` 加一条（`id` / `name` / `description` / `demo` / `dir` / `thumb`），推送 `main`
-4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`
+4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/notes/`、`/notes/tag/<tag>/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`
 
 ---
 
