@@ -214,6 +214,28 @@ describe("theme switch note protection", () => {
     ).rejects.toMatchObject({ code: "invalid_manifest" });
   });
 
+  it("rejects a non-string content.notes on the target manifest with invalid_manifest", async () => {
+    const invalidManifest = {
+      ...oldCactusManifest,
+      content: { ...oldCactusManifest.content, notes: 123 },
+      capabilities: { catalog: 1, provides: ["notes"] },
+    } as unknown as SiteManifest;
+    const server = themeServer({
+      themeId: "cactus",
+      targetManifest: invalidManifest,
+      themeFiles: [
+        { path: ".site.json", content: JSON.stringify(invalidManifest) },
+        { path: "src/data/site.json", content: "{}" },
+      ],
+      repoTree: [{ path: ".site.json", sha: "m0" }],
+      notes: [],
+    });
+    const { gh } = makeGitHub(server);
+    await expect(
+      applyTheme(gh, notesSite, { themes: { owner: "themes", repo: "themes" }, themeId: "cactus" }),
+    ).rejects.toMatchObject({ code: "invalid_manifest" });
+  });
+
   it("migrateContentChanges moves notes only when old and new dirs are both declared", async () => {
     const { gh } = makeGitHub((call) => {
       if (call.path.endsWith("/git/blobs/noteSha")) {

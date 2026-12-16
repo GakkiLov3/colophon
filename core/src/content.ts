@@ -105,9 +105,24 @@ export function parseNote(slug: string, raw: string): Note {
   return {
     slug,
     date: normalizeDate(data.date),
-    tags: strArray(data.tags),
+    tags: cleanNoteTags(data.tags),
     body,
   };
+}
+
+/** 小笺标签：trim、去空、去重（保留首次出现顺序）；非数组返回 [] */
+export function cleanNoteTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const tag = item.trim();
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    out.push(tag);
+  }
+  return out;
 }
 
 /** 按日期倒序；同一天按 slug 倒序（创建时间新的在前） */
@@ -117,7 +132,10 @@ export function sortNotes(notes: Note[]): Note[] {
 
 /** 小笺目录声明（不判断能力）；没有声明返回 null */
 export function manifestNotesDir(manifest: Pick<SiteManifest, "content">): string | null {
-  const dir = typeof manifest.content?.notes === "string" ? trimSlash(manifest.content.notes) : "";
+  const dir =
+    typeof manifest.content?.notes === "string"
+      ? trimSlash(manifest.content.notes.trim())
+      : "";
   return dir || null;
 }
 
@@ -197,6 +215,9 @@ export function postPath(manifest: SiteManifest, slug: string): string {
 }
 
 export function notePath(manifest: SiteManifest, slug: string): string {
+  if (!notesEnabled(manifest)) {
+    throw new Error("notes are not enabled: manifest.content.notes and capabilities.provides notes are required");
+  }
   const dir = manifestNotesDir(manifest);
   if (!dir) throw new Error("manifest.content.notes is not set");
   return `${dir}/${slug}.md`;
@@ -220,10 +241,19 @@ export function normalizeDate(value: unknown): string {
   if (typeof value === "string") {
     const text = value.trim();
     if (text === "") return "";
-    // 已经是契约格式，直接用，避免时区来回换算
+    // 已经是契约格式：按日历校验并在 UTC 往返，拒绝 2026-02-30 这类会被 Date 进位的日期
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-      const parsed = new Date(`${text}T00:00:00Z`);
-      return Number.isNaN(parsed.getTime()) ? "" : text;
+      const [year, month, day] = text.split("-").map(Number);
+      if (!year || !month || !day) return "";
+      const check = new Date(Date.UTC(year, month - 1, day));
+      if (
+        check.getUTCFullYear() !== year ||
+        check.getUTCMonth() !== month - 1 ||
+        check.getUTCDate() !== day
+      ) {
+        return "";
+      }
+      return text;
     }
     const parsed = new Date(text);
     if (Number.isNaN(parsed.getTime())) return "";

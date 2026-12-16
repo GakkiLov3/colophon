@@ -57,15 +57,33 @@ describe("getSiteActivity", () => {
     expect(url.searchParams.get("page")).toBe("1");
   });
 
-  it("falls back to committer date when author date is missing and skips undated commits", async () => {
+  it("falls back to committer date when author date is missing or invalid and skips undated commits", async () => {
     const { gh } = makeGitHub(() => ({
       body: [
         item({ sha: "a", login: site.owner, committerDate: "2026-11-01T00:00:00Z" }),
+        { sha: "empty", author: { login: site.owner }, commit: { author: { date: "" }, committer: { date: "2026-11-02T00:00:00Z" } } },
+        { sha: "bad", author: { login: site.owner }, commit: { author: { date: "not-a-date" }, committer: { date: "2026-11-03T00:00:00Z" } } },
         item({ sha: "b", login: site.owner }),
       ],
     }));
     const result = await getSiteActivity(gh, site, { now });
-    expect(result.commits).toEqual([{ sha: "a", authoredAt: "2026-11-01T00:00:00Z" }]);
+    expect(result.commits).toEqual([
+      { sha: "bad", authoredAt: "2026-11-03T00:00:00Z" },
+      { sha: "empty", authoredAt: "2026-11-02T00:00:00Z" },
+      { sha: "a", authoredAt: "2026-11-01T00:00:00Z" },
+    ]);
+  });
+
+  it("compares the since window as instants, not raw offset strings", async () => {
+    const { gh } = makeGitHub(() => ({
+      body: [
+        item({ sha: "old-offset", login: site.owner, authorDate: "2025-12-16T19:00:00+08:00" }),
+        item({ sha: "boundary", login: site.owner, authorDate: "2025-12-16T12:00:00+00:00" }),
+        item({ sha: "new-offset", login: site.owner, authorDate: "2025-12-16T20:01:00+08:00" }),
+      ],
+    }));
+    const result = await getSiteActivity(gh, site, { now });
+    expect(result.commits.map((commit) => commit.sha)).toEqual(["new-offset", "boundary"]);
   });
 
   it("paginates until a short page and dedupes shas", async () => {

@@ -45,6 +45,7 @@ export async function getSiteActivity(
   const days = options.days ?? 365;
   const maxPages = Math.max(1, Math.floor(options.maxPages ?? 5));
   const sinceIso = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+  const sinceMs = now.getTime() - days * 24 * 60 * 60 * 1000;
   const owner = site.owner.toLowerCase();
   const bySha = new Map<string, ActivityCommit>();
   let truncated = false;
@@ -64,9 +65,17 @@ export async function getSiteActivity(
       if (!item?.sha) continue;
       const login = item.author?.login?.toLowerCase();
       if (login !== owner) continue;
-      const authoredAt = item.commit?.author?.date ?? item.commit?.committer?.date ?? "";
-      if (!authoredAt || Number.isNaN(new Date(authoredAt).getTime())) continue;
-      if (authoredAt < sinceIso) continue;
+      const authorRaw = item.commit?.author?.date;
+      let authoredAt = typeof authorRaw === "string" ? authorRaw : "";
+      let stamp = authoredAt ? new Date(authoredAt).getTime() : Number.NaN;
+      if (Number.isNaN(stamp)) {
+        // author.date 缺失或不是合法时间时再退回 committer.date；空串不能挡住合法回退
+        const committerRaw = item.commit?.committer?.date;
+        authoredAt = typeof committerRaw === "string" ? committerRaw : "";
+        stamp = authoredAt ? new Date(authoredAt).getTime() : Number.NaN;
+      }
+      if (!authoredAt || Number.isNaN(stamp)) continue;
+      if (stamp < sinceMs) continue;
       bySha.set(item.sha, { sha: item.sha, authoredAt });
     }
 
@@ -74,6 +83,8 @@ export async function getSiteActivity(
     if (page === maxPages) truncated = true;
   }
 
-  const commits = [...bySha.values()].sort((a, b) => b.authoredAt.localeCompare(a.authoredAt));
+  const commits = [...bySha.values()].sort(
+    (a, b) => new Date(b.authoredAt).getTime() - new Date(a.authoredAt).getTime(),
+  );
   return { commits, truncated };
 }

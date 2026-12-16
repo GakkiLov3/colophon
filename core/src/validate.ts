@@ -1,4 +1,4 @@
-import { isValidSlug } from "./content";
+import { isValidSlug, normalizeDate } from "./content";
 import type { Issue, Note, Profile, Project, Post, SiteManifest } from "./types";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -63,7 +63,7 @@ export function validateNote(note: Note): Issue[] {
       message: "小笺的文件名只能用英文小写、数字和连字符。",
     });
   }
-  if (!DATE.test(note.date) || Number.isNaN(new Date(note.date).getTime())) {
+  if (!DATE.test(note.date) || normalizeDate(note.date) !== note.date) {
     issues.push({
       level: "error",
       path: at("date"),

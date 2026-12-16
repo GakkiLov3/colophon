@@ -349,8 +349,13 @@ export async function applyTheme(
   if (!target.content?.posts || !target.content?.projects || !target.content?.profile) {
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 缺少 content 目录声明。");
   }
-  if (target.capabilities?.provides?.includes("notes") && !target.content.notes?.trim()) {
-    throw new CoreError("invalid_manifest", "目标主题声明了 notes 能力但缺少 content.notes 目录。");
+  if (
+    typeof target.content?.notes !== "string" ||
+    target.content.notes.trim() === ""
+  ) {
+    if (target.capabilities?.provides?.includes("notes")) {
+      throw new CoreError("invalid_manifest", "目标主题声明了 notes 能力但缺少 content.notes 目录。");
+    }
   }
 
   // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家

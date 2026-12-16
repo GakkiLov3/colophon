@@ -6,6 +6,7 @@ import {
   noteChange,
   notePath,
   notesEnabled,
+  normalizeDate,
   parseNote,
   removeNoteChange,
   sanitizePendingChanges,
@@ -58,12 +59,24 @@ describe("notes contract", () => {
     expect(unquoted.date).toBe("2026-12-16");
     expect(unquoted.tags).toEqual(["校园", "课堂"]);
 
+    const messy = parseNote("m", '---\ndate: 2026-12-16\ntags: [" 课堂 ", "课堂", "  ", "", 3]\n---\n正文');
+    expect(messy.tags).toEqual(["课堂"]);
+
     const noTags = parseNote("b", "---\ndate: \"2026-01-02\"\n---\n正文");
     expect(noTags.tags).toEqual([]);
 
     const missing = parseNote("c", "正文没有 frontmatter");
     expect(missing.date).toBe("");
     expect(missing.body).toBe("正文没有 frontmatter");
+  });
+
+  it("rejects impossible calendar dates in normalizeDate and validateNote", () => {
+    expect(normalizeDate("2026-02-30")).toBe("");
+    expect(normalizeDate("2025-02-29")).toBe("");
+    expect(normalizeDate("2024-02-29")).toBe("2024-02-29");
+    expect(parseNote("x", "---\ndate: 2026-04-31\n---\n正文").date).toBe("");
+    const issues = validateNote(note({ date: "2026-02-30" }));
+    expect(issues.some((issue) => issue.level === "error" && issue.code === "note_date_invalid")).toBe(true);
   });
 
   it("sorts by date desc then slug desc for same-day notes", () => {
@@ -96,6 +109,21 @@ describe("notes contract", () => {
     ).toBe(false);
     expect(notesEnabled(manifest)).toBe(false);
     expect(manifestNotesDir(manifest)).toBeNull();
+
+    const whitespace = {
+      ...manifest,
+      content: { ...manifest.content, notes: "   " },
+      capabilities: { catalog: 1, provides: ["notes"] },
+    };
+    expect(manifestNotesDir(whitespace)).toBeNull();
+    expect(notesEnabled(whitespace)).toBe(false);
+
+    const declaredWithoutCapability: SiteManifest = {
+      ...notesManifest,
+      capabilities: { catalog: 1, provides: ["katex"] },
+    };
+    expect(notesEnabled(declaredWithoutCapability)).toBe(false);
+    expect(() => notePath(declaredWithoutCapability, "x")).toThrow(/notes are not enabled/);
 
     expect(notePath(notesManifest, "20261216-1730")).toBe("src/content/notes/20261216-1730.md");
     expect(() => notePath(manifest, "x")).toThrow(/content\.notes/);
