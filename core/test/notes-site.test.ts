@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyTheme, getSite, migrateContentChanges } from "../src/site";
 import { toBase64 } from "../src/github";
+import { getThemeManifest } from "../src/themes";
 import { serializeNote } from "../src/content";
 import type { Site, SiteManifest } from "../src/types";
 import { makeGitHub, manifest, site } from "./helpers";
@@ -280,5 +281,26 @@ describe("REST fallback reads notes", () => {
     expect(state.notes).toEqual([{ slug: "20261216-1730", date: "2026-12-16", tags: ["课堂"], body: "旧小笺" }]);
     expect(calls.some((call) => call.path.includes("src/content/notes"))).toBe(true);
     expect(state.headSha).toBe("head1");
+  });
+});
+
+describe("getThemeManifest preflight", () => {
+  it("reads only the target theme manifest for the notes switch guard", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/themes/themes/contents/themes.json")) {
+        return { body: { content: toBase64(JSON.stringify({ themes: [{ id: "cactus", name: "Cactus", dir: "themes/cactus" }] })) } };
+      }
+      if (call.path.startsWith("/repos/themes/themes/contents/themes/cactus/.site.json")) {
+        return { body: { content: toBase64(JSON.stringify(oldCactusManifest)), type: "file" } };
+      }
+      return { status: 404, body: {} };
+    });
+    const manifest = await getThemeManifest(gh, "themes", "themes", "cactus");
+    expect(manifest.id).toBe("cactus");
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
+    expect(calls).toHaveLength(2);
+    await expect(getThemeManifest(gh, "themes", "themes", "missing")).rejects.toMatchObject({
+      code: "template_unavailable",
+    });
   });
 });

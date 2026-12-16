@@ -582,3 +582,193 @@ html[data-theme="dark"] .card {
     transform: none;
   }
 }
+
+/* Notes (小笺) */
+.note-count-badge {
+  color: var(--muted);
+  background: color-mix(in oklab, var(--panel) 82%, transparent);
+}
+
+.note-composer {
+  margin-bottom: 30px;
+}
+
+.note-date-row .input {
+  min-width: 176px;
+}
+
+.notes-book {
+  display: grid;
+  gap: 24px;
+}
+
+.notes-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.note-tag:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.note-tag.is-active {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, var(--panel));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.note-tag__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.note-month {
+  display: grid;
+  gap: 16px;
+}
+
+.note-month__title {
+  margin: 8px 0 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font: 500 24px/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.note-day {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.note-day__label {
+  padding-top: 16px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.note-day__items {
+  display: grid;
+  gap: 10px;
+}
+
+.note-card {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: 0 14px 36px -32px rgba(28, 36, 31, 0.42);
+}
+
+html[data-theme="dark"] .note-card {
+  box-shadow: none;
+}
+
+.note-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.note-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.note-chip {
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.note-chip:hover {
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+
+.note-card__body {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.note-card__body--plain {
+  white-space: pre-wrap;
+}
+
+.note-card__body.md-preview > *:first-child {
+  margin-top: 0;
+}
+
+.note-card__body.md-preview > *:last-child {
+  margin-bottom: 0;
+}
+
+.note-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.note-empty {
+  padding: 26px;
+}
+
+@media (max-width: 720px) {
+  .note-day {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .note-day__label {
+    padding-top: 0;
+  }
+}
+
+.note-ghosts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--panel) 70%, transparent);
+}
+
+.note-ghosts__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

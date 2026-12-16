@@ -1,4 +1,4 @@
-import { prePublishWarnings, type PrePublishWarning, type SiteState } from "@colophon/core";
+import { notesEnabled, prePublishWarnings, type PrePublishWarning, type SiteState } from "@colophon/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { goToField } from "../lib/focus-field";
 import { SiteSwitcher } from "./SiteSwitcher";
@@ -56,6 +56,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
     root === "" ? "overview"
     : root === "profile" ? "profile"
     : root === "posts" ? "posts"
+    : root === "notes" ? "notes"
     : root === "site" ? "site"
     : root === "history" ? "history"
     : root === "theme" ? "theme"
@@ -314,6 +315,12 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
             {t("nav.posts")}
             <span className="count">{state?.posts.length ?? 0}</span>
           </a>
+          {site && notesEnabled(site.manifest) && (
+            <a href="#/notes" aria-current={tab === "notes" ? "page" : undefined}>
+              {t("nav.notes")}
+              <span className="count">{state?.notes.length ?? 0}</span>
+            </a>
+          )}
           <a href="#/projects" aria-current={tab === "projects" ? "page" : undefined}>
             {t("nav.projects")}
             <span className="count">{state?.projects.length ?? 0}</span>

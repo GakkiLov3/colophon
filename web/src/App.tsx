@@ -7,6 +7,7 @@ import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
 import { PostEditor } from "./pages/PostEditor";
 import { Posts } from "./pages/Posts";
+import { Notes } from "./pages/Notes";
 import { ProfileEditor } from "./pages/ProfileEditor";
 import { ProjectEditor } from "./pages/ProjectEditor";
 import { Projects } from "./pages/Projects";
@@ -90,6 +91,10 @@ function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string 
         go={go}
       />
     );
+  }
+
+  if (first === "notes") {
+    return <Notes app={app} key={`${siteScope}:${second ?? ""}`} slug={second ?? null} go={go} />;
   }
 
   if (first === "theme") return <Theme app={app} key={`theme:${siteScope}`} />;

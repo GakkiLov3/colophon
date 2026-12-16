@@ -26,14 +26,22 @@ import {
   type Post,
   type Profile,
   type Project,
+  type Note,
   type ThemeInfo,
   type CommitConflictInfo,
   type PublishResult,
   getThemeRegistry,
+  getThemeManifest,
   listSites as listUserSites,
   applyPendingChanges,
   applyTheme,
   loadSiteState,
+  manifestNotesDir,
+  makeNoteSlug,
+  noteChange,
+  notesEnabled,
+  removeNoteChange,
+  sortNotes,
   uploadImage as uploadImageToRepo,
   updateOptions as updateOptionsInRepo,
   listPublishes,
@@ -167,6 +175,9 @@ export interface AppApi {
   deletePost: (slug: string) => boolean;
   saveProject: (project: Project) => boolean;
   deleteProject: (slug: string) => boolean;
+  saveNote: (note: Note) => boolean;
+  deleteNote: (slug: string) => boolean;
+  discardNoteDraft: (slug: string) => boolean;
   switchTheme: (themeId: string) => Promise<boolean>;
   uploadImage: (file: File, context?: UploadContext) => Promise<string | null>;
   updateOptions: (options: Record<string, unknown>) => Promise<UpdateOutcome>;
@@ -892,6 +903,79 @@ export function useApp(): AppApi {
     return true;
   }, [site, stage]);
 
+  /** 放弃一条小笺的未发布草稿：删掉对应的 pending 改动，状态回到已发布内容 */
+  const discardNoteDraft = useCallback((slug: string): boolean => {
+    const active = siteRef.current;
+    if (!active || !notesEnabled(active.manifest)) return false;
+    const dir = manifestNotesDir(active.manifest);
+    if (!dir) return false;
+    if (!ownsActiveLease(active)) {
+      setError(t("lock.blockedAction"));
+      return false;
+    }
+    const targetPath = `${dir}/${slug}.md`;
+    const stored = readPending(active.owner, active.repo);
+    const source = stored.length > 0 ? stored : pendingRef.current;
+    const next = source.filter((change) => change.path !== targetPath);
+    if (next.length === source.length) return false;
+    if (next.length > 0) {
+      const base = readPendingBase(active.owner, active.repo) ?? pendingBaseRef.current;
+      writePending(active.owner, active.repo, next);
+      if (base) {
+        writePendingBase(active.owner, active.repo, base);
+        pendingBaseRef.current = base;
+      }
+    } else {
+      writePending(active.owner, active.repo, []);
+      writePendingBase(active.owner, active.repo, null);
+      pendingBaseRef.current = null;
+    }
+    pendingRef.current = next;
+    setPending(next);
+    broadcast({
+      type: "pending",
+      tabId: tabIdRef.current,
+      site: { owner: active.owner, repo: active.repo },
+      changes: next,
+      baseSha: pendingBaseRef.current,
+    });
+    const fresh = freshStateRef.current;
+    if (fresh) {
+      const nextState = applyPendingChanges(fresh, next);
+      stateRef.current = nextState;
+      setState(nextState);
+    }
+    return true;
+  }, [broadcast, ownsActiveLease]);
+
+  const saveNote = useCallback((note: Note): boolean => {
+    if (!site || !notesEnabled(site.manifest)) return false;
+    if (!stage(noteChange(site.manifest, note))) return false;
+    setState((prev) =>
+      prev
+        ? { ...prev, notes: sortNotes([...prev.notes.filter((item) => item.slug !== note.slug), note]) }
+        : prev,
+    );
+    return true;
+  }, [site, stage]);
+
+  const deleteNote = useCallback((slug: string): boolean => {
+    if (!site || !notesEnabled(site.manifest)) return false;
+    const dir = manifestNotesDir(site.manifest);
+    if (!dir) return false;
+    const targetPath = `${dir}/${slug}.md`;
+    const published = (freshStateRef.current ?? stateRef.current)?.notes.some((item) => item.slug === slug) ?? false;
+    const storedPending = readPending(site.owner, site.repo);
+    const pendingList = storedPending.length > 0 ? storedPending : pendingRef.current;
+    if (!published && pendingList.some((change) => change.path === targetPath)) {
+      // 只存在于草稿里的新小笺：删除 = 直接撤销草稿，不产生一个无意义的删除提交
+      return discardNoteDraft(slug);
+    }
+    if (!stage(removeNoteChange(site.manifest, slug))) return false;
+    setState((prev) => (prev ? { ...prev, notes: prev.notes.filter((item) => item.slug !== slug) } : prev));
+    return true;
+  }, [site, stage, discardNoteDraft]);
+
   const applyPublishRemote = useCallback(
     async (target: Site, info: CommitConflictInfo) => {
       if (!ownsActiveLease(target)) return;
@@ -1026,6 +1110,20 @@ export function useApp(): AppApi {
       setError(null);
       setNotice(null);
       try {
+        // 小笺草稿保护：目标主题不支持 notes 时先拦截，不能悄悄丢弃草稿或改动已发布的小笺文件
+        if (themeId !== target.manifest.id) {
+          const notesDir = manifestNotesDir(target.manifest);
+          const pendingNotes = notesDir
+            ? pendingRef.current.filter((change) => change.path.startsWith(`${notesDir}/`))
+            : [];
+          if (pendingNotes.length > 0) {
+            const targetManifest = await getThemeManifest(gh(), THEMES.owner, THEMES.repo, themeId);
+            if (!notesEnabled(targetManifest)) {
+              setError(t("notes.switchBlocked", { n: pendingNotes.length }));
+              return false;
+            }
+          }
+        }
         let expected = stateRef.current?.headSha;
         let inspectedFresh = false;
         while (true) {
@@ -1939,6 +2037,9 @@ export function useApp(): AppApi {
     saveProfile,
     savePost,
     deletePost,
+    saveNote,
+    deleteNote,
+    discardNoteDraft,
     saveProject,
     deleteProject,
     switchTheme,

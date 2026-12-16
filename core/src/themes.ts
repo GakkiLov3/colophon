@@ -1,5 +1,6 @@
 import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
+import type { SiteManifest } from "./types";
 
 export interface ThemeInfo {
   id: string;
@@ -37,6 +38,33 @@ export async function getThemeRegistry(
     return (parsed.themes ?? []).filter((theme) => theme.id && theme.dir);
   } catch {
     throw new CoreError("invalid_manifest", "themes.json 不是合法的 JSON。");
+  }
+}
+
+/**
+ * 只读目标主题的 .site.json：在换主题写入之前，工作台先判断目标主题是否支持小笺。
+ * 不写任何文件，只多一次 contents 请求；仅在有待发布小笺草稿时由工作台调用。
+ */
+export async function getThemeManifest(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  themeId: string,
+  branch = "main",
+): Promise<SiteManifest> {
+  const registry = await getThemeRegistry(gh, owner, repo, branch);
+  const theme = registry.find((item) => item.id === themeId);
+  if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${themeId}。`);
+  const dir = theme.dir.replace(/^\/+|\/+$/g, "");
+  const entry = await gh.request<{ content?: string; encoding?: string }>(
+    "GET",
+    `/repos/${owner}/${repo}/contents/${dir}/.site.json?ref=${encodeURIComponent(branch)}`,
+  );
+  if (!entry?.content) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
+  try {
+    return JSON.parse(fromBase64(entry.content)) as SiteManifest;
+  } catch {
+    throw new CoreError("invalid_manifest", "目标主题的 .site.json 不是合法 JSON。");
   }
 }
 
