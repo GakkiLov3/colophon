@@ -76,23 +76,38 @@ export function App() {
 
 function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string }) {
   const [first, second] = route.split("/");
+  const siteScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
 
-  if (first === "profile") return <ProfileEditor app={app} />;
+  if (first === "profile") return <ProfileEditor app={app} key={`profile:${siteScope}`} />;
 
   if (first === "posts") {
     if (!second) return <Posts app={app} go={go} />;
-    return <PostEditor app={app} key={second} slug={second === "new" ? null : second} go={go} />;
+    return (
+      <PostEditor
+        app={app}
+        key={`${siteScope}:${second}`}
+        slug={second === "new" ? null : second}
+        go={go}
+      />
+    );
   }
 
-  if (first === "theme") return <Theme app={app} />;
+  if (first === "theme") return <Theme app={app} key={`theme:${siteScope}`} />;
 
-  if (first === "site") return <Site app={app} />;
+  if (first === "site") return <Site app={app} key={`site:${siteScope}`} />;
 
-  if (first === "history") return <History app={app} />;
+  if (first === "history") return <History app={app} key={`history:${siteScope}`} />;
 
   if (first === "projects") {
     if (!second) return <Projects app={app} go={go} />;
-    return <ProjectEditor app={app} key={second} slug={second === "new" ? null : second} go={go} />;
+    return (
+      <ProjectEditor
+        app={app}
+        key={`${siteScope}:${second}`}
+        slug={second === "new" ? null : second}
+        go={go}
+      />
+    );
   }
 
   return <Overview app={app} go={go} />;

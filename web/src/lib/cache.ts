@@ -5,7 +5,7 @@ import type { Site, SiteState } from "@colophon/core";
  * 不这样做的话，每次进站都要等 9 个 GitHub 请求串完（国内 10 秒上下）。
  */
 
-const VERSION = 1;
+const VERSION = 2;
 
 export interface CachedSite {
   version: number;

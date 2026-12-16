@@ -298,6 +298,9 @@ export async function rollbackTo(
       ...plan.remove.map((path) => ({ path, content: null })),
     ],
     `colophon: roll back to ${targetSha.slice(0, 7)}`,
-    { expectedParentSha: plan.baseSha },
+    {
+      expectedParentSha: plan.baseSha,
+      conflictMessage: "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。",
+    },
   );
 }

@@ -1971,3 +1971,68 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   .wys-root.is-empty::before { left: 16px; right: 16px; top: 16px; }
   .wys-style-select { min-width: 76px; }
 }
+
+/* 0.3.8 并发保护：多标签页租约遮罩、远端更新提示、冲突确认 */
+.banner.info {
+  background: color-mix(in oklab, var(--accent) 9%, var(--panel));
+  color: var(--ink);
+  border-color: color-mix(in oklab, var(--accent) 32%, var(--line));
+}
+.remote-update .row { gap: 12px; flex-wrap: wrap; }
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(4px);
+}
+.lock-card {
+  width: min(520px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: 0 30px 80px -48px rgba(0, 0, 0, 0.45);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lock-card h2 {
+  margin: 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.lock-card p { margin: 0; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
+.lock-card .hint { font-size: 12.5px; }
+.lock-progress { display: grid; gap: 8px; margin: 4px 0; }
+.lock-card .lock-sync-note { color: var(--ink); }
+.lock-actions { display: flex; justify-content: flex-start; margin-top: 8px; }
+.conflict-backdrop { z-index: 70; }
+.conflict-modal { width: min(560px, 100%); }
+.conflict-body { display: grid; gap: 12px; font-size: 14px; line-height: 1.55; }
+.conflict-files {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  max-height: 160px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.conflict-files li { overflow-wrap: anywhere; }
+.conflict-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .lock-card { padding: 22px; }
+  .lock-card h2 { font-size: 24px; }
+  .conflict-actions .btn { flex: 1 1 auto; }
+}

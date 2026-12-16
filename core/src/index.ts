@@ -10,6 +10,7 @@ export * from "./validate";
 export * from "./selfcheck";
 export * from "./site";
 export * from "./publish";
+export * from "./concurrency";
 export * from "./runs";
 export * from "./themes";
 export * from "./graphql-site";

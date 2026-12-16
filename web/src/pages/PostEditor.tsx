@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
@@ -24,6 +24,7 @@ export function PostEditor({ app, slug, go }: Props) {
 
   useBeforeUnload(dirty);
   useFocusField();
+  useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
@@ -41,8 +42,8 @@ export function PostEditor({ app, slug, go }: Props) {
     const found = validatePost(candidate);
     setIssues(found);
     if (found.some((issue) => issue.level === "error")) return;
+    if (!app.savePost(candidate)) return;
     setDirty(false);
-    app.savePost(candidate);
     go("posts");
   };
 

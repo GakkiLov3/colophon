@@ -117,9 +117,9 @@ export function Site({ app }: { app: AppApi }) {
       };
     }
     if (menu.length > 0) payload.menu = menu;
-    const ok = await app.updateOptions(payload as Record<string, string | number | boolean>);
-    setSavedAt(ok);
-    if (ok) setDirty(false);
+    const outcome = await app.updateOptions(payload as Record<string, string | number | boolean>);
+    setSavedAt(outcome === "saved");
+    if (outcome === "saved" || outcome === "remote") setDirty(false);
   };
 
   const profile = app.state?.profile;

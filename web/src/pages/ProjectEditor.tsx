@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
@@ -25,6 +25,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
 
   useBeforeUnload(dirty);
   useFocusField();
+  useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
@@ -59,8 +60,8 @@ export function ProjectEditor({ app, slug, go }: Props) {
     const found = validateProject(candidate);
     setIssues(found);
     if (found.some((issue) => issue.level === "error")) return;
+    if (!app.saveProject(candidate)) return;
     setDirty(false);
-    app.saveProject(candidate);
     go("projects");
   };
 

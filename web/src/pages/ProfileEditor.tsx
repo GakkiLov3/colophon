@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { isWechatSocialName, validateProfile, type Issue, type Profile } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
@@ -14,6 +14,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
   const issuesId = useId();
 
   useBeforeUnload(dirty);
+  useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   if (!initial) return null;
 
@@ -30,8 +31,8 @@ export function ProfileEditor({ app }: { app: AppApi }) {
     const found = validateProfile(profile);
     setIssues(found);
     if (found.some((issue) => issue.level === "error")) return;
+    if (!app.saveProfile(profile)) return;
     setDirty(false);
-    app.saveProfile(profile);
     setSaved(true);
   };
 

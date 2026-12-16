@@ -60,7 +60,24 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
     : root === "history" ? "history"
     : root === "theme" ? "theme"
     : "projects";
-  const { state, pending, progress, busy, error, clearError, site } = app;
+  const {
+    state,
+    pending,
+    progress,
+    busy,
+    error,
+    notice,
+    dismissNotice,
+    clearError,
+    site,
+    tabLock,
+    peerPublish,
+    takeOverEditing,
+    remoteUpdate,
+    refreshFromRemote,
+    conflict,
+    resolveConflict,
+  } = app;
 
   const [mode, setModeState] = useState<Mode>(getMode());
   useEffect(() => {
@@ -79,6 +96,108 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
   const publishTrigger = useRef<HTMLButtonElement | null>(null);
   const skipFocusRestore = useRef(false);
   const selfCheckTitleId = useId();
+  const conflictDialog = useRef<HTMLDivElement | null>(null);
+  const conflictTitleId = useId();
+  const appRoot = useRef<HTMLDivElement | null>(null);
+  const lockScreen = useRef<HTMLDivElement | null>(null);
+  const lockDialog = useRef<HTMLDivElement | null>(null);
+  const locked = !!site && tabLock.status !== "active";
+
+  useEffect(() => {
+    if (!locked) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = appRoot.current;
+    const lockNode = lockScreen.current;
+    const siblings = root
+      ? [...root.children].filter(
+          (el): el is HTMLElement => el instanceof HTMLElement && el !== lockNode,
+        )
+      : [];
+    const inertState = siblings.map((el) => ({
+      el,
+      inert: (el as HTMLElement & { inert?: boolean }).inert ?? false,
+    }));
+    for (const { el } of inertState) {
+      (el as HTMLElement & { inert?: boolean }).inert = true;
+    }
+    const dialog = lockDialog.current;
+    const focusables = () => [
+      ...(dialog?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ) ?? []),
+    ];
+    (focusables()[0] ?? dialog)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (list.length === 0) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
+      if (!dialog?.contains(document.activeElement) || document.activeElement === dialog) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      for (const { el, inert } of inertState) {
+        (el as HTMLElement & { inert?: boolean }).inert = inert;
+      }
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [locked, tabLock.status]);
+
+  useEffect(() => {
+    if (!conflict) return;
+    const node = conflictDialog.current;
+    const focusables = () => [
+      ...(node?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []),
+    ];
+    (focusables()[0] ?? node)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        resolveConflict("later");
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (list.length === 0) {
+        event.preventDefault();
+        node?.focus();
+        return;
+      }
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
+      if (!node?.contains(document.activeElement) || document.activeElement === node) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [conflict, resolveConflict]);
 
   const onPublishClick = () => {
     if (!state) {
@@ -146,7 +265,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
   }, [selfCheck]);
 
   return (
-    <div className="app">
+    <div className="app" ref={appRoot}>
       <a
         className="skip-link"
         href="#main-content"
@@ -211,6 +330,31 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         </nav>
 
         <main id="main-content" tabIndex={-1} className={route === "" ? "main main--wide" : "main"}>
+          {remoteUpdate && (
+            <div className="banner warn remote-update" role="status" style={{ marginBottom: 16 }}>
+              <div className="row row--between">
+                <span className="grow">{t("remoteUpdate.text")}</span>
+                <button
+                  type="button"
+                  className="btn btn--sm btn--secondary"
+                  onClick={() => void refreshFromRemote()}
+                  disabled={busy !== ""}
+                >
+                  {busy === "refresh" ? t("common.loading") : t("remoteUpdate.refresh")}
+                </button>
+              </div>
+            </div>
+          )}
+          {notice && (
+            <div className="banner info" role="status" style={{ marginBottom: 16 }}>
+              <div className="row row--between">
+                <span className="grow">{notice}</span>
+                <button className="btn btn--sm btn--ghost" onClick={dismissNotice} aria-label={t("common.close")}>
+                  ×
+                </button>
+              </div>
+            </div>
+          )}
           {error && (
             <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
               <div className="row row--between">
@@ -267,6 +411,138 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           )}
         </main>
       </div>
+
+      {site && tabLock.status !== "active" && (
+        <div className="lock-screen" ref={lockScreen}>
+          <div
+            className="lock-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tab-lock-title"
+            aria-describedby="tab-lock-desc"
+            tabIndex={-1}
+            ref={lockDialog}
+          >
+            <span className="eyebrow">Colophon</span>
+            {tabLock.status === "claiming" ? (
+              <>
+                <h2 id="tab-lock-title">{t("lock.claimingTitle")}</h2>
+                <p id="tab-lock-desc">{t("lock.claimingBody")}</p>
+              </>
+            ) : (
+              <>
+                <h2 id="tab-lock-title">{t("lock.blockedTitle")}</h2>
+                <p id="tab-lock-desc">{t("lock.blockedBody")}</p>
+                {notice && (
+                  <p className="hint lock-sync-note" role="status">
+                    {notice}
+                  </p>
+                )}
+                {pending.length > 0 && (
+                  <p className="hint lock-sync-note">{t("overview.pending", { n: pending.length })}</p>
+                )}
+                {peerPublish?.active && (
+                  <div className="lock-progress" role="status">
+                    <span className="badge pending">
+                      {t("lock.peerPublishing", {
+                        stage: t(STAGE_LABEL[peerPublish.stage ?? "queued"]),
+                      })}
+                    </span>
+                    <div className="progress" aria-hidden="true">
+                      <span style={{ width: `${STAGE_WIDTH[peerPublish.stage ?? "queued"]}%` }} />
+                    </div>
+                  </div>
+                )}
+                <div className="lock-actions">
+                  <button type="button" className="btn btn--primary" onClick={() => void takeOverEditing()}>
+                    {t("lock.takeOver")}
+                  </button>
+                </div>
+                <p className="hint">{t("lock.takeOverHint")}</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {conflict && (
+        <div className="modal-backdrop conflict-backdrop">
+          <div
+            className="modal conflict-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={conflictTitleId}
+            aria-describedby={`${conflictTitleId}-desc`}
+            tabIndex={-1}
+            ref={conflictDialog}
+          >
+            <div>
+              <h2 id={conflictTitleId} style={{ marginTop: 0, marginBottom: 4 }}>
+                {t(
+                  conflict.operation === "publish"
+                    ? "conflict.publish.title"
+                    : conflict.operation === "options"
+                      ? "conflict.options.title"
+                      : "conflict.theme.title",
+                )}
+              </h2>
+              <p id={`${conflictTitleId}-desc`} className="hint" style={{ margin: 0 }}>
+                {t("conflict.summary", { sha: conflict.info.currentParentSha.slice(0, 7) })}
+              </p>
+            </div>
+            <div className="conflict-body">
+              <p style={{ margin: 0 }}>
+                {conflict.info.conflictingPaths.length > 0
+                  ? t("conflict.sameFile")
+                  : t("conflict.differentFiles", { n: conflict.info.remotePaths.length })}
+              </p>
+              {conflict.info.conflictingPaths.length > 0 && (
+                <div>
+                  <div className="label" style={{ marginBottom: 6 }}>
+                    {t("conflict.conflictingFiles")}
+                  </div>
+                  <ul className="conflict-files">
+                    {conflict.info.conflictingPaths.map((path) => (
+                      <li key={path} className="mono">{path}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {conflict.info.conservative && <p className="hint" style={{ margin: 0 }}>{t("conflict.conservative")}</p>}
+            </div>
+            <div className="modal-foot conflict-actions">
+              {conflict.info.conflictingPaths.length > 0 ? (
+                <>
+                  <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("remote")}>
+                    {t("conflict.useRemote")}
+                  </button>
+                  <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("later")}>
+                    {t("conflict.later")}
+                  </button>
+                  <button type="button" className="btn btn--primary" onClick={() => resolveConflict("mine")}>
+                    {t("conflict.keepMine")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("later")}>
+                    {t("conflict.later")}
+                  </button>
+                  <button type="button" className="btn btn--primary" onClick={() => resolveConflict("mine")}>
+                    {t(
+                      conflict.operation === "publish"
+                        ? "conflict.mergePublish"
+                        : conflict.operation === "options"
+                          ? "conflict.mergeOptions"
+                          : "conflict.mergeTheme",
+                    )}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {selfCheck && (
         <div className="modal-backdrop">

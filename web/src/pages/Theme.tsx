@@ -55,9 +55,9 @@ export function Theme({ app }: { app: AppApi }) {
   };
 
   const save = async () => {
-    const ok = await app.updateOptions(values as Record<string, string | number | boolean>);
-    setSavedAt(ok);
-    if (ok) setDirty(false);
+    const outcome = await app.updateOptions(values as Record<string, string | number | boolean>);
+    setSavedAt(outcome === "saved");
+    if (outcome === "saved" || outcome === "remote") setDirty(false);
   };
 
   const grouped = GROUP_ORDER.map((group) => ({

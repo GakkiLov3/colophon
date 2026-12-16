@@ -27,6 +27,8 @@ import {
   type Profile,
   type Project,
   type ThemeInfo,
+  type CommitConflictInfo,
+  type PublishResult,
   getThemeRegistry,
   listSites as listUserSites,
   applyPendingChanges,
@@ -38,6 +40,9 @@ import {
   planRollback as planRollbackInRepo,
   rollbackTo,
   sanitizePendingChanges,
+  inspectCommitConflict,
+  isCommitConflict,
+  getBranchHead,
   type PublishEntry,
   type RollbackPlan,
   type RunJob as RunJobInfo,
@@ -50,8 +55,42 @@ export type IssueResult =
   | { ok: false; message: string };
 import { setAnalyticsKey } from "./analytics";
 import { clearAllCache, readCache, writeCache } from "./cache";
-import { clearAllPending, clearPending, readPending, writePending } from "./pending";
+import {
+  adoptBaseAfterOwnCommit,
+  choosePendingBase,
+  nextPendingBaseAfterPublish,
+  remainingPendingAfterPublish,
+  remainingPendingAfterRemote,
+} from "./concurrency-rules";
+import { t } from "./i18n";
+import {
+  clearAllPending,
+  clearPending,
+  pendingBaseKey,
+  pendingKey,
+  readPending,
+  readPendingBase,
+  writePending,
+  writePendingBase,
+} from "./pending";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
+import {
+  HEARTBEAT_MS,
+  REMOTE_CHECK_THROTTLE_MS,
+  activeLease,
+  claimLease,
+  leaseKey,
+  openSyncChannel,
+  parseSiteKey,
+  postSyncMessage,
+  readLease,
+  releaseLease,
+  renewLease,
+  sameSite,
+  type LeaseRecord,
+  type SiteRef,
+  type TabMessage,
+} from "./tabSync";
 import { useBeforeUnload } from "./useUnsavedGuard";
 
 export type Phase = "boot" | "login" | "setup" | "ready";
@@ -67,6 +106,30 @@ export interface PublishProgress {
   run: RunInfo | null;
 }
 
+export type ConflictOperation = "publish" | "options" | "theme";
+export type ConflictChoice = "mine" | "remote" | "later";
+export type UpdateOutcome = "saved" | "remote" | "later" | "failed";
+
+export interface ConflictState {
+  operation: ConflictOperation;
+  info: CommitConflictInfo;
+}
+
+export interface RemoteUpdateState {
+  remoteSha: string;
+  baseSha?: string;
+}
+
+export type TabLockState =
+  | { status: "active" }
+  | { status: "claiming" }
+  | { status: "blocked"; ownerTabId: string };
+
+export interface PeerPublishState {
+  active: boolean;
+  stage?: RunStage | null;
+}
+
 export interface AppApi {
   phase: Phase;
   user: GitHubUser | null;
@@ -78,7 +141,16 @@ export interface AppApi {
   pending: Change[];
   busy: string;
   error: string | null;
+  notice: string | null;
+  dismissNotice: () => void;
   progress: PublishProgress | null;
+  tabLock: TabLockState;
+  peerPublish: PeerPublishState | null;
+  takeOverEditing: () => Promise<void>;
+  remoteUpdate: RemoteUpdateState | null;
+  refreshFromRemote: () => Promise<void>;
+  conflict: ConflictState | null;
+  resolveConflict: (choice: ConflictChoice) => void;
   refresh: () => Promise<void>;
   login: () => void;
   logout: () => void;
@@ -89,14 +161,15 @@ export interface AppApi {
   openSite: (owner: string, repo: string) => Promise<boolean>;
   startSetup: () => Promise<void>;
   cancelSetup: () => void;
-  saveProfile: (profile: Profile) => void;
-  savePost: (post: Post) => void;
-  deletePost: (slug: string) => void;
-  saveProject: (project: Project) => void;
-  deleteProject: (slug: string) => void;
+  beginFormSession: () => () => void;
+  saveProfile: (profile: Profile) => boolean;
+  savePost: (post: Post) => boolean;
+  deletePost: (slug: string) => boolean;
+  saveProject: (project: Project) => boolean;
+  deleteProject: (slug: string) => boolean;
   switchTheme: (themeId: string) => Promise<boolean>;
   uploadImage: (file: File, context?: UploadContext) => Promise<string | null>;
-  updateOptions: (options: Record<string, unknown>) => Promise<boolean>;
+  updateOptions: (options: Record<string, unknown>) => Promise<UpdateOutcome>;
   publishNow: () => Promise<void>;
   clearError: () => void;
   /** 某次构建的 job 与 step（失败时用来定位哪一步炸了） */
@@ -144,15 +217,111 @@ export function useApp(): AppApi {
   const [pending, setPending] = useState<Change[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<PublishProgress | null>(null);
+  const [tabLock, setTabLock] = useState<TabLockState>({ status: "claiming" });
+  const [leaseAttempt, setLeaseAttempt] = useState(0);
+  const [peerPublish, setPeerPublish] = useState<PeerPublishState | null>(null);
+  const [remoteUpdate, setRemoteUpdate] = useState<RemoteUpdateState | null>(null);
+  const [conflict, setConflict] = useState<ConflictState | null>(null);
 
   const ghRef = useRef<GitHub | null>(null);
   const siteRef = useRef<Site | null>(null);
   const pendingRef = useRef<Change[]>([]);
+  const stateRef = useRef<SiteState | null>(state);
+  const freshStateRef = useRef<SiteState | null>(null);
+  const pendingBaseRef = useRef<string | null>(null);
+  const formBaseRef = useRef<string | null>(null);
+  const formSessionRef = useRef<object | null>(null);
+  const phaseRef = useRef<Phase>(phase);
+  const progressRef = useRef<PublishProgress | null>(progress);
+  const tabLockRef = useRef<TabLockState>(tabLock);
+  const remoteUpdateRef = useRef<RemoteUpdateState | null>(remoteUpdate);
+  const conflictRef = useRef<ConflictState | null>(conflict);
+  const conflictResolverRef = useRef<((choice: ConflictChoice) => void) | null>(null);
+  const tabIdRef = useRef<string>("");
+  if (!tabIdRef.current) {
+    tabIdRef.current =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+  const tabId = tabIdRef.current;
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const leaseRef = useRef<{ owner: string; repo: string; epoch: number } | null>(null);
+  const publishStateRef = useRef<{ active: boolean; stage?: RunStage | null }>({ active: false });
+  const remoteCheckAtRef = useRef(0);
+  const siteSyncUntilRef = useRef(0);
+  const syncSiteInProgressRef = useRef(false);
+  const pageHiddenRef = useRef(false);
   siteRef.current = site;
   pendingRef.current = pending;
+  stateRef.current = state;
+  phaseRef.current = phase;
+  progressRef.current = progress;
+  tabLockRef.current = tabLock;
+  remoteUpdateRef.current = remoteUpdate;
+  conflictRef.current = conflict;
 
   useBeforeUnload(pending.length > 0);
+
+  const setLock = useCallback((next: TabLockState) => {
+    tabLockRef.current = next;
+    setTabLock(next);
+  }, []);
+
+  const broadcast = useCallback((message: TabMessage) => {
+    postSyncMessage(channelRef.current, message);
+  }, []);
+
+  const ownsActiveLease = useCallback((target?: SiteRef | null): boolean => {
+    const active = siteRef.current;
+    const held = leaseRef.current;
+    if (!active || !held || tabLockRef.current.status !== "active") return false;
+    if (target && !sameSite(active, target)) return false;
+    if (!sameSite(held, active)) return false;
+    const current = readLease(active.owner, active.repo);
+    return (
+      !!current &&
+      current.tabId === tabIdRef.current &&
+      current.epoch === held.epoch &&
+      current.expiresAt > Date.now()
+    );
+  }, []);
+
+  const releaseOwnedLease = useCallback(() => {
+    const held = leaseRef.current;
+    if (!held) return;
+    releaseLease(held.owner, held.repo, tabIdRef.current, held.epoch);
+    leaseRef.current = null;
+    broadcast({
+      type: "lease",
+      tabId: tabIdRef.current,
+      site: { owner: held.owner, repo: held.repo },
+      action: "release",
+      lease: null,
+    });
+  }, [broadcast]);
+
+  const beginFormSession = useCallback(() => {
+    const session = {};
+    formSessionRef.current = session;
+    formBaseRef.current = stateRef.current?.headSha ?? null;
+    return () => {
+      if (formSessionRef.current === session) {
+        formSessionRef.current = null;
+        formBaseRef.current = null;
+      }
+    };
+  }, []);
+
+  const cancelPendingConflict = useCallback(() => {
+    const resolver = conflictResolverRef.current;
+    conflictResolverRef.current = null;
+    conflictRef.current = null;
+    setConflict(null);
+    resolver?.("later");
+  }, []);
 
   const gh = useCallback((): GitHub => {
     if (!ghRef.current) throw new Error("not signed in");
@@ -167,34 +336,65 @@ export function useApp(): AppApi {
     else setError(String(e));
   }, []);
 
-  const restorePending = useCallback((target: Site, fresh: SiteState, fallback?: Change[]) => {
+  const restorePending = useCallback((target: Site, fresh: SiteState) => {
     const stored = readPending(target.owner, target.repo);
-    const source = stored.length > 0 ? stored : (fallback ?? []);
-    const clean = sanitizePendingChanges(target.manifest, source);
-    if (JSON.stringify(clean) !== JSON.stringify(stored)) {
+    const clean = sanitizePendingChanges(target.manifest, stored);
+    // 只有当前标签页持有该站点租约（或仍在启动阶段）时才允许改写共享草稿存储；
+    // 被接管/跟随切站的标签页只读 storage，绝不能用旧内存里的 pending 复活到新站点。
+    const canWrite = phaseRef.current !== "ready" || ownsActiveLease(target);
+    if (canWrite && JSON.stringify(clean) !== JSON.stringify(stored)) {
       writePending(target.owner, target.repo, clean);
     }
-    return { pending: clean, state: applyPendingChanges(fresh, clean) };
-  }, []);
-
-  const loadState = useCallback(async (target: Site, opts?: { clearPending?: boolean }) => {
-    const next = await getSite(gh(), target);
-    writeCache(target, next);
-    if (opts?.clearPending) {
-      clearPending(target.owner, target.repo);
-      setPending([]);
-      setState(next);
-      return next;
+    if (clean.length === 0) {
+      pendingBaseRef.current = null;
+      if (canWrite) writePendingBase(target.owner, target.repo, null);
+    } else {
+      const storedBase = readPendingBase(target.owner, target.repo);
+      const base = storedBase ?? fresh.headSha ?? null;
+      if (canWrite && base && storedBase !== base) writePendingBase(target.owner, target.repo, base);
+      pendingBaseRef.current = base;
     }
-    const sameActive =
-      siteRef.current &&
-      siteRef.current.owner.toLowerCase() === target.owner.toLowerCase() &&
-      siteRef.current.repo.toLowerCase() === target.repo.toLowerCase();
-    const restored = restorePending(target, next, sameActive ? pendingRef.current : undefined);
-    setPending(restored.pending);
-    setState(restored.state);
-    return restored.state;
-  }, [gh, restorePending]);
+    return { pending: clean, state: applyPendingChanges(fresh, clean) };
+  }, [ownsActiveLease]);
+
+  const loadState = useCallback(
+    async (target: Site, opts?: { clearPending?: boolean; useStorageOnly?: boolean }) => {
+      const next = await getSite(gh(), target);
+      // 加载期间站点可能已经再次切换：丢弃过期响应，不能覆盖新站点状态。
+      if (siteRef.current && !sameSite(siteRef.current, target)) return next;
+      freshStateRef.current = next;
+      writeCache(target, next);
+      if (opts?.clearPending) {
+        // 换主题/回退后的清草稿也必须在租约仍归自己时执行，否则会清掉接管标签页的新草稿。
+        if (phaseRef.current === "ready" && !ownsActiveLease(target)) return next;
+        clearPending(target.owner, target.repo);
+        pendingBaseRef.current = null;
+        pendingRef.current = [];
+        setPending([]);
+        stateRef.current = next;
+        setState(next);
+        broadcast({
+          type: "pending",
+          tabId: tabIdRef.current,
+          site: { owner: target.owner, repo: target.repo },
+          changes: [],
+          baseSha: null,
+        });
+        remoteUpdateRef.current = null;
+        setRemoteUpdate(null);
+        return next;
+      }
+      const restored = restorePending(target, next);
+      pendingRef.current = restored.pending;
+      stateRef.current = restored.state;
+      setPending(restored.pending);
+      setState(restored.state);
+      remoteUpdateRef.current = null;
+      setRemoteUpdate(null);
+      return restored.state;
+    },
+    [gh, restorePending, broadcast, ownsActiveLease],
+  );
 
   const locate = useCallback(async (client: GitHub, login: string) => {
     // 先回到上次用的站点：项目站的地址不是 <login>.github.io，只靠探测根仓库会找不到
@@ -263,7 +463,10 @@ export function useApp(): AppApi {
       const remembered = rememberedSite();
       const cached = !freshLogin && remembered ? readCache(remembered.owner, remembered.repo) : null;
       if (cached) {
+        freshStateRef.current = cached.state;
         const restored = restorePending(cached.site, cached.state);
+        pendingRef.current = restored.pending;
+        stateRef.current = restored.state;
         setSite(cached.site);
         setPending(restored.pending);
         setState(restored.state);
@@ -279,6 +482,7 @@ export function useApp(): AppApi {
               localStorage.removeItem(SITE_KEY);
               clearAllPending();
               clearAllCache();
+              pendingBaseRef.current = null;
               setSite(null);
               setState(null);
               setPending([]);
@@ -286,7 +490,10 @@ export function useApp(): AppApi {
               await locate(client, loaded.user.login);
               return;
             }
+            freshStateRef.current = loaded.state;
             const restored = restorePending(loaded.site, loaded.state);
+            pendingRef.current = restored.pending;
+            stateRef.current = restored.state;
             setUser(loaded.user);
             setSite(loaded.site);
             writeCache(loaded.site, loaded.state);
@@ -308,6 +515,7 @@ export function useApp(): AppApi {
         localStorage.removeItem(SITE_KEY);
         clearAllPending();
         clearAllCache();
+        pendingBaseRef.current = null;
         setSite(null);
         setState(null);
         setPending([]);
@@ -346,19 +554,29 @@ export function useApp(): AppApi {
   const login = useCallback(() => startLogin(), []);
 
   const logout = useCallback(() => {
+    releaseOwnedLease();
+    cancelPendingConflict();
     clearToken();
     localStorage.removeItem(SITE_KEY);
     clearAllPending();
     clearAllCache();
     setAnalyticsKey("");
+    pendingBaseRef.current = null;
+    freshStateRef.current = null;
     ghRef.current = null;
     setUser(null);
     setSite(null);
     setState(null);
     setSetup(null);
     setPending([]);
+    setRemoteUpdate(null);
+    remoteUpdateRef.current = null;
+    setPeerPublish(null);
+    setNotice(null);
+    setLock({ status: "claiming" });
     setPhase("login");
-  }, []);
+    broadcast({ type: "site", tabId, site: null });
+  }, [releaseOwnedLease, cancelPendingConflict, setLock, broadcast, tabId]);
 
   const refresh = useCallback(async () => {
     if (!site) return;
@@ -383,10 +601,13 @@ export function useApp(): AppApi {
         repoName,
       });
       rememberSite(created);
+      cancelPendingConflict();
+      siteSyncUntilRef.current = 0;
       setSite(created);
       await loadState(created, { clearPending: true });
       setSetup(null);
       setPhase("ready");
+      broadcast({ type: "site", tabId, site: { owner: created.owner, repo: created.repo } });
       return true;
     } catch (e) {
       fail(e);
@@ -394,7 +615,7 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [gh, loadState, fail]);
+  }, [gh, loadState, fail, cancelPendingConflict, broadcast, tabId]);
 
   const connect = useCallback(async (repoName: string) => {
     if (!user) return;
@@ -403,16 +624,19 @@ export function useApp(): AppApi {
     try {
       const connected = await connectSite(gh(), user.login, repoName);
       rememberSite(connected);
+      cancelPendingConflict();
+      siteSyncUntilRef.current = 0;
       setSite(connected);
       await loadState(connected);
       setSetup(null);
       setPhase("ready");
+      broadcast({ type: "site", tabId, site: { owner: connected.owner, repo: connected.repo } });
     } catch (e) {
       fail(e);
     } finally {
       setBusy("");
     }
-  }, [gh, user, loadState, fail]);
+  }, [gh, user, loadState, fail, cancelPendingConflict, broadcast, tabId]);
 
   const checkRepo = useCallback(async (repoName: string) => {
     if (!user) return false;
@@ -439,10 +663,13 @@ export function useApp(): AppApi {
       try {
         const connected = await connectSite(gh(), owner, repo);
         rememberSite(connected);
+        cancelPendingConflict();
+        siteSyncUntilRef.current = 0;
         setSite(connected);
         await loadState(connected);
         setSetup(null);
         setPhase("ready");
+        broadcast({ type: "site", tabId, site: { owner: connected.owner, repo: connected.repo } });
         return true;
       } catch (e) {
         fail(e);
@@ -451,7 +678,7 @@ export function useApp(): AppApi {
         setBusy("");
       }
     },
-    [gh, loadState, fail],
+    [gh, loadState, fail, cancelPendingConflict, broadcast, tabId],
   );
 
   const startSetup = useCallback(async () => {
@@ -475,40 +702,178 @@ export function useApp(): AppApi {
     setPhase("ready");
   }, []);
 
-  const stage = useCallback((change: Change) => {
-    setPending((prev) => {
-      const next = [...prev.filter((item) => item.path !== change.path), change];
-      const active = siteRef.current;
-      if (active) writePending(active.owner, active.repo, next);
-      return next;
-    });
+  const askConflict = useCallback(
+    (operation: ConflictOperation, info: CommitConflictInfo): Promise<ConflictChoice> => {
+      const previous = conflictResolverRef.current;
+      if (previous) previous("later");
+      return new Promise<ConflictChoice>((resolve) => {
+        conflictResolverRef.current = resolve;
+        const next: ConflictState = { operation, info };
+        conflictRef.current = next;
+        setConflict(next);
+      });
+    },
+    [],
+  );
+
+  const resolveConflict = useCallback((choice: ConflictChoice) => {
+    const resolver = conflictResolverRef.current;
+    conflictResolverRef.current = null;
+    conflictRef.current = null;
+    setConflict(null);
+    resolver?.(choice);
   }, []);
 
-  const saveProfile = useCallback((profile: Profile) => {
-    if (!site) return;
-    stage(profileChange(site.manifest, profile));
+  const localPathsOf = (error: unknown, fallback: string[]): string[] => {
+    if (error instanceof CoreError && error.details && typeof error.details === "object") {
+      const paths = (error.details as { localPaths?: unknown }).localPaths;
+      if (Array.isArray(paths) && paths.every((path) => typeof path === "string")) {
+        return paths as string[];
+      }
+    }
+    return fallback;
+  };
+
+  const inspectConflict = useCallback(
+    async (target: Site, expectedSha: string, localPaths: string[]) => {
+      try {
+        return await inspectCommitConflict(gh(), target, expectedSha, localPaths);
+      } catch (e) {
+        fail(e);
+        return null;
+      }
+    },
+    [gh, fail],
+  );
+
+  const clearPendingFor = useCallback(
+    (target: SiteRef): boolean => {
+      if (!ownsActiveLease(target)) return false;
+      clearPending(target.owner, target.repo);
+      pendingBaseRef.current = null;
+      pendingRef.current = [];
+      setPending([]);
+      broadcast({
+        type: "pending",
+        tabId: tabIdRef.current,
+        site: { owner: target.owner, repo: target.repo },
+        changes: [],
+        baseSha: null,
+      });
+      return true;
+    },
+    [broadcast, ownsActiveLease],
+  );
+
+  const announceProgress = useCallback(
+    (next: PublishProgress | null, target?: Site | null) => {
+      progressRef.current = next;
+      setProgress(next);
+      const s = target ?? siteRef.current;
+      if (!s) return;
+      const active = !!next && next.stage !== "done";
+      publishStateRef.current = { active, ...(next ? { stage: next.stage } : {}) };
+      // 失去租约的旧标签页不能再向其他标签页广播发布状态（接管者可能已开始自己的操作）。
+      if (!ownsActiveLease(s)) return;
+      broadcast({
+        type: "publish",
+        tabId: tabIdRef.current,
+        site: { owner: s.owner, repo: s.repo },
+        active,
+        stage: next?.stage ?? null,
+        run: next?.run ?? null,
+      });
+    },
+    [broadcast, ownsActiveLease],
+  );
+
+  /** 自身提交（上传图片/保存设置）成功后，如父提交正是当前草稿/表单基准，则同步推进基准 */
+  const adoptOwnCommit = useCallback(
+    (target: Site, info: { previousSha: string; commitSha: string }) => {
+      if (!ownsActiveLease(target)) return;
+      if (formBaseRef.current && formBaseRef.current === info.previousSha) {
+        formBaseRef.current = info.commitSha;
+      }
+      const storedBase = readPendingBase(target.owner, target.repo) ?? pendingBaseRef.current;
+      const nextBase = adoptBaseAfterOwnCommit(storedBase, info.previousSha, info.commitSha);
+      if (nextBase && nextBase !== storedBase) {
+        writePendingBase(target.owner, target.repo, nextBase);
+        pendingBaseRef.current = nextBase;
+        if (pendingRef.current.length > 0) {
+          broadcast({
+            type: "pending",
+            tabId: tabIdRef.current,
+            site: { owner: target.owner, repo: target.repo },
+            changes: pendingRef.current,
+            baseSha: nextBase,
+          });
+        }
+      }
+    },
+    [ownsActiveLease, broadcast],
+  );
+
+  const stage = useCallback(
+    (change: Change): boolean => {
+      const active = siteRef.current;
+      if (!active || !ownsActiveLease(active)) {
+        setError(t("lock.blockedAction"));
+        return false;
+      }
+      const stored = readPending(active.owner, active.repo);
+      const source = stored.length > 0 ? stored : pendingRef.current;
+      const next = [...source.filter((item) => item.path !== change.path), change];
+      const existingBase = readPendingBase(active.owner, active.repo);
+      const baseSha = choosePendingBase(
+        existingBase,
+        formBaseRef.current,
+        stateRef.current?.headSha ?? freshStateRef.current?.headSha ?? null,
+      );
+      writePending(active.owner, active.repo, next);
+      writePendingBase(active.owner, active.repo, baseSha);
+      pendingBaseRef.current = baseSha;
+      pendingRef.current = next;
+      setPending(next);
+      broadcast({
+        type: "pending",
+        tabId: tabIdRef.current,
+        site: { owner: active.owner, repo: active.repo },
+        changes: next,
+        baseSha,
+      });
+      return true;
+    },
+    [ownsActiveLease, broadcast],
+  );
+
+  const saveProfile = useCallback((profile: Profile): boolean => {
+    if (!site) return false;
+    if (!stage(profileChange(site.manifest, profile))) return false;
     setState((prev) => (prev ? { ...prev, profile } : prev));
+    return true;
   }, [site, stage]);
 
-  const savePost = useCallback((post: Post) => {
-    if (!site) return;
-    stage(postChange(site.manifest, post));
+  const savePost = useCallback((post: Post): boolean => {
+    if (!site) return false;
+    if (!stage(postChange(site.manifest, post))) return false;
     setState((prev) => {
       if (!prev) return prev;
       const posts = prev.posts.filter((item) => item.slug !== post.slug);
       return { ...prev, posts: [...posts, post].sort((a, b) => b.published.localeCompare(a.published)) };
     });
+    return true;
   }, [site, stage]);
 
-  const deletePost = useCallback((slug: string) => {
-    if (!site) return;
-    stage(removePostChange(site.manifest, slug));
+  const deletePost = useCallback((slug: string): boolean => {
+    if (!site) return false;
+    if (!stage(removePostChange(site.manifest, slug))) return false;
     setState((prev) => (prev ? { ...prev, posts: prev.posts.filter((item) => item.slug !== slug) } : prev));
+    return true;
   }, [site, stage]);
 
-  const saveProject = useCallback((project: Project) => {
-    if (!site) return;
-    stage(projectChange(site.manifest, project));
+  const saveProject = useCallback((project: Project): boolean => {
+    if (!site) return false;
+    if (!stage(projectChange(site.manifest, project))) return false;
     setState((prev) => {
       if (!prev) return prev;
       const projects = prev.projects.filter((item) => item.slug !== project.slug);
@@ -517,43 +882,226 @@ export function useApp(): AppApi {
         projects: [...projects, project].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
       };
     });
+    return true;
   }, [site, stage]);
 
-  const deleteProject = useCallback((slug: string) => {
-    if (!site) return;
-    stage(removeProjectChange(site.manifest, slug));
-    setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
-  }, [site, stage]);
-
-  const switchTheme = useCallback(async (themeId: string): Promise<boolean> => {
+  const deleteProject = useCallback((slug: string): boolean => {
     if (!site) return false;
-    setBusy("theme");
-    setError(null);
-    try {
-      const next = await applyTheme(gh(), site, { themes: THEMES, themeId });
-      setSite(next);
-      await loadState(next, { clearPending: true });
-      return true;
-    } catch (e) {
-      fail(e);
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }, [site, gh, loadState, fail]);
+    if (!stage(removeProjectChange(site.manifest, slug))) return false;
+    setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
+    return true;
+  }, [site, stage]);
+
+  const applyPublishRemote = useCallback(
+    async (target: Site, info: CommitConflictInfo) => {
+      if (!ownsActiveLease(target)) return;
+      const stored = readPending(target.owner, target.repo);
+      const source = stored.length > 0 ? stored : pendingRef.current;
+      const remaining = remainingPendingAfterRemote(source, info.conflictingPaths);
+      if (remaining.length > 0) {
+        writePending(target.owner, target.repo, remaining);
+        writePendingBase(target.owner, target.repo, info.currentParentSha);
+        pendingBaseRef.current = info.currentParentSha;
+      } else {
+        writePending(target.owner, target.repo, []);
+        writePendingBase(target.owner, target.repo, null);
+        pendingBaseRef.current = null;
+      }
+      pendingRef.current = remaining;
+      setPending(remaining);
+      broadcast({
+        type: "pending",
+        tabId: tabIdRef.current,
+        site: { owner: target.owner, repo: target.repo },
+        changes: remaining,
+        baseSha: remaining.length > 0 ? info.currentParentSha : null,
+      });
+      try {
+        const fresh = await getSite(gh(), target);
+        if (!ownsActiveLease(target) || !sameSite(siteRef.current, target)) return;
+        freshStateRef.current = fresh;
+        writeCache(target, fresh);
+        const clean = sanitizePendingChanges(target.manifest, remaining);
+        const nextState = applyPendingChanges(fresh, clean);
+        stateRef.current = nextState;
+        setState(nextState);
+        remoteUpdateRef.current = null;
+        setRemoteUpdate(null);
+      } catch (error) {
+        console.warn("[colophon] reload after conflict failed", error);
+        if (ownsActiveLease(target) && sameSite(siteRef.current, target)) fail(error);
+        return;
+      }
+      if (!ownsActiveLease(target) || !sameSite(siteRef.current, target)) return;
+      setNotice(t("conflict.remoteApplied", { n: info.conflictingPaths.length }));
+    },
+    [broadcast, gh, ownsActiveLease, fail],
+  );
+
+  const finishPublish = useCallback(
+    async (
+      target: Site,
+      submitted: Change[],
+      result: PublishResult,
+      expectedUsed: string | null | undefined,
+    ) => {
+      const lostLease = () => !ownsActiveLease(target) || !sameSite(siteRef.current, target);
+      if (lostLease()) {
+        announceProgress(null, target);
+        return;
+      }
+      const remaining = remainingPendingAfterPublish(pendingRef.current, submitted);
+      const previousBase = readPendingBase(target.owner, target.repo) ?? pendingBaseRef.current;
+      const nextBase = nextPendingBaseAfterPublish(
+        remaining.length,
+        previousBase,
+        expectedUsed,
+        result.commitSha,
+      );
+      writePending(target.owner, target.repo, remaining);
+      writePendingBase(target.owner, target.repo, nextBase);
+      pendingBaseRef.current = nextBase;
+      pendingRef.current = remaining;
+      setPending(remaining);
+      broadcast({
+        type: "pending",
+        tabId: tabIdRef.current,
+        site: { owner: target.owner, repo: target.repo },
+        changes: remaining,
+        baseSha: nextBase,
+      });
+      // 提交已经成功：先把本地 HEAD 推进到本次 commit，构建轮询期间的新草稿不会拿到旧基准
+      if (freshStateRef.current) freshStateRef.current = { ...freshStateRef.current, headSha: result.commitSha };
+      if (stateRef.current) stateRef.current = { ...stateRef.current, headSha: result.commitSha };
+      setState((prev) => (prev ? { ...prev, headSha: result.commitSha } : prev));
+      remoteUpdateRef.current = null;
+      setRemoteUpdate(null);
+
+      const deadline = Date.now() + 60_000;
+      let run: RunInfo | null = null;
+      while (!run && Date.now() < deadline) {
+        if (lostLease()) {
+          announceProgress(null, target);
+          return;
+        }
+        run = await getRunForCommit(gh(), target.owner, target.repo, result.commitSha);
+        if (!run) await sleep(1500);
+      }
+      if (lostLease()) {
+        announceProgress(null, target);
+        return;
+      }
+      if (!run) throw new Error("提交成功，但没等到构建开始。");
+
+      while (run.status !== "completed") {
+        if (lostLease()) {
+          announceProgress(null, target);
+          return;
+        }
+        const jobs = await getRunJobs(gh(), target.owner, target.repo, run.id);
+        announceProgress({ stage: runStage(run, jobs), run }, target);
+        await sleep(2500);
+        run = await getRun(gh(), target.owner, target.repo, run.id);
+      }
+      if (lostLease()) {
+        announceProgress(null, target);
+        return;
+      }
+      const jobs = await getRunJobs(gh(), target.owner, target.repo, run.id);
+      announceProgress({ stage: runStage(run, jobs), run }, target);
+      await loadState(target);
+      setTimeout(() => {
+        if (progressRef.current?.stage === "done") announceProgress(null, target);
+      }, 6000);
+    },
+    [broadcast, gh, announceProgress, loadState, ownsActiveLease],
+  );
+
+  const switchTheme = useCallback(
+    async (themeId: string): Promise<boolean> => {
+      if (!site) return false;
+      const target = site;
+      if (!ownsActiveLease(target)) return false;
+      setBusy("theme");
+      setError(null);
+      setNotice(null);
+      try {
+        let expected = stateRef.current?.headSha;
+        let inspectedFresh = false;
+        while (true) {
+          if (!ownsActiveLease(target)) return false;
+          try {
+            const next = await applyTheme(
+              gh(),
+              target,
+              { themes: THEMES, themeId },
+              expected ? { expectedParentSha: expected } : undefined,
+            );
+            // 上传/提交期间租约可能已被另一个标签页接管：不能再清草稿或覆盖对方状态。
+            if (!ownsActiveLease(target)) return false;
+            if (!clearPendingFor(target)) return false;
+            freshStateRef.current = null;
+            setSite(next);
+            await loadState(next, { clearPending: true });
+            return true;
+          } catch (e) {
+            if (!isCommitConflict(e)) throw e;
+            if (!expected || !ownsActiveLease(target)) throw e;
+            const info = await inspectConflict(target, expected, localPathsOf(e, []));
+            if (!ownsActiveLease(target)) return false;
+            if (!info) {
+              if (inspectedFresh) throw e;
+              inspectedFresh = true;
+              continue;
+            }
+            inspectedFresh = false;
+            const choice = await askConflict("theme", info);
+            if (!ownsActiveLease(target)) return false;
+            if (choice === "later") {
+              setNotice(t("conflict.laterNotice"));
+              return false;
+            }
+            if (choice === "remote") {
+              const connected = await connectSite(gh(), target.owner, target.repo);
+              if (!ownsActiveLease(target)) return false;
+              setSite(connected);
+              await loadState(connected);
+              if (!ownsActiveLease(target)) return false;
+              setNotice(t("conflict.remoteTheme"));
+              return false;
+            }
+            expected = info.currentParentSha;
+          }
+        }
+      } catch (e) {
+        fail(e);
+        return false;
+      } finally {
+        setBusy("");
+      }
+    },
+    [site, gh, loadState, fail, ownsActiveLease, inspectConflict, askConflict, clearPendingFor],
+  );
 
   const uploadImage = useCallback(async (file: File, context?: UploadContext): Promise<string | null> => {
     if (!site) return null;
+    if (!ownsActiveLease(site)) return null;
     setBusy("upload");
     setError(null);
     try {
       const base64 = await fileToBase64(file);
+      let committed: { previousSha: string; commitSha: string } | null = null;
       const path = await uploadImageToRepo(gh(), site, {
         name: file.name,
         base64,
         ...(context?.title ? { title: context.title } : {}),
         ...(context?.date ? { date: context.date } : {}),
+        onCommitted: (info) => {
+          committed = info;
+        },
       });
+      if (!ownsActiveLease(site)) return path;
+      if (committed) adoptOwnCommit(site, committed);
       await loadState(site);
       return path;
     } catch (e) {
@@ -562,70 +1110,162 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [site, gh, loadState, fail]);
+  }, [site, gh, loadState, fail, ownsActiveLease, adoptOwnCommit]);
 
-  const updateOptions = useCallback(async (options: Record<string, unknown>): Promise<boolean> => {
-    if (!site) return false;
-    setBusy("options");
-    setError(null);
-    try {
-      await updateOptionsInRepo(gh(), site, options);
-      await loadState(site);
-      return true;
-    } catch (e) {
-      fail(e);
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }, [site, gh, loadState, fail]);
+  const updateOptions = useCallback(
+    async (options: Record<string, unknown>): Promise<UpdateOutcome> => {
+      if (!site) return "failed";
+      const target = site;
+      if (!ownsActiveLease(target)) return "failed";
+      setBusy("options");
+      setError(null);
+      setNotice(null);
+      try {
+        let expected = stateRef.current?.headSha;
+        let inspectedFresh = false;
+        while (true) {
+          if (!ownsActiveLease(target)) return "failed";
+          try {
+            const committed = await updateOptionsInRepo(
+              gh(),
+              target,
+              options,
+              expected ? { expectedParentSha: expected } : undefined,
+            );
+            if (!ownsActiveLease(target)) return "failed";
+            adoptOwnCommit(target, { previousSha: committed.previousSha, commitSha: committed.commitSha });
+            await loadState(target);
+            return "saved";
+          } catch (e) {
+            if (!isCommitConflict(e)) throw e;
+            if (!expected || !ownsActiveLease(target)) throw e;
+            const info = await inspectConflict(target, expected, localPathsOf(e, ["src/data/site.json"]));
+            if (!ownsActiveLease(target)) return "failed";
+            if (!info) {
+              if (inspectedFresh) throw e;
+              inspectedFresh = true;
+              continue;
+            }
+            inspectedFresh = false;
+            const choice = await askConflict("options", info);
+            if (!ownsActiveLease(target)) return "failed";
+            if (choice === "later") {
+              setNotice(t("conflict.laterNotice"));
+              return "later";
+            }
+            if (choice === "remote") {
+              await loadState(target);
+              if (!ownsActiveLease(target)) return "failed";
+              setNotice(t("conflict.remoteOptions"));
+              return "remote";
+            }
+            expected = info.currentParentSha;
+          }
+        }
+      } catch (e) {
+        fail(e);
+        return "failed";
+      } finally {
+        setBusy("");
+      }
+    },
+    [site, gh, loadState, fail, ownsActiveLease, inspectConflict, askConflict, adoptOwnCommit],
+  );
 
   const publishNow = useCallback(async () => {
     if (!site || pending.length === 0) return;
+    const target = site;
+    if (!ownsActiveLease(target)) return;
     setBusy("publish");
     setError(null);
-    setProgress({ stage: "queued", run: null });
+    setNotice(null);
+    announceProgress({ stage: "queued", run: null }, target);
     try {
-      const submitted = pending;
-      const result = await publish(gh(), site, submitted);
-      const submittedMap = new Map(submitted.map((item) => [item.path, item.content]));
-      setPending((prev) => {
-        const remaining = prev.filter(
-          (item) => !submittedMap.has(item.path) || submittedMap.get(item.path) !== item.content,
-        );
-        writePending(site.owner, site.repo, remaining);
-        return remaining;
-      });
-      if (!result) {
-        setProgress(null);
+      const submitted = pendingRef.current.length > 0 ? pendingRef.current : pending;
+      if (submitted.length === 0) {
+        announceProgress(null, target);
         return;
       }
-
-      const deadline = Date.now() + 60_000;
-      let run: RunInfo | null = null;
-      while (!run && Date.now() < deadline) {
-        run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha);
-        if (!run) await sleep(1500);
+      const localPaths = submitted.map((item) => item.path);
+      let expected = readPendingBase(target.owner, target.repo) ?? stateRef.current?.headSha ?? undefined;
+      let inspectedFresh = false;
+      while (true) {
+        if (!ownsActiveLease(target)) {
+          announceProgress(null, target);
+          return;
+        }
+        try {
+          const result = await publish(
+            gh(),
+            target,
+            submitted,
+            expected ? { expectedParentSha: expected } : undefined,
+          );
+          if (!result) {
+            announceProgress(null, target);
+            return;
+          }
+          if (!ownsActiveLease(target)) {
+            announceProgress(null, target);
+            return;
+          }
+          if (expected && formBaseRef.current === expected) {
+            formBaseRef.current = result.commitSha;
+          }
+          await finishPublish(target, submitted, result, expected ?? null);
+          return;
+        } catch (e) {
+          if (!isCommitConflict(e)) throw e;
+          if (!expected || !ownsActiveLease(target)) throw e;
+          const info = await inspectConflict(target, expected, localPathsOf(e, localPaths));
+          if (!ownsActiveLease(target)) {
+            announceProgress(null, target);
+            return;
+          }
+          if (!info) {
+            if (inspectedFresh) throw e;
+            inspectedFresh = true;
+            continue;
+          }
+          inspectedFresh = false;
+          announceProgress(null, target);
+          const choice = await askConflict("publish", info);
+          if (!ownsActiveLease(target)) return;
+          if (choice === "later") {
+            setNotice(t("conflict.laterNotice"));
+            return;
+          }
+          if (choice === "remote") {
+            await applyPublishRemote(target, info);
+            return;
+          }
+          expected = info.currentParentSha;
+          announceProgress({ stage: "queued", run: null }, target);
+        }
       }
-      if (!run) throw new Error("提交成功，但没等到构建开始。");
-
-      while (run.status !== "completed") {
-        const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
-        setProgress({ stage: runStage(run, jobs), run });
-        await sleep(2500);
-        run = await getRun(gh(), site.owner, site.repo, run.id);
-      }
-      const jobs = await getRunJobs(gh(), site.owner, site.repo, run.id);
-      setProgress({ stage: runStage(run, jobs), run });
-      await loadState(site);
-      setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
     } catch (e) {
-      fail(e);
-      setProgress(null);
+      if (ownsActiveLease(target)) fail(e);
+      announceProgress(null, target);
     } finally {
+      if (!ownsActiveLease(target)) {
+        progressRef.current = null;
+        setProgress(null);
+      }
+      publishStateRef.current = { active: false };
       setBusy("");
     }
-  }, [site, pending, gh, loadState, fail]);
+  }, [
+    site,
+    pending,
+    gh,
+    fail,
+    ownsActiveLease,
+    announceProgress,
+    inspectConflict,
+    askConflict,
+    applyPublishRemote,
+    finishPublish,
+  ]);
 
   const runJobs = useCallback(
     async (runId: number): Promise<RunJobInfo[] | null> => {
@@ -691,41 +1331,72 @@ export function useApp(): AppApi {
       error?: string;
     }> => {
       if (!site) return { ok: false, error: "no site" };
+      if (!ownsActiveLease(site)) return { ok: false, error: t("lock.blockedAction") };
       if (rollbackBusyRef.current) return { ok: false, error: "rollback already in progress" };
       rollbackBusyRef.current = true;
       setBusy("rollback");
       setError(null);
-      setProgress({ stage: "queued", run: null });
+      const target = site;
+      announceProgress({ stage: "queued", run: null }, target);
       try {
         let result: Awaited<ReturnType<typeof rollbackTo>>;
         try {
-          result = await rollbackTo(gh(), site, sha, expectedBaseSha ? { expectedBaseSha } : undefined);
+          result = await rollbackTo(gh(), target, sha, expectedBaseSha ? { expectedBaseSha } : undefined);
         } catch (e) {
-          setProgress(null);
+          announceProgress(null, target);
           return { ok: false, error: e instanceof Error ? e.message : String(e) };
         }
 
+        const partial = {
+          ok: true,
+          previousSha: result.previousSha,
+          commitSha: result.commitSha,
+        };
+        // 回退提交期间若租约被接管，不能清掉接管者刚保存的草稿或覆盖其页面状态。
+        if (!ownsActiveLease(target)) {
+          announceProgress(null, target);
+          return partial;
+        }
         // 提交已成功写进仓库：立即清空过期的本地待发布草稿，且之后的轮询或刷新失败绝不能吞掉 previousSha
-        clearPending(site.owner, site.repo);
-        setPending([]);
+        if (!clearPendingFor(target)) {
+          announceProgress(null, target);
+          return partial;
+        }
         let finalStage: RunStage | undefined;
         let warning: string | undefined;
+        let leaseLost = false;
         try {
           let run: RunInfo | null = null;
           const findDeadline = Date.now() + 60_000;
           while (!run && Date.now() < findDeadline) {
+            if (!ownsActiveLease(target)) {
+              leaseLost = true;
+              break;
+            }
             run = await getRunForCommit(gh(), site.owner, site.repo, result.commitSha).catch(() => null);
             if (!run) await sleep(1500);
+          }
+          if (leaseLost) {
+            announceProgress(null, target);
+            return partial;
           }
           if (run) {
             let activeRun: RunInfo = run;
             let pollFailures = 0;
             const pollDeadline = Date.now() + 300_000;
             while (activeRun.status !== "completed" && Date.now() < pollDeadline) {
-              const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
+              if (!ownsActiveLease(target)) {
+                leaseLost = true;
+                break;
+              }
+              const jobs = await getRunJobs(gh(), target.owner, target.repo, activeRun.id).catch(() => []);
               finalStage = runStage(activeRun, jobs);
-              setProgress({ stage: finalStage, run: activeRun });
+              announceProgress({ stage: finalStage, run: activeRun }, target);
               await sleep(2500);
+              if (!ownsActiveLease(target)) {
+                leaseLost = true;
+                break;
+              }
               const nextRun = await getRun(gh(), site.owner, site.repo, activeRun.id).catch(() => null);
               if (nextRun) {
                 activeRun = nextRun;
@@ -738,9 +1409,13 @@ export function useApp(): AppApi {
                 }
               }
             }
-            const jobs = await getRunJobs(gh(), site.owner, site.repo, activeRun.id).catch(() => []);
+            if (leaseLost) {
+              announceProgress(null, target);
+              return partial;
+            }
+            const jobs = await getRunJobs(gh(), target.owner, target.repo, activeRun.id).catch(() => []);
             finalStage = runStage(activeRun, jobs);
-            setProgress({ stage: finalStage, run: activeRun });
+            announceProgress({ stage: finalStage, run: activeRun }, target);
             if (activeRun.status !== "completed") {
               warning = warning ?? "poll_timeout";
             }
@@ -751,15 +1426,21 @@ export function useApp(): AppApi {
           warning = "poll_error";
         }
 
-        await loadState(site).catch(() => {
+        if (!ownsActiveLease(target)) {
+          announceProgress(null, target);
+          return partial;
+        }
+        await loadState(target).catch(() => {
           warning = warning ?? "reload_error";
         });
         await loadHistory().catch(() => {});
         if (finalStage === "done") {
-          setTimeout(() => setProgress((current) => (current?.stage === "done" ? null : current)), 6000);
+          setTimeout(() => {
+            if (progressRef.current?.stage === "done") announceProgress(null, target);
+          }, 6000);
         } else if (finalStage !== "failed") {
           // 避免 no_run / poll_error / 超时 / cancelled 时底部进度条永久卡住
-          setProgress(null);
+          announceProgress(null, target);
         }
         return {
           ok: true,
@@ -773,7 +1454,7 @@ export function useApp(): AppApi {
         setBusy("");
       }
     },
-    [site, gh, loadState, loadHistory],
+    [site, gh, loadState, loadHistory, ownsActiveLease, announceProgress, clearPendingFor],
   );
 
   const reported = useRef(new Map<string, string>());
@@ -818,6 +1499,411 @@ export function useApp(): AppApi {
     [gh],
   );
 
+  const applyPendingSnapshot = useCallback(
+    (target: SiteRef, changes: Change[], baseSha: string | null) => {
+      const active = siteRef.current;
+      if (!active || !sameSite(active, target)) return;
+      const clean = sanitizePendingChanges(active.manifest, changes);
+      pendingBaseRef.current = clean.length > 0 ? baseSha : null;
+      pendingRef.current = clean;
+      setPending(clean);
+      const fresh = freshStateRef.current;
+      if (fresh) {
+        const nextState = applyPendingChanges(fresh, clean);
+        stateRef.current = nextState;
+        setState(nextState);
+      }
+    },
+    [],
+  );
+
+  const syncPendingFromStorage = useCallback(
+    (target: SiteRef) => {
+      const active = siteRef.current;
+      if (!active || !sameSite(active, target)) return;
+      applyPendingSnapshot(
+        target,
+        readPending(active.owner, active.repo),
+        readPendingBase(active.owner, active.repo),
+      );
+    },
+    [applyPendingSnapshot],
+  );
+
+  const syncAfterTakeover = useCallback(
+    async (target: Site) => {
+      try {
+        await loadState(target, { useStorageOnly: true });
+      } catch (error) {
+        console.warn("[colophon] sync after takeover failed", error);
+        syncPendingFromStorage(target);
+      }
+      remoteUpdateRef.current = null;
+      setRemoteUpdate(null);
+      setPeerPublish(null);
+    },
+    [loadState, syncPendingFromStorage],
+  );
+
+  const takeOverEditing = useCallback(async () => {
+    const target = siteRef.current;
+    if (!target || phaseRef.current !== "ready") return;
+    const lease = await claimLease(target.owner, target.repo, tabIdRef.current, { force: true });
+    if (!sameSite(siteRef.current, target) || phaseRef.current !== "ready") {
+      if (lease) releaseLease(target.owner, target.repo, tabIdRef.current, lease.epoch);
+      return;
+    }
+    if (!lease) {
+      const active = activeLease(target.owner, target.repo);
+      setLock({ status: "blocked", ownerTabId: active?.tabId ?? "unknown" });
+      return;
+    }
+    leaseRef.current = { owner: target.owner, repo: target.repo, epoch: lease.epoch };
+    setLock({ status: "active" });
+    setPeerPublish(null);
+    broadcast({
+      type: "lease",
+      tabId: tabIdRef.current,
+      site: { owner: target.owner, repo: target.repo },
+      action: "takeover",
+      lease,
+    });
+    await syncAfterTakeover(target);
+  }, [setLock, broadcast, syncAfterTakeover]);
+
+  const refreshFromRemote = useCallback(async () => {
+    const target = siteRef.current;
+    if (!target) return;
+    setBusy("refresh");
+    try {
+      await loadState(target);
+      setNotice(t("remoteUpdate.done"));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy("");
+    }
+  }, [loadState, fail]);
+
+  const handlePeerSite = useCallback(
+    async (ref: SiteRef | null) => {
+      if (!ref) return;
+      const current = siteRef.current;
+      if (!current || sameSite(current, ref)) return;
+      if (phaseRef.current !== "ready") return;
+      if (tabLockRef.current.status === "active") {
+        setNotice(t("sync.siteChangedByPeer", { repo: ref.repo }));
+        return;
+      }
+      if (syncSiteInProgressRef.current) return;
+      syncSiteInProgressRef.current = true;
+      try {
+        const client = ghRef.current;
+        if (!client) return;
+        const connected = await connectSite(client, ref.owner, ref.repo);
+        cancelPendingConflict();
+        siteSyncUntilRef.current = Date.now() + 700;
+        setPeerPublish(null);
+        // 先清掉本页内存里的旧站点草稿（storage 里旧站点草稿仍保留），接管同步期间不会误显示/误沿用
+        pendingRef.current = [];
+        pendingBaseRef.current = null;
+        setPending([]);
+        setSite(connected);
+        // 跟随切站后旧站点的编辑页/资料页不能继续挂载着旧表单，回到新站点概览
+        resetHashRoute();
+        await loadState(connected);
+        setNotice(t("sync.siteFollowed", { repo: connected.repo }));
+      } catch (error) {
+        console.warn("[colophon] failed to follow site change", error);
+      } finally {
+        syncSiteInProgressRef.current = false;
+      }
+    },
+    [cancelPendingConflict, loadState],
+  );
+
+  // 站点 / 登录阶段变化时申领编辑租约，离开时释放
+  useEffect(() => {
+    if (phase !== "ready" || !site) {
+      releaseOwnedLease();
+      setPeerPublish(null);
+      if (phase !== "ready") setLock({ status: "claiming" });
+      return;
+    }
+    let cancelled = false;
+    const target = site;
+    const run = async () => {
+      const wait = Math.max(0, siteSyncUntilRef.current - Date.now());
+      if (wait > 0) await sleep(wait);
+      if (cancelled) return;
+      if (phaseRef.current !== "ready" || !sameSite(siteRef.current, target)) return;
+      setLock({ status: "claiming" });
+      const lease = await claimLease(target.owner, target.repo, tabIdRef.current, { force: false });
+      if (cancelled || phaseRef.current !== "ready" || !sameSite(siteRef.current, target)) {
+        if (lease) releaseLease(target.owner, target.repo, tabIdRef.current, lease.epoch);
+        return;
+      }
+      if (lease) {
+        leaseRef.current = { owner: target.owner, repo: target.repo, epoch: lease.epoch };
+        setLock({ status: "active" });
+        setPeerPublish(null);
+        broadcast({
+          type: "lease",
+          tabId: tabIdRef.current,
+          site: { owner: target.owner, repo: target.repo },
+          action: "claim",
+          lease,
+        });
+      } else {
+        leaseRef.current = null;
+        const active = activeLease(target.owner, target.repo);
+        setLock({ status: "blocked", ownerTabId: active?.tabId ?? "unknown" });
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+      releaseOwnedLease();
+    };
+  }, [phase, site?.owner, site?.repo, leaseAttempt, releaseOwnedLease, setLock, broadcast]);
+
+  // 持有租约期间定时心跳续约
+  useEffect(() => {
+    if (phase !== "ready" || !site || tabLock.status !== "active") return;
+    const target = site;
+    const beat = () => {
+      const held = leaseRef.current;
+      if (!held || !sameSite(held, target)) return;
+      const current = readLease(target.owner, target.repo);
+      if (!current || current.tabId !== tabIdRef.current || current.epoch !== held.epoch) {
+        leaseRef.current = null;
+        const active = activeLease(target.owner, target.repo);
+        setLock({ status: "blocked", ownerTabId: active?.tabId ?? "unknown" });
+        return;
+      }
+      const next = renewLease(target.owner, target.repo, tabIdRef.current, held.epoch);
+      if (!next) {
+        leaseRef.current = null;
+        setLock({ status: "blocked", ownerTabId: "unknown" });
+      }
+    };
+    const id = window.setInterval(beat, HEARTBEAT_MS);
+    return () => window.clearInterval(id);
+  }, [phase, site?.owner, site?.repo, tabLock.status, setLock]);
+
+  // 租约过期或占用标签页关闭后自动接续；同时响应重新聚焦
+  useEffect(() => {
+    if (phase !== "ready" || !site || tabLock.status !== "blocked") return;
+    const target = site;
+    let stopped = false;
+    const check = async () => {
+      if (stopped || tabLockRef.current.status !== "blocked" || phaseRef.current !== "ready") return;
+      if (!sameSite(siteRef.current, target)) return;
+      if (siteSyncUntilRef.current > Date.now()) return;
+      const current = activeLease(target.owner, target.repo);
+      if (current && current.tabId !== tabIdRef.current) {
+        if (tabLockRef.current.status === "blocked" && tabLockRef.current.ownerTabId !== current.tabId) {
+          setLock({ status: "blocked", ownerTabId: current.tabId });
+        }
+        return;
+      }
+      if (current && current.tabId === tabIdRef.current) {
+        leaseRef.current = { owner: target.owner, repo: target.repo, epoch: current.epoch };
+        setLock({ status: "active" });
+        setPeerPublish(null);
+        await syncAfterTakeover(target);
+        return;
+      }
+      const lease = await claimLease(target.owner, target.repo, tabIdRef.current, { force: false });
+      if (stopped) {
+        if (lease) releaseLease(target.owner, target.repo, tabIdRef.current, lease.epoch);
+        return;
+      }
+      if (lease) {
+        leaseRef.current = { owner: target.owner, repo: target.repo, epoch: lease.epoch };
+        setLock({ status: "active" });
+        setPeerPublish(null);
+        broadcast({
+          type: "lease",
+          tabId: tabIdRef.current,
+          site: { owner: target.owner, repo: target.repo },
+          action: "claim",
+          lease,
+        });
+        await syncAfterTakeover(target);
+      }
+    };
+    const id = window.setInterval(() => void check(), 1500);
+    const onWake = () => {
+      if (document.visibilityState !== "hidden") void check();
+    };
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
+    };
+  }, [phase, site?.owner, site?.repo, tabLock.status, setLock, broadcast, syncAfterTakeover]);
+
+  // 跨标签页广播 + storage 兜底
+  useEffect(() => {
+    const onMessage = (message: TabMessage) => {
+      if (!message || message.tabId === tabIdRef.current) return;
+      const current = siteRef.current;
+      if (message.type === "site") {
+        void handlePeerSite(message.site);
+        return;
+      }
+      if (!current || !sameSite(current, message.site)) return;
+      if (message.type === "pending") {
+        if (tabLockRef.current.status !== "active") {
+          applyPendingSnapshot(message.site, message.changes, message.baseSha);
+        }
+        return;
+      }
+      if (message.type === "publish") {
+        if (tabLockRef.current.status === "blocked") {
+          setPeerPublish(message.active ? { active: true, stage: message.stage ?? null } : null);
+        } else if (!message.active) {
+          setPeerPublish(null);
+        }
+        return;
+      }
+      if (message.type === "lease") {
+        const lease = activeLease(current.owner, current.repo);
+        if (tabLockRef.current.status === "active") {
+          const held = leaseRef.current;
+          if (!held || !lease || lease.tabId !== tabIdRef.current || lease.epoch !== held.epoch) {
+            leaseRef.current = null;
+            setPeerPublish(null);
+            setLock({ status: "blocked", ownerTabId: lease?.tabId ?? message.tabId });
+          }
+        } else if (tabLockRef.current.status === "blocked" && lease && lease.tabId !== tabIdRef.current) {
+          const ownerChanged = tabLockRef.current.ownerTabId !== lease.tabId;
+          if (ownerChanged) {
+            setLock({ status: "blocked", ownerTabId: lease.tabId });
+          }
+          if (message.action === "takeover" || ownerChanged) {
+            setPeerPublish(null);
+          }
+        }
+        return;
+      }
+      if (message.type === "remote") {
+        const localHead = stateRef.current?.headSha;
+        if (tabLockRef.current.status === "active" && localHead && localHead !== message.headSha) {
+          const next: RemoteUpdateState = { remoteSha: message.headSha, baseSha: localHead };
+          remoteUpdateRef.current = next;
+          setRemoteUpdate(next);
+        }
+      }
+    };
+    const channel = openSyncChannel(onMessage);
+    channelRef.current = channel;
+
+    const onStorage = (event: StorageEvent) => {
+      const current = siteRef.current;
+      if (event.key === SITE_KEY) {
+        void handlePeerSite(parseSiteKey(event.newValue));
+        return;
+      }
+      if (!current) return;
+      if (
+        event.key === pendingKey(current.owner, current.repo) ||
+        event.key === pendingBaseKey(current.owner, current.repo)
+      ) {
+        if (tabLockRef.current.status !== "active") syncPendingFromStorage(current);
+        return;
+      }
+      if (event.key === leaseKey(current.owner, current.repo)) {
+        const lease = activeLease(current.owner, current.repo);
+        if (tabLockRef.current.status === "active") {
+          const held = leaseRef.current;
+          if (!held || !lease || lease.tabId !== tabIdRef.current || lease.epoch !== held.epoch) {
+            leaseRef.current = null;
+            setPeerPublish(null);
+            setLock({ status: "blocked", ownerTabId: lease?.tabId ?? "unknown" });
+          }
+        } else if (tabLockRef.current.status === "blocked") {
+          if (lease && lease.tabId !== tabIdRef.current && tabLockRef.current.ownerTabId !== lease.tabId) {
+            setLock({ status: "blocked", ownerTabId: lease.tabId });
+            setPeerPublish(null);
+          }
+        }
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      channel?.close();
+      if (channelRef.current === channel) channelRef.current = null;
+    };
+  }, [handlePeerSite, syncPendingFromStorage, applyPendingSnapshot, setLock]);
+
+  // 窗口重新聚焦 / 切回标签页时检查远端 HEAD，只提示、不自动覆盖正在编辑的表单
+  useEffect(() => {
+    if (phase !== "ready" || !site || tabLock.status !== "active") return;
+    const target = site;
+    const check = async () => {
+      if (phaseRef.current !== "ready" || !sameSite(siteRef.current, target)) return;
+      if (tabLockRef.current.status !== "active" || !ownsActiveLease(target)) return;
+      if (publishStateRef.current.active) return;
+      const now = Date.now();
+      if (now - remoteCheckAtRef.current < REMOTE_CHECK_THROTTLE_MS) return;
+      remoteCheckAtRef.current = now;
+      try {
+        const head = await getBranchHead(gh(), target);
+        if (!sameSite(siteRef.current, target) || tabLockRef.current.status !== "active") return;
+        const localHead = stateRef.current?.headSha;
+        if (!localHead) return;
+        if (head !== localHead) {
+          const next: RemoteUpdateState = { remoteSha: head, baseSha: localHead };
+          remoteUpdateRef.current = next;
+          setRemoteUpdate(next);
+        } else if (remoteUpdateRef.current) {
+          remoteUpdateRef.current = null;
+          setRemoteUpdate(null);
+        }
+      } catch {
+        // 网络失败静默，不打扰正在编辑的用户
+      }
+    };
+    const onFocus = () => void check();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [phase, site?.owner, site?.repo, tabLock.status, gh, ownsActiveLease]);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      pageHiddenRef.current = true;
+      releaseOwnedLease();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted && !pageHiddenRef.current) return;
+      pageHiddenRef.current = false;
+      if (phaseRef.current !== "ready" || !siteRef.current) return;
+      // 从 bfcache 返回时租约已在 pagehide 释放：重新走一遍申领，不能假装仍是 active。
+      setPeerPublish(null);
+      setLock({ status: "claiming" });
+      setLeaseAttempt((n) => n + 1);
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [releaseOwnedLease, setLock]);
+
   return {
     phase,
     user,
@@ -829,7 +1915,16 @@ export function useApp(): AppApi {
     pending,
     busy,
     error,
+    notice,
+    dismissNotice: () => setNotice(null),
     progress,
+    tabLock,
+    peerPublish,
+    takeOverEditing,
+    remoteUpdate,
+    refreshFromRemote,
+    conflict,
+    resolveConflict,
     refresh,
     login,
     logout,
@@ -840,6 +1935,7 @@ export function useApp(): AppApi {
     openSite,
     startSetup,
     cancelSetup,
+    beginFormSession,
     saveProfile,
     savePost,
     deletePost,
@@ -862,6 +1958,12 @@ export function useApp(): AppApi {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function resetHashRoute(): void {
+  if (!location.hash || location.hash === "#/") return;
+  history.replaceState(null, "", `${location.pathname}${location.search}#/`);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 function fileToBase64(file: File): Promise<string> {

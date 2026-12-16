@@ -180,8 +180,16 @@ describe("readable upload filenames (0.3.7)", () => {
       if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
       return { status: 404, body: { message: "not found" } };
     });
-    const path = await uploadImage(gh, site, { name: "截图.png", base64: "AAAA", title: "文章", date: "2026-12-15" });
+    const committed: { commitSha: string; previousSha: string }[] = [];
+    const path = await uploadImage(gh, site, {
+      name: "截图.png",
+      base64: "AAAA",
+      title: "文章",
+      date: "2026-12-15",
+      onCommitted: (info) => committed.push(info),
+    });
     expect(path).toBe("/uploads/文章-2026-12-15-2.png");
+    expect(committed).toEqual([{ commitSha: "new-commit", previousSha: "parent" }]);
     const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
     expect((tree?.body as { tree: { path: string }[] }).tree[0]?.path).toBe("public/uploads/文章-2026-12-15-2.png");
   });

@@ -575,6 +575,82 @@ const dict = {
   "analytics.keyClear": ["忘记", "Forget"],
   "analytics.top": ["看得最多的页面", "Most visited"],
 
+  "lock.claimingTitle": ["正在确认编辑状态…", "Checking editing session…"],
+  "lock.claimingBody": ["稍等片刻，正在获取这个网站的编辑权。", "One moment while we check who is editing this site."],
+  "lock.blockedTitle": ["此网站正在另一个标签页编辑", "This site is being edited in another tab"],
+  "lock.blockedBody": [
+    "同一个浏览器里同时打开两个标签页编辑同一站点可能互相覆盖草稿。你可以在这里接管，另一个标签页会停止编辑。",
+    "Editing the same site in two tabs can overwrite drafts. You can take over here; the other tab will stop editing.",
+  ],
+  "lock.takeOver": ["在此处继续", "Continue here"],
+  "lock.takeOverHint": [
+    "接管后另一个标签页会显示已暂停，不会丢失它尚未提交的表单内容。",
+    "The other tab will be paused and keeps any unsaved form text.",
+  ],
+  "lock.peerPublishing": ["另一个标签页正在发布（{stage}）…", "The other tab is publishing ({stage})…"],
+  "lock.blockedAction": [
+    "这个网站正在另一个标签页编辑，请先接管。",
+    "This site is being edited in another tab. Take over first.",
+  ],
+  "remoteUpdate.text": [
+    "仓库有新提交，可能来自另一台设备或 GitHub。刷新网站可获取最新内容；正在编辑的表单不会被自动覆盖。",
+    "The repository has a new commit, possibly from another device or GitHub. Refresh to load it; your open form will not be overwritten automatically.",
+  ],
+  "remoteUpdate.refresh": ["刷新网站", "Refresh site"],
+  "remoteUpdate.done": [
+    "已刷新到最新版本，本地草稿仍保留。",
+    "Refreshed to the latest version; local drafts are kept.",
+  ],
+  "sync.siteChangedByPeer": [
+    "另一个标签页切换了网站（{repo}）。为免覆盖你正在编辑的内容，这里没有自动切换。",
+    "Another tab switched to {repo}. This tab did not follow automatically to protect your current edits.",
+  ],
+  "sync.siteFollowed": [
+    "已同步另一个标签页切换的网站：{repo}",
+    "Synced the site selected in another tab: {repo}",
+  ],
+  "conflict.publish.title": ["远端有新提交，发布前请确认", "New remote commit: confirm before publishing"],
+  "conflict.options.title": ["远端有新提交，设置还没有保存", "New remote commit: settings are not saved yet"],
+  "conflict.theme.title": ["远端有新提交，主题还没有切换", "New remote commit: theme is not switched yet"],
+  "conflict.summary": [
+    "远端分支已经前进到 {sha}。请确认怎么处理你的改动。",
+    "The remote branch has moved to {sha}. Choose how to handle your changes.",
+  ],
+  "conflict.sameFile": [
+    "远端和本地改到了同一个文件。Colophon 不做逐行自动合并，请选择保留哪一边。",
+    "Both sides changed the same file. Colophon does not auto-merge lines; choose which side to keep.",
+  ],
+  "conflict.differentFiles": [
+    "远端只改了其他 {n} 个文件，和你的改动没有重叠。可以基于最新版本合并后继续。",
+    "The remote only changed {n} other file(s), with no overlap. You can merge on top of the latest version and continue.",
+  ],
+  "conflict.conflictingFiles": ["两边都改了的文件", "Changed on both sides"],
+  "conflict.keepMine": ["保留我的版本", "Keep my version"],
+  "conflict.useRemote": ["使用远端版本", "Use remote version"],
+  "conflict.later": ["稍后处理", "Later"],
+  "conflict.mergePublish": ["合并并发布", "Merge and publish"],
+  "conflict.mergeOptions": ["合并并保存", "Merge and save"],
+  "conflict.mergeTheme": ["合并并切换", "Merge and switch"],
+  "conflict.conservative": [
+    "仓库目录太大或暂时读不到，无法准确判断哪些文件冲突；已按全部文件都冲突保守处理。",
+    "The repository tree is too large or unreadable, so every local file is treated as a potential conflict.",
+  ],
+  "conflict.laterNotice": [
+    "已保留你的本地草稿。冲突还没有解决，再次发布时会重新提示。",
+    "Your local drafts are kept. The conflict is still unresolved and will be shown again on the next publish.",
+  ],
+  "conflict.remoteApplied": [
+    "已采用远端版本，放弃了 {n} 个冲突文件上的本地改动；其余改动仍保留在待发布草稿里。",
+    "Using the remote version discarded local changes in {n} conflicting file(s); other drafts are still kept.",
+  ],
+  "conflict.remoteOptions": [
+    "已加载远端最新设置，本地未保存的修改已放弃。",
+    "Loaded the latest remote settings and discarded your unsaved local changes.",
+  ],
+  "conflict.remoteTheme": [
+    "已加载远端最新版本，主题切换已取消。",
+    "Loaded the latest remote version and cancelled the theme switch.",
+  ],
   "common.save": ["保存", "Save"],
   "common.cancel": ["取消", "Cancel"],
   "common.delete": ["删除", "Delete"],

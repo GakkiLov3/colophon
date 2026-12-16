@@ -153,6 +153,8 @@ export interface SiteState {
   /** src/data/site.json 里的主题选项 */
   options: Record<string, unknown>;
   lastRun: RunInfo | null;
+  /** 加载这份状态时仓库分支的 HEAD；用于写入前的并发校验 */
+  headSha?: string;
   /** 解析失败的文件：坏掉的 frontmatter 不应让整个站点连不上 */
   broken?: { path: string; reason: string }[];
 }

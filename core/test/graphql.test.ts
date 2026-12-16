@@ -12,7 +12,7 @@ function server() {
           data: {
             viewer: { login: "student", name: "Student", avatarUrl: "https://avatar" },
             repository: {
-              defaultBranchRef: { name: "main" },
+              defaultBranchRef: { name: "main", target: { oid: "head-abc" } },
               manifest: { text: JSON.stringify(manifest) },
               profile: { text: JSON.stringify({ name: "Student", tagline: "", avatar: "", bio: "", email: "", social: [] }) },
               options: { text: JSON.stringify({ themeColorHue: 345 }) },
@@ -40,6 +40,7 @@ describe("loadSiteState", () => {
     expect(loaded?.site.manifest.name).toBe("Fuwari");
     expect(loaded?.state.posts.map((post) => post.slug)).toEqual(["hello"]);
     expect(loaded?.state.options).toEqual({ themeColorHue: 345 });
+    expect(loaded?.state.headSha).toBe("head-abc");
 
     const graphqlCalls = calls.filter((call) => call.path === "/graphql");
     expect(graphqlCalls).toHaveLength(1);
@@ -164,5 +165,41 @@ describe("getSiteStateGraphQL", () => {
     expect(state?.posts.map((p) => p.slug)).toEqual(["ok"]);
     expect(state?.broken).toHaveLength(1);
     expect(state?.broken?.[0]?.path).toBe("src/content/posts/bad.md");
+  });
+
+  it("reads headSha from the site branch ref and passes qualified ref name", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path === "/graphql") {
+        return {
+          body: {
+            data: {
+              repository: {
+                ref: { target: { oid: "graph-head" } },
+                profile: { text: "{}" },
+                options: { text: "{}" },
+                posts: { entries: [] },
+                projects: { entries: [] },
+              },
+            },
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+    const state = await getSiteStateGraphQL(
+      gh,
+      {
+        owner: "student",
+        repo: "student.github.io",
+        branch: "main",
+        manifest,
+        url: "https://student.github.io/",
+        isUserSite: true,
+      },
+      null,
+    );
+    expect(state?.headSha).toBe("graph-head");
+    const variables = (calls[0]?.body as { variables?: { ref?: string } }).variables;
+    expect(variables?.ref).toBe("refs/heads/main");
   });
 });

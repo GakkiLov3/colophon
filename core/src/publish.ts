@@ -44,18 +44,33 @@ interface TreeResponse {
  * 一次发布 = 一次 commit。
  * 逐文件调 Contents API 会产生 N 个 commit、触发 N 次构建，这是 0.1 最容易踩的坑。
  */
-export async function publish(gh: GitHub, site: Site, changes: Change[]): Promise<PublishResult | null> {
+export async function publish(
+  gh: GitHub,
+  site: Site,
+  changes: Change[],
+  options?: CommitOptions,
+): Promise<PublishResult | null> {
   const effective = dedupe(changes);
   if (effective.length === 0) return null;
 
   for (const change of effective) assertAllowedPath(site, change.path);
 
-  return commitChanges(gh, site, effective, buildMessage(effective));
+  const opts = options
+    ? {
+        ...options,
+        ...(options.expectedParentSha && !options.conflictMessage
+          ? { conflictMessage: "仓库刚才有新提交，发布没有覆盖它。请先处理冲突。" }
+          : {}),
+      }
+    : undefined;
+  return commitChanges(gh, site, effective, buildMessage(effective), opts);
 }
 
 export interface CommitOptions {
   /** 指定期望的父提交 sha；若分支已前进则拒绝提交且不重试（防止基于过期 diff 误删） */
   expectedParentSha?: string;
+  /** 提交冲突时的提示文案；不同操作可以给出更具体的说明 */
+  conflictMessage?: string;
 }
 
 /** 底层：把任意文件集合写成一个 commit（建站时复制主题也走这里） */
@@ -64,8 +79,9 @@ export async function commitChanges(
   target: RepoTarget,
   changes: FileChange[],
   message: string,
+  options?: CommitOptions,
 ): Promise<PublishResult> {
-  const { commitSha, files } = await commitChangesDetailed(gh, target, changes, message);
+  const { commitSha, files } = await commitChangesDetailed(gh, target, changes, message, options);
   return { commitSha, files };
 }
 
@@ -82,15 +98,25 @@ export async function commitChangesDetailed(
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
-      return await commitOnce(gh, target, effective, message, options?.expectedParentSha);
+      return await commitOnce(gh, target, effective, message, options?.expectedParentSha, options?.conflictMessage);
     } catch (error) {
       const retryable = error instanceof CoreError && (error.status === 409 || error.status === 422);
       if (!retryable) throw error;
       if (attempt === maxAttempts - 1) {
-        const msg = options?.expectedParentSha
-          ? "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。"
-          : "仓库刚被改动过，再试一次就好。";
-        throw new CoreError("commit_conflict", msg, { details: error.details });
+        const msg =
+          options?.conflictMessage ??
+          (options?.expectedParentSha
+            ? "仓库刚才有新提交，请刷新后重试。"
+            : "仓库刚被改动过，再试一次就好。");
+        const localPaths = [...new Set(effective.map((change) => change.path))].sort();
+        const baseDetails =
+          error.details && typeof error.details === "object" ? { ...error.details } : {};
+        const details = {
+          ...(options?.expectedParentSha ? { expectedParentSha: options.expectedParentSha } : {}),
+          ...baseDetails,
+          localPaths,
+        };
+        throw new CoreError("commit_conflict", msg, { details });
       }
     }
   }
@@ -103,15 +129,19 @@ async function commitOnce(
   changes: FileChange[],
   message: string,
   expectedParentSha?: string,
+  conflictMessage?: string,
 ): Promise<CommitResult> {
   const base = `/repos/${target.owner}/${target.repo}`;
 
   const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${target.branch}`);
   const parentSha = ref.object.sha;
   if (expectedParentSha && parentSha !== expectedParentSha) {
-    throw new CoreError("commit_conflict", "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。", {
-      details: { expectedParentSha, parentSha },
-    });
+    const localPaths = [...new Set(changes.map((change) => change.path))].sort();
+    throw new CoreError(
+      "commit_conflict",
+      conflictMessage ?? "仓库刚才有新提交，请刷新后重试。",
+      { details: { expectedParentSha, parentSha, localPaths } },
+    );
   }
   const parent = await gh.request<CommitResponse>("GET", `${base}/git/commits/${parentSha}`);
 
@@ -202,6 +232,8 @@ export interface UploadImageOptions {
   title?: string;
   /** 日期 YYYY-MM-DD；不传用今天 */
   date?: string;
+  /** 提交成功后的回调，供工作台把本次自身提交与草稿基准对齐 */
+  onCommitted?: (info: { commitSha: string; previousSha: string }) => void;
 }
 
 /** 工作台上传图片时可带的上下文：生成「标题-日期」可读文件名 */
@@ -279,12 +311,13 @@ export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOp
   const file = uploadFileName({ title: options.title, name: options.name, date: options.date, existing });
   const path = `public/uploads/${file}`;
 
-  await commitChanges(
+  const committed = await commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
     [{ path, content: { base64: bytes } }],
     `colophon: upload ${file}`,
   );
+  options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
 
   return `/uploads/${file}`;
 }

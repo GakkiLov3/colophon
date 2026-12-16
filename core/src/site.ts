@@ -3,7 +3,8 @@ import { pruneMenu, writeOption } from "./options";
 import { CoreError } from "./errors";
 import { parsePost, parseProfile, parseProject, serializePost, serializeProfile, serializeProject, profilePath } from "./content";
 import { getLatestRun } from "./runs";
-import { commitChanges, type FileChange } from "./publish";
+import { commitChanges, commitChangesDetailed, type CommitOptions, type CommitResult, type FileChange } from "./publish";
+import { getBranchHead } from "./concurrency";
 import { getThemeFiles, getThemePaths, getThemeRegistry } from "./themes";
 import { getSiteStateGraphQL } from "./graphql-site";
 import type { Site, SiteManifest, SiteState } from "./types";
@@ -300,7 +301,12 @@ function mergeOptionDefaults(
  * 换主题 / 更新主题文件 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
  * 老站点（例如旧 Sphere 的 src/content/blog）在「更新主题文件」时会自动搬到 src/content/posts。
  */
-export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOptions): Promise<Site> {
+export async function applyTheme(
+  gh: GitHub,
+  site: Site,
+  options: ApplyThemeOptions,
+  commitOptions?: CommitOptions,
+): Promise<Site> {
   const registry = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
   const theme = registry.find((item) => item.id === options.themeId);
   if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
@@ -418,6 +424,10 @@ export async function applyTheme(gh: GitHub, site: Site, options: ApplyThemeOpti
     { owner: site.owner, repo: site.repo, branch: site.branch },
     changes,
     sameTheme ? `colophon: update theme ${theme.id}` : `colophon: switch theme to ${theme.id}`,
+    {
+      ...commitOptions,
+      conflictMessage: commitOptions?.conflictMessage ?? "仓库刚才有新提交，主题还没有切换。请刷新后重试。",
+    },
   );
 
   const manifest = await readManifest(gh, site.owner, site.repo);
@@ -463,7 +473,8 @@ export async function updateOptions(
   gh: GitHub,
   site: Site,
   options: Record<string, unknown>,
-): Promise<void> {
+  commitOptions?: CommitOptions,
+): Promise<CommitResult> {
   const current = await readFile(gh, site, OPTIONS_PATH);
   let data: Record<string, unknown> = {};
   if (current) {
@@ -479,11 +490,15 @@ export async function updateOptions(
   for (const [key, value] of Object.entries(options)) {
     merged = writeOption(merged, key, value);
   }
-  await commitChanges(
+  return commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
     [{ path: OPTIONS_PATH, content: `${JSON.stringify(merged, null, 2)}\n` }],
     "colophon: update site options",
+    {
+      ...commitOptions,
+      conflictMessage: commitOptions?.conflictMessage ?? "仓库刚才有新提交，设置还没有保存。请刷新后重试。",
+    },
   );
 }
 
@@ -494,18 +509,28 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
   const fast = await getSiteStateGraphQL(gh, site, lastRun);
   if (fast) return fast;
 
+  // REST 兜底必须先固定 HEAD，再按这个 commit 读全部内容；
+  // 否则读取期间远端前进会把新 HEAD 和旧内容拼在一起，后续并发校验会误放行。
+  let headSha: string | undefined;
+  try {
+    headSha = await getBranchHead(gh, site);
+  } catch {
+    headSha = undefined;
+  }
+  const ref = headSha ?? site.branch;
+
   const [profileRaw, optionsRaw, postFiles, projectFiles] = await Promise.all([
-    readFile(gh, site, profilePath(site.manifest)),
-    readFile(gh, site, OPTIONS_PATH),
-    listMarkdown(gh, site, site.manifest.content.posts),
-    listMarkdown(gh, site, site.manifest.content.projects),
+    readFile(gh, site, profilePath(site.manifest), ref),
+    readFile(gh, site, OPTIONS_PATH, ref),
+    listMarkdown(gh, site, site.manifest.content.posts, ref),
+    listMarkdown(gh, site, site.manifest.content.projects, ref),
   ]);
 
   const broken: { path: string; reason: string }[] = [];
 
   const posts = (
     await mapLimit(postFiles, 6, async (entry) => {
-      const raw = await readFile(gh, site, entry.path);
+      const raw = await readFile(gh, site, entry.path, ref);
       try {
         return parsePost(slugOf(entry.name), raw ?? "");
       } catch (e) {
@@ -517,7 +542,7 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
 
   const projects = (
     await mapLimit(projectFiles, 6, async (entry) => {
-      const raw = await readFile(gh, site, entry.path);
+      const raw = await readFile(gh, site, entry.path, ref);
       try {
         return parseProject(slugOf(entry.name), raw ?? "");
       } catch (e) {
@@ -535,14 +560,15 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     options: parseOptions(optionsRaw),
     lastRun,
     broken,
+    ...(headSha ? { headSha } : {}),
   };
 }
 
-export async function readFile(gh: GitHub, site: Site, path: string): Promise<string | null> {
+export async function readFile(gh: GitHub, site: Site, path: string, ref?: string): Promise<string | null> {
   try {
     const entry = await gh.request<ContentEntry>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(site.branch)}`,
+      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
     );
     if (Array.isArray(entry) || entry.type !== "file" || !entry.content) return null;
     return fromBase64(entry.content);
@@ -611,11 +637,11 @@ async function hasManifest(gh: GitHub, owner: string, repo: string): Promise<boo
   }
 }
 
-async function listMarkdown(gh: GitHub, site: Site, dir: string): Promise<ContentEntry[]> {
+async function listMarkdown(gh: GitHub, site: Site, dir: string, ref?: string): Promise<ContentEntry[]> {
   try {
     const entries = await gh.request<ContentEntry[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(dir)}?ref=${encodeURIComponent(site.branch)}`,
+      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(dir)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
     );
     if (!Array.isArray(entries)) return [];
     return entries.filter((entry) => entry.type === "file" && entry.name.endsWith(".md"));

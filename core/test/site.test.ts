@@ -245,6 +245,37 @@ describe("applyTheme", () => {
     expect(byPath.get(".site.json")).not.toBeNull();
   });
 
+  it("rejects a stale expectedParentSha before switching theme", async () => {
+    const { gh, calls } = makeGitHub(server());
+    const fuwariSite = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title", "published", "description", "tags", "cover"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+
+    await expect(
+      applyTheme(
+        gh,
+        fuwariSite,
+        { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+        { expectedParentSha: "old-base" },
+      ),
+    ).rejects.toMatchObject({
+      code: "commit_conflict",
+      message: "仓库刚才有新提交，主题还没有切换。请刷新后重试。",
+      details: { expectedParentSha: "old-base", localPaths: expect.arrayContaining([".site.json", "src/data/site.json"]) },
+    });
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+  });
+
   it("keeps the student's site options over the new theme's defaults", async () => {
     const { gh, calls } = makeGitHub(server());
     await applyTheme(

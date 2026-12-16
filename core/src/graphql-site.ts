@@ -14,6 +14,7 @@ interface TreeEntry {
 
 interface QueryResult {
   repository: {
+    ref?: { target?: { oid?: string } | null } | null;
     profile: Blob | null;
     options: Blob | null;
     posts: { entries: TreeEntry[] } | null;
@@ -22,8 +23,9 @@ interface QueryResult {
 }
 
 const QUERY = `
-query SiteState($owner: String!, $repo: String!, $profile: String!, $options: String!, $posts: String!, $projects: String!) {
+query SiteState($owner: String!, $repo: String!, $ref: String!, $profile: String!, $options: String!, $posts: String!, $projects: String!) {
   repository(owner: $owner, name: $repo) {
+    ref(qualifiedName: $ref) { target { ... on Commit { oid } } }
     profile: object(expression: $profile) { ... on Blob { text } }
     options: object(expression: $options) { ... on Blob { text } }
     posts: object(expression: $posts) { ... on Tree { entries { name object { ... on Blob { text } } } } }
@@ -52,6 +54,7 @@ export async function getSiteStateGraphQL(
     data = await gh.graphql<QueryResult>(QUERY, {
       owner: site.owner,
       repo: site.repo,
+      ref: `refs/heads/${branch}`,
       profile: expr(site.manifest.content.profile),
       options: expr("src/data/site.json"),
       posts: expr(site.manifest.content.posts),
@@ -102,6 +105,7 @@ export async function getSiteStateGraphQL(
     }
   }
 
+  const headSha = data.repository.ref?.target?.oid;
   return {
     site,
     profile: parseProfile(data.repository.profile?.text ?? "{}"),
@@ -110,13 +114,14 @@ export async function getSiteStateGraphQL(
     options,
     lastRun,
     broken,
+    ...(headSha ? { headSha } : {}),
   };
 }
 
 interface LoadResult {
   viewer: { login: string; name: string | null; avatarUrl: string };
   repository: {
-    defaultBranchRef: { name: string } | null;
+    defaultBranchRef: { name: string; target?: { oid?: string } | null } | null;
     manifest: Blob | null;
     profile: Blob | null;
     options: Blob | null;
@@ -130,7 +135,7 @@ const LOAD_QUERY = `
 query Load($owner: String!, $repo: String!) {
   viewer { login name avatarUrl }
   repository(owner: $owner, name: $repo) {
-    defaultBranchRef { name }
+    defaultBranchRef { name target { ... on Commit { oid } } }
     manifest: object(expression: "HEAD:.site.json") { ... on Blob { text } }
     profile: object(expression: "HEAD:src/data/profile.json") { ... on Blob { text } }
     options: object(expression: "HEAD:src/data/site.json") { ... on Blob { text } }
@@ -225,6 +230,7 @@ export async function loadSiteState(
   }
 
   const lastRun = await lastRunPromise;
+  const headSha = data.repository.defaultBranchRef?.target?.oid;
 
   const state: SiteState = {
     site,
@@ -238,6 +244,7 @@ export async function loadSiteState(
     options,
     lastRun,
     broken,
+    ...(headSha ? { headSha } : {}),
   };
 
   return {
