@@ -1,10 +1,12 @@
 # Colophon 0.4 验收记录
 
-验收日期：2026-12-16（Asia/Shanghai）。真实生产环境：`https://colophonapp.pages.dev/app/` + GitHub Pages 测试站；浏览器：`ego-browser 0.6.5.30`（Chromium 158），通过 `task.newPage()` 操作真实页面。验收时使用本机 `gh auth token` 仅注入浏览器 `sessionStorage["colophon.token"]`（或用于只读 API 核验），未写入仓库、日志或本文档。
+> **2026-12-17 修订（当前契约以 §12 为准）**：小笺不再支持 tags（Core/Web/四主题/checker 全部移除标签字段、标签输入与 `/notes/tag/` 路由，旧文件残留 tags 忽略）；四套主题的 `/notes/` 从月历改为 GitHub / flomo 风格最近一年活动热力图（53×7、0–4 级、主题主色 / 单色、有内容的日期格点击跳到当天时间线条目）；新增构建时区 UTC+1 窗口与旧站升级清理退役标签页。**本文 §0–§11 保留 0.4 首版验收的历史记录，其中涉及“日历 / 标签筛选 / `/notes/tag/<slug>/` / 12 条路由”的描述均已被 §12 取代**；修订后的实现、自动化结果、真实生产证据与截图见 §12。
+
+验收日期：2026-12-16（Asia/Shanghai）；修订验收：2026-12-17。真实生产环境：`https://colophonapp.pages.dev/app/` + GitHub Pages 测试站；浏览器：`ego-browser 0.6.5.30`（Chromium 158），通过 `task.newPage()` 操作真实页面。验收时使用本机 `gh auth token` 仅注入浏览器 `sessionStorage["colophon.token"]`（或用于只读 API 核验），未写入仓库、日志或本文档。
 
 ## 0. 结论
 
-0.4「小笺 + 全主题小笺 + 工作台每日活动」**已完成并通过**：
+0.4「小笺 + 全主题小笺 + 工作台每日活动」**已完成并通过**（2026-12-17 修订后当前契约见 §12）：
 
 - 7 个子阶段（P0 / P1 / P2 / P3A / P3B / P4 / P5）全部实现；每个子阶段均有独立只读 subagent 对抗式验收记录，首轮 FAIL 项均修复并复审 **PASS**（P3B 的 7 项发现在 P3A 复验中同时回归通过）。
 - 小笺在 Fuwari、Cactus、Sphere、template 四套主题中为**地板能力**：`/notes/` 与 `/notes/tag/<slug>/` 在所有声明语言、根路径 `/` 与子路径 `/demo/` 下构建并通过 `check:theme all`。
@@ -386,3 +388,107 @@ Actions run 49836356542  completed success
 3. **共享实现唯一来源**：排序/分组/日历/标签 slug/URL/标题降级/基础样式/核心 i18n 在 `_shared/`，`pnpm sync:kit` 同步到四主题 `src/_colophon/` 逐字节一致；主题只做版式与配色。
 4. **独立模板仓与演示站**：`colophon-theme-template` 已同步 `0a19f9c` 并由 Actions 部署；`colophon-demo` 是主演示与旧站升级验证对象，已升级并补一条小笺示例；`colophon-fuwari` / `colophon-cactus` / `colophon-sphere` 按既有约定保留为上游演示快照，不当作本地主题源码镜像重写。
 5. **无服务端状态**：活动数据直接从浏览器调用 GitHub REST API（只读提交元数据），不新增服务端存储/代理/数据库；小笺仍是学生仓库里的 Markdown，无自动行级合并。
+
+---
+
+## 12. 2026-12-17 修订验收：小笺去标签 + 主题活动热力图
+
+### 12.1 结论与提交
+
+修订完成并在真实生产环境复核通过：
+
+- 小笺只保留 `date: YYYY-MM-DD` 与 Markdown 正文；不生成、不渲染、不校验 `tags`；旧小笺里的残留 `tags` frontmatter 被忽略，编辑保存后移除。四主题删除 `notes/tag` 页面与标签 UI，`/tags/` 仍只收文章标签。
+- 四套主题 `/notes/` 都是最近 365 天活动热力图（53 列 × 7 行，0–4 级基于每日条数 0 / 1 / 2 / 3–4 / ≥5），有内容的日期格为 `<a href="#note-YYYY-MM-DD">`，点击滚动到当天时间线条目并高亮；Fuwari / Cactus / template 套用主题 accent，Sphere 保持单色；空状态不输出热力图。
+- 修复两个生产实检问题：① 旧 0.4 站点「更新主题文件」保留旧 `src/pages/notes/tag/[tag].astro` 导致构建失败（首次 run `49847077562` failure，`listNoteTags` 未导出）→ `applyTheme` 的退役文件清单清理该页后 run `49847750717` success；② GitHub Actions 以 UTC 构建时，东八区当天的日期会被窗口末端当成未来而漏掉 → `buildNoteHeatmap` 窗口末端改为 UTC 今天 + 1 天（365 格），本地 `TZ=UTC` 构建与线上均验证当天格子出现。
+
+| 对象 | 位置 / 提交 | 说明 |
+|---|---|---|
+| App 修订 | `5d91a51`（去标签 + 文档/契约，14 files +46/-248）；`34e144a`（旧站清理退役 `notes/tag` 页，2 files +3） | 功能提交已推送 `origin/main`（后续验收文档提交见 `git log`） |
+| App 生产部署 | `https://c94bd628.colophonapp.pages.dev` → `https://colophonapp.pages.dev/app/` | 线上引用 `/assets/app-mZET1shx.js`、`/assets/app-CS7JXKkG.css` |
+| 主题仓 | `2894b8f`（43 files +2196/-2312）+ `7448789`（UTC+1 窗口，5 files +95/-70） | 功能 HEAD `7448789`，已推送（后续文档提交见 `git log`） |
+| 独立模板仓 | `60c0ff6` + `48d8d20` | 最新 Actions `49849787763` success；`https://gakkilov3.github.io/colophon-theme-template/notes/` 200（45542 B），热力图标记存在、旧日历/标签标记 0 |
+| 主测试站 | `GakkiLov3/colophon-04-test` | 最终 HEAD `1012b8900531cf94fea4dd9c212c8537e31347dd`（Fuwari），Actions `49851540438` success |
+
+### 12.2 自动化检查（本轮重跑）
+
+```bash
+cd core && pnpm typecheck && pnpm test
+# tsc --noEmit 通过；15 test files / 199 tests passed
+
+cd ../web && pnpm typecheck && pnpm test && pnpm build
+# tsc --noEmit 通过；37 tests passed；Vite build 成功
+
+cd ../colophon-themes && pnpm sync:kit:check
+# checked cactus / fuwari / sphere / template (16 files each)
+
+cd ../colophon-themes && node scripts/check-theme.mjs all
+# cactus / fuwari / sphere / template 全部 PASS
+# 每套：static contract + root `/` + subpath `/demo/` + empty-state
+```
+
+本地另以 `TZ=UTC` 构建含 `date: 2026-12-17` 小笺的 Fuwari，`dist/notes/index.html` 同时输出 `data-notes-day="2026-12-17"` 活动格（`count=1`、`level=1`），确认构建机时区不再漏掉东八区当天。
+
+### 12.3 生产工作台：无标签与发布
+
+- 真实生产 `#/notes` 打开站点 `colophon-04-test`：`tagInputs=0`、`tagChips=0`、`.notes-filter=0`；无标签输入/筛选/标签 UI。
+- 新建当天小笺（日期默认 `2026-12-17`，正文「热力图验收小笺：点击今天（2026-12-17）的方块，应跳到今天的记录。」），点「保存到待发布」后本地 pending 内容为：
+  ```md
+  ---
+  date: 2026-12-17
+  ---
+
+  热力图验收小笺：点击今天（2026-12-17）的方块，应跳到今天的记录。
+  ```
+  只有 `date`，无 `tags`；徽标 `待发布` / `1 处改动待发布`。
+- 点「发布」→ 发布前检查（仅 starter 文章/作品缺分享图的警告）→「仍然发布」。GitHub commit `0aafd7311d335f92f87f2a6d275e7c81b26b4f6a`，message `colophon: update 1 (1 file)`，新增 `src/content/notes/20261216-1637.md`（slug 为 UTC 分钟，`date` 为本地日历日 2026-12-17），Actions `49848602347` success。
+- 发布后重新打开 `#/notes`：3 张卡片，无待发布徽标，`colophon.pending.v1.GakkiLov3/colophon-04-test = "[]"`；截图 `redesign-studio-notes.png`。
+
+### 12.4 生产站点：Fuwari 热力图、点击跳转与隔离
+
+最终 Fuwari 构建（`694c529` 修复旧页清理、`bc2d0188` 修复时区后；站点 HEAD `1012b890`）真实浏览器 `1440×900`：
+
+- `/notes/`：`h1=1`（小笺）、`</html>` 收尾；`[data-notes-heatmap-cell]` = **365** 个唯一日期；旧 `data-notes-calendar` = 0；标签引用 `data-note-tag` / `.notes-tag-link` / `/notes/tag/` = **0**；图例 `data-note-level` = `0,1,2,3,4`；月份标签完整 12 个月（12月…12月）。
+- 活动日期格：
+  - `2026-12-16`：`data-note-count="2"`、`data-note-level="2"`、`href="#note-2026-12-16"`；
+  - `2026-12-17`：`data-note-count="1"`、`data-note-level="1"`、`href="#note-2026-12-17"`，`title="12月17日 · 1 条小笺"`。
+- 点击 `2026-12-17` 方块：`location.hash` 变为 `#note-2026-12-17`，页面滚动 `0 → 460`，目标 `#note-2026-12-17` 存在并进入视口（420px 高视口下 `targetTop ≈ 0.2px`，无固定遮挡）；暗色截图 `redesign-fuwari-jump-highlight.png` 可见当天分组 accent 高亮边框。
+- 归档隔离：生产 `fetch` 检查对 `/archive/`、`/rss.xml`、`/tags/` 搜索「热力图验收小笺 / 0.4 验收小笺」命中均为 **0**；`/sitemap-0.xml` 含 `/notes/`，不含 `/notes/tag/`；`/notes/tag/a-b/` 返回 **404**。
+- 热力图不挤占其他内容：侧栏内容卡片小笺计数 **3**，`文章 1 / 作品 1` 保留；3 条小笺与旧文章/作品仍在。
+- 截图：`redesign-fuwari-notes-light.png`、`redesign-fuwari-notes-dark.png`（均为 1440×900）。
+
+### 12.5 主题往返（生产真实切换）
+
+同一 `colophon-04-test` 从 Fuwari 真实点击主题页切换：
+
+| 切换 | commit | Actions run | 结果 |
+|---|---|---|---|
+| Fuwari → Cactus | `d404545e61554c102675a211a685be4457422e6d` | `49850641404` success | `/notes/` 365 格、活动 12/16（2/level 2）+ 12/17（1/level 1）、`tagStatus=404`、`--notes-accent = oklch(0.7091 0.1415 250)`、活动格背景 `oklab(0.7091 -0.0484 -0.133 / 0.44)` |
+| Cactus → Sphere | `2dfc1601468fd3224b178ff7f4f894f86c504411` | `49851058066` success | `/notes/` 365 格、同样两个活动日期、`tagStatus=404`、`--notes-accent = currentColor`、`--theme-hue` 规则 0、暗色 `bodyBg = rgb(0, 0, 0)`（保持黑白） |
+| Sphere → Fuwari | `1012b8900531cf94fea4dd9c212c8537e31347dd` | `49851540438` success | 3 条小笺与旧内容全部保留；12/16 与 12/17 活动格正确；见 §12.4 |
+
+- 截图：`redesign-cactus-notes.png`（暗色，1440×900）、`redesign-sphere-notes.png`（明色单色，1440×900）。
+- 失败回归与修复：首次「更新主题文件」提交 `ef2b8ddf`（run `49847077562`）因旧 `src/pages/notes/tag/[tag].astro` 残留导致构建失败；App `34e144a` 将该页加入 `DEPRECATED_THEME_FILES`，再次更新主题 `694c529`（run `49847750717` success）后线上恢复并显示热力图，标签页产物不再存在。旧站 `colophon-demo` / `colophon-036-test` 的后续「更新主题文件」同样会清理该页（Core 单测 `site.test.ts` 增加断言）。
+
+### 12.6 工作台每日活动热力图复核
+
+修订后生产工作台概览仍正常（与 GitHub API 一致）：
+
+- `gh api repos/GakkiLov3/colophon-04-test/commits?per_page=100 --jq length` = **22**；工作台显示「过去一年共 **22** 次提交」，本地今天 `2026-12-17` 格 `count=7`、`level=4`（北京时间 12-17 零点后在 `colophon-04-test` 产生的提交），缓存 `colophon.activity.v1.GakkiLov3/colophon-04-test` 的 `headSha = 1012b890...`、`data.commits.length = 22`、`truncated = false`（截图 `/tmp` 未入库的浏览器采集见上文数据；工作台小笺页截图 `redesign-studio-notes.png`）。
+
+### 12.7 新增截图（`docs/acceptance-0.4/`，1440×900）
+
+| 文件 | 内容 |
+|---|---|
+| `redesign-fuwari-notes-light.png` | 生产主测试站 Fuwari `/notes/` 明色：365 格热力图 + 12/16 level 2、12/17 level 1 + 时间线 |
+| `redesign-fuwari-notes-dark.png` | 同上暗色 |
+| `redesign-cactus-notes.png` | 生产 Cactus `/notes/` 暗色：主题色相 250 热力图 |
+| `redesign-sphere-notes.png` | 生产 Sphere `/notes/` 明色：单色热力图 |
+| `redesign-fuwari-jump-highlight.png` | 暗色点击日期格跳转后：当天分组高亮边框 |
+| `redesign-studio-notes.png` | 生产工作台 `#/notes`：无标签输入/筛选，3 条小笺，无待发布 |
+
+### 12.8 修订契约决定与残余
+
+- 决定：`notes` 仅支持日期 + Markdown 正文；`/notes/tag/` 不再属于契约，`/tags/` 只服务文章；主题热力图与点击跳转保留为所有主题地板功能，视觉配色可主题化但标记/交互/排序/聚合不变。
+- 决定：热力图窗口按 UTC+1 宽限（365 天），避免 GitHub Actions UTC 构建漏掉东八区等时区的本地当天；代价是少数时区格子中会多一个空日期格，不影响任何日期归属。
+- 残余低风险：主题内热力图与工作台热力图同属纯 SSR 静态窗口，用户本地浏览器时区与构建 UTC 不同时，页面“今天”视觉不依赖 JS；所有小笺仍按 `date` 字段准确落到日历格，无时间推断。原 §9.2 的 checker 残余项继续保留。
+

@@ -225,7 +225,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 `options[]` 用 `requires` 声明依赖能力（如 `postsPerPage → pagination`、`themeColorHue → themeColor`、`features.katex → katex`）。应用只显示主题声明提供的能力对应选项；未声明就不显示（不是置灰）。能力目录的地板 / 天花板见 `colophon-themes/THEMES.md`。
 
-**小笺内容契约**：`src/content/notes/*.md` 只有 `date` 是归属字段（不支持 tags）；正文走主题现有 Markdown 渲染链路（含 `_shared` 通用扩展与 KaTeX 开关）；热力图矩阵 / 强度分级 / 点击跳转目标与时间线分组 / 排序 / URL 由 `_shared/notes.ts` 统一，基础样式在 `_shared/notes.css`，主题用 `--notes-accent` 等变量套用自己的主色与设计语言（Sphere 单色），标记契约不变；无小笺（含目录不存在）时构建必须成功并显示本地化空状态且不输出空热力图；缺失目录的旧站点升级主题文件后不得注入 starter 小笺、不得删除已有内容。
+**小笺内容契约**：`src/content/notes/*.md` 只有 `date` 是归属字段（不支持 tags）；正文走主题现有 Markdown 渲染链路（含 `_shared` 通用扩展与 KaTeX 开关）；热力图矩阵（最近 365 天，窗口末端取 UTC 今天 + 1 天以覆盖所有时区的本地今天）/ 强度分级 / 点击跳转目标与时间线分组 / 排序 / URL 由 `_shared/notes.ts` 统一，基础样式在 `_shared/notes.css`，主题用 `--notes-accent` 等变量套用自己的主色与设计语言（Sphere 单色），标记契约不变；无小笺（含目录不存在）时构建必须成功并显示本地化空状态且不输出空热力图；缺失目录的旧站点升级主题文件后不得注入 starter 小笺、不得删除已有内容。
 
 **能力必须对应可见效果（所有现有及以后的主题）**：`capabilities.provides` 与 `options[].requires` 不是“主题会读这个字段”，而是“用户在成品站上能明确看到这个设置生效”。只把变量接到 `accent-color`、`:focus-visible`、`::selection` 等几乎不可见的属性不算提供能力。`themeColorHue` 仅在主题的主色（链接 / 按钮 / 强调 / 主视觉）随色相明显变化时声明 `themeColor`；以黑白极简为身份的主题不得声明 `themeColorHue` / `themeColor`（Sphere 即如此，应用自动隐藏该项；`site.json` 旧值保留供切回其他主题）。检查器对声明 `themeColor` 的主题校验构建 CSS 中色相变量用于可见主色。
 
