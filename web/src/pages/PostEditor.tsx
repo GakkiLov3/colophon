@@ -23,7 +23,7 @@ export function PostEditor({ app, slug, go }: Props) {
   const [dirty, setDirty] = useState(false);
   const issuesId = useId();
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
   useFocusField();
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
@@ -36,18 +36,22 @@ export function PostEditor({ app, slug, go }: Props) {
     setDirty(true);
   };
 
-  const save = () => {
+  function persist(): boolean {
     const candidate: Post = {
       ...post,
       slug: (draftSlug || slug || makeSlug(post.published)).trim(),
     };
     const found = validatePost(candidate);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return;
-    if (!app.savePost(candidate)) return;
+    if (found.some((issue) => issue.level === "error")) return false;
+    if (!app.savePost(candidate)) return false;
     setDirty(false);
     dismissUnsavedGuard();
-    go("posts");
+    return true;
+  }
+
+  const save = () => {
+    if (persist()) go("posts");
   };
 
   if (missing) {

@@ -1,0 +1,149 @@
+[
+  {
+    "id": "0.4.6",
+    "version": "0.4.6",
+    "publishedAt": "2026-12-17T01:30:00Z",
+    "title": {
+      "zh": "更安心地离开，也更容易反馈",
+      "en": "A calmer Studio: safer leaving and easier feedback"
+    },
+    "highlights": {
+      "zh": [
+        "站内离开未保存的表单时，用应用内浮动窗口选择「保存并离开」「放弃并离开」或取消。",
+        "登录后按上次登录时间展示最近更新；右上角「更新日志」随时可以重看完整记录。",
+        "新增反馈窗口：用自然语言描述即可，以当前 GitHub 账号提交 issue，发送前可预览将公开的上下文。"
+      ],
+      "en": [
+        "Leaving a form with unsaved changes now opens an in-app sheet with Save and leave, Discard and leave, or Cancel.",
+        "After signing in, a Recent updates sheet shows what changed since your last sign-in; the Changelog button in the top bar reopens the full history.",
+        "New feedback sheet: describe what happened in plain language and submit a GitHub issue as yourself, after previewing the context that will be public."
+      ]
+    }
+  },
+  {
+    "id": "0.4.5",
+    "version": "0.4.5",
+    "publishedAt": "2026-12-17T01:00:00Z",
+    "title": {
+      "zh": "演示站与收尾清理",
+      "en": "Official demos and final cleanup"
+    },
+    "highlights": {
+      "zh": [
+        "Fuwari、Cactus、Sphere 与模板演示站统一指向当前 0.4 主题并完成刷新。",
+        "删除未使用的依赖、死导出与已移除主题的残留文件；补齐主题与模板仓库的 MIT LICENSE。",
+        "工作台与主题仓库加入 CI，文档命令、测试计数和验收记录同步到当前实现。"
+      ],
+      "en": [
+        "Fuwari, Cactus, Sphere and template demos now point to current 0.4 themes and were rebuilt.",
+        "Removed unused dependencies, dead exports and stale theme files; added MIT LICENSE files to theme and template repositories.",
+        "Added CI to the Studio and themes repositories, and aligned command docs, test counts and acceptance records."
+      ]
+    }
+  },
+  {
+    "id": "0.4.4",
+    "version": "0.4.4",
+    "publishedAt": "2026-12-17T00:30:00Z",
+    "title": {
+      "zh": "精简资源与文档卫生",
+      "en": "Leaner assets and documentation hygiene"
+    },
+    "highlights": {
+      "zh": [
+        "清理主题与落地页中未引用的图片、字体、旧脚本和重复文件，共约 2.14 MB。",
+        "修正各主题 README 的构建命令、贡献文档路由数与验收摘要中的历史数字。",
+        "主题包管理器版本保持与旧学生站 lockfile 兼容。"
+      ],
+      "en": [
+        "Removed about 2.14 MB of unreferenced images, fonts, old scripts and duplicate files from themes and the landing page.",
+        "Corrected build commands in theme READMEs, route counts in contributor docs and historical numbers in acceptance summaries.",
+        "Kept the theme package manager compatible with existing student lockfiles."
+      ]
+    }
+  },
+  {
+    "id": "0.4.3",
+    "version": "0.4.3",
+    "publishedAt": "2026-12-17T00:00:00Z",
+    "title": {
+      "zh": "更可靠的工作台与落地页",
+      "en": "A more reliable Studio and landing page"
+    },
+    "highlights": {
+      "zh": [
+        "未保存表单接入站内路由守卫；缺失文章或作品 slug 显示明确的找不到状态，不再出现可保存的空白表单。",
+        "编辑器格式面板、报告问题弹窗补齐焦点圈闭、Escape 关闭与焦点归还；来源模式切换后正文区保留可访问名称。",
+        "主题页使用本地预览图与英文主题描述；登录与设置页加入语言和明暗切换；落地页按钮不再裁切，首次访问不写入本地偏好。"
+      ],
+      "en": [
+        "Unsaved forms guard in-app navigation; missing post or project slugs show a clear not-found state instead of an empty savable form.",
+        "Editor format panels and the report dialog now trap focus, close on Escape and restore focus; the editor keeps its accessible name after switching source mode.",
+        "Theme cards use local previews and English descriptions; sign-in and setup pages gain language and dark-mode controls; landing buttons no longer clip and first visits no longer persist preferences."
+      ]
+    }
+  },
+  {
+    "id": "0.4.2",
+    "version": "0.4.2",
+    "publishedAt": "2026-12-16T15:00:00Z",
+    "title": {
+      "zh": "主题可用性与可访问性",
+      "en": "Theme availability and accessibility"
+    },
+    "highlights": {
+      "zh": [
+        "Fuwari 修复暗色文字对比度与移动端主题切换；Cactus 页脚导航与设置项更稳健；Sphere 在无脚本时内容也可见，并尊重减少动态效果。",
+        "四套主题补齐跳转正文、标题定位、宽表格滚动、任务列表复选框可访问名称与本地化日期。",
+        "搜索、抽屉与分页的键盘操作和可访问状态统一改进。"
+      ],
+      "en": [
+        "Fuwari fixed dark-mode text contrast and mobile theme switching; Cactus navigation and settings are more robust; Sphere content is visible without JavaScript and respects reduced motion.",
+        "All four themes gained skip links, heading scroll margins, wide-table scrolling, accessible task-list checkboxes and localized dates.",
+        "Search, drawer and pagination controls received consistent keyboard and accessible-state improvements."
+      ]
+    }
+  },
+  {
+    "id": "0.4.1",
+    "version": "0.4.1",
+    "publishedAt": "2026-12-16T10:00:00Z",
+    "title": {
+      "zh": "安全、数据完整性与发布可靠性",
+      "en": "Security, data integrity and publish reliability"
+    },
+    "highlights": {
+      "zh": [
+        "统一校验图片与链接地址、日历日期、manifest 与主题选项，拒绝不安全地址和非法输入。",
+        "上传拒绝 SVG 与伪装文件并避免同名覆盖；GitHub token 不会发送到第三方来源。",
+        "回退跨主题或删除小笺前给出明确确认；发布轮询加入超时与容错，不再把已提交的发布误报为失败。"
+      ],
+      "en": [
+        "Unified validation for image and link URLs, calendar dates, manifests and theme options rejects unsafe addresses and invalid input.",
+        "Uploads reject SVG and disguised files and avoid overwriting same-name files; GitHub tokens are never sent to third-party origins.",
+        "Rollback across themes or deleting notes requires explicit confirmation; publish polling has deadlines and tolerance so submitted runs are not reported as failed."
+      ]
+    }
+  },
+  {
+    "id": "0.4.0",
+    "version": "0.4.0",
+    "publishedAt": "2026-12-16T04:00:00Z",
+    "title": {
+      "zh": "小笺与每日活动热力图",
+      "en": "Notes and daily activity heatmaps"
+    },
+    "highlights": {
+      "zh": [
+        "小笺成为四套主题的内置能力：/notes/ 展示最近 365 天热力图与月/日时间线，点击有内容的日期可跳到当天。",
+        "工作台新增小笺快速记录与编辑，概览展示以真实提交计算的每日活动热力图。",
+        "小笺不参与标签、归档、RSS 或站内搜索；旧站可以安全更新主题文件并保留原有内容。"
+      ],
+      "en": [
+        "Notes became a built-in capability of all four themes: /notes/ shows a 365-day heatmap and month/day timeline, and active days jump to that day.",
+        "Studio added quick note capture and editing, and Overview shows a daily activity heatmap computed from real commits.",
+        "Notes stay out of tags, archive, RSS and site search; existing sites can update theme files safely and keep their content."
+      ]
+    }
+  }
+]

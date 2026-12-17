@@ -207,6 +207,7 @@ export interface AppApi {
   }>;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
+  submitFeedback: (title: string, body: string) => Promise<IssueResult>;
 }
 
 const SITE_KEY = "colophon.site";
@@ -1610,6 +1611,23 @@ export function useApp(): AppApi {
     [gh],
   );
 
+  /** 用户主动提交的反馈：不做标题去重，直接用当前用户 token 在主仓开一条 issue。 */
+  const submitFeedback = useCallback(
+    async (title: string, body: string): Promise<IssueResult> => {
+      try {
+        const created = await gh().request<{ html_url: string }>(
+          "POST",
+          `/repos/${ISSUE_REPO.owner}/${ISSUE_REPO.repo}/issues`,
+          { title, body },
+        );
+        return { ok: true, url: created.html_url, existed: false };
+      } catch (e) {
+        return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    [gh],
+  );
+
   const applyPendingSnapshot = useCallback(
     (target: SiteRef, changes: Change[], baseSha: string | null) => {
       const active = siteRef.current;
@@ -2068,6 +2086,7 @@ export function useApp(): AppApi {
     rollbackPlan,
     rollback,
     createIssue,
+    submitFeedback,
   };
 }
 

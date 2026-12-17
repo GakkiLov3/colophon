@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { getLocale, t } from "../lib/i18n";
@@ -35,7 +35,7 @@ export function Theme({ app }: { app: AppApi }) {
   const [switched, setSwitched] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
 
   useEffect(() => {
     void app.ensureThemes();
@@ -56,10 +56,26 @@ export function Theme({ app }: { app: AppApi }) {
     setDirty(true);
   };
 
+  const inFlightSave = useRef<Promise<boolean> | null>(null);
+
+  function persist(): Promise<boolean> {
+    if (inFlightSave.current) return inFlightSave.current;
+    const run = (async () => {
+      const outcome = await app.updateOptions(values as Record<string, string | number | boolean>);
+      setSavedAt(outcome === "saved");
+      if (outcome === "saved" || outcome === "remote") setDirty(false);
+      return outcome === "saved";
+    })();
+    inFlightSave.current = run;
+    void run.then(
+      () => { if (inFlightSave.current === run) inFlightSave.current = null; },
+      () => { if (inFlightSave.current === run) inFlightSave.current = null; },
+    );
+    return run;
+  }
+
   const save = async () => {
-    const outcome = await app.updateOptions(values as Record<string, string | number | boolean>);
-    setSavedAt(outcome === "saved");
-    if (outcome === "saved" || outcome === "remote") setDirty(false);
+    await persist();
   };
 
   const grouped = GROUP_ORDER.map((group) => ({

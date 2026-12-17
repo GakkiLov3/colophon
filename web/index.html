@@ -260,6 +260,35 @@
       .footer-row a:hover { color: var(--closing-fg); text-decoration: underline; text-underline-offset: 3px; }
       .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
 
+      /* updates / changelog */
+      .updates-btn { flex: none; width: auto; padding: 0 12px; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+      .updates-btn svg { width: 15px; height: 15px; }
+      .updates-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(20, 26, 22, .42); overscroll-behavior: contain; }
+      .updates-backdrop[hidden] { display: none !important; }
+      .updates-modal { width: min(680px, 100%); max-height: min(86vh, 780px); overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); overscroll-behavior: contain; }
+      .updates-modal:focus { outline: none; }
+      .updates-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+      .updates-eyebrow { margin: 0 0 5px; font: 500 11px/1.3 var(--mono); letter-spacing: .02em; color: var(--muted); text-transform: uppercase; }
+      .updates-modal h2 { margin: 0; font: 500 26px/1.15 var(--serif); letter-spacing: -.02em; }
+      .updates-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+      .updates-close:hover { color: var(--ink); border-color: var(--line-strong); }
+      .updates-close svg { width: 17px; height: 17px; }
+      .updates-desc { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .updates-list { display: grid; gap: 12px; overflow: auto; overscroll-behavior: contain; }
+      .updates-entry { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-soft); }
+      .updates-entry .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+      .updates-entry .ver { padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font: 500 11px/1.2 var(--mono); color: var(--ink); }
+      .updates-entry h3 { margin: 0 0 8px; font: 600 17px/1.35 var(--font); letter-spacing: -.01em; }
+      .updates-entry ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+      .updates-entry li + li { margin-top: 4px; }
+      .updates-state { margin: 0; padding: 18px; border: 1px dashed var(--line-strong); border-radius: 14px; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+      .updates-foot { display: flex; justify-content: flex-end; }
+      @media (max-width: 720px) {
+        .updates-btn { width: 44px; padding: 0; }
+        .updates-btn-text { display: none !important; }
+        .updates-modal { padding: 18px; }
+      }
+
       @media (max-width: 980px) {
         .nav-links { display: none; }
         .hero-grid, .section-head, .editor-grid, .owner-grid { grid-template-columns: 1fr; gap: 34px; }
@@ -328,6 +357,10 @@
           <a href="#files"><span data-l="zh">你的文件</span><span data-l="en">Your files</span></a>
         </nav>
         <span class="grow"></span>
+        <button class="icon-btn updates-btn" type="button" data-updates-toggle aria-label="更新日志">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5Z" /><path d="M8 8.5h7M8 12h7M8 15.5h4" /></svg>
+          <span class="updates-btn-text" data-l="zh">更新日志</span><span class="updates-btn-text" data-l="en">Changelog</span>
+        </button>
         <button class="icon-btn" type="button" data-theme-toggle aria-label="切换深浅色" aria-pressed="false">
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" stroke-linecap="round" /></svg>
@@ -542,6 +575,24 @@
         </div>
       </div>
     </footer>
+    <div class="updates-backdrop" data-updates-modal hidden>
+      <div class="updates-modal" role="dialog" aria-modal="true" aria-labelledby="updates-title" aria-describedby="updates-desc" tabindex="-1">
+        <div class="updates-head">
+          <div>
+            <p class="updates-eyebrow"><span data-l="zh">产品更新</span><span data-l="en">Product updates</span></p>
+            <h2 id="updates-title"><span data-l="zh">更新日志</span><span data-l="en">Changelog</span></h2>
+          </div>
+          <button class="updates-close" type="button" data-updates-close aria-label="关闭更新日志">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <p class="updates-desc" id="updates-desc"><span data-l="zh">Colophon 每次发布带来的变化。</span><span data-l="en">What each Colophon release changed.</span></p>
+        <div class="updates-list" data-updates-list role="status" aria-live="polite"></div>
+        <div class="updates-foot">
+          <button class="btn btn-primary btn-sm" type="button" data-updates-close><span data-l="zh">关闭</span><span data-l="en">Close</span></button>
+        </div>
+      </div>
+    </div>
     <script>
       (function () {
         var root = document.documentElement;
@@ -588,6 +639,7 @@
             var dark = root.dataset.theme === "dark";
             button.setAttribute("aria-label", next === "zh" ? (dark ? "切换到浅色模式" : "切换到深色模式") : (dark ? "Switch to light mode" : "Switch to dark mode"));
           });
+          syncUpdatesLanguage();
           if (persist) { try { localStorage.setItem("colophon.locale", next); } catch (e) {} }
         }
         function applyTheme(next, persist) {
@@ -600,6 +652,209 @@
           syncThemeColor();
           if (persist) { try { localStorage.setItem("colophon.mode", next); } catch (e) {} }
         }
+        var updatesModal = document.querySelector("[data-updates-modal]");
+        var updatesTrigger = document.querySelector("[data-updates-toggle]");
+        var updatesData = null;
+        var updatesLoading = false;
+        var updatesError = false;
+        var updatesLastFocus = null;
+
+        function updatesLang() {
+          return root.dataset.lang === "en" ? "en" : "zh";
+        }
+
+        function normalizeUpdates(raw) {
+          if (!Array.isArray(raw)) return [];
+          var seen = Object.create(null);
+          var valid = [];
+          raw.forEach(function (entry) {
+            if (!entry || typeof entry.id !== "string" || !entry.id.trim() || seen[entry.id]) return;
+            if (typeof entry.version !== "string" || !entry.version.trim()) return;
+            if (typeof entry.publishedAt !== "string" || !isFinite(Date.parse(entry.publishedAt))) return;
+            if (!entry.title || typeof entry.title.zh !== "string" || !entry.title.zh.trim() || typeof entry.title.en !== "string" || !entry.title.en.trim()) return;
+            if (!entry.highlights || !Array.isArray(entry.highlights.zh) || !Array.isArray(entry.highlights.en)) return;
+            var validList = function (list) {
+              return list.length > 0 && list.every(function (item) { return typeof item === "string" && item.trim().length > 0; });
+            };
+            if (!validList(entry.highlights.zh) || !validList(entry.highlights.en)) return;
+            seen[entry.id] = true;
+            valid.push(entry);
+          });
+          return valid.slice().sort(function (a, b) {
+            return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
+          });
+        }
+
+        function formatUpdatesDate(iso, lang) {
+          try {
+            return new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : "en", {
+              year: "numeric", month: "long", day: "numeric", timeZone: "UTC",
+            }).format(new Date(Date.parse(iso)));
+          } catch (e) {
+            return iso.slice(0, 10);
+          }
+        }
+
+        function syncUpdatesLanguage() {
+          var lang = updatesLang();
+          if (updatesTrigger) updatesTrigger.setAttribute("aria-label", lang === "zh" ? "更新日志" : "Changelog");
+          if (updatesModal) {
+            var close = updatesModal.querySelector(".updates-close");
+            if (close) close.setAttribute("aria-label", lang === "zh" ? "关闭更新日志" : "Close changelog");
+            if (!updatesModal.hidden) renderUpdates();
+          }
+        }
+
+        function renderUpdates() {
+          if (!updatesModal) return;
+          var lang = updatesLang();
+          var list = updatesModal.querySelector("[data-updates-list]");
+          if (!list) return;
+          list.textContent = "";
+          if (!updatesData && !updatesError) {
+            list.setAttribute("role", "status");
+            var loading = document.createElement("p");
+            loading.className = "updates-state";
+            loading.textContent = lang === "zh" ? "正在加载更新日志…" : "Loading changelog…";
+            list.appendChild(loading);
+            return;
+          }
+          if (updatesError) {
+            list.setAttribute("role", "alert");
+            var failed = document.createElement("div");
+            failed.className = "updates-state";
+            var failedText = document.createElement("span");
+            failedText.textContent = lang === "zh" ? "没能加载更新日志，请检查网络后重试。" : "Could not load the changelog. Check your connection and try again.";
+            failed.appendChild(failedText);
+            var retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn btn-secondary btn-sm";
+            retry.textContent = lang === "zh" ? "重试" : "Retry";
+            retry.addEventListener("click", function () { loadUpdates(true); });
+            failed.appendChild(retry);
+            list.appendChild(failed);
+            return;
+          }
+          list.setAttribute("role", "status");
+          if (!updatesData || updatesData.length === 0) {
+            var empty = document.createElement("p");
+            empty.className = "updates-state";
+            empty.textContent = lang === "zh" ? "还没有可显示的更新。" : "No updates to show yet.";
+            list.appendChild(empty);
+            return;
+          }
+          updatesData.forEach(function (entry) {
+            var article = document.createElement("article");
+            article.className = "updates-entry";
+            var meta = document.createElement("div");
+            meta.className = "meta";
+            var version = document.createElement("span");
+            version.className = "ver";
+            version.textContent = "v" + (typeof entry.version === "string" ? entry.version : entry.id);
+            var time = document.createElement("time");
+            time.dateTime = entry.publishedAt;
+            time.textContent = formatUpdatesDate(entry.publishedAt, lang);
+            meta.appendChild(version);
+            meta.appendChild(time);
+            var heading = document.createElement("h3");
+            heading.textContent = entry.title[lang] || entry.title.zh;
+            var listEl = document.createElement("ul");
+            (entry.highlights[lang] || entry.highlights.zh).forEach(function (point) {
+              var li = document.createElement("li");
+              li.textContent = point;
+              listEl.appendChild(li);
+            });
+            article.appendChild(meta);
+            article.appendChild(heading);
+            article.appendChild(listEl);
+            list.appendChild(article);
+          });
+        }
+
+        function loadUpdates(force) {
+          if (!force && (updatesLoading || updatesData || updatesError)) return;
+          updatesLoading = true;
+          updatesError = false;
+          renderUpdates();
+          fetch("/changelog.json", { cache: "no-cache" })
+            .then(function (response) {
+              if (!response.ok) throw new Error("changelog " + response.status);
+              return response.json();
+            })
+            .then(function (raw) {
+              updatesData = normalizeUpdates(raw);
+              updatesLoading = false;
+              renderUpdates();
+            })
+            .catch(function () {
+              updatesLoading = false;
+              updatesError = true;
+              renderUpdates();
+            });
+        }
+
+        function openUpdates() {
+          if (!updatesModal) return;
+          updatesLastFocus = document.activeElement;
+          updatesModal.hidden = false;
+          document.body.style.overflow = "hidden";
+          var list = updatesModal.querySelector("[data-updates-list]");
+          if (list) list.scrollTop = 0;
+          var sheet = updatesModal.querySelector(".updates-modal");
+          if (sheet) sheet.scrollTop = 0;
+          renderUpdates();
+          if (list) list.scrollTop = 0;
+          if (sheet) sheet.scrollTop = 0;
+          loadUpdates(false);
+          var dialog = updatesModal.querySelector(".updates-modal");
+          if (dialog) dialog.focus();
+        }
+
+        function closeUpdates() {
+          if (!updatesModal || updatesModal.hidden) return;
+          updatesModal.hidden = true;
+          document.body.style.overflow = "";
+          var restore = updatesLastFocus && updatesLastFocus !== document.body && typeof updatesLastFocus.focus === "function" ? updatesLastFocus : updatesTrigger;
+          if (restore && typeof restore.focus === "function") restore.focus();
+        }
+
+        if (updatesTrigger) updatesTrigger.addEventListener("click", openUpdates);
+        if (updatesModal) {
+          updatesModal.addEventListener("mousedown", function (event) {
+            if (event.target === updatesModal) closeUpdates();
+          });
+          updatesModal.querySelectorAll("[data-updates-close]").forEach(function (button) {
+            button.addEventListener("click", closeUpdates);
+          });
+          document.addEventListener("keydown", function (event) {
+            if (updatesModal.hidden) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeUpdates();
+              return;
+            }
+            if (event.key !== "Tab") return;
+            var focusable = Array.prototype.slice.call(updatesModal.querySelectorAll('button:not(:disabled), [href]'));
+            if (focusable.length === 0) return;
+            var active = document.activeElement;
+            var dialog = updatesModal.querySelector(".updates-modal");
+            var outside = active === dialog || !updatesModal.contains(active);
+            if (event.shiftKey && (active === focusable[0] || outside)) {
+              event.preventDefault();
+              focusable[focusable.length - 1].focus();
+            } else if (!event.shiftKey && (active === focusable[focusable.length - 1] || outside)) {
+              event.preventDefault();
+              focusable[0].focus();
+            }
+          });
+          document.addEventListener("focusin", function (event) {
+            if (updatesModal.hidden || updatesModal.contains(event.target)) return;
+            var dialog = updatesModal.querySelector(".updates-modal");
+            var first = updatesModal.querySelector("button:not(:disabled)");
+            (first || dialog).focus();
+          });
+        }
+
         applyLang(root.dataset.lang === "en" ? "en" : "zh", false);
         applyTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
         document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {

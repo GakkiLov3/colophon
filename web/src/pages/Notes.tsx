@@ -110,7 +110,7 @@ export function Notes({ app, slug, go }: Props) {
     [pendingSlugs, notes],
   );
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   const hasError = (field: string) =>
@@ -139,8 +139,8 @@ export function Notes({ app, slug, go }: Props) {
     }, 0);
   };
 
-  const save = () => {
-    if (!app.site || !notesEnabled(app.site.manifest)) return;
+  function persist(): boolean {
+    if (!app.site || !notesEnabled(app.site.manifest)) return false;
     const candidate: Note = {
       ...draft,
       slug: editingSlug ?? makeNoteSlug(new Date(), notes.map((item) => item.slug)),
@@ -150,17 +150,22 @@ export function Notes({ app, slug, go }: Props) {
     if (found.some((issue) => issue.level === "error")) {
       setSaved(false);
       focusError(found);
-      return;
+      return false;
     }
-    if (!app.saveNote(candidate)) return;
-    // 重新挂载编辑器来清空已保存的新小笺，避免外部改 value 触发编辑器回写把 dirty/saved 弄反
+    if (!app.saveNote(candidate)) return false;
     setIssues([]);
     setDirty(false);
+    return true;
+  }
+
+  const save = () => {
+    if (!persist()) return;
     if (editingSlug) {
       dismissUnsavedGuard();
       go("notes");
       return;
     }
+    // 重新挂载编辑器来清空已保存的新小笺，避免外部改 value 触发编辑器回写把 dirty/saved 弄反
     setSaved(true);
     setEditingSlug(null);
     setDraft((prev) => ({ ...blankNote(), date: prev.date }));

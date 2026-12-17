@@ -23,7 +23,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
   const issuesId = useId();
   const datesIssuesId = useId();
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
   useFocusField();
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
@@ -52,7 +52,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
     setDirty(true);
   };
 
-  const save = () => {
+  function persist(): boolean {
     const candidate: Project = {
       ...project,
       slug: (draftSlug || slug || `project-${Math.random().toString(36).slice(2, 6)}`).trim(),
@@ -60,11 +60,15 @@ export function ProjectEditor({ app, slug, go }: Props) {
     };
     const found = validateProject(candidate);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return;
-    if (!app.saveProject(candidate)) return;
+    if (found.some((issue) => issue.level === "error")) return false;
+    if (!app.saveProject(candidate)) return false;
     setDirty(false);
     dismissUnsavedGuard();
-    go("projects");
+    return true;
+  }
+
+  const save = () => {
+    if (persist()) go("projects");
   };
 
   if (missing) {

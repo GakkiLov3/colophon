@@ -3,7 +3,7 @@ import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, t, type Locale } from "./lib/i18n";
 import { AuthTools } from "./components/AuthTools";
-import { useApp } from "./lib/useApp";
+import { AppApi, useApp } from "./lib/useApp";
 import { navigateHash } from "./lib/useUnsavedGuard";
 import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
@@ -17,6 +17,10 @@ import { Setup } from "./pages/Setup";
 import { Site } from "./pages/Site";
 import { History } from "./pages/History";
 import { Theme } from "./pages/Theme";
+import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { UpdatesDialog } from "./components/UpdatesDialog";
+import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type ChangelogEntry } from "./lib/changelog";
+import { consumeLoginUpdatesMarker } from "./lib/session";
 
 function useRoute(): string {
   const read = () => location.hash.replace(/^#\/?/, "").replace(/\/+$/, "");
@@ -33,10 +37,35 @@ const go = (path: string) => {
   navigateHash(path === "" ? "#/" : `#/${path}`);
 };
 
+interface RecentUpdatesState {
+  entries: ChangelogEntry[];
+  hasNew: boolean;
+  loading?: boolean;
+  error?: boolean;
+}
+
+function autoUpdatesEligible(app: AppApi): boolean {
+  return app.phase === "ready"
+    && app.tabLock.status === "active"
+    && !app.conflict
+    && !app.remoteUpdate
+    && Boolean(app.user?.login);
+}
+
 export function App() {
   const app = useApp();
+  const appRef = useRef(app);
+  appRef.current = app;
   const route = useRoute();
   const [locale, setLocaleState] = useState<Locale>(getLocale());
+  const [recentUpdates, setRecentUpdates] = useState<RecentUpdatesState | null>(null);
+  const [autoAttempt, setAutoAttempt] = useState(0);
+  const autoContextRef = useRef<{ login: string; previous: string | null } | null>(null);
+  const updatesChecked = useRef(false);
+  const autoDialogAllowed = app.phase === "ready"
+    && app.tabLock.status === "active"
+    && !app.conflict
+    && !app.remoteUpdate;
 
   const changeLocale = (next: Locale) => {
     setLocale(next);
@@ -60,6 +89,66 @@ export function App() {
       first === "theme" ? t("nav.theme") : t("nav.overview");
     document.title = `${label} · Colophon`;
   }, [route, locale]);
+
+  // 刚完成一次 GitHub 登录：等站点加载和租约/冲突/远端更新处理后，弹一次“最近更新”。
+  useEffect(() => {
+    if (!autoUpdatesEligible(app) || updatesChecked.current) return;
+    const login = app.user?.login;
+    if (!login) return;
+    if (!consumeLoginUpdatesMarker()) return;
+    updatesChecked.current = true;
+    autoContextRef.current = { login, previous: readLastLogin(login) };
+    setRecentUpdates({ entries: [], hasNew: true, loading: true });
+    setAutoAttempt((n) => n + 1);
+  }, [app.phase, app.user?.login, app.tabLock.status, app.conflict, app.remoteUpdate]);
+
+  // 真正读取日志：结果返回后重新核对登录、租约与冲突状态；任何一步失效都不写 lastLoginAt。
+  useEffect(() => {
+    if (autoAttempt === 0) return;
+    const context = autoContextRef.current;
+    if (!context) return;
+    let cancelled = false;
+    loadChangelog()
+      .then((entries) => {
+        if (cancelled) return;
+        const latest = appRef.current;
+        if (!autoUpdatesEligible(latest) || latest.user?.login !== context.login) {
+          setRecentUpdates(null);
+          return;
+        }
+        const result = updatesForLogin(entries, context.previous);
+        if (result.entries.length === 0) {
+          setRecentUpdates(null);
+          return;
+        }
+        // 时间戳在真正展示时采样：加载期间新发布的条目留给下一次登录。
+        writeLastLogin(context.login, new Date().toISOString());
+        setRecentUpdates(result);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const latest = appRef.current;
+        if (!autoUpdatesEligible(latest) || latest.user?.login !== context.login) {
+          setRecentUpdates(null);
+          return;
+        }
+        setRecentUpdates({ entries: [], hasNew: true, error: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [autoAttempt]);
+
+  const dismissRecentUpdates = () => {
+    setRecentUpdates(null);
+    setAutoAttempt(0);
+  };
+
+  const retryRecentUpdates = () => {
+    if (!autoContextRef.current) return;
+    setRecentUpdates({ entries: [], hasNew: true, loading: true });
+    setAutoAttempt((n) => n + 1);
+  };
 
   // 落地页的按钮带 ?signin=1 过来：不用再点一次，直接去 GitHub
   const signinStarted = useRef(false);
@@ -95,9 +184,22 @@ export function App() {
   }
 
   return (
-    <Layout app={app} route={route} locale={locale} onLocale={changeLocale}>
-      <Router app={app} route={route} />
-    </Layout>
+    <>
+      <Layout app={app} route={route} locale={locale} onLocale={changeLocale}>
+        <Router app={app} route={route} />
+      </Layout>
+      <UnsavedChangesDialog />
+      <UpdatesDialog
+        open={recentUpdates !== null && autoDialogAllowed}
+        mode="recent"
+        entries={recentUpdates?.entries ?? []}
+        hasNew={recentUpdates?.hasNew ?? true}
+        loading={recentUpdates?.loading ?? false}
+        error={recentUpdates?.error ?? false}
+        onRetry={retryRecentUpdates}
+        onClose={dismissRecentUpdates}
+      />
+    </>
   );
 }
 

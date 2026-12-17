@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { setLocale, t, type Locale } from "../lib/i18n";
+import { UpdatesButton } from "./UpdatesButton";
 
 export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (next: Locale) => void }) {
   const [mode, setMode] = useState<"light" | "dark">(() => {
@@ -23,6 +24,7 @@ export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (nex
 
   return (
     <div className="auth-tools">
+      <UpdatesButton />
       <button type="button" className="icon-btn" onClick={cycle} aria-label={t("mode.label")} title={t("mode.label")}>
         {mode === "dark" ? "☀" : "☾"}
       </button>

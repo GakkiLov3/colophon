@@ -13,7 +13,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
   const [dirty, setDirty] = useState(false);
   const issuesId = useId();
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
   if (!initial) return null;
@@ -27,13 +27,18 @@ export function ProfileEditor({ app }: { app: AppApi }) {
     setDirty(true);
   };
 
-  const save = () => {
+  function persist(): boolean {
     const found = validateProfile(profile);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return;
-    if (!app.saveProfile(profile)) return;
+    if (found.some((issue) => issue.level === "error")) return false;
+    if (!app.saveProfile(profile)) return false;
     setDirty(false);
     setSaved(true);
+    return true;
+  }
+
+  const save = () => {
+    persist();
   };
 
   return (

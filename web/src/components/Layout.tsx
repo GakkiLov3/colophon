@@ -2,6 +2,8 @@ import { notesEnabled, prePublishWarnings, type PrePublishWarning, type SiteStat
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { goToField } from "../lib/focus-field";
 import { SiteSwitcher } from "./SiteSwitcher";
+import { UpdatesButton } from "./UpdatesButton";
+import { FeedbackButton } from "./FeedbackButton";
 import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
@@ -287,6 +289,8 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         </a>
         {site && <SiteSwitcher app={app} site={site} />}
         <span className="spacer" />
+        <UpdatesButton />
+        <FeedbackButton app={app} />
         <button
           className="icon-btn"
           onClick={cycleMode}

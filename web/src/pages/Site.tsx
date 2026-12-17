@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { SiteMenuLink } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics";
@@ -53,7 +53,7 @@ export function Site({ app }: { app: AppApi }) {
   const [savedAt, setSavedAt] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  useUnsavedGuard(dirty);
+  useUnsavedGuard(dirty, persist);
   useFocusField();
 
   const markDirty = () => {
@@ -100,7 +100,10 @@ export function Site({ app }: { app: AppApi }) {
     setDirty(false);
   }, [savedKey, languages]);
 
-  const save = async () => {
+  const inFlightSave = useRef<Promise<boolean> | null>(null);
+
+  function persist(): Promise<boolean> {
+    if (inFlightSave.current) return inFlightSave.current;
     const payload = buildSiteOptionsPayload({
       identity,
       menu,
@@ -113,9 +116,23 @@ export function Site({ app }: { app: AppApi }) {
       showOnSite: site.showOnSite,
       shareImage: site.shareImage,
     });
-    const outcome = await app.updateOptions(payload as Record<string, string | number | boolean>);
-    setSavedAt(outcome === "saved");
-    if (outcome === "saved" || outcome === "remote") setDirty(false);
+    const run = (async () => {
+      const outcome = await app.updateOptions(payload as Record<string, string | number | boolean>);
+      setSavedAt(outcome === "saved");
+      if (outcome === "saved" || outcome === "remote") setDirty(false);
+      // 接受远端版本并没有保存本地表单；守卫询问时留在页面，让用户看到已载入远端内容。
+      return outcome === "saved";
+    })();
+    inFlightSave.current = run;
+    void run.then(
+      () => { if (inFlightSave.current === run) inFlightSave.current = null; },
+      () => { if (inFlightSave.current === run) inFlightSave.current = null; },
+    );
+    return run;
+  }
+
+  const save = async () => {
+    await persist();
   };
 
   const profile = app.state?.profile;
