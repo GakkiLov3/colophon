@@ -382,9 +382,7 @@ img { max-width: 100%; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn--ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn--ghost:hover { color: var(--ink); }
-.btn--danger { color: var(--danger); }
 .btn--sm { height: 32px; padding: 0 12px; font-size: 14px; }
-.btn--lg { height: 44px; padding: 0 22px; font-size: 16px; }
 
 .field { display: grid; gap: 6px; }
 .field > label { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -473,25 +471,11 @@ img { max-width: 100%; }
 .browser__view { position: relative; overflow: hidden; background: var(--surface); aspect-ratio: 1280 / 760; }
 .browser__view iframe { position: absolute; top: 0; left: 0; transform-origin: top left; }
 .browser__view iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
-.browser__empty { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 14px; text-align: center; padding: 24px; }
-
 .inspect { border-left: 1px solid var(--line); padding-left: var(--s-5); min-width: 0; }
 .inspect section { min-width: 0; }
 .inspect section + section { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .label { margin: 0 0 10px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .stat { font: 500 24px/1 var(--font-display); letter-spacing: -0.02em; }
-
-.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.thumb {
-  padding: 0; border: 1px solid var(--line); border-radius: 8px;
-  overflow: hidden; background: var(--panel); cursor: pointer; text-align: left;
-  transition: border-color var(--dur) var(--ease);
-}
-.thumb img { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover; object-position: top; }
-.thumb span { display: block; padding: 5px 7px; font-size: 11.5px; color: var(--muted); }
-.thumb:hover { border-color: var(--line-strong); }
-.thumb.is-current { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-.thumb.is-current span { color: var(--ink); font-weight: 500; }
 
 .skeleton { background: color-mix(in oklab, var(--ink) 8%, var(--panel)); animation: skeleton-pulse 1.5s ease-in-out infinite; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
@@ -552,14 +536,6 @@ img { max-width: 100%; }
 
 /* ---------- 正文编辑器 ---------- */
 
-.md-field {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--panel);
-  /* 不裁掉工具栏提示气泡；圆角由顶部工具栏和内部滚动区自己处理 */
-  overflow: visible;
-}
-
 .md-toolbar {
   position: relative;
   z-index: 3;
@@ -601,7 +577,6 @@ img { max-width: 100%; }
   flex: none;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.md-tool-icon { display: block; width: 16px; height: 16px; flex: none; pointer-events: none; }
 .md-tool:hover { background: var(--panel); border-color: var(--line); }
 .md-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; background: var(--panel); }
 
@@ -636,7 +611,6 @@ img { max-width: 100%; }
 .md-host .cm-editor { height: auto; }
 .md-host .cm-scroller { max-height: 60vh; }
 
-.md-placeholder-sr { display: none; }
 .md-uploading { display: block; padding: 6px 12px 10px; }
 .md-loading { padding: 40px 16px; color: var(--muted); font-size: 14px; }
 
@@ -679,19 +653,6 @@ img { max-width: 100%; }
 .md-preview table { border-collapse: collapse; }
 .md-preview th, .md-preview td { border: 1px solid var(--line); padding: 6px 10px; }
 .md-preview iframe { display: block; max-width: 100%; border: 0; border-radius: var(--r-sm); }
-
-.md-preview-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.md-preview-bar .hint { max-width: 80ch; line-height: 1.45; }
-.md-copy-status { min-height: 18px; color: var(--ok); font-size: 12.5px; font-weight: 500; }
 
 /* 阅读预览：通用 Markdown 扩展（与 colophon-themes/_shared/markdown.css 的类名对齐） */
 .md-preview .colophon-admonition {
@@ -951,14 +912,6 @@ img { max-width: 100%; }
   flex-direction: column;
   gap: 6px;
 }
-.md-panel-grid {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.md-panel-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; }
-.md-panel-hint { margin: 0; line-height: 1.45; }
 .md-panel-form { gap: 6px; }
 .md-panel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .md-panel-input { flex: 1 1 220px; min-width: 0; padding: 7px 10px; }
@@ -998,18 +951,6 @@ img { max-width: 100%; }
 }
 .md-swatch:hover { transform: scale(1.08); }
 .md-swatch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-
-.md-emoji {
-  border: none;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-  padding: 4px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.md-emoji:hover { background: var(--panel); }
-.md-emoji:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; background: var(--panel); }
 
 /* ---------- 装饰层：藏起来的标记 ---------- */
 
@@ -1187,19 +1128,6 @@ img { max-width: 100%; }
 .field-label { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
 
 /* 主题色色阶 */
-.hue-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.hue-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 2px solid transparent;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  transition: transform 160ms var(--ease), border-color 160ms var(--ease);
-}
-.hue-dot:hover { transform: scale(1.08); }
-.hue-dot.is-on { border-color: var(--ink); }
-
 /* 主题色卡片：对齐 Fuwari DisplaySettings（主色条 + 数值气泡 + 彩虹渐变滑条 + 恢复默认） */
 .hue-card {
   width: 100%;
@@ -1572,13 +1500,6 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
 }
 
 .md-tool:disabled { opacity: 0.5; cursor: wait; }
-.md-alt-prompt {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
-}
-.md-alt-prompt .md-panel-form { gap: 6px; }
-
 .share-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);

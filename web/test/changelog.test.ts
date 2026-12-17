@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { APP_VERSION } from "../src/lib/feedback.ts";
 import {
   formatUpdateDate,
   loadChangelog,
@@ -15,8 +16,9 @@ const raw = JSON.parse(readFileSync(new URL("../public/changelog.json", import.m
 
 test("bundled changelog.json is valid, bilingual and newest first", () => {
   const entries = parseChangelog(raw);
-  assert.ok(entries.length >= 7);
-  assert.equal(entries[0]?.id, "0.4.6");
+  assert.ok(entries.length >= 8);
+  assert.equal(entries[0]?.id, APP_VERSION);
+  assert.equal(entries[0]?.version, APP_VERSION);
   assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length);
   for (const entry of entries) {
     assert.ok(entry.title.zh && entry.title.en);
@@ -103,7 +105,7 @@ test("loadChangelog validates and retries after a failed request", async () => {
   }) as typeof fetch;
   await assert.rejects(() => loadChangelog(fake));
   const loaded = await loadChangelog(fake);
-  assert.equal(loaded[0]?.id, "0.4.6");
+  assert.equal(loaded[0]?.id, APP_VERSION);
   assert.equal(calls, 2);
   const again = await loadChangelog(fake);
   assert.equal(again.length, loaded.length);

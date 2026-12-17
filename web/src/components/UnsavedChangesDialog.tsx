@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../lib/i18n";
 import { unsavedGuard } from "../lib/unsaved-guard";
 import { completeUnsavedNavigation } from "../lib/useUnsavedGuard";
@@ -18,6 +18,28 @@ export function UnsavedChangesDialog() {
   const dialogRef = useModalFocus(open, () => {
     unsavedGuard.cancel();
   });
+  const savingRef = useRef<HTMLDivElement>(null);
+
+  // 保存并离开进行中：把工作台背景设为 inert（冲突弹窗保持可交互），
+  // 指针与键盘都无法继续修改/操作背景表单；保存结果出来后恢复。
+  useEffect(() => {
+    if (!snapshot.saving) return;
+    const appRoot = document.querySelector<HTMLElement>(".app");
+    const locked = appRoot
+      ? [...appRoot.children].filter((node): node is HTMLElement => node instanceof HTMLElement && !node.classList.contains("conflict-backdrop"))
+      : [];
+    const previous = locked.map((node) => node.hasAttribute("inert"));
+    locked.forEach((node) => {
+      if (node !== savingRef.current) node.setAttribute("inert", "");
+    });
+    const dialog = document.querySelector<HTMLElement>(".conflict-modal");
+    if (!dialog) savingRef.current?.focus();
+    return () => {
+      locked.forEach((node, index) => {
+        if (!previous[index]) node.removeAttribute("inert");
+      });
+    };
+  }, [snapshot.saving]);
 
   if (!snapshot.pending) return null;
 
@@ -93,7 +115,7 @@ export function UnsavedChangesDialog() {
       )}
       {snapshot.saving && (
         <div className="guard-saving-backdrop">
-          <div className="guard-saving" role="status" aria-live="polite">
+          <div ref={savingRef} className="guard-saving" role="status" aria-live="polite" tabIndex={-1}>
             {t("guard.saving")}
           </div>
         </div>

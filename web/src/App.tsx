@@ -157,7 +157,7 @@ export function App() {
     const wants = new URLSearchParams(location.search).get("signin") === "1";
     if (!wants) return;
     signinStarted.current = true;
-    history.replaceState({}, "", location.pathname + location.hash);
+    history.replaceState(history.state, "", location.pathname + location.hash);
     app.login();
   }, [app.phase, app.login]);
 

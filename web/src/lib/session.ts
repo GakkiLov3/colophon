@@ -43,7 +43,7 @@ export async function handleCallback(): Promise<string | null> {
 
   const expected = sessionStorage.getItem(STATE_KEY);
   sessionStorage.removeItem(STATE_KEY);
-  history.replaceState({}, "", location.pathname + location.hash);
+  history.replaceState(history.state, "", location.pathname + location.hash);
 
   if (!expected || params.get("state") !== expected) {
     throw new Error("state mismatch");

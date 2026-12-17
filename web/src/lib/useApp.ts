@@ -62,6 +62,7 @@ export type IssueResult =
   | { ok: true; url: string; existed: boolean }
   | { ok: false; message: string };
 import { setAnalyticsKey } from "./analytics";
+import { submitFeedbackIssue, type IssueRequest } from "./feedback-submit";
 import { clearAllCache, readCache, writeCache } from "./cache";
 import {
   adoptBaseAfterOwnCommit,
@@ -1613,17 +1614,9 @@ export function useApp(): AppApi {
 
   /** 用户主动提交的反馈：不做标题去重，直接用当前用户 token 在主仓开一条 issue。 */
   const submitFeedback = useCallback(
-    async (title: string, body: string): Promise<IssueResult> => {
-      try {
-        const created = await gh().request<{ html_url: string }>(
-          "POST",
-          `/repos/${ISSUE_REPO.owner}/${ISSUE_REPO.repo}/issues`,
-          { title, body },
-        );
-        return { ok: true, url: created.html_url, existed: false };
-      } catch (e) {
-        return { ok: false, message: e instanceof Error ? e.message : String(e) };
-      }
+    (title: string, body: string): Promise<IssueResult> => {
+      const request: IssueRequest = (method, path, payload) => gh().request(method, path, payload);
+      return submitFeedbackIssue(request, title, body);
     },
     [gh],
   );
@@ -2096,7 +2089,7 @@ function sleep(ms: number): Promise<void> {
 
 function resetHashRoute(): void {
   if (!location.hash || location.hash === "#/") return;
-  history.replaceState(null, "", `${location.pathname}${location.search}#/`);
+  history.replaceState(history.state, "", `${location.pathname}${location.search}#/`);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 

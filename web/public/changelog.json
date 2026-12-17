@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.4.7",
+    "version": "0.4.7",
+    "publishedAt": "2026-12-17T02:30:00Z",
+    "title": {
+      "zh": "把剩余的边角也修好",
+      "en": "Smoothing the remaining rough edges"
+    },
+    "highlights": {
+      "zh": [
+        "「保存并离开」进行中锁定工作台背景；浏览器前进/后退触发的确认取消或确认后不再改写、重压历史记录。",
+        "补齐 Cactus 的 Webmentions 与搜索、Sphere 的日期与阅读时长、共享视频 iframe 的本地化；手机上的小笺热力图默认停在最近日期。",
+        "主题构建只打包 woff2 字体并合并多语言重复的 _astro 资源；清理未使用文案、样式与历史残留，补齐回归测试。"
+      ],
+      "en": [
+        "While Save and leave is in flight the Studio background is locked; cancelling or confirming browser Back/Forward prompts no longer overwrites or duplicates history entries.",
+        "Localized Cactus Webmentions and search, Sphere dates and reading time, and shared video iframes; the notes heatmap now starts at recent dates on phones.",
+        "Theme builds ship woff2 fonts only and merge duplicated per-language _astro assets; removed unused strings, styles and legacy leftovers, with regression tests."
+      ]
+    }
+  },
+  {
     "id": "0.4.6",
     "version": "0.4.6",
     "publishedAt": "2026-12-17T01:30:00Z",

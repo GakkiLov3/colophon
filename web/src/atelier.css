@@ -296,7 +296,6 @@ html[data-theme="dark"] .card {
   font-size: 13px;
 }
 
-.btn--lg,
 .btn-lg {
   height: 48px;
   min-height: 48px;
@@ -456,12 +455,6 @@ html[data-theme="dark"] .card {
 
 /* WYSIWYG editor surfaces */
 .wys-field,
-.md-field {
-  border-radius: 16px;
-  border-color: var(--line);
-  background: var(--panel);
-}
-
 .md-toolbar {
   padding: 8px 10px;
   background: var(--surface);
@@ -559,6 +552,10 @@ html[data-theme="dark"] .card {
   box-shadow: 0 16px 36px -18px rgba(20, 26, 22, 0.4);
   font-size: 13px;
   font-weight: 600;
+}
+
+.guard-saving:focus {
+  outline: none;
 }
 
 .updates-trigger {
@@ -798,6 +795,12 @@ html[data-theme="dark"] .card {
   padding-top: 10px;
 }
 
+.feedback-preview:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 .feedback-notice {
   margin: 0;
   color: var(--muted);
@@ -905,10 +908,6 @@ html[data-theme="dark"] .modal {
 
 .hue-card {
   border-radius: 12px;
-}
-
-.section-title {
-  font-family: var(--font-display);
 }
 
 @media (max-width: 960px) {

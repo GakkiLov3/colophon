@@ -23,8 +23,18 @@ interface AllowedHash {
   to: string;
 }
 
+interface AllowedTraversal {
+  to: string;
+  delta: number;
+}
+
+const NAV_INDEX_KEY = "__colophonGuardIndex";
 let lastHash = typeof location !== "undefined" ? normalizeHash(location.hash) : "#/";
 let allowedHash: AllowedHash | null = null;
+let allowedTraversal: AllowedTraversal | null = null;
+let restoringHash: string | null = null;
+let pendingHistoryDelta: number | null = null;
+let trackedIndex = 0;
 let installed = false;
 
 function normalizeHash(hash: string): string {
@@ -34,6 +44,30 @@ function normalizeHash(hash: string): string {
 
 function currentHash(): string {
   return normalizeHash(typeof location === "undefined" ? "" : location.hash);
+}
+
+function readNavIndex(): number | null {
+  try {
+    const state = typeof history === "undefined" ? null : history.state;
+    if (!state || typeof state !== "object" || Array.isArray(state)) return null;
+    const value = (state as Record<string, unknown>)[NAV_INDEX_KEY];
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function stampNavIndex(index: number): void {
+  if (typeof history === "undefined") return;
+  try {
+    const state = history.state;
+    const base = state && typeof state === "object" && !Array.isArray(state)
+      ? state as Record<string, unknown>
+      : {};
+    history.replaceState({ ...base, [NAV_INDEX_KEY]: index }, "");
+  } catch {
+    // 浏览器禁用 history 时退回普通 hash 导航。
+  }
 }
 
 /** 保存成功后同步解除守卫，避免紧接着的 go() 被自己的未保存提示拦截。 */
@@ -49,8 +83,16 @@ export function completeUnsavedNavigation(target: string): void {
   if (typeof location === "undefined") return;
   const from = currentHash();
   const to = normalizeHash(target);
-  if (to === from) return;
+  const historyDelta = pendingHistoryDelta;
+  pendingHistoryDelta = null;
   installGlobalGuard();
+  if (historyDelta !== null && historyDelta !== 0) {
+    // 浏览器前进/后退触发的确认：确认后沿原历史条目走，不重新压栈。
+    allowedTraversal = { to, delta: historyDelta };
+    window.history.go(historyDelta);
+    return;
+  }
+  if (to === from) return;
   allowedHash = { from, to };
   lastHash = from;
   location.hash = to;
@@ -64,7 +106,8 @@ export function navigateHash(hash: string): boolean {
   const from = currentHash();
   if (target === from) return true;
   if (unsavedGuard.isBlocking) {
-    unsavedGuard.requestLeave(from, target);
+    const decision = unsavedGuard.requestLeave(from, target);
+    if (decision === "ask") pendingHistoryDelta = null;
     return false;
   }
   allowedHash = { from, to: target };
@@ -77,6 +120,13 @@ function installGlobalGuard(): void {
   if (installed || typeof window === "undefined" || typeof document === "undefined") return;
   installed = true;
   lastHash = currentHash();
+  const existingIndex = readNavIndex();
+  if (existingIndex === null) {
+    trackedIndex = 0;
+    stampNavIndex(trackedIndex);
+  } else {
+    trackedIndex = existingIndex;
+  }
 
   document.addEventListener(
     "click",
@@ -95,7 +145,8 @@ function installGlobalGuard(): void {
       if (nextHash === from) return;
       event.preventDefault();
       event.stopPropagation();
-      unsavedGuard.requestLeave(from, nextHash);
+      const decision = unsavedGuard.requestLeave(from, nextHash);
+      if (decision === "ask") pendingHistoryDelta = null;
     },
     true,
   );
@@ -104,23 +155,61 @@ function installGlobalGuard(): void {
     "hashchange",
     (event) => {
       const next = currentHash();
+      if (allowedTraversal) {
+        const traversal = allowedTraversal;
+        allowedTraversal = null;
+        if (traversal.to === next) {
+          const incoming = readNavIndex();
+          trackedIndex = incoming ?? trackedIndex + traversal.delta;
+          if (incoming === null) stampNavIndex(trackedIndex);
+          lastHash = next;
+          // 放行给路由监听器，真正切换到目标页面。
+          return;
+        }
+      }
+      if (restoringHash !== null) {
+        const restoreTarget = restoringHash;
+        restoringHash = null;
+        if (restoreTarget === next) {
+          lastHash = next;
+          return;
+        }
+      }
       const allowed = allowedHash;
       allowedHash = null;
       if (allowed && allowed.to === next && allowed.from === lastHash) {
+        trackedIndex += 1;
+        stampNavIndex(trackedIndex);
         lastHash = next;
         return;
       }
+      const incomingIndex = readNavIndex();
       if (!unsavedGuard.isBlocking) {
+        if (incomingIndex !== null && incomingIndex !== trackedIndex) {
+          trackedIndex = incomingIndex;
+        } else {
+          trackedIndex += 1;
+          stampNavIndex(trackedIndex);
+        }
         lastHash = next;
         return;
       }
-      // 浏览器前进/后退或其他代码直接改 hash：恢复原 URL，并弹出应用内确认框。
+      // 浏览器前进/后退或其他代码改 hash：立即恢复到原历史条目并弹应用内确认框。
+      // 用 history.go/back 恢复而不是 replaceState 覆盖，取消/确认后历史栈保持干净。
       const previous = lastHash;
       event.stopImmediatePropagation();
       event.preventDefault();
-      history.replaceState(null, "", `${location.pathname}${location.search}${previous}`);
-      lastHash = previous;
-      unsavedGuard.requestLeave(previous, next);
+      let delta: number | null = null;
+      if (incomingIndex !== null && incomingIndex !== trackedIndex) {
+        delta = incomingIndex - trackedIndex;
+        restoringHash = previous;
+        window.history.go(-delta);
+      } else {
+        restoringHash = previous;
+        window.history.back();
+      }
+      const decision = unsavedGuard.requestLeave(previous, next);
+      if (decision === "ask") pendingHistoryDelta = delta;
     },
     true,
   );
