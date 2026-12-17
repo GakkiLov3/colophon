@@ -58,8 +58,8 @@ Three trade-offs:
 
 ## Where it is now
 
-0.4 is delivered: notes across all four themes (GitHub/flomo-style activity heatmap with click-to-jump to the day, theme accent or monochrome, shared checker contract, no tags), the Studio notes editor, and the daily activity heatmap. The 0.4.x hardening series (security/data integrity, theme availability & accessibility, Web workbench WIG, cleanup/docs) is recorded in [docs/audit-0.4.x.md](./docs/audit-0.4.x.md). Concurrency protection and rollback (0.3.8) remain in place. Next is 0.5, the agent contract.
-Acceptance evidence is in [docs/acceptance-0.4.md](./docs/acceptance-0.4.md).
+0.4 已交付：小笺（`notes`）落地 Fuwari / Cactus / Sphere / template 四套主题（GitHub / flomo 风格活动热力图 + 点击跳到当天，套用主题主色或单色、共享 checker 契约、不支持标签）、工作台小笺编辑与每日活动热力图；0.3.8 的并发保护与回退继续生效。上述全仓 6 路审计后的 0.4.x 加固（0.4.1 安全与数据完整性、0.4.2 主题、0.4.3 Web 可访问性、0.4.4 精简与文档）记录见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md)。0.4.6 增加应用内离开确认与「保存并离开」、登录后最近更新 / 随时可开的更新日志、工作台自然语言反馈（预览后直接开 issue），记录见 [docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md)。下一版是 0.5 Agent 契约。
+验收证据见 [docs/acceptance-0.4.md](./docs/acceptance-0.4.md)、[docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md)。
 
 Scope, acceptance criteria, and open questions are in [PLAN.md](./PLAN.md) (Chinese).
 

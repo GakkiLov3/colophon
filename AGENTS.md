@@ -301,6 +301,12 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 换主题/更新主题文件前存在任何未发布小笺草稿一律阻止；发布轮询必须带总 deadline、连续失败容忍与告警，已成功提交不得误报发布失败。
 - 每套主题的小笺 `/notes/` 为地板能力（热力图 + 点击当天），共享 `_shared` kit 同步字节一致；主题和 Web 工作台的无障碍/本地化规则继续按本文件 §8–§9 与 Web Interface Guidelines 执行。
 
+### 8.10 0.4.6 离开确认、更新日志与反馈约定
+
+- 站内离开确认（六表单）必须用应用内弹窗「取消 / 放弃并离开 / 保存并离开」；只有用户确认才导航。`UnsavedGuardStore.isBlocking = dirty || pending || saving`；保存进行中阻止再次导航/重复保存，页面保存与「保存并离开」共享 in-flight promise；远端冲突选接受远端不得当作已保存离开。关闭/刷新标签页保留原生 `beforeunload`。
+- `web/public/changelog.json` 是新版本记录的唯一来源（中英必填，倒序）；`APP_VERSION` 与最新版本同步。一次性 OAuth 标记只在 `handleCallback()` 后设置并在 ready/租约可用/无冲突后消费；首次登录/无新条目显示最新一条，无新条目文案说明；`lastLoginAt` 仅在成功展示时按 GitHub login 写入 `localStorage`，失败/取消/冲突/登录切换不写。关闭/刷新标签页不自动弹。
+- 反馈只在登录后的工作台出现；页面内预览必须与实际 POST 的 issue title/body 一致（提交时重新采样上下文并固定 attempted issue；IME composing 时 Escape 不关闭弹窗）；公开上下文只含约定的最小字段，绝不包含 token、邮箱、草稿/正文/存储内容；直接 `POST /repos/GakkiLov3/colophon/issues`，不做标题去重/自动重试；无后端、无数据库、不自动创建关闭 issue。
+
 ## 9. 落地页与截图
 
 - 根地址 `/` 是静态落地页（不加载 React）；应用在 `/app/`，hash 路由不变。
