@@ -43,6 +43,8 @@ test("feedback validation trims and enforces length", () => {
 test("title uses the first line, strips markdown markers and truncates", () => {
   assert.equal(feedbackTitle("## 发布卡在渲染阶段\n\n更多细节", "zh"), "[反馈] 发布卡在渲染阶段");
   assert.equal(feedbackTitle("1. 主题切换后很慢", "en"), "[Feedback] 主题切换后很慢");
+  assert.equal(feedbackTitle("1、主题切换后很慢", "zh"), "[反馈] 主题切换后很慢");
+  assert.equal(feedbackTitle("0.4.6 生产验收测试", "zh"), "[反馈] 0.4.6 生产验收测试");
   assert.equal(feedbackTitle("", "en"), "[Feedback] General feedback");
   assert.equal(feedbackTitle("\n\n", "zh"), "[反馈] 使用反馈");
   const long = feedbackTitle("字".repeat(100), "zh");

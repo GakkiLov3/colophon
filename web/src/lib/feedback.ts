@@ -44,7 +44,13 @@ export function feedbackTitle(text: string, locale: "zh" | "en"): string {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find(Boolean) ?? "";
-  const cleaned = oneLine(firstLine.replace(/^[\s#>*\-+]+/, "").replace(/^\d+[.)、]\s*/, ""), 60);
+  const cleaned = oneLine(
+    firstLine
+      .replace(/^[\s#>*\-+]+/, "")
+      .replace(/^\d+[.)]\s+/, "")
+      .replace(/^\d+、\s*/, ""),
+    60,
+  );
   const fallback = locale === "en" ? "General feedback" : "使用反馈";
   const prefix = locale === "en" ? "[Feedback] " : "[反馈] ";
   return `${prefix}${cleaned || fallback}`;
