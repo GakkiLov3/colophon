@@ -53,7 +53,7 @@
 | AI | 不自建，走 MCP + 学生自带的 agent | 不承担模型成本，不押注模型，不写提示词 |
 | 优先级 | 好看 > 速度 | 老师原话："好看比时间重要一点" |
 | Demo 站 | `GakkiLov3/colophon-demo` | 唯一的 Colophon 演示站：前期用作测试站，后期转为展示 Colophon 所搭建的站点效果的 Demo 站；其中的作品与文章后续用 AI 模拟生成 |
-| 主题演示站 | 命名 `colophon-<themeName>`（如 `colophon-cactus`、`colophon-sphere`） | 基本是上游主题的 fork，不做或仅作最小修改，只为展示主题效果；内部内容不需要填充，可与上游模板内容保持一致 |
+| 主题演示站 | `colophon-cactus`、`colophon-sphere`（Fuwari 用唯一的 `colophon-demo`） | 使用当前 0.4 主题与 starter 内容刷新并在线验证，随主题契约一起检查；`colophon-fuwari` 仅保留为已归档的历史快照，不再链接 |
 
 被否决过的选项（不要再提）：
 
@@ -306,6 +306,13 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 站内离开确认（六表单）必须用应用内弹窗「取消 / 放弃并离开 / 保存并离开」；只有用户确认才导航。`UnsavedGuardStore.isBlocking = dirty || pending || saving`；保存进行中阻止再次导航/重复保存，页面保存与「保存并离开」共享 in-flight promise；远端冲突选接受远端不得当作已保存离开。关闭/刷新标签页保留原生 `beforeunload`。
 - `web/public/changelog.json` 是新版本记录的唯一来源（中英必填，倒序）；`APP_VERSION` 与最新版本同步。一次性 OAuth 标记只在 `handleCallback()` 后设置并在 ready/租约可用/无冲突后消费；首次登录/无新条目显示最新一条，无新条目文案说明；`lastLoginAt` 仅在成功展示时按 GitHub login 写入 `localStorage`，失败/取消/冲突/登录切换不写。关闭/刷新标签页不自动弹。
 - 反馈只在登录后的工作台出现；页面内预览必须与实际 POST 的 issue title/body 一致（提交时重新采样上下文并固定 attempted issue；IME composing 时 Escape 不关闭弹窗）；公开上下文只含约定的最小字段，绝不包含 token、邮箱、草稿/正文/存储内容；直接 `POST /repos/GakkiLov3/colophon/issues`，不做标题去重/自动重试；无后端、无数据库、不自动创建关闭 issue。
+
+### 8.11 0.4.7 残余收口约定
+
+- 保存并离开进行中，给 `.app` 除 `.conflict-backdrop` 外的直接子元素加 `inert`，完成后移除；`.guard-saving` 用 `role=status` 并接管焦点，冲突解决弹窗保持可操作。
+- 未保存守卫的浏览器前进/后退优先用 Navigation API `currentEntry.index`（同时写入 `history.state.__colophonGuardIndex`）；被拦截的遍历用 `history.go` 恢复原条目，确认后沿原 delta 前进/后退，不用 `replaceState` 改写历史条目来恢复 URL。旧浏览器没有 Navigation API 且条目缺 state 时退回原地恢复原 URL/索引，绝不连续 `history.back()` 把用户带出应用。任何 `replaceState` 必须保留当前 `history.state`。保存失败/冲突后焦点回到保存前触发元素或 `#main-content`，冲突弹窗打开期间不抢焦点。
+- 候选/回退主题修复：Cactus/Sphere/共享 markdown 的可见/可访问文案按构建语言本地化（含 iframe `title`、GFM 任务复选框 `aria-label`）；窄屏小笺热力图初始 `scrollLeft` 对齐最近日期；KaTeX 与 Fontsource 只打包 woff2；多语言 `_astro` 按归一化后内容 SHA-256 去重到站点根并重写引用（含跨 hash 文件名），同时把 Vite 运行时资源拼接 helper 的语言 base 改回站点根 base（不碰 `url-utils` 等页面链接 helper）；由主题 checker 断言并由 `sync:kit` 同步共享层。
+- 历史快照仓（`colophon-fuwari`、`colophon-demo-legacy`、`colophon-theme-fuwari-legacy`）保持归档并关闭 Pages，不再作为官方演示链接；活跃演示仓 `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere` 随主题更新。旧本地分支仅在确认是 `main` 祖先（或已备份）后删除；未跟踪设计资料移出仓库前先备份。
 
 ## 9. 落地页与截图
 
