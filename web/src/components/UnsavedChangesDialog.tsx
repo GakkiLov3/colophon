@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { t } from "../lib/i18n";
 import { unsavedGuard } from "../lib/unsaved-guard";
 import { completeUnsavedNavigation } from "../lib/useUnsavedGuard";
