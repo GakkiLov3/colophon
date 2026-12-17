@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { unsavedGuard, type SaveResult } from "./unsaved-guard";
+import { readGuardIndex, readNavigationApiIndex, withGuardIndex } from "./history-index";
 import { t } from "./i18n";
 
 /**
@@ -28,7 +29,6 @@ interface AllowedTraversal {
   delta: number;
 }
 
-const NAV_INDEX_KEY = "__colophonGuardIndex";
 let lastHash = typeof location !== "undefined" ? normalizeHash(location.hash) : "#/";
 let allowedHash: AllowedHash | null = null;
 let allowedTraversal: AllowedTraversal | null = null;
@@ -48,10 +48,17 @@ function currentHash(): string {
 
 function readNavIndex(): number | null {
   try {
-    const state = typeof history === "undefined" ? null : history.state;
-    if (!state || typeof state !== "object" || Array.isArray(state)) return null;
-    const value = (state as Record<string, unknown>)[NAV_INDEX_KEY];
-    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+    return readGuardIndex(typeof history === "undefined" ? null : history.state);
+  } catch {
+    return null;
+  }
+}
+
+/** Navigation API 可用时给出当前文档条目的真实绝对序号（不受历史 state 缺失/清空影响）。 */
+function navigationIndex(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return readNavigationApiIndex((window as Window & { navigation?: unknown }).navigation);
   } catch {
     return null;
   }
@@ -60,13 +67,29 @@ function readNavIndex(): number | null {
 function stampNavIndex(index: number): void {
   if (typeof history === "undefined") return;
   try {
-    const state = history.state;
-    const base = state && typeof state === "object" && !Array.isArray(state)
-      ? state as Record<string, unknown>
-      : {};
-    history.replaceState({ ...base, [NAV_INDEX_KEY]: index }, "");
+    history.replaceState(withGuardIndex(history.state, index), "");
   } catch {
     // 浏览器禁用 history 时退回普通 hash 导航。
+  }
+}
+
+/** 在当前条目上写索引，并同步内存序号。 */
+function syncIndex(index: number): void {
+  trackedIndex = index;
+  if (readNavIndex() !== index) stampNavIndex(index);
+}
+
+/** 无方向信息的降级恢复：保持当前条目，把 URL/索引写回原路由，避免连续 history.back 离开应用。 */
+function restoreHashInPlace(previous: string): void {
+  if (typeof history === "undefined" || typeof location === "undefined") return;
+  try {
+    history.replaceState(
+      withGuardIndex(history.state, trackedIndex),
+      "",
+      `${location.pathname}${location.search}${previous}`,
+    );
+  } catch {
+    // 不能写 state 时至少保持 lastHash，不再触发额外遍历。
   }
 }
 
@@ -120,10 +143,13 @@ function installGlobalGuard(): void {
   if (installed || typeof window === "undefined" || typeof document === "undefined") return;
   installed = true;
   lastHash = currentHash();
+  const actualIndex = navigationIndex();
   const existingIndex = readNavIndex();
-  if (existingIndex === null) {
-    trackedIndex = 0;
-    stampNavIndex(trackedIndex);
+  if (actualIndex !== null) {
+    // Navigation API 的条目序号覆盖旧版/被清空 state 的条目缺失索引。
+    syncIndex(actualIndex);
+  } else if (existingIndex === null) {
+    syncIndex(0);
   } else {
     trackedIndex = existingIndex;
   }
@@ -155,13 +181,15 @@ function installGlobalGuard(): void {
     "hashchange",
     (event) => {
       const next = currentHash();
+      const liveNavIndex = navigationIndex();
+      const incomingIndex = liveNavIndex ?? readNavIndex();
+
       if (allowedTraversal) {
         const traversal = allowedTraversal;
         allowedTraversal = null;
         if (traversal.to === next) {
-          const incoming = readNavIndex();
-          trackedIndex = incoming ?? trackedIndex + traversal.delta;
-          if (incoming === null) stampNavIndex(trackedIndex);
+          const nextIndex = liveNavIndex ?? incomingIndex ?? trackedIndex + traversal.delta;
+          syncIndex(nextIndex);
           lastHash = next;
           // 放行给路由监听器，真正切换到目标页面。
           return;
@@ -171,6 +199,8 @@ function installGlobalGuard(): void {
         const restoreTarget = restoringHash;
         restoringHash = null;
         if (restoreTarget === next) {
+          const restoredIndex = liveNavIndex ?? incomingIndex ?? trackedIndex;
+          syncIndex(restoredIndex);
           lastHash = next;
           return;
         }
@@ -178,24 +208,25 @@ function installGlobalGuard(): void {
       const allowed = allowedHash;
       allowedHash = null;
       if (allowed && allowed.to === next && allowed.from === lastHash) {
-        trackedIndex += 1;
-        stampNavIndex(trackedIndex);
+        syncIndex(liveNavIndex ?? trackedIndex + 1);
         lastHash = next;
         return;
       }
-      const incomingIndex = readNavIndex();
       if (!unsavedGuard.isBlocking) {
-        if (incomingIndex !== null && incomingIndex !== trackedIndex) {
-          trackedIndex = incomingIndex;
+        if (incomingIndex !== null) {
+          // 同条目 replaceState 后的合成 hashchange（如 resetHashRoute）索引不变；
+          // 真实遍历/新 push 则采用浏览器给出的条目序号。
+          syncIndex(incomingIndex);
         } else {
-          trackedIndex += 1;
-          stampNavIndex(trackedIndex);
+          // 无 Navigation API 且条目没有 state：只能按新 push 递增并补齐索引。
+          syncIndex(trackedIndex + 1);
         }
         lastHash = next;
         return;
       }
+
       // 浏览器前进/后退或其他代码改 hash：立即恢复到原历史条目并弹应用内确认框。
-      // 用 history.go/back 恢复而不是 replaceState 覆盖，取消/确认后历史栈保持干净。
+      // 使用浏览器条目序号计算 delta，确认后沿原条目 history.go(delta)，取消/确认均不重压历史。
       const previous = lastHash;
       event.stopImmediatePropagation();
       event.preventDefault();
@@ -204,9 +235,13 @@ function installGlobalGuard(): void {
         delta = incomingIndex - trackedIndex;
         restoringHash = previous;
         window.history.go(-delta);
+      } else if (incomingIndex !== null) {
+        // 同条目被 replaceState 改 URL（而非遍历）：查不到方向 delta，原地恢复原路由。
+        restoreHashInPlace(previous);
       } else {
-        restoringHash = previous;
-        window.history.back();
+        // 无 Navigation API 且条目缺 state（旧条目或外部 push）：无法知道方向/delta。
+        // 原地恢复原 URL/索引，绝不连续 history.back 把用户带离应用；这是旧浏览器降级边界。
+        restoreHashInPlace(previous);
       }
       const decision = unsavedGuard.requestLeave(previous, next);
       if (decision === "ask") pendingHistoryDelta = delta;

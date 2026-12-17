@@ -3,6 +3,43 @@ import { t } from "../lib/i18n";
 import { unsavedGuard } from "../lib/unsaved-guard";
 import { completeUnsavedNavigation } from "../lib/useUnsavedGuard";
 import { useModalFocus } from "../lib/useModalFocus";
+import { decideFocusRestore, selectSavingLockTargets } from "../lib/saving-lock";
+
+/**
+ * 保存结束（成功 / 失败 / 冲突）后等界面稳定，把焦点从临时保存遮罩交还给
+ * 原触发元素或主内容区；冲突弹窗开着时不抢焦点，关闭后再决定。
+ */
+function restoreFocusAfterSave(target: HTMLElement | null): void {
+  let observer: MutationObserver | null = null;
+  let timer: number | null = null;
+  const stop = () => {
+    observer?.disconnect();
+    observer = null;
+    if (timer !== null) window.clearTimeout(timer);
+    timer = null;
+  };
+  const attempt = (): boolean => {
+    const decision = decideFocusRestore(
+      Boolean(document.querySelector(".conflict-modal")),
+      !document.activeElement || document.activeElement === document.body,
+    );
+    if (decision === "wait") return false;
+    if (decision === "restore") {
+      if (target?.isConnected && !target.closest("[inert]")) target.focus();
+      if (!document.activeElement || document.activeElement === document.body) {
+        document.querySelector<HTMLElement>("#main-content")?.focus();
+      }
+    }
+    stop();
+    return true;
+  };
+  if (attempt()) return;
+  observer = new MutationObserver(() => {
+    attempt();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  timer = window.setTimeout(stop, 300_000);
+}
 
 /**
  * 站内导航时替代 window.confirm 的应用内确认框。
@@ -26,9 +63,13 @@ export function UnsavedChangesDialog() {
     if (!snapshot.saving) return;
     const appRoot = document.querySelector<HTMLElement>(".app");
     const locked = appRoot
-      ? [...appRoot.children].filter((node): node is HTMLElement => node instanceof HTMLElement && !node.classList.contains("conflict-backdrop"))
+      ? selectSavingLockTargets(
+          [...appRoot.children].filter((node): node is HTMLElement => node instanceof HTMLElement),
+        )
       : [];
     const previous = locked.map((node) => node.hasAttribute("inert"));
+    const active = document.activeElement;
+    const restoreTarget = active instanceof HTMLElement && active !== document.body ? active : null;
     locked.forEach((node) => {
       if (node !== savingRef.current) node.setAttribute("inert", "");
     });
@@ -38,6 +79,7 @@ export function UnsavedChangesDialog() {
       locked.forEach((node, index) => {
         if (!previous[index]) node.removeAttribute("inert");
       });
+      restoreFocusAfterSave(restoreTarget);
     };
   }, [snapshot.saving]);
 

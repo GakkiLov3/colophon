@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { navigateHash } from "./useUnsavedGuard";
 
 const STORAGE_KEY = "colophon.pendingFocus";
 const EVENT_NAME = "colophon:focus-field";
@@ -63,7 +64,8 @@ export function goToField(target: string, field: string): void {
   window.dispatchEvent(
     new CustomEvent<FocusFieldDetail>(EVENT_NAME, { detail: { target: normalized, field } }),
   );
-  location.hash = `#/${normalized}`;
+  // 自检跳转同样经过未保存守卫，避免有草稿时绕过应用内确认。
+  navigateHash(`#/${normalized}`);
 }
 
 /** 在页面组件里调用：路由到位并完成渲染后，把焦点放到警告指向的字段 */
