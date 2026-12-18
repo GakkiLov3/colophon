@@ -85,6 +85,8 @@ import {
   pendingKey,
   readPending,
   readPendingBase,
+  choosePendingSnapshot,
+  pendingSourceFollowsMemory,
   writePending,
   writePendingBase,
 } from "./pending";
@@ -387,21 +389,27 @@ export function useApp(): AppApi {
     else setError(String(e));
   }, []);
 
-  const restorePending = useCallback((target: Site, fresh: SiteState) => {
-    const stored = readPending(target.owner, target.repo);
-    const clean = sanitizePendingChanges(target.manifest, stored);
+  const restorePending = useCallback((target: Site, fresh: SiteState, fromStorage = false) => {
+    const storedChanges = readPending(target.owner, target.repo);
+    const storedBase = readPendingBase(target.owner, target.repo);
+    const fromMemory = pendingSourceFollowsMemory(phaseRef.current === "ready", ownsActiveLease(target), fromStorage);
+    const selected = choosePendingSnapshot({
+      fromMemory,
+      memory: { changes: pendingRef.current, baseSha: pendingBaseRef.current },
+      storage: { changes: storedChanges, baseSha: storedBase },
+    });
+    const clean = sanitizePendingChanges(target.manifest, selected.changes);
     // 只有当前标签页持有该站点租约（或仍在启动阶段）时才允许改写共享草稿存储；
     // 被接管/跟随切站的标签页只读 storage，绝不能用旧内存里的 pending 复活到新站点。
     const canWrite = phaseRef.current !== "ready" || ownsActiveLease(target);
-    if (canWrite && JSON.stringify(clean) !== JSON.stringify(stored)) {
+    if (canWrite && JSON.stringify(clean) !== JSON.stringify(storedChanges)) {
       writePending(target.owner, target.repo, clean);
     }
     if (clean.length === 0) {
       pendingBaseRef.current = null;
       if (canWrite) writePendingBase(target.owner, target.repo, null);
     } else {
-      const storedBase = readPendingBase(target.owner, target.repo);
-      const base = storedBase ?? fresh.headSha ?? null;
+      const base = selected.baseSha ?? storedBase ?? fresh.headSha ?? null;
       if (canWrite && base && storedBase !== base) writePendingBase(target.owner, target.repo, base);
       pendingBaseRef.current = base;
     }
@@ -422,7 +430,8 @@ export function useApp(): AppApi {
         }
         const fresh = freshStateRef.current ?? stateRef.current;
         if (!fresh) return stateRef.current!;
-        const restored = restorePending(target, fresh);
+        // 接管时必须重新读取共享 storage，以被接管标签页最后的草稿为准。
+        const restored = restorePending(target, fresh, true);
         pendingRef.current = restored.pending;
         stateRef.current = restored.state;
         setPending(restored.pending);
@@ -932,7 +941,7 @@ export function useApp(): AppApi {
       if (formBaseRef.current && formBaseRef.current === info.previousSha) {
         formBaseRef.current = info.commitSha;
       }
-      const storedBase = readPendingBase(target.owner, target.repo) ?? pendingBaseRef.current;
+      const storedBase = pendingBaseRef.current ?? readPendingBase(target.owner, target.repo);
       const nextBase = adoptBaseAfterOwnCommit(storedBase, info.previousSha, info.commitSha);
       if (nextBase && nextBase !== storedBase) {
         writePendingBase(target.owner, target.repo, nextBase);
@@ -963,7 +972,7 @@ export function useApp(): AppApi {
       const source = pendingRef.current;
       const paths = new Set(changes.map((change) => change.path));
       const next = [...source.filter((item) => !paths.has(item.path)), ...changes];
-      const existingBase = readPendingBase(active.owner, active.repo);
+      const existingBase = pendingBaseRef.current ?? readPendingBase(active.owner, active.repo);
       const baseSha = choosePendingBase(
         existingBase,
         formBaseRef.current,
@@ -1093,7 +1102,7 @@ export function useApp(): AppApi {
     const next = source.filter((change) => change.path !== targetPath);
     if (next.length === source.length) return false;
     if (next.length > 0) {
-      const base = readPendingBase(active.owner, active.repo) ?? pendingBaseRef.current;
+      const base = pendingBaseRef.current ?? readPendingBase(active.owner, active.repo);
       writePending(active.owner, active.repo, next);
       if (base) {
         writePendingBase(active.owner, active.repo, base);
@@ -1139,8 +1148,7 @@ export function useApp(): AppApi {
     if (!dir) return false;
     const targetPath = `${dir}/${slug}.md`;
     const published = (freshStateRef.current ?? stateRef.current)?.notes.some((item) => item.slug === slug) ?? false;
-    const storedPending = readPending(site.owner, site.repo);
-    const pendingList = storedPending.length > 0 ? storedPending : pendingRef.current;
+    const pendingList = ownsActiveLease(site) ? pendingRef.current : readPending(site.owner, site.repo);
     if (!published && pendingList.some((change) => change.path === targetPath)) {
       // 只存在于草稿里的新小笺：删除 = 直接撤销草稿，不产生一个无意义的删除提交
       return discardNoteDraft(slug);
@@ -1148,14 +1156,13 @@ export function useApp(): AppApi {
     if (!stage(removeNoteChange(site.manifest, slug))) return false;
     setState((prev) => (prev ? { ...prev, notes: prev.notes.filter((item) => item.slug !== slug) } : prev));
     return true;
-  }, [site, stage, discardNoteDraft]);
+  }, [site, ownsActiveLease, stage, discardNoteDraft]);
 
   const applyPublishRemote = useCallback(
     async (target: Site, info: CommitConflictInfo) => {
       if (!ownsActiveLease(target)) return;
-      const stored = readPending(target.owner, target.repo);
-      const source = stored.length > 0 ? stored : pendingRef.current;
-      const remaining = remainingPendingAfterRemote(source, info.conflictingPaths);
+      // 持有租约时内存草稿是最新的（配额写失败后 storage 可能仍是旧快照）；绝不能用旧存储覆盖或丢掉内存草稿。
+      const remaining = remainingPendingAfterRemote(pendingRef.current, info.conflictingPaths);
       if (remaining.length > 0) {
         writePending(target.owner, target.repo, remaining);
         writePendingBase(target.owner, target.repo, info.currentParentSha);

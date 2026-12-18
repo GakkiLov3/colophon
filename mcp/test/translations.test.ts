@@ -177,3 +177,59 @@ describe("AgentSession translation deletion boundaries", () => {
     await expect(session.resolveSite(gh)).rejects.toMatchObject({ code: "not_found" });
   });
 });
+
+describe("AgentSession translation extras", () => {
+  function addFrontmatterLine(file: string, line: string): string {
+    const close = file.indexOf("\n---", 4);
+    return `${file.slice(0, close)}\n${line}${file.slice(close)}`;
+  }
+
+  it("keeps translation-only frontmatter extras through partial patches for posts and projects", async () => {
+    const { gh, state } = createFakeGitHub();
+    const first = new AgentSession();
+    await first.upsertPost(gh, {
+      site: "my-site",
+      slug: "hello",
+      title: "Hello",
+      translations: { en: { title: "Hello EN", description: "EN", body: "Original EN body." } },
+    });
+    await first.upsertProject(gh, {
+      site: "my-site",
+      slug: "lamp",
+      title: "台灯",
+      description: "可修复台灯",
+      body: "原正文",
+      translations: { en: { title: "Lamp", description: "A repairable lamp", body: "Original lamp body." } },
+    });
+    await first.publish(gh, "my-site");
+    state.files.set(
+      "src/content/posts/hello.en.md",
+      addFrontmatterLine(state.files.get("src/content/posts/hello.en.md")!, "translationOnly: keep-en"),
+    );
+    state.files.set(
+      "src/content/projects/lamp.en.md",
+      addFrontmatterLine(state.files.get("src/content/projects/lamp.en.md")!, "translationOnly: keep-lamp-en"),
+    );
+
+    const second = new AgentSession();
+    await second.upsertPost(gh, {
+      site: "my-site",
+      slug: "hello",
+      translations: { en: { body: "Patched EN body." } },
+    });
+    await second.upsertProject(gh, {
+      site: "my-site",
+      slug: "lamp",
+      translations: { en: { title: "Patched Lamp EN" } },
+    });
+    await second.publish(gh, "my-site");
+
+    const postEn = state.files.get("src/content/posts/hello.en.md") ?? "";
+    expect(postEn).toContain("translationOnly: keep-en");
+    expect(postEn).toContain("Patched EN body.");
+    const lampEn = state.files.get("src/content/projects/lamp.en.md") ?? "";
+    expect(lampEn).toContain("translationOnly: keep-lamp-en");
+    expect(lampEn).toContain("Patched Lamp EN");
+    expect(lampEn).toContain("Original lamp body.");
+  });
+});

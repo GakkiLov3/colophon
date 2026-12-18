@@ -79,8 +79,8 @@ function isDeployRun(raw: RawRun): boolean {
   const filePath = (raw.path ?? "").trim();
   const name = (raw.name ?? "").trim();
   if (!filePath && !name) return true; // 兼容不返回路径的旧接口 / 测试桩；真实 GitHub API 两者都有
-  if (filePath) return /(?:^|\/)deploy\.ya?ml$/i.test(filePath);
-  return /deploy|github pages/i.test(name);
+  // 与 resolveDeployWorkflowId 保持同一判定：部署 workflow 可能叫 pages.yml，但名称是 "Deploy to GitHub Pages"。
+  return /(?:^|\/)deploy\.ya?ml$/i.test(filePath) || /deploy|github pages/i.test(`${name} ${filePath}`);
 }
 
 export async function getLatestRun(
@@ -124,12 +124,12 @@ export async function getRunForCommit(
       "GET",
       `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
     );
-    const runs = (Array.isArray(data.workflow_runs) ? data.workflow_runs : []).filter(
-      (run) => workflowId !== null || isDeployRun(run),
-    );
+    const rawRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+    const runs = rawRuns.filter((run) => workflowId !== null || isDeployRun(run));
     const match = runs.find((run) => run.head_sha === commitSha);
     if (match) return mapRun(match);
-    if (runs.length < perPage) break;
+    // 分页是否还有下一页取决于原始页长度；过滤掉同 SHA 的 CI / lint run 后变短并不代表已到末页。
+    if (rawRuns.length < perPage) break;
   }
   return null;
 }

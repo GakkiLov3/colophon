@@ -120,6 +120,7 @@ function mergeTranslationPatch(
         title: patch.title !== undefined ? patch.title : previous?.title ?? base.title,
         description: patch.description !== undefined ? patch.description : previous?.description ?? base.description,
         body: patch.body !== undefined ? patch.body : previous?.body ?? base.body,
+        ...(previous?.extra ? { extra: { ...previous.extra } } : {}),
       };
     }
   }

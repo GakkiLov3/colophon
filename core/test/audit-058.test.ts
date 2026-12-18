@@ -173,6 +173,64 @@ describe("deploy workflow scoping and transient polling", () => {
     expect(calls.some((call) => /actions\/workflows\/7\//.test(call.path))).toBe(false);
   });
 
+
+  it("matches deployment workflows by path or name when workflow listing fails", async () => {
+    const makeRaw = (sha: string, id: number, path: string, name: string) => ({
+      ...makeRun(sha, id),
+      path,
+      name,
+    });
+    const { gh } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/p1/r1/actions/workflows?")) return { status: 404, body: {} };
+      if (call.path.startsWith("/repos/p1/r1/actions/runs?")) {
+        if (call.path.includes("page=1")) {
+          return {
+            body: {
+              workflow_runs: [
+                makeRaw("other-ci", 1, ".github/workflows/ci.yml", "CI"),
+                makeRaw("pages-target", 2, ".github/workflows/pages.yml", "Deploy to GitHub Pages"),
+                ...Array.from({ length: 48 }, (_, i) => makeRaw(`ci-${i}`, 10 + i, ".github/workflows/ci.yml", "CI")),
+              ],
+            },
+          };
+        }
+        return { body: { workflow_runs: [] } };
+      }
+      return { status: 404, body: {} };
+    });
+    const matched = await getRunForCommit(gh, "p1", "r1", "pages-target");
+    expect(matched?.id).toBe(2);
+  });
+
+  it("keeps paging after deploy filtering leaves fewer than perPage items on a page", async () => {
+    const makeRaw = (sha: string, id: number, path: string, name: string) => ({
+      ...makeRun(sha, id),
+      path,
+      name,
+    });
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/p2/r2/actions/workflows?")) return { status: 404, body: {} };
+      if (call.path.startsWith("/repos/p2/r2/actions/runs?")) {
+        if (call.path.includes("page=1")) {
+          return {
+            body: {
+              workflow_runs: Array.from({ length: 50 }, (_, i) => makeRaw(`ci-${i}`, 100 + i, ".github/workflows/ci.yml", "CI")),
+            },
+          };
+        }
+        return {
+          body: {
+            workflow_runs: [makeRaw("late-target", 999, ".github/workflows/deploy.yml", "Deploy")],
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+    const matched = await getRunForCommit(gh, "p2", "r2", "late-target");
+    expect(matched?.id).toBe(999);
+    expect(calls.some((call) => call.path.includes("/repos/p2/r2/actions/runs?") && call.path.includes("page=2"))).toBe(true);
+  });
+
   it("tolerates transient run lookup errors and keeps polling until complete", async () => {
     let runsCalls = 0;
     let runCalls = 0;

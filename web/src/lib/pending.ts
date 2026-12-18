@@ -89,3 +89,21 @@ export function clearAllPending(): void {
     // ignore
   }
 }
+
+export interface PendingSnapshot<T extends Change = Change> {
+  changes: T[];
+  baseSha: string | null;
+}
+
+/** Storage can be stale after a quota failure; while this tab owns the active lease, memory is authoritative. */
+export function pendingSourceFollowsMemory(phaseReady: boolean, ownsLease: boolean, fromStorage = false): boolean {
+  return phaseReady && ownsLease && !fromStorage;
+}
+
+export function choosePendingSnapshot<T extends Change>(options: {
+  fromMemory: boolean;
+  memory: PendingSnapshot<T>;
+  storage: PendingSnapshot<T>;
+}): PendingSnapshot<T> {
+  return options.fromMemory ? options.memory : options.storage;
+}

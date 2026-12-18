@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readCache } from "../src/lib/cache.ts";
-import { writePending } from "../src/lib/pending.ts";
+import { choosePendingSnapshot, pendingSourceFollowsMemory, writePending } from "../src/lib/pending.ts";
 
 function installStorage(options: { throwOnSet?: boolean; data?: Map<string, string> } = {}) {
   const data = options.data ?? new Map<string, string>();
@@ -37,4 +37,66 @@ test("cache rejects malformed snapshots instead of wedging boot", () => {
 test("writePending reports quota failure so callers keep in-memory edits", () => {
   installStorage({ throwOnSet: true });
   assert.equal(writePending("alice", "site", [{ path: "src/content/posts/a.md", content: "hi" }]), false);
+});
+
+function validSnapshot() {
+  const manifest = { content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" } };
+  const site = { owner: "alice", repo: "site", manifest };
+  return {
+    version: 3,
+    savedAt: 1,
+    site,
+    state: {
+      site,
+      profile: { name: "林小满", tagline: "", avatar: "", bio: "", email: "", social: [] },
+      options: {},
+      lastRun: null,
+      posts: [{ slug: "a", title: "A", published: "2026-01-01", description: "", tags: [], cover: "", body: "" }],
+      projects: [{ slug: "p", title: "P", cover: "", link: "", description: "", order: 1, body: "" }],
+      notes: [{ slug: "n", date: "2026-01-01", body: "" }],
+    },
+  };
+}
+
+test("cache accepts a valid snapshot and rejects malformed nested state fields", () => {
+  const valid = validSnapshot();
+  const validData = new Map([["colophon.state.v3.alice/site", JSON.stringify(valid)]]);
+  installStorage({ data: validData });
+  assert.ok(readCache("alice", "site"));
+
+  for (const mutate of [
+    (snapshot: ReturnType<typeof validSnapshot>) => { (snapshot.state as Record<string, unknown>).broken = "oops"; },
+    (snapshot: ReturnType<typeof validSnapshot>) => { (snapshot.state as { posts: unknown[] }).posts = [null]; },
+    (snapshot: ReturnType<typeof validSnapshot>) => { (snapshot.state as { projects: unknown[] }).projects = [{ slug: "p" }]; },
+    (snapshot: ReturnType<typeof validSnapshot>) => { (snapshot.state as { notes: unknown[] }).notes = [{ slug: "n" }]; },
+    (snapshot: ReturnType<typeof validSnapshot>) => { (snapshot.state.profile.social as unknown[]).push("bad"); },
+  ]) {
+    const snapshot = validSnapshot();
+    mutate(snapshot);
+    installStorage({ data: new Map([["colophon.state.v3.alice/site", JSON.stringify(snapshot)]]) });
+    assert.equal(readCache("alice", "site"), null);
+  }
+});
+
+test("memory draft stays authoritative after a quota failure while storage still holds an older snapshot", () => {
+  const stale = [{ path: "src/content/notes/old.md", content: "old" }];
+  const memory = [{ path: "src/content/notes/new.md", content: "new" }];
+  const fromMemory = pendingSourceFollowsMemory(true, true, false);
+  assert.equal(fromMemory, true);
+  const chosen = choosePendingSnapshot({
+    fromMemory,
+    memory: { changes: memory, baseSha: "head-new" },
+    storage: { changes: stale, baseSha: "head-old" },
+  });
+  assert.deepEqual(chosen, { changes: memory, baseSha: "head-new" });
+
+  // A takeover explicitly re-reads shared storage rather than another tab's stale memory.
+  const takeover = pendingSourceFollowsMemory(true, true, true);
+  assert.equal(takeover, false);
+  const afterTakeover = choosePendingSnapshot({
+    fromMemory: takeover,
+    memory: { changes: memory, baseSha: "head-new" },
+    storage: { changes: stale, baseSha: "head-old" },
+  });
+  assert.deepEqual(afterTakeover, { changes: stale, baseSha: "head-old" });
 });
