@@ -156,12 +156,12 @@
       "zh": [
         "清理主题与落地页中未引用的图片、字体、旧脚本和重复文件，共约 2.14 MB。",
         "修正各主题 README 的构建命令、贡献文档路由数与验收摘要中的历史数字。",
-        "主题包管理器版本保持与旧学生站 lockfile 兼容。"
+        "主题包管理器版本保持与既有站点 lockfile 兼容。"
       ],
       "en": [
         "Removed about 2.14 MB of unreferenced images, fonts, old scripts and duplicate files from themes and the landing page.",
         "Corrected build commands in theme READMEs, route counts in contributor docs and historical numbers in acceptance summaries.",
-        "Kept the theme package manager compatible with existing student lockfiles."
+        "Kept the theme package manager compatible with existing site lockfiles."
       ]
     }
   },
