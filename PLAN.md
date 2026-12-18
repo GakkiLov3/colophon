@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（0.5.3 已交付：MCP 能力扩展 Phase A/B/C、独立复审 PASS 与 Low 残余收尾；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（0.5.3 已交付：MCP 能力扩展 Phase A/B/C、独立复审 PASS 与 Low 残余收尾；新增 0.6.0 桌面 PWA 计划，双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -16,7 +16,7 @@
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.5.3** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、MCP 16 个工具（文章/作品/小笺/资料/设置/图片上传/受控删除/主题切换）、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；含 0.5.1/0.5.2 收口。验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)、[docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) 与 [docs/acceptance-0.5.3.md](./docs/acceptance-0.5.3.md) |
-| 下一版 | **0.6 / 1.0** 打磨与公开（见 §3.3） |
+| 下一版 | **0.6.0** —— 桌面 PWA（macOS / Windows）：安装到桌面、离线应用壳与离线提示（见 §3.3.1）；之后是 0.6.x / 1.0 打磨与公开 |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
 
 ---
@@ -34,7 +34,7 @@
 | 打开应用看到自己的站 | ≤ 2 秒 | ✅ 冷启动 1.7s / 有缓存 0.4s |
 | 站点按访客语言显示 | 浏览器语言匹配时进对应外壳，所有主题一致 | ✅ Fuwari 4 种语言；Cactus / Sphere / 模板 zh_CN + en |
 | 不会 Markdown 也能写 | 按钮 + 粘贴，标记默认藏起 | ✅ |
-| 能装到桌面、分享有卡 | manifest + 图标 + OG | ✅ |
+| 能装到桌面、分享有卡 | manifest + 图标 + OG；应用内安装入口；断网可打开并提示 | 🟡 manifest / OG 已有；安装入口、离线壳与离线提示在 0.6.0 |
 | 访客数据不经过我们 | 用户浏览器直连自己的 GoatCounter | ✅ |
 | 站点身份可配置 | logo / 图标 / 页脚 / 菜单在应用内完成 | ✅ 内置主题 |
 | 按标签组织内容 | 标签聚合 + 反查 | ✅ 不做分类 |
@@ -113,9 +113,33 @@
 
 ### 3.3 v0.6 / v1.0 —— 打磨与公开
 
-- **基础打磨**：错误文案全量中文化、新手引导、离线壳 / 本地优先草稿、文档、6+ 主题、升级路径。
+#### 3.3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，下一版先做）
+
+> 定位：只面向 **macOS 与 Windows 桌面**，不做 iOS / Android 或移动端适配。0.5.x 的 Agent 契约线已收口，不再开 0.5.4；桌面 PWA 作为 0.6 的第一个交付，之后进入 0.6.x / 1.0 打磨与公开。
+>
+> 现状：`web/public/manifest.webmanifest` 与图标已就绪，但**没有 Service Worker、没有应用内安装入口、没有离线状态处理**；断网时不可依赖打开，且不能发布。
+
+- **安装入口**：工作台左下角固定「安装到桌面 / Install app」按钮（中英 i18n、明暗、可访问名称），已安装运行（standalone）时隐藏或显示已安装。
+  - Chrome / Edge（macOS、Windows）：监听并保存 `beforeinstallprompt`，点击按钮调用原生安装提示；处理 `appinstalled` 更新状态；不支持的浏览器不显示无效按钮。
+  - macOS Safari：没有 JS 安装 API，点击给出菜单引导（如「文件 → 添加到程序坞」），不假装一键安装；文案与实际 Safari 菜单一致。
+  - Firefox 桌面：不支持安装成独立应用，隐藏或提示改用 Chrome / Edge，不放点击无效的按钮。
+- **离线壳（Service Worker）**：预缓存工作台应用壳（HTML / 构建后 JS / CSS / 字体 / 图标），导航离线回退到应用壳；带版本更新与旧缓存清理，避免新版本发布后卡在旧资源；**不缓存** `/api/token`、OAuth 回调、GitHub API 写请求或凭据；启用前先验证不干扰 OAuth 登录与 GitHub API。
+- **离线行为**：监听 `online` / `offline`，显示持久但不挡操作的「当前离线，正在使用本地缓存和草稿，联网后才能发布」提示；离线时使用已缓存的站点状态（`colophon.state.v*`）与本地待发布草稿（`colophon.pending.v1.*`），允许继续编辑本地草稿；Publish、主题切换、删除、上传提交、重新拉取站点等真实 GitHub 操作禁用并说明原因。恢复网络后先读远端状态、检查冲突，用户确认后才发布；不做后台同步、自动合并、本地数据库或服务端暂存。
+- **登录边界**：token 继续只存 `sessionStorage`，不改为持久化；安装后的独立窗口重新打开或 token 失效仍需联网走 GitHub 登录；离线只提供上次缓存与本地草稿视图。GitHub 仓库仍是唯一事实来源，不新增 Colophon 后端或服务端缓存。
+- **明确不做**：移动端 / iOS / Android 安装与安全区适配、离线推送/后台同步、离线自动合并、把 token 存进 `localStorage` / IndexedDB、自建评论或数据服务。
+- **验收与退出条件**：
+  - 真实生产环境（Ego Browser 或 CUA Driver）验证：Chrome / Edge 点击左下角安装入口 → 独立窗口运行；断网后重新打开仍显示工作台应用壳与离线提示；缓存站点 / 本地草稿可读可改；离线时发布等写操作被禁用并说明；恢复网络后可读取远端并正常发布一次。
+  - macOS Safari 的安装引导文案与实际菜单一致；已安装态隐藏按钮；Firefox 桌面不放无效入口；Chrome / Edge 之外的浏览器不出现假安装。
+  - 检查 Service Worker 版本更新、旧缓存清理、`/api/token` / OAuth 回调 / GitHub API 不被缓存，不泄露 token、草稿或凭据；断网重连无重复提交或静默覆盖。
+  - Web typecheck / tests / build / strict unused 与 copy-lint 通过；版本号、changelog、README / PLAN / 验收文档更新。
+  - 独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low；双渠道按 [AGENTS.md](./AGENTS.md) §5.1：纯浏览器呈现部分记录单渠道语义例外并做 MCP 在线回归（无 MCP 协议变化，`get_site` / `preview_changes` / `publish` 行为不受影响）。
+  - 说明：本机若无 Windows 或 Safari 实机环境，对应实机项必须如实列为未测边界或找可用环境补测，不得用本地模拟冒充 Windows / Safari 通过。
+
+#### 3.3.2 之后的 0.6.x / 1.0 —— 打磨与公开
+
+- **基础打磨**：错误文案全量中文化、新手引导、本地优先草稿增强、文档、6+ 主题、升级路径（离线壳由 §3.3.1 完成）。
 - **公开与稳定**：四套内置主题可访问性与本地化继续达标、再评估移动端；不增加新的平台业务或服务器依赖。
-- 目标：把 0.5 的 Agent 契约变成稳定、可公开使用的版本。
+- 目标：把 0.5 的 Agent 契约与 0.6.0 桌面 PWA 变成稳定、可公开使用的版本。
 
 ### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
