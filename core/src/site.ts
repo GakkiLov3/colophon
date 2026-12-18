@@ -499,7 +499,7 @@ export async function applyThemeWithResult(
     },
   );
 
-  const manifest = await readManifest(gh, site.owner, site.repo);
+  const manifest = await readManifest(gh, site.owner, site.repo, commit.commitSha);
   return { site: toSite(site.owner, site.repo, site.branch, manifest), commit };
 }
 

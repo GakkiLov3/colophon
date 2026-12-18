@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64, toBase64 } from "../src/github";
-import { applyTheme, applyThemeWithResult, createSite, listSites, migrateContentChanges, siteUrl } from "../src/site";
+import { applyTheme, applyThemeWithResult, createSite, listSites, migrateContentChanges, readManifest, siteUrl } from "../src/site";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
 
@@ -52,6 +52,23 @@ function themeServer() {
 }
 
 describe("siteUrl", () => {
+  it("readManifest pins an explicit ref and URL-encodes it", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/student/site/contents/.site.json"))
+        return { body: { content: btoa(JSON.stringify(manifest)), type: "file" } };
+      return { status: 404, body: { message: "not found" } };
+    });
+    const loaded = await readManifest(gh, "student", "site", "abc/../x y");
+    expect(loaded.name).toBe("Fuwari");
+    expect(calls).toEqual([
+      {
+        method: "GET",
+        path: "/repos/student/site/contents/.site.json?ref=abc%2F..%2Fx%20y",
+        body: undefined,
+      },
+    ]);
+  });
+
   it("uses the root for user sites", () => {
     expect(siteUrl("GakkiLov3", "gakkilov3.github.io")).toBe("https://gakkilov3.github.io/");
   });
@@ -310,6 +327,11 @@ describe("applyTheme", () => {
       (call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/commits",
     );
     expect((switchCommit?.body as { message?: string }).message).toBe("colophon: switch theme to sphere");
+    expect(
+      first.calls.some(
+        (call) => call.method === "GET" && call.path === "/repos/student/student.github.io/contents/.site.json?ref=c1",
+      ),
+    ).toBe(true);
 
     const second = makeGitHub(server());
     const updated = await applyThemeWithResult(

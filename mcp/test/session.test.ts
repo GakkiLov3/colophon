@@ -1341,9 +1341,11 @@ describe("AgentSession", () => {
     const fake = createFakeGitHub();
     const originalRequest = fake.gh.request.bind(fake.gh);
     let raced = false;
+    const manifestRequests: string[] = [];
     (fake.gh as unknown as { request: typeof fake.gh.request }).request = (async (
       ...args: Parameters<typeof fake.gh.request>
     ) => {
+      if (args[1]?.includes("/contents/.site.json")) manifestRequests.push(args[1]);
       if (args[0] === "GET" && args[1] === "/repos/student/my-site/git/commits/head2") {
         return { sha: "head2", tree: { sha: "tree0" } } as never;
       }
@@ -1366,6 +1368,8 @@ describe("AgentSession", () => {
     expect(JSON.parse(fake.state.files.get(".site.json")!) as { id?: string }).toMatchObject({ id: "fuwari" });
     expect(fake.state.files.has("src/components/fuwari/Badge.astro")).toBe(true);
     expect(fake.state.files.has("src/components/cactus/Badge.astro")).toBe(false);
+    expect(manifestRequests).toContain("/repos/student/my-site/contents/.site.json?ref=head2");
+    expect(manifestRequests).toContain("/repos/student/my-site/contents/.site.json?ref=commit1");
     expect(fake.calls.some((call) => call.method === "GET" && call.path === "/repos/student/my-site/contents/.site.json")).toBe(true);
   });
 
