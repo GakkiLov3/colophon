@@ -70,3 +70,5 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 - 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`content.notes`（声明小笺能力时）与 `site.json`，路径越界直接抛错。
 - 发布永远是**一个 commit**；逐文件写会触发 N 次构建。
 - 错误一律是 `CoreError`，带 `code`（UI/MCP 按它本地化）和中文 `message`。
+
+- `src/agent.ts` / `src/agents-guide.ts`：MCP / agent 的校验与唯一写入口（只允许内容与站点设置、单次提交）、用户仓库 `AGENTS.md` 模板与标记块合并；`prepareOptionsUpdate` 在 `src/options.ts` 复用。

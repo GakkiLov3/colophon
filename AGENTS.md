@@ -328,7 +328,15 @@ npx wrangler pages deploy dist --project-name colophonapp
 2. `.site.json`：机器可读的站点清单。
 3. `colophon-mcp`（0.5）：薄适配层，stdio。
 
-MCP 的工具面（粗粒度）：`list_templates`、`create_site`、`get_site`、`upsert_post` / `update_profile`、`validate`、`publish` / `get_status`。**不暴露原始文件路径**；价值在校验与反馈，不在写文件。认证复用同一个 OAuth App 的 Device Flow，支持 `GITHUB_TOKEN` 作为逃生舱。不做"AI 一键生成整站"，不替用户发布未经他确认的内容。
+MCP（工作区 `mcp/`，包名 `@colophon/mcp`）的工具面：`list_templates`、`create_site`、`get_site`、`upsert_post`、`update_profile`、`update_options`、`validate`、`publish`、`get_status`、`discard_changes`。**不暴露原始文件路径**；价值在校验与反馈，不在写文件。
+
+- 内容修改（`upsert_post` / `update_profile` / `update_options`）只暂存在当前 MCP 会话内存，不直接写 GitHub；`publish` 必须带 `confirm: true`，工具说明与 MCP instructions 要求先展示预览并取得用户明确确认；AI 不替用户发布未经确认的内容。
+- `publish` 通过 core `commitAgentChanges` 一次提交，只允许内容目录、个人资料、`src/data/site.json` 与带标记的 `AGENTS.md`，不删除内容、不碰主题代码 / `.site.json` / 工作流；带 `expectedParentSha`，冲突返回 `commit_conflict` 并保留暂存，由用户决定重试或 `discard_changes`。
+- 工具输出不返回仓库原始文件路径；校验问题转换为 `{scope, slug?, field?, code, message, hint?}`。错误只返回受控字段；不打印 token 或第三方原始响应。
+- 认证复用同一个 OAuth App 的公开 Client ID 的 Device Flow（`colophon-mcp login`，仅 `public_repo`，不需要 client secret），token 存本地配置文件（目录 0700 / 文件 0600；`COLOPHON_MCP_AUTH_FILE` 可覆盖）；`GITHUB_TOKEN` 作为逃生舱且优先。token 不进仓库、不打印。
+- `AGENTS.md` 由 core `renderAgentsGuide` 根据 manifest 生成，用 `<!-- colophon:agents-guide:start/end -->` 标记块维护；建站、换主题 / 更新主题文件、MCP 发布时自动补建或更新，保留标记外人工内容；标记不完整或重复时原样保留，不覆盖用户文件。
+
+不做"AI 一键生成整站"；不在应用内接模型 / API key。
 
 ---
 
