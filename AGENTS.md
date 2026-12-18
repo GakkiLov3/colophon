@@ -145,6 +145,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 双语：每段两个节点 `data-l="zh"` / `data-l="en"`，CSS 按 `<html data-lang>` 只显示一个；`<title>` / description 在页面底部 `META` 表里一起改；默认跟浏览器，手动切换写 `localStorage["colophon.locale"]`。
 - 明暗：默认跟随系统，顶栏可切；色值写在 `:root` 与 `html[data-theme="dark"]`，**新增区块两边都写**；手动选择写 `localStorage["colophon.mode"]`；主色只有浅色深绿 `#2f6b57` 与深色薄荷 `#a1ffcb`，不加第三个主色、不用紫色；`prefers-reduced-motion` 下动效静止。
 - 截图：主题缩略图只有一张（主题默认样子），抓图前 `localStorage.clear()`，文件名 `theme-<id>.png`，放在 `web/public/landing/` 且必须被落地页引用；Atelier 重设计后用 inline HTML 示意界面，旧的成对 `studio-*` / `editor-*` 截图不再维护。截图里不得出现 token、真名、别人的仓库。
+- 主题卡链接：落地页三张主题卡的 `href` 固定指向各自的**主题示例站**（Fuwari → `https://gakkilov3.github.io/colophon-fuwari/`、Sphere → `colophon-sphere`、Cactus → `colophon-cactus`）；`themes.json#demo` 与主题 `.site.json#demo` 同样指向固定主题站。`colophon-demo` 是会随真实验收改换主题的演示站，不绑定为任何主题卡或主题 `demo` 的目标；hero 的「看一个真实站点」仍可指向 `colophon-demo`。
 - 版式：1440×900 下一屏一段；左右沿 1200px 版心；按钮 / 链接高度 ≥44px；hover 抬起 1–2px，图片放大 1.02；不做滚动动画、视差、自动轮播。
 - 改完必须跑：`cd web && pnpm build`；`node ~/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs dist/index.html --kind software`（0 FAIL）；`node ~/.agents/skills/design-taste-frontend/assets/layout/check.mjs --url dist/index.html --profile .taste/chrome --sizes 1440x900`（已判定误报写 `web/.taste-skill/waivers.json`，每条理由，最多 5 条）；`npx wrangler pages deploy dist --project-name colophonapp`。手工看 1440/768/390 × 明暗，切明暗不位移、切语言无空白。
 
