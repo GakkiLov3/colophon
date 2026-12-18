@@ -168,4 +168,12 @@ describe("AgentSession translation deletion boundaries", () => {
     const preview = await session.previewChanges(gh, "my-site");
     expect((preview.changes as { kind: string; locale?: string }[]).some((entry) => entry.locale)).toBe(false);
   });
+
+  it("reports repo_archived for archived explicit targets when the account has no active sites", async () => {
+    const { gh } = createFakeGitHub({ includeActiveSites: false });
+    const session = new AgentSession();
+    await expect(session.resolveSite(gh, "legacy-site")).rejects.toMatchObject({ code: "repo_archived" });
+    await expect(session.resolveSite(gh, "https://student.github.io/")).rejects.toMatchObject({ code: "repo_archived" });
+    await expect(session.resolveSite(gh)).rejects.toMatchObject({ code: "not_found" });
+  });
 });

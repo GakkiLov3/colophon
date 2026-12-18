@@ -130,10 +130,8 @@ function mapError(response: Response, message: string, data: unknown): CoreError
   if ((response.status === 403 && remaining === "0") || (secondaryLimit && (response.status === 403 || response.status === 429))) {
     return new CoreError("rate_limited", undefined, { status: response.status, details: data });
   }
-  if (response.status === 403 && /repository was archived|repository is archived|archived/.test(lowerMessage) && /repository|archived/.test(lowerMessage)) {
-    if (/archived/.test(lowerMessage)) {
-      return new CoreError("repo_archived", message, { status: 403, details: data });
-    }
+  if (response.status === 403 && /repository (?:was|is) archived/.test(lowerMessage)) {
+    return new CoreError("repo_archived", message, { status: 403, details: data });
   }
   switch (response.status) {
     case 401:

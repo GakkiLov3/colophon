@@ -77,7 +77,7 @@ export interface FakeState {
   }[];
 }
 
-export function createFakeGitHub() {
+export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
   const state: FakeState = {
     head: "head1",
     files: new Map([
@@ -159,13 +159,17 @@ export function createFakeGitHub() {
               login: "student",
               repositories: {
                 nodes: [
-                  {
-                    name: "my-site",
-                    description: "My site",
-                    updatedAt: "2026-12-18T00:00:00Z",
-                    isArchived: false,
-                    manifest: { oid: "manifest-oid" },
-                  },
+                  ...(options?.includeActiveSites === false
+                    ? []
+                    : [
+                        {
+                          name: "my-site",
+                          description: "My site",
+                          updatedAt: "2026-12-18T00:00:00Z",
+                          isArchived: false,
+                          manifest: { oid: "manifest-oid" },
+                        },
+                      ]),
                   {
                     name: "legacy-site",
                     description: "Archived legacy site",

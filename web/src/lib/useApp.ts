@@ -987,7 +987,10 @@ export function useApp(): AppApi {
     const currentPosts = stateRef.current?.posts ?? [];
     const previous = oldSlug ? currentPosts.find((item) => item.slug === oldSlug) : undefined;
     // 不允许新建时撞上已有条目，也不允许改名覆盖另一篇文章。
-    if (currentPosts.some((item) => item.slug === post.slug && item.slug !== oldSlug)) return false;
+    if (currentPosts.some((item) => item.slug === post.slug && item.slug !== oldSlug)) {
+      setError(t("editor.slugTaken"));
+      return false;
+    }
     const renaming = Boolean(oldSlug && oldSlug !== post.slug);
     const changes = postChanges(site.manifest, post);
     if (renaming && oldSlug) {
@@ -1021,7 +1024,10 @@ export function useApp(): AppApi {
     const oldSlug = originalSlug ?? null;
     const currentProjects = stateRef.current?.projects ?? [];
     const previous = oldSlug ? currentProjects.find((item) => item.slug === oldSlug) : undefined;
-    if (currentProjects.some((item) => item.slug === project.slug && item.slug !== oldSlug)) return false;
+    if (currentProjects.some((item) => item.slug === project.slug && item.slug !== oldSlug)) {
+      setError(t("editor.slugTaken"));
+      return false;
+    }
     const renaming = Boolean(oldSlug && oldSlug !== project.slug);
     const changes = projectChanges(site.manifest, project);
     if (renaming && oldSlug) {
