@@ -87,9 +87,14 @@
 1. **E-03 同类的发布路径残留**：`publishNow` 与 `finishPublish` 仍先读 `readPendingBase(...) ?? pendingBaseRef.current`，配额失败后内存 base 前进到 B 时会用旧 A 作为 `expectedParentSha`，导致无效冲突循环或把旧 base 写回。→ 新增 `selectPendingBaseForDraft`，两处改为持有租约时内存 base 优先（失租约分支继续读取共享 storage），并新增回归测试；Web 89 tests 通过。
 2. **文档中的生产浏览器 bundle 证据不准确**：文档把旧 bundle `app-g2pwWSw7.js` / `app-hLuV53ik.js` 的浏览器证据混写到最终部署；且 `8fed842a` 实际加载 `app-BWnTJuUo.js`。→ 已如实区分各部署 assets，对最终部署 `c49ac388` 补记当前浏览器抽检（落地页、明暗切换、bundle 一致性、登录入口；登录时浏览器出现 GitHub 网络失败如实记录），并将已登录工作台交互证据明确归到 `8fed842a` / `9ae814c5`。
 
-### 5.3 第三轮独立复审
+### 5.3 第三轮独立复审（`ses_d756eccefffeMxqkdDpZVzJ8Bs`）：PASS
 
-（修复提交 `f0641b6`、最终部署 `c49ac388` 与文档更新后，由全新只读 subagent 复核；结论返回后在此填写。）
+在修复提交 `f0641b6`、最终部署 `c49ac388` 与文档更新（HEAD `8a46d45`）后，由全新只读 subagent 复核，结论 **PASS — no blocking findings**：
+
+- **第二轮 2 Low 关闭**：确认 `selectPendingBaseForDraft` 在 `finishPublish` 与 `publishNow` 初始 `expectedParentSha` 的接线正确，失租约分支仍共享 storage 优先；Web 89 tests 通过（测试为 helper 级契约 + 调用点核对）。生产 `/app/` 直接网络核验加载 `app-DWHiZw7J.js`，抓取 SHA-256 `3082e379…d01d` 与本地 `web/dist` 一致；文档已准确区分最终部署与历史部署的浏览器证据，最终部署登录尝试网络失败已如实披露，无虚构的已登录最终 bundle 声明。
+- **此前全部发现保持关闭**：E-02（MCP partial patch 保留 translation extra）、E-03（内存草稿 / base 优先，takeover 重读共享 storage）、E-05（path/name 匹配与原始页长度分页）、E-06（cache 嵌套形状校验）、E-01 / E-04 / E-07 / E-08，C1 / C4 / C5 / C6 / C7 / C8 与 D1 / D3 / D4 / D6 / D8 / D9；五站配置与模板一致，`verify-056.mjs --live` **138 passed, 0 failed**，线上 `/en/about/`、sitemap、项目详情 `og:image`、`robots.txt` 抽检通过，五站 Actions `completed/success`，主仓与主题仓远端 HEAD 与本地一致且 CI success。
+- **最终门禁复核**：Core 24 files / 288 tests、MCP 4 files / 70 tests、Web 89 tests 全通过，三包 typecheck + strict unused 通过；生产 MCP 哈希与全部本地副本一致且 `--version = 0.5.8`，16 工具；工作区干净。
+- **接受的残余**：落地页版式检查保留 5 条已评审 Atelier 基线偏差；Sphere Astro 4 主版本升级明确留待后续；GitHub Pages 约 10 分钟缓存行为已记录。第三轮审查者未重新执行全量 `check:theme all` 或浏览器自动化（只读范围），依据主题契约 CI、五站 Actions、线上 HTTP 与 `sync:kit:check` / `verify-056` 结果，并与前两轮本地记录互证。
 
 ## 6. 残余与边界
 
