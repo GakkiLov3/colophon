@@ -7,7 +7,8 @@ import {
   connectSite,
   CoreError,
   createSite,
-  deleteAgentChange,
+  deleteAgentChanges,
+  deleteAgentTranslationChanges,
   getBranchHead,
   getLatestRun,
   getRunForCommit,
@@ -19,18 +20,22 @@ import {
   listSites,
   listUploadNames,
   makeNoteSlug,
+  normalizeContentLang,
   normalizeDate,
   noteChange,
   notesEnabled,
+  parseContentFilename,
   parseNote,
-  parsePost,
-  parseProject,
-  postChange,
+  parsePostFile,
+  parseProjectFile,
+  postChanges,
+  postTranslationPath,
   prepareImageUpload,
   prepareOptionsUpdate,
   profileChange,
   profilePath,
-  projectChange,
+  projectChanges,
+  projectTranslationPath,
   readFile,
   readManifest,
   runStage,
@@ -43,6 +48,7 @@ import {
   validateProject,
   validateSiteState,
   type Change,
+  type ContentTranslation,
   type GitHub,
   type Issue,
   type Note,
@@ -86,6 +92,42 @@ function normalizeTags(tags: string[]): string[] {
     result.push(value);
   }
   return result;
+}
+
+function mergeTranslationPatch(
+  base: { title: string; description: string; body: string; translations?: Record<string, ContentTranslation> },
+  input: Record<string, TranslationPatch | null> | undefined,
+): { translations?: Record<string, ContentTranslation>; removed: string[] } {
+  const translations: Record<string, ContentTranslation> = { ...(base.translations ?? {}) };
+  const removed: string[] = [];
+  if (input !== undefined) {
+    for (const [rawLocale, patch] of Object.entries(input)) {
+      const locale = normalizeContentLang(rawLocale) || rawLocale.trim();
+      if (patch === null) {
+        if (translations[locale]) {
+          delete translations[locale];
+          removed.push(locale);
+        }
+        continue;
+      }
+      const previous = translations[locale];
+      translations[locale] = {
+        title: patch.title !== undefined ? patch.title : previous?.title ?? base.title,
+        description: patch.description !== undefined ? patch.description : previous?.description ?? base.description,
+        body: patch.body !== undefined ? patch.body : previous?.body ?? base.body,
+      };
+    }
+  }
+  return {
+    ...(Object.keys(translations).length > 0 ? { translations } : {}),
+    removed,
+  };
+}
+
+function normalizePrimaryLang(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return normalizeContentLang(trimmed) || trimmed;
 }
 
 function newSlug(date: string, existing: Iterable<string>): string {
@@ -259,7 +301,39 @@ function buildPreviewEntries(
       continue;
     }
     if (postsPrefix && path.startsWith(postsPrefix) && path.endsWith(".md")) {
-      const slug = path.slice(postsPrefix.length, -3);
+      const fileName = path.slice(postsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name) continue;
+      const { slug, locale } = name;
+      if (locale) {
+        const basePost = basePosts.get(slug) ?? null;
+        const before = basePost?.translations?.[locale] ?? null;
+        if (change.content === null) {
+          if (before) {
+            entries.push({
+              kind: "post",
+              action: "delete",
+              slug,
+              locale,
+              title: before.title,
+              fields: previewFields(before, null, ["title", "description", "body"], true),
+              content: null,
+            });
+          }
+        } else {
+          const after = parsePostFile(fileName, change.content);
+          entries.push({
+            kind: "post",
+            action: before ? "update" : "create",
+            slug,
+            locale,
+            title: after.title,
+            fields: previewFields(before, after, ["title", "description", "body"]),
+            content: change.content,
+          });
+        }
+        continue;
+      }
       const before = basePosts.get(slug) ?? null;
       if (change.content === null) {
         if (before) {
@@ -268,25 +342,57 @@ function buildPreviewEntries(
             action: "delete",
             slug,
             title: before.title,
-            fields: previewFields(before, null, ["title", "published", "description", "tags", "cover", "body", "extra"], true),
+            fields: previewFields(before, null, ["title", "published", "description", "tags", "cover", "body", "lang", "extra"], true),
             content: null,
           });
         }
       } else {
-        const after = parsePost(slug, change.content);
+        const after = parsePostFile(fileName, change.content);
         entries.push({
           kind: "post",
           action: before ? "update" : "create",
           slug,
           title: after.title,
-          fields: previewFields(before, after, ["title", "published", "description", "tags", "cover", "body", "extra"]),
+          fields: previewFields(before, after, ["title", "published", "description", "tags", "cover", "body", "lang", "extra"]),
           content: change.content,
         });
       }
       continue;
     }
     if (projectsPrefix && path.startsWith(projectsPrefix) && path.endsWith(".md")) {
-      const slug = path.slice(projectsPrefix.length, -3);
+      const fileName = path.slice(projectsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name) continue;
+      const { slug, locale } = name;
+      if (locale) {
+        const baseProject = baseProjects.get(slug) ?? null;
+        const before = baseProject?.translations?.[locale] ?? null;
+        if (change.content === null) {
+          if (before) {
+            entries.push({
+              kind: "project",
+              action: "delete",
+              slug,
+              locale,
+              title: before.title,
+              fields: previewFields(before, null, ["title", "description", "body"], true),
+              content: null,
+            });
+          }
+        } else {
+          const after = parseProjectFile(fileName, change.content);
+          entries.push({
+            kind: "project",
+            action: before ? "update" : "create",
+            slug,
+            locale,
+            title: after.title,
+            fields: previewFields(before, after, ["title", "description", "body"]),
+            content: change.content,
+          });
+        }
+        continue;
+      }
       const before = baseProjects.get(slug) ?? null;
       if (change.content === null) {
         if (before) {
@@ -298,14 +404,14 @@ function buildPreviewEntries(
             fields: previewFields(
               before,
               null,
-              ["title", "cover", "link", "description", "order", "start", "end", "body", "extra"],
+              ["title", "cover", "link", "description", "order", "start", "end", "body", "lang", "extra"],
               true,
             ),
             content: null,
           });
         }
       } else {
-        const after = parseProject(slug, change.content);
+        const after = parseProjectFile(fileName, change.content);
         entries.push({
           kind: "project",
           action: before ? "update" : "create",
@@ -320,6 +426,7 @@ function buildPreviewEntries(
             "start",
             "end",
             "body",
+            "lang",
             "extra",
           ]),
           content: change.content,
@@ -374,7 +481,7 @@ function buildPreviewEntries(
     agentGuide: 6,
   };
   const sortKey = (entry: PreviewEntry): string =>
-    `${rank[entry.kind]}:${entry.kind}:${entry.slug ?? entry.name ?? ""}:${entry.action}`;
+    `${rank[entry.kind]}:${entry.kind}:${entry.slug ?? entry.name ?? ""}:${entry.locale ?? ""}:${entry.action}`;
   entries.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   return entries;
 }
@@ -433,6 +540,8 @@ export interface PreviewEntry {
   kind: "post" | "project" | "note" | "profile" | "site" | "image" | "agentGuide";
   action: "create" | "update" | "delete";
   slug?: string;
+  /** 单篇译文对应的语言代码；主条目预览不带此字段 */
+  locale?: string;
   title?: string;
   date?: string;
   name?: string;
@@ -456,6 +565,12 @@ export interface PendingSession {
   changes: Map<string, Change>;
 }
 
+export interface TranslationPatch {
+  title?: string;
+  description?: string;
+  body?: string;
+}
+
 export interface UpsertPostInput {
   site?: string;
   slug?: string;
@@ -465,6 +580,9 @@ export interface UpsertPostInput {
   tags?: string[];
   cover?: string;
   body?: string;
+  lang?: string;
+  /** locale -> 译文补丁；null 表示删除已有译文 */
+  translations?: Record<string, TranslationPatch | null>;
 }
 
 export interface UpsertProjectInput {
@@ -478,6 +596,8 @@ export interface UpsertProjectInput {
   start?: string;
   end?: string;
   body?: string;
+  lang?: string;
+  translations?: Record<string, TranslationPatch | null>;
 }
 
 export interface UpsertNoteInput {
@@ -566,26 +686,32 @@ function pendingSummary(pending: PendingSession): PendingSummary[] {
     } else if (path === profilePath(manifest)) {
       result.push({ kind: "profile", action: "update" });
     } else if (postsPrefix && path.startsWith(postsPrefix) && path.endsWith(".md")) {
-      const slug = path.slice(postsPrefix.length, -3);
+      const fileName = path.slice(postsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name || name.locale) continue;
+      const slug = name.slug;
       const before = basePosts.get(slug);
       if (change.content === null) {
         if (before) result.push({ kind: "post", action: "delete", slug, title: before.title });
       } else {
         try {
-          const post = parsePost(slug, change.content);
+          const post = parsePostFile(fileName, change.content);
           result.push({ kind: "post", action: before ? "update" : "create", slug, title: post.title });
         } catch {
           result.push({ kind: "post", action: before ? "update" : "create", slug, title: "" });
         }
       }
     } else if (projectsPrefix && path.startsWith(projectsPrefix) && path.endsWith(".md")) {
-      const slug = path.slice(projectsPrefix.length, -3);
+      const fileName = path.slice(projectsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name || name.locale) continue;
+      const slug = name.slug;
       const before = baseProjects.get(slug);
       if (change.content === null) {
         if (before) result.push({ kind: "project", action: "delete", slug, title: before.title });
       } else {
         try {
-          const project = parseProject(slug, change.content);
+          const project = parseProjectFile(fileName, change.content);
           result.push({ kind: "project", action: before ? "update" : "create", slug, title: project.title });
         } catch {
           result.push({ kind: "project", action: before ? "update" : "create", slug, title: "" });
@@ -728,9 +854,27 @@ export class AgentSession {
     const usePending = Boolean(samePending && this.pending!.baseSha === headSha);
     const effective = usePending ? { ...this.pending!.effective, options: this.pending!.options } : state;
     const options = usePending ? this.pending!.options : state.options;
+    const translationSummary = (translations: Record<string, ContentTranslation> | undefined) =>
+      translations && Object.keys(translations).length > 0
+        ? Object.fromEntries(
+            Object.entries(translations).map(([locale, item]) => [
+              locale,
+              { title: item.title, description: item.description },
+            ]),
+          )
+        : undefined;
     const allPosts = includeContent
       ? effective.posts
-      : effective.posts.map((post) => ({ slug: post.slug, title: post.title, published: post.published, description: post.description, tags: post.tags, cover: post.cover }));
+      : effective.posts.map((post) => ({
+          slug: post.slug,
+          title: post.title,
+          published: post.published,
+          description: post.description,
+          tags: post.tags,
+          cover: post.cover,
+          ...(post.lang ? { lang: post.lang } : {}),
+          ...(translationSummary(post.translations) ? { translations: translationSummary(post.translations) } : {}),
+        }));
     const allProjects = includeContent
       ? effective.projects
       : effective.projects.map((project) => ({
@@ -742,6 +886,8 @@ export class AgentSession {
           order: project.order,
           ...(project.start ? { start: project.start } : {}),
           ...(project.end ? { end: project.end } : {}),
+          ...(project.lang ? { lang: project.lang } : {}),
+          ...(translationSummary(project.translations) ? { translations: translationSummary(project.translations) } : {}),
         }));
     const allNotes = includeContent
       ? effective.notes
@@ -969,6 +1115,8 @@ export class AgentSession {
         cover: "",
         body: "",
       };
+    const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
+    const mergedTranslations = mergeTranslationPatch(base, input.translations);
     const post: Post = {
       slug,
       title: input.title !== undefined ? input.title : base.title,
@@ -977,6 +1125,8 @@ export class AgentSession {
       tags: input.tags !== undefined ? normalizeTags(input.tags) : base.tags,
       cover: input.cover !== undefined ? input.cover : base.cover,
       body: input.body !== undefined ? input.body : base.body,
+      ...(lang ? { lang } : {}),
+      ...(mergedTranslations.translations ? { translations: mergedTranslations.translations } : {}),
       ...(base.extra ? { extra: { ...base.extra } } : {}),
     };
     const issues = validatePost(post);
@@ -985,8 +1135,18 @@ export class AgentSession {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw errorForIssues(issues);
     }
-    const change = postChange(site.manifest, post);
-    pending.changes.set(change.path, change);
+    for (const change of postChanges(site.manifest, post)) pending.changes.set(change.path, change);
+    const baselinePost = pending.baseline.posts.find((item) => item.slug === slug);
+    const baselineLocales = new Set(Object.keys(baselinePost?.translations ?? {}));
+    for (const locale of mergedTranslations.removed) {
+      const translationPath = postTranslationPath(site.manifest, slug, locale);
+      if (baselineLocales.has(locale)) {
+        const del = deleteAgentTranslationChanges(site.manifest, "post", slug, [locale])[0]!;
+        pending.changes.set(del.path, del);
+      } else {
+        pending.changes.delete(translationPath);
+      }
+    }
     const posts = [...state.posts.filter((item) => item.slug !== slug), post].sort((a, b) =>
       b.published.localeCompare(a.published) || b.slug.localeCompare(a.slug),
     );
@@ -1066,6 +1226,8 @@ export class AgentSession {
       const trimmed = input.end.trim();
       end = trimmed ? trimmed : undefined;
     }
+    const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
+    const mergedTranslations = mergeTranslationPatch(base, input.translations);
     const project: Project = {
       slug,
       title: input.title !== undefined ? input.title : base.title,
@@ -1076,6 +1238,8 @@ export class AgentSession {
       body: input.body !== undefined ? input.body : base.body,
       ...(start ? { start } : {}),
       ...(end ? { end } : {}),
+      ...(lang ? { lang } : {}),
+      ...(mergedTranslations.translations ? { translations: mergedTranslations.translations } : {}),
       ...(base.extra ? { extra: { ...base.extra } } : {}),
     };
     const issues = validateProject(project);
@@ -1083,8 +1247,18 @@ export class AgentSession {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw errorForIssues(issues);
     }
-    const change = projectChange(site.manifest, project);
-    pending.changes.set(change.path, change);
+    for (const change of projectChanges(site.manifest, project)) pending.changes.set(change.path, change);
+    const baselineProject = pending.baseline.projects.find((item) => item.slug === slug);
+    const baselineLocales = new Set(Object.keys(baselineProject?.translations ?? {}));
+    for (const locale of mergedTranslations.removed) {
+      const translationPath = projectTranslationPath(site.manifest, slug, locale);
+      if (baselineLocales.has(locale)) {
+        const del = deleteAgentTranslationChanges(site.manifest, "project", slug, [locale])[0]!;
+        pending.changes.set(del.path, del);
+      } else {
+        pending.changes.delete(translationPath);
+      }
+    }
     const projects = [...state.projects.filter((item) => item.slug !== slug), project].sort(
       (a, b) => a.order - b.order || a.slug.localeCompare(b.slug),
     );
@@ -1232,10 +1406,11 @@ export class AgentSession {
             ? pending.baseline.projects
             : pending.baseline.notes;
       const existedInBaseline = baselineList.some((item) => item.slug === slug);
-      const change = deleteAgentChange(site.manifest, kind, slug);
+      const translationLocales = kind === "note" ? [] : Object.keys((target as Post | Project).translations ?? {});
+      const changes = deleteAgentChanges(site.manifest, kind, slug, translationLocales);
       if (!existedInBaseline) {
         // 刚暂存、尚未发布的新内容：直接撤销草稿，不生成远端删除
-        pending.changes.delete(change.path);
+        for (const change of changes) pending.changes.delete(change.path);
         pending.effective = {
           ...state,
           ...(kind === "post"
@@ -1256,7 +1431,7 @@ export class AgentSession {
           ),
         };
       }
-      pending.changes.set(change.path, change);
+      for (const change of changes) pending.changes.set(change.path, change);
       pending.effective = {
         ...state,
         ...(kind === "post"

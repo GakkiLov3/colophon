@@ -1965,3 +1965,18 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
 .md-editor:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; }
 .tag-input:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; border-color: var(--ok); }
 .md-panel[role="dialog"] { outline: none; }
+
+/* 单篇多语言编辑栏 */
+.lang-bar { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25)); margin-bottom: 14px; }
+.lang-bar-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.lang-primary-field { min-width: 190px; }
+.lang-add-field { display: flex; flex-direction: column; gap: 4px; }
+.label-like { font-size: 13px; font-weight: 600; }
+.lang-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid var(--line, rgba(127, 127, 127, 0.25)); border-radius: 8px; }
+.lang-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.lang-tab-wrap { display: inline-flex; align-items: center; border: 1px solid var(--line, rgba(127, 127, 127, 0.25)); border-radius: 999px; overflow: hidden; }
+.lang-tab { border: 1px solid var(--line, rgba(127, 127, 127, 0.25)); border-radius: 999px; background: transparent; color: inherit; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.lang-tab-wrap .lang-tab { border: none; border-radius: 0; }
+.lang-tab.active { background: var(--action, #2f6b57); color: var(--action-ink, #fff); border-color: var(--action, #2f6b57); }
+.lang-remove { border: none; border-left: 1px solid var(--line, rgba(127, 127, 127, 0.25)); background: transparent; color: inherit; padding: 4px 8px; cursor: pointer; font-size: 14px; line-height: 1; }
+.lang-remove:hover { background: rgba(180, 50, 50, 0.12); }

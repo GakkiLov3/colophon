@@ -1,6 +1,6 @@
 import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START, renderAgentsGuide } from "./agents-guide";
 import { validateIdentityAndMenu, validateOptions } from "./options";
-import { isValidSlug, notePath, notesEnabled, postPath, profilePath, projectPath } from "./content";
+import { isValidSlug, notePath, notesEnabled, parseContentFilename, postPath, postTranslationPath, profilePath, projectPath, projectTranslationPath } from "./content";
 import { CoreError } from "./errors";
 import type { GitHub } from "./github";
 import { commitChangesDetailed, validateImagePayload, type CommitResult, type FileChange } from "./publish";
@@ -13,25 +13,67 @@ export const AGENT_OPTIONS_PATH = "src/data/site.json";
 const authorizedDeletes = new WeakSet<Change>();
 
 /** 构造 MCP 受控删除改动：只能删除当前主题启用且合法路径的文章/作品/小笺 */
-export function deleteAgentChange(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string): Change {
+function authorizedDelete(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string, locale?: string): Change {
   if (typeof slug !== "string" || !isValidSlug(slug)) {
     throw new CoreError("invalid_input", "要删除内容的 slug 不在合法格式内。");
   }
-  let change: Change;
+  let path: string;
   if (kind === "post") {
-    change = { path: postPath(manifest, slug), content: null, delete: true };
+    path = locale ? postTranslationPath(manifest, slug, locale) : postPath(manifest, slug);
   } else if (kind === "project") {
-    change = { path: projectPath(manifest, slug), content: null, delete: true };
+    path = locale ? projectTranslationPath(manifest, slug, locale) : projectPath(manifest, slug);
   } else if (kind === "note") {
+    if (locale) throw new CoreError("invalid_input", "小笺不支持译文文件。");
     if (!notesEnabled(manifest) || !manifest.content.notes?.trim()) {
       throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），不能删除小笺。");
     }
-    change = { path: notePath(manifest, slug), content: null, delete: true };
+    path = notePath(manifest, slug);
   } else {
     throw new CoreError("invalid_input", "只能删除文章、作品或小笺。");
   }
+  const change: Change = { path, content: null, delete: true };
   authorizedDeletes.add(change);
   return change;
+}
+
+/** 受控删除：主条目 + 指定译文（供 MCP 删除内容时一并清理译文） */
+export function deleteAgentChanges(
+  manifest: SiteManifest,
+  kind: "post" | "project" | "note",
+  slug: string,
+  locales: string[] = [],
+): Change[] {
+  const changes = [authorizedDelete(manifest, kind, slug)];
+  if (kind === "note") {
+    if (locales.length > 0) throw new CoreError("invalid_input", "小笺不支持译文文件。");
+    return changes;
+  }
+  for (const locale of [...new Set(locales)]) {
+    if (!parseContentFilename(`${slug}.${locale}.md`)) {
+      throw new CoreError("invalid_input", "译文语言不在合法格式内。");
+    }
+    changes.push(authorizedDelete(manifest, kind, slug, locale));
+  }
+  return changes;
+}
+
+export function deleteAgentChange(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string): Change {
+  return deleteAgentChanges(manifest, kind, slug)[0]!;
+}
+
+/** 更新条目时移除已删除的译文文件（仍走受控删除凭证） */
+export function deleteAgentTranslationChanges(
+  manifest: SiteManifest,
+  kind: "post" | "project",
+  slug: string,
+  locales: string[],
+): Change[] {
+  return locales.map((locale) => {
+    if (!parseContentFilename(`${slug}.${locale}.md`)) {
+      throw new CoreError("invalid_input", "译文语言不在合法格式内。");
+    }
+    return authorizedDelete(manifest, kind, slug, locale);
+  });
 }
 
 /** 校验站点整份内容（工作台与 MCP 共用同一套规则）。 */
@@ -67,12 +109,17 @@ function trimSlash(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }
 
-function assertMarkdownIn(change: Change, dir: string, label: string): boolean {
+function assertMarkdownIn(change: Change, dir: string, label: string, allowLocale = false): boolean {
   const prefix = `${trimSlash(dir)}/`;
   if (!change.path.startsWith(prefix) || !change.path.endsWith(".md")) return false;
-  const rest = change.path.slice(prefix.length, -3);
-  if (!rest || rest.includes("/") || !isValidSlug(rest)) {
+  const fileName = change.path.slice(prefix.length);
+  const rest = fileName.slice(0, -3);
+  if (!rest || rest.includes("/")) {
     throw new CoreError("invalid_input", `${label}的文件名必须是不含目录的合法 slug。`);
+  }
+  const ok = allowLocale ? Boolean(parseContentFilename(fileName)) : isValidSlug(rest);
+  if (!ok) {
+    throw new CoreError("invalid_input", `${label}的文件名必须是不含目录的合法 slug${allowLocale ? "，或 <slug>.<locale>.md 译文文件" : ""}。`);
   }
   return true;
 }
@@ -124,9 +171,9 @@ export async function commitAgentChanges(
       ) {
         throw new CoreError("invalid_input", "Agent 只能删除文章、作品或小笺，不能删除配置、指南或图片。");
       }
-      if (assertMarkdownIn(change, manifest.content.posts, "文章")) {
+      if (assertMarkdownIn(change, manifest.content.posts, "文章", true)) {
         kinds.add("posts");
-      } else if (assertMarkdownIn(change, manifest.content.projects, "作品")) {
+      } else if (assertMarkdownIn(change, manifest.content.projects, "作品", true)) {
         kinds.add("projects");
       } else if (notesDir && assertMarkdownIn(change, notesDir, "小笺")) {
         kinds.add("notes");
@@ -195,9 +242,9 @@ export async function commitAgentChanges(
       }
       if (!isPlainObject(parsed)) throw new CoreError("invalid_input", "个人资料格式不对。");
       kinds.add("profile");
-    } else if (assertMarkdownIn(change, manifest.content.posts, "文章")) {
+    } else if (assertMarkdownIn(change, manifest.content.posts, "文章", true)) {
       kinds.add("posts");
-    } else if (assertMarkdownIn(change, manifest.content.projects, "作品")) {
+    } else if (assertMarkdownIn(change, manifest.content.projects, "作品", true)) {
       kinds.add("projects");
     } else if (notesDir && assertMarkdownIn(change, notesDir, "小笺")) {
       kinds.add("notes");

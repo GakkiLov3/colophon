@@ -51,6 +51,7 @@ export function renderAgentsGuide(
     "",
     `- 文章：\`${posts}/*.md\` — frontmatter：${postFields}；正文为 Markdown。slug 只用英文小写、数字和连字符。`,
     `- 作品：\`${projects}/*.md\` — frontmatter：${projectFields}；正文为 Markdown。`,
+    "- 单篇多语言：文章 / 作品 frontmatter 可写主语言 `lang`（如 `zh_CN`、`en`）；译文保存为同级 `<slug>.<locale>.md`，frontmatter 含 `translationOf: <slug>`、`lang: <locale>`、译文的 `title` / `description`，正文为译文 Markdown；封面、标签、日期、链接、时段等共享字段从主条目读取。删除主条目要同时删除其译文；列表和归档只列主条目。",
     notesLine,
     `- 个人资料：\`${profile}\` — JSON：name、tagline、avatar、bio、email、social[{name,url}]。`,
     "- 关于页：`src/content/spec/about.md` — Markdown 正文；缺失时回退 profile.bio / tagline。",

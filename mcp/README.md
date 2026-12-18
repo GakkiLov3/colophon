@@ -31,13 +31,13 @@ node mcp/dist/index.js --help        # login / status / logout / stdio server
 |---|---|---|
 | `list_templates` | 否 | 主题 id / 名称 / 说明 / 演示 / 语言 / 路由 / `supportsNotes` / 能力 / 选项摘要；不暴露主题目录 |
 | `create_site` | 是，需 `confirm: true` | 先确认仓库名、主题与公开可见；创建公开仓库、写主题与 `AGENTS.md`、开启 Pages |
-| `get_site` | 否 | 列站点；指定站点返回资料、内容、设置、主题选项 / 路由、`lastRun` 与暂存摘要；`kind` / `slug` / `kinds` 过滤、`include_content=false` 只返回元数据；只显示同站 pending |
-| `preview_changes` | 否 | 只读确定性预览暂存：字段前后值、将写入的完整内容、`AGENTS.md` 更新；图片只给文件名、站内路径、字节数、SHA-256，不回显 base64；与 `publish` 一致 |
-| `upsert_post` | 仅暂存 | 新建 / 局部更新文章；保留未知扩展字段（如 `draft`、`pinned`）；省略 slug 自动生成 |
-| `upsert_project` | 仅暂存 | 新建 / 局部更新作品：`title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`）；保留正文与扩展字段 |
+| `get_site` | 否 | 列站点；指定站点返回资料、内容、`lang` / 逐条 `translations`、设置、主题选项 / 路由、`lastRun` 与暂存摘要；`kind` / `slug` / `kinds` 过滤、`include_content=false` 只返回元数据（含译文标题/摘要）；只显示同站 pending |
+| `preview_changes` | 否 | 只读确定性预览暂存：字段前后值、将写入的完整内容（译文条目另带 `locale`）、`AGENTS.md` 更新；图片只给文件名、站内路径、字节数、SHA-256，不回显 base64；与 `publish` 一致 |
+| `upsert_post` | 仅暂存 | 新建 / 局部更新文章（Markdown 正文）；`lang` 主语言 + `translations: { "<locale>": { title?, description?, body? } | null }` 逐条译文（适合 AI 翻译，共享字段取主条目，`null` 删除译文）；保留未知扩展字段（如 `draft`、`pinned`）；省略 slug 自动生成 |
+| `upsert_project` | 仅暂存 | 新建 / 局部更新作品：`title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`）、完整 Markdown 正文、`lang` / `translations` 逐条译文；保留扩展字段 |
 | `upsert_note` | 仅暂存 | 小笺只有 `date`（真实 `YYYY-MM-DD`）与 Markdown 正文；主题需启用 notes，否则 `unsupported_capability`；`tags` / 标题 / 摘要 / 描述 / 封面会被拒绝 |
 | `upload_image` | 仅暂存 | `name`（合法扩展名）+ base64，可选 `title` / `date`；仅 png / jpg / gif / webp / avif、≤5MB、拒绝 SVG；校验真实魔数、重名 `-2/-3`、可读文件名；随 `publish` 写入 `public/uploads/` |
-| `delete_content` | 仅暂存 | `kind`（post / project / note）+ `slug` + `confirm: true`；先 `get_site` 展示目标并取得确认，再用 `preview_changes` 展示删除内容；实际删除只在 `publish(confirm: true)`；不能删整站 / 配置 / 上传 / 工作流 |
+| `delete_content` | 仅暂存 | `kind`（post / project / note）+ `slug` + `confirm: true`；删除文章 / 作品时一并删除全部译文文件；先 `get_site` 展示目标并取得确认，再用 `preview_changes` 展示删除内容；实际删除只在 `publish(confirm: true)`；不能删整站 / 配置 / 上传 / 工作流 |
 | `set_theme` | 是，需 `confirm: true` | 先展示目标主题、语言 / 能力与保留内容承诺并确认；要求无暂存改动；fresh HEAD + `expectedParentSha`；保留内容 / 小笺 / 资料 / 设置并更新 `AGENTS.md`，返回 commit 与 `get_status` 指引 |
 | `update_profile` | 仅暂存 | 局部更新资料；`social` 整体替换；保留未知字段 |
 | `update_options` | 仅暂存 | 局部更新语言 / 主题选项 / identity / menu 等；对象深合并、数组整体替换；`null` 清空；拒绝未知键与凭据字段 |
@@ -45,6 +45,25 @@ node mcp/dist/index.js --help        # login / status / logout / stdio server
 | `publish` | 是，需 `confirm: true` | 暂存改动与缺失的 `AGENTS.md` 一次 commit（带 `expectedParentSha`），触发 Actions；冲突保留暂存 |
 | `get_status` | 否 | 最新或指定 commit 的 Actions 构建阶段与失败位置 |
 | `discard_changes` | 否 | 放弃当前会话暂存 |
+
+## 逐条多语言与 AI 翻译
+
+- 文章与作品共用同一套译文模型：主条目 `<slug>.md` 可用 `lang` 声明主语言；译文写在同目录 `<slug>.<locale>.md`（`translationOf: <slug>`、`lang: <locale>`、译文 `title` / `description` 与 Markdown 正文）。主题按页面语言选择译文，没有对应译文时回退主语言内容。
+- 翻译特别适合交给已接入的 AI Agent：先用 `get_site` 读取主条目，保留 Markdown 结构（标题层级、链接、图片、视频、代码、公式与媒体地址），只翻译 `title` / `description` / 正文，再调用：
+
+```json
+{
+  "site": "my-site",
+  "slug": "hello-world",
+  "lang": "zh_CN",
+  "translations": {
+    "en": { "title": "Hello, world", "description": "English summary", "body": "Translated Markdown..." }
+  }
+}
+```
+
+- `translations` 支持一次添加多个语言；省略字段保留已有译文（新增时复制主语言），`null` 删除该语言译文；共享字段（`published`、`tags`、`cover`、`link`、`order`、`start/end`）始终来自主条目，不应在译文里维护。`preview_changes` 会逐条列出译文文件及 `locale` 和完整写入内容，仍需用户明确确认后才可 `publish(confirm: true)`。
+- 校验拒绝未知语言、与主语言重复的译文、空译文标题与脱离主条目的译文；删除主条目会连同译文一起删除；历史回退 / 主题切换保留译文文件，若目标主题不支持对应语言则回退主语言显示。
 
 ## 规则与边界
 

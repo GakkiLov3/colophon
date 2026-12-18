@@ -1,4 +1,4 @@
-import { isValidSlug, normalizeDate } from "./content";
+import { isContentLangCode, isValidSlug, normalizeDate } from "./content";
 import { CoreError } from "./errors";
 import type { Issue, Note, Profile, Project, Post, SiteManifest } from "./types";
 import { isSafeAssetUrl, isSafeLinkUrl } from "./url";
@@ -50,6 +50,32 @@ export function validatePost(post: Post): Issue[] {
     }
   }
   issues.push(...checkImage(post.cover, at("cover"), "封面"));
+  if (post.lang && !isContentLangCode(post.lang)) {
+    issues.push({
+      level: "error",
+      path: at("lang"),
+      code: "lang_invalid",
+      message: "主语言不是支持的语言代码。",
+      hint: "例如 zh_CN、en、ko。",
+    });
+  }
+  for (const [locale, translation] of Object.entries(post.translations ?? {})) {
+    const tat = (field: string) => `posts/${post.slug || "(未命名)"}.${locale}.md#${field}`;
+    if (!isContentLangCode(locale)) {
+      issues.push({ level: "error", path: tat("lang"), code: "lang_invalid", message: "译文语言不是支持的语言代码。" });
+    }
+    if (post.lang && locale === post.lang) {
+      issues.push({ level: "error", path: tat("lang"), code: "lang_duplicate", message: "译文语言不能与主语言相同。" });
+    }
+    if (!translation.title.trim()) {
+      issues.push({ level: "error", path: tat("title"), code: "title_required", message: "译文标题不能为空。" });
+    } else if (translation.title.length > 120) {
+      issues.push({ level: "warning", path: tat("title"), code: "title_long", message: "译文标题超过 120 个字，列表里会被截断。" });
+    }
+    if (translation.description.length > 200) {
+      issues.push({ level: "warning", path: tat("description"), code: "description_long", message: "译文摘要超过 200 字，卡片上放不下。" });
+    }
+  }
   return issues;
 }
 
@@ -149,6 +175,32 @@ export function validateProject(project: Project): Issue[] {
     });
   }
   issues.push(...checkImage(project.cover, at("cover"), "封面"));
+  if (project.lang && !isContentLangCode(project.lang)) {
+    issues.push({
+      level: "error",
+      path: at("lang"),
+      code: "lang_invalid",
+      message: "主语言不是支持的语言代码。",
+      hint: "例如 zh_CN、en、ko。",
+    });
+  }
+  for (const [locale, translation] of Object.entries(project.translations ?? {})) {
+    const tat = (field: string) => `projects/${project.slug || "(未命名)"}.${locale}.md#${field}`;
+    if (!isContentLangCode(locale)) {
+      issues.push({ level: "error", path: tat("lang"), code: "lang_invalid", message: "译文语言不是支持的语言代码。" });
+    }
+    if (project.lang && locale === project.lang) {
+      issues.push({ level: "error", path: tat("lang"), code: "lang_duplicate", message: "译文语言不能与主语言相同。" });
+    }
+    if (!translation.title.trim()) {
+      issues.push({ level: "error", path: tat("title"), code: "title_required", message: "译文标题不能为空。" });
+    } else if (translation.title.length > 120) {
+      issues.push({ level: "warning", path: tat("title"), code: "title_long", message: "译文标题超过 120 个字，列表里会被截断。" });
+    }
+    if (translation.description.length > 200) {
+      issues.push({ level: "warning", path: tat("description"), code: "description_long", message: "译文摘要超过 200 字，卡片上放不下。" });
+    }
+  }
   return issues;
 }
 

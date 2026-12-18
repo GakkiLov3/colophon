@@ -1,5 +1,5 @@
 import type { GitHub } from "./github";
-import { notesEnabled, parseNote, parsePost, parseProfile, parseProject, sortNotes } from "./content";
+import { groupPostEntries, groupProjectEntries, notesEnabled, parseNote, parsePostFile, parseProfile, parseProjectFile, sortNotes } from "./content";
 import { getLatestRun } from "./runs";
 import { parseManifestText } from "./validate";
 import type { Site, SiteState } from "./types";
@@ -89,29 +89,39 @@ export async function getSiteStateGraphQL(
   const notesDir = site.manifest.content.notes ? trimSlash(site.manifest.content.notes) : "src/content/notes";
   const withNotes = notesEnabled(site.manifest);
 
-  const posts = (data.repository.posts?.entries ?? [])
+  const postEntries = (data.repository.posts?.entries ?? [])
     .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
     .map((entry) => {
       try {
-        return parsePost(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+        return parsePostFile(entry.name, entry.object?.text ?? "");
       } catch (e) {
         broken.push({ path: `${postsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })
     .filter((post): post is NonNullable<typeof post> => post !== null);
+  const groupedPosts = groupPostEntries(postEntries);
+  for (const item of groupedPosts.broken) {
+    broken.push({ path: `${postsDir}/${item.fileName}`, reason: item.reason });
+  }
+  const posts = groupedPosts.posts;
 
-  const projects = (data.repository.projects?.entries ?? [])
+  const projectEntries = (data.repository.projects?.entries ?? [])
     .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
     .map((entry) => {
       try {
-        return parseProject(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+        return parseProjectFile(entry.name, entry.object?.text ?? "");
       } catch (e) {
         broken.push({ path: `${projectsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
         return null;
       }
     })
     .filter((project): project is NonNullable<typeof project> => project !== null);
+  const groupedProjects = groupProjectEntries(projectEntries);
+  for (const item of groupedProjects.broken) {
+    broken.push({ path: `${projectsDir}/${item.fileName}`, reason: item.reason });
+  }
+  const projects = groupedProjects.projects;
 
   const notes = withNotes
     ? (data.repository.notes?.entries ?? [])
@@ -230,18 +240,49 @@ export async function loadSiteState(
 
   const broken: { path: string; reason: string }[] = [];
 
-  const parseTree = <T>(entries: TreeEntry[] | undefined, parse: (slug: string, raw: string) => T, dir: string): T[] =>
+  const parseNoteTree = (entries: TreeEntry[] | undefined, dir: string) =>
     (entries ?? [])
       .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
       .map((entry) => {
         try {
-          return parse(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
+          return parseNote(entry.name.replace(/\.md$/, ""), entry.object?.text ?? "");
         } catch (e) {
           broken.push({ path: `${trimSlash(dir)}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
           return null;
         }
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const postEntries = (tree?.entries ?? [])
+    .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
+    .map((entry) => {
+      try {
+        return parsePostFile(entry.name, entry.object?.text ?? "");
+      } catch (e) {
+        broken.push({ path: `${postsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        return null;
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const groupedPosts = groupPostEntries(postEntries);
+  for (const item of groupedPosts.broken) {
+    broken.push({ path: `${postsDir}/${item.fileName}`, reason: item.reason });
+  }
+  const projectEntries = (data.repository.projects?.entries ?? [])
+    .filter((entry) => entry.name.endsWith(".md") && typeof entry.object?.text === "string")
+    .map((entry) => {
+      try {
+        return parseProjectFile(entry.name, entry.object?.text ?? "");
+      } catch (e) {
+        broken.push({ path: `${projectsDir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
+        return null;
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const groupedProjects = groupProjectEntries(projectEntries);
+  for (const item of groupedProjects.broken) {
+    broken.push({ path: `${projectsDir}/${item.fileName}`, reason: item.reason });
+  }
 
   const options = parseOptionsObject(data.repository.options?.text);
 
@@ -251,14 +292,10 @@ export async function loadSiteState(
   const state: SiteState = {
     site,
     profile: parseProfile(data.repository.profile?.text ?? "{}"),
-    posts: parseTree(tree?.entries, parsePost, site.manifest.content.posts).sort((a, b) =>
-      b.published.localeCompare(a.published),
-    ),
-    projects: parseTree(data.repository.projects?.entries, parseProject, site.manifest.content.projects).sort(
-      (a, b) => a.order - b.order || a.title.localeCompare(b.title),
-    ),
+    posts: groupedPosts.posts.sort((a, b) => b.published.localeCompare(a.published)),
+    projects: groupedProjects.projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
     notes: notesEnabled(manifest)
-      ? sortNotes(parseTree(data.repository.notes?.entries, parseNote, manifest.content?.notes ?? "src/content/notes"))
+      ? sortNotes(parseNoteTree(data.repository.notes?.entries, manifest.content?.notes ?? "src/content/notes"))
       : [],
     options,
     lastRun,

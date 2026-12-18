@@ -120,7 +120,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5.3 Agent contract (MCP).
+const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5.5 Agent contract (MCP).
 Workflow:
 1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
 2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
@@ -133,9 +133,10 @@ Workflow:
 9. Use set_theme to switch a site's theme only after showing the target theme name/capabilities and the content-preservation promise from list_templates/get_site and getting explicit user confirmation; pass confirm=true. It requires no staged changes and uses a fresh HEAD/expectedParentSha, so remote changes cause a conflict instead of overwriting content. Then use get_status.
 10. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
 11. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
+12. Posts and projects support per-entry translations (sibling files created automatically by upsert_post / upsert_project). To translate, read the entry with get_site, keep its Markdown structure intact (headings, links, images, video, code, math), translate only title, description and prose into the requested locale, then call upsert_post / upsert_project with slug plus translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}. Set lang for the primary language when missing. Shared metadata (published, tags, cover, order, start, end, link) always comes from the primary entry; never drop or rewrite images/media URLs. Use null for a locale to delete that translation. preview_changes lists each translation file separately; show the full preview and get explicit user confirmation before publish.
 
 ---
-Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.3 Agent 契约（MCP）。
+Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.5 Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
 2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
@@ -147,7 +148,8 @@ Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本
 8. 删除内容前先用 get_site 查看并展示目标，取得用户明确确认后再调用 delete_content 传 kind、slug 与 confirm=true 暂存删除；随后用 preview_changes 展示将删除的字段/内容并运行 validate，再询问最终发布确认。删除只在暂存中，最终由 publish(confirm=true) 提交；不要删除整站。Git 历史仍保留已删内容。
 9. 换主题前先用 list_templates / get_site 向用户展示目标主题名称、能力与保留内容的承诺并取得明确确认，再调用 set_theme 且 confirm=true；要求当前没有暂存改动，并使用 fresh HEAD / expectedParentSha，远端有新提交时返回冲突、不覆盖内容。提交后调用 get_status。
 10. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
-11. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;;
+11. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。
+12. 文章和作品支持逐条多语言（译文由 upsert_post / upsert_project 自动写入同目录 <slug>.<locale>.md）。需要翻译时，先用 get_site 读取主条目，保留 Markdown 结构（标题层级、链接、图片、视频、代码、公式），只把 title、description 与正文翻译成目标语言，再调用 upsert_post / upsert_project 传 slug 与 translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}；主条目未声明语言时同时传 lang。published / tags / cover / order / start / end / link 等共享字段始终来自主条目；不得删改图片与媒体地址。某个语言传 null 可删除译文。preview_changes 会逐条列出译文文件，展示完整预览并取得用户明确确认后才能 publish。`;;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;
@@ -159,6 +161,27 @@ function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
 }
 
 /** 创建 Colophon MCP server；测试时注入假 GitHub，生产默认按需读取登录 token。 */
+const translationPatchSchema = z.object({
+  title: z.string().optional().describe(bi("译文标题", "Translated title")),
+  description: z.string().optional().describe(bi("译文摘要", "Translated summary")),
+  body: z.string().optional().describe(bi("译文 Markdown 正文；保留标题层级、链接、图片、视频、代码与公式结构", "Translated Markdown body; keep headings, links, images, video, code and math structure")),
+});
+
+const translationsInputSchema = z
+  .record(z.string(), translationPatchSchema.nullable())
+  .optional()
+  .describe(
+    bi(
+      "按语言代码提交译文补丁（如 {\"en\": {\"title\": \"...\", \"body\": \"...\"}}）；省略语言字段保留原译文，null 删除该译文；未提供字段从现有译文或主语言复制。",
+      "Translation patches keyed by locale (e.g. {\"en\": {\"title\": \"...\", \"body\": \"...\"}}); omitted fields keep existing translation or copy the primary language; null removes that translation.",
+    ),
+  );
+
+const primaryLangInputSchema = z
+  .string()
+  .optional()
+  .describe(bi("主语言代码（如 zh_CN、en、ko）；传空字符串清除主语言声明", "Primary language code (e.g. zh_CN, en, ko); empty string clears it"));
+
 export function createColophonServer(options: ColophonServerOptions = {}): McpServer {
   const config = options.config ?? loadConfig();
   const getGitHub = buildGetGitHub(options);
@@ -214,8 +237,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Read Colophon site",
       description: bi(
-        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文，include_content=false 只看元数据。可用 kinds 过滤内容类型（只返回所选类型，其余为空数组），或用 kind + slug 只读取单条；结果带 total 匹配总数。",
-        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes bodies by default; set include_content=false for metadata only. Use kinds to keep only selected content kinds (other arrays are empty), or kind + slug to read one item; the response includes total matches.",
+        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文与逐条译文（translations），include_content=false 只返回元数据（含 lang 与译文标题/摘要）。可用 kinds 过滤内容类型（只返回所选类型，其余为空数组），或用 kind + slug 只读取单条；结果带 total 匹配总数。",
+        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes bodies and per-entry translations by default; set include_content=false for metadata only (including lang and translation titles/summaries). Use kinds to keep only selected content kinds (other arrays are empty), or kind + slug to read one item; the response includes total matches.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -248,8 +271,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Preview staged changes",
       description: bi(
-        "只读预览当前 MCP 会话暂存改动：逐项返回 kind / action（create / update / delete）/ slug / title / date、字段前后值、将写入的完整文本内容与（如需）AGENTS.md 指南更新；图片条目只返回文件名、计划站内路径、字节数与 SHA-256，不返回 base64；按确定性顺序排列，并与 publish 实际提交内容一致。无暂存时返回空列表。不写 GitHub。展示给用户确认后才调用 publish。",
-        "Read-only preview of staged changes in this MCP session: each entry has kind/action (create/update/delete), slug/title/date, before/after field values, the exact text content that will be written, and any AGENTS.md guide update; image entries return only filename, planned site path, byte size and SHA-256, never base64; deterministic order and matches what publish commits. Returns an empty list when nothing is staged. Does not write GitHub. Show it to the user before asking to publish.",
+        "只读预览当前 MCP 会话暂存改动：逐项返回 kind / action（create / update / delete）/ slug / title / date（译文条目另带 locale）、字段前后值、将写入的完整文本内容与（如需）AGENTS.md 指南更新；图片条目只返回文件名、计划站内路径、字节数与 SHA-256，不返回 base64；按确定性顺序排列，并与 publish 实际提交内容一致。无暂存时返回空列表。不写 GitHub。展示给用户确认后才调用 publish。",
+        "Read-only preview of staged changes in this MCP session: each entry has kind/action (create/update/delete), slug/title/date (translation entries also include locale), before/after field values, the exact text content that will be written, and any AGENTS.md guide update; image entries return only filename, planned site path, byte size and SHA-256, never base64; deterministic order and matches what publish commits. Returns an empty list when nothing is staged. Does not write GitHub. Show it to the user before asking to publish.",
       ),
       inputSchema: { site: SITE_ARG },
       annotations: { ...READ_ONLY, title: "Preview staged changes" },
@@ -263,8 +286,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage a project",
       description: bi(
-        "新建或更新一个作品（Markdown，支持正文）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；已有 slug 只更新传入字段并保留其它字段与未知扩展字段。start / end 用 YYYY-MM 或 end=\"present\"；传空字符串可清除对应时间段。",
-        "Create or update a project entry (Markdown, with a full body). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create with a generated slug; an existing slug updates only supplied fields and keeps the rest plus unknown extension fields. start/end use YYYY-MM or end=\"present\"; pass an empty string to clear a period field.",
+        "新建或更新一个作品（Markdown，支持正文与逐条多语言）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；已有 slug 只更新传入字段并保留其它字段与未知扩展字段。start / end 用 YYYY-MM 或 end=\"present\"；传空字符串可清除对应时间段。多语言：用 lang 声明主语言，用 translations 按语言提交译文（适合由 AI 代理翻译）；共享字段始终取主条目，传 null 删除该译文。",
+        "Create or update a project entry (Markdown, with a full body and per-entry translations). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create with a generated slug; an existing slug updates only supplied fields and keeps the rest plus unknown extension fields. start/end use YYYY-MM or end=\"present\"; pass an empty string to clear a period field. Translations: set lang for the primary language and pass translations keyed by locale (well suited for AI-agent translation); shared fields always come from the primary entry, and null deletes a translation.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -277,6 +300,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         start: z.string().optional().describe(bi("开始月份 YYYY-MM（可选）；传空字符串清除", "Start month YYYY-MM (optional); empty string clears it")),
         end: z.string().optional().describe(bi("结束月份 YYYY-MM 或 present（表示至今）；传空字符串清除", "End month YYYY-MM or present; empty string clears it")),
         body: z.string().optional().describe(bi("Markdown 正文；更新时可省略以保留原文", "Markdown body; omit on update to keep the existing body")),
+        lang: primaryLangInputSchema,
+        translations: translationsInputSchema,
       },
       annotations: { ...STAGE_WRITE, title: "Stage project" },
     },
@@ -344,8 +369,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage content deletion",
       description: bi(
-        "暂存删除一篇文章、作品或小笺（Markdown）：只在当前 MCP 会话暂存，尚未修改 GitHub。先用 get_site 查看并展示目标、取得用户明确确认，再调用本工具传 confirm=true；随后用 preview_changes 展示将删除的字段/内容并运行 validate，最后经 publish(confirm=true) 才真正提交。不能删除整站、配置、主题源码、工作流或上传图片；Git 历史仍保留已删内容。历史回退仍只在浏览器工作台。",
-        "Stage deletion of one post, project or note (Markdown): staged only in this MCP session, not yet changed on GitHub. First inspect and show the target with get_site and get explicit user confirmation before calling this tool with confirm=true; then show the staged deletion and fields/content with preview_changes, run validate, and only commit with publish(confirm=true). Cannot delete a whole site, settings, theme source, workflows or uploaded images; Git history keeps deleted content. History rollback stays browser-only.",
+        "暂存删除一篇文章、作品或小笺（Markdown；删除文章/作品时也会一并删除它的所有译文）：只在当前 MCP 会话暂存，尚未修改 GitHub。先用 get_site 查看并展示目标、取得用户明确确认，再调用本工具传 confirm=true；随后用 preview_changes 展示将删除的字段/内容并运行 validate，最后经 publish(confirm=true) 才真正提交。不能删除整站、配置、主题源码、工作流或上传图片；Git 历史仍保留已删内容。历史回退仍只在浏览器工作台。",
+        "Stage deletion of one post, project or note (Markdown; posts and projects also remove all their translations): staged only in this MCP session, not yet changed on GitHub. First inspect and show the target with get_site and get explicit user confirmation before calling this tool with confirm=true; then show the staged deletion and fields/content with preview_changes, run validate, and only commit with publish(confirm=true). Cannot delete a whole site, settings, theme source, workflows or uploaded images; Git history keeps deleted content. History rollback stays browser-only.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -367,8 +392,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage a post",
       description: bi(
-        "新建或更新一篇文章（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；提供已存在 slug 时只更新传入字段，其余字段保留。",
-        "Create or update a Markdown post. Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create a new post with a generated slug; an existing slug updates only the supplied fields and keeps the rest.",
+        "新建或更新一篇文章（Markdown，支持正文与逐条多语言）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；提供已存在 slug 时只更新传入字段，其余字段保留。多语言：用 lang 声明主语言，用 translations 按语言提交译文（适合由 AI 代理翻译）；共享字段始终取主条目，传 null 删除该译文。",
+        "Create or update a Markdown post (with a full body and per-entry translations). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create a new post with a generated slug; an existing slug updates only the supplied fields and keeps the rest. Translations: set lang for the primary language and pass translations keyed by locale (well suited for AI-agent translation); shared fields always come from the primary entry, and null deletes a translation.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -379,6 +404,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         tags: z.array(z.string()).optional().describe(bi("标签数组；自动 trim / 去空 / 去重（建议 ≤10 个）", "Tag array; trimmed, emptied and deduplicated automatically (suggest ≤10)")),
         cover: z.string().optional().describe(bi("封面图：http(s) URL 或以 / 开头的站内路径", "Cover image: http(s) URL or site-relative path starting with /")),
         body: z.string().optional().describe(bi("Markdown 正文；更新时可省略以保留原文", "Markdown body; omit on update to keep the existing body")),
+        lang: primaryLangInputSchema,
+        translations: translationsInputSchema,
       },
       annotations: { ...STAGE_WRITE, title: "Stage post" },
     },

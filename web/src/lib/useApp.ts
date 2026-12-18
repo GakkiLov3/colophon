@@ -10,12 +10,14 @@ import {
   getRunJobs,
   getSite,
   getSiteActivity,
-  postChange,
+  postChanges,
+  postTranslationPath,
   profileChange,
-  projectChange,
+  projectChanges,
+  projectTranslationPath,
   publish,
-  removePostChange,
-  removeProjectChange,
+  removePostChanges,
+  removeProjectChanges,
   runStage,
   type Change,
   type GitHubUser,
@@ -842,8 +844,9 @@ export function useApp(): AppApi {
     [ownsActiveLease, broadcast],
   );
 
-  const stage = useCallback(
-    (change: Change): boolean => {
+  const stageMany = useCallback(
+    (changes: Change[]): boolean => {
+      if (changes.length === 0) return true;
       const active = siteRef.current;
       if (!active || !ownsActiveLease(active)) {
         setError(t("lock.blockedAction"));
@@ -851,7 +854,8 @@ export function useApp(): AppApi {
       }
       const stored = readPending(active.owner, active.repo);
       const source = stored.length > 0 ? stored : pendingRef.current;
-      const next = [...source.filter((item) => item.path !== change.path), change];
+      const paths = new Set(changes.map((change) => change.path));
+      const next = [...source.filter((item) => !paths.has(item.path)), ...changes];
       const existingBase = readPendingBase(active.owner, active.repo);
       const baseSha = choosePendingBase(
         existingBase,
@@ -875,6 +879,8 @@ export function useApp(): AppApi {
     [ownsActiveLease, broadcast],
   );
 
+  const stage = useCallback((change: Change): boolean => stageMany([change]), [stageMany]);
+
   const saveProfile = useCallback((profile: Profile): boolean => {
     if (!site) return false;
     if (!stage(profileChange(site.manifest, profile))) return false;
@@ -884,25 +890,40 @@ export function useApp(): AppApi {
 
   const savePost = useCallback((post: Post): boolean => {
     if (!site) return false;
-    if (!stage(postChange(site.manifest, post))) return false;
+    const previous = stateRef.current?.posts.find((item) => item.slug === post.slug);
+    const changes = postChanges(site.manifest, post);
+    for (const locale of Object.keys(previous?.translations ?? {})) {
+      if (!post.translations?.[locale]) {
+        changes.push({ path: postTranslationPath(site.manifest, post.slug, locale), content: null });
+      }
+    }
+    if (!stageMany(changes)) return false;
     setState((prev) => {
       if (!prev) return prev;
       const posts = prev.posts.filter((item) => item.slug !== post.slug);
       return { ...prev, posts: [...posts, post].sort((a, b) => b.published.localeCompare(a.published)) };
     });
     return true;
-  }, [site, stage]);
+  }, [site, stageMany]);
 
   const deletePost = useCallback((slug: string): boolean => {
     if (!site) return false;
-    if (!stage(removePostChange(site.manifest, slug))) return false;
+    const previous = stateRef.current?.posts.find((item) => item.slug === slug);
+    if (!stageMany(removePostChanges(site.manifest, previous ?? { slug }))) return false;
     setState((prev) => (prev ? { ...prev, posts: prev.posts.filter((item) => item.slug !== slug) } : prev));
     return true;
-  }, [site, stage]);
+  }, [site, stageMany]);
 
   const saveProject = useCallback((project: Project): boolean => {
     if (!site) return false;
-    if (!stage(projectChange(site.manifest, project))) return false;
+    const previous = stateRef.current?.projects.find((item) => item.slug === project.slug);
+    const changes = projectChanges(site.manifest, project);
+    for (const locale of Object.keys(previous?.translations ?? {})) {
+      if (!project.translations?.[locale]) {
+        changes.push({ path: projectTranslationPath(site.manifest, project.slug, locale), content: null });
+      }
+    }
+    if (!stageMany(changes)) return false;
     setState((prev) => {
       if (!prev) return prev;
       const projects = prev.projects.filter((item) => item.slug !== project.slug);
@@ -912,14 +933,15 @@ export function useApp(): AppApi {
       };
     });
     return true;
-  }, [site, stage]);
+  }, [site, stageMany]);
 
   const deleteProject = useCallback((slug: string): boolean => {
     if (!site) return false;
-    if (!stage(removeProjectChange(site.manifest, slug))) return false;
+    const previous = stateRef.current?.projects.find((item) => item.slug === slug);
+    if (!stageMany(removeProjectChanges(site.manifest, previous ?? { slug }))) return false;
     setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
     return true;
-  }, [site, stage]);
+  }, [site, stageMany]);
 
   /** 放弃一条小笺的未发布草稿：删掉对应的 pending 改动，状态回到已发布内容 */
   const discardNoteDraft = useCallback((slug: string): boolean => {

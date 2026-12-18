@@ -1,11 +1,19 @@
 import { useEffect, useId, useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
+import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
 import { useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
+import {
+  PRIMARY_VIEW,
+  addTranslationCopy,
+  removeTranslation,
+  resolvePrimaryLanguage,
+  updateTranslation,
+} from "../lib/content-localization";
 
 interface Props {
   app: AppApi;
@@ -20,8 +28,17 @@ export function ProjectEditor({ app, slug, go }: Props) {
   const [lastEnd, setLastEnd] = useState(existing?.end && existing.end !== "present" ? existing.end : "");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [activeLanguage, setActiveLanguage] = useState(PRIMARY_VIEW);
   const issuesId = useId();
   const datesIssuesId = useId();
+  const themeLanguages = app.site?.manifest.languages ?? [];
+  const siteLang = typeof app.state?.options?.lang === "string"
+    ? app.state.options.lang
+    : themeLanguages[0];
+  const primaryLang = resolvePrimaryLanguage(project.lang, siteLang, themeLanguages);
+  const translations = project.translations ?? {};
+  const translationLocale = activeLanguage !== PRIMARY_VIEW && translations[activeLanguage] ? activeLanguage : "";
+  const translation = translationLocale ? translations[translationLocale]! : null;
 
   useUnsavedGuard(dirty, persist);
   useFocusField();
@@ -52,11 +69,46 @@ export function ProjectEditor({ app, slug, go }: Props) {
     setDirty(true);
   };
 
+  const setLocalized = (field: "title" | "description" | "body", value: string) => {
+    if (translationLocale) {
+      setProject((prev) => ({
+        ...prev,
+        translations: updateTranslation(prev.translations, translationLocale, { [field]: value }),
+      }));
+      setDirty(true);
+    } else {
+      set(field, value);
+    }
+  };
+
+  const changePrimaryLanguage = (lang: string) => {
+    setProject((prev) => ({ ...prev, lang }));
+    setDirty(true);
+  };
+
+  const addLanguage = (locale: string) => {
+    const next = addTranslationCopy(project, project.translations, locale);
+    if (!next) return;
+    setProject((prev) => ({ ...prev, translations: next }));
+    setActiveLanguage(locale);
+    setDirty(true);
+  };
+
+  const removeLanguage = (locale: string) => {
+    if (!window.confirm(t("editor.removeLanguageConfirm"))) return;
+    setProject((prev) => ({ ...prev, translations: removeTranslation(prev.translations, locale) }));
+    if (activeLanguage === locale) setActiveLanguage(PRIMARY_VIEW);
+    setDirty(true);
+  };
+
   function persist(): boolean {
+    const nextTranslations = project.translations && Object.keys(project.translations).length > 0 ? project.translations : undefined;
     const candidate: Project = {
       ...project,
       slug: (draftSlug || slug || `project-${Math.random().toString(36).slice(2, 6)}`).trim(),
       order: Number(project.order) || 0,
+      lang: primaryLang,
+      translations: nextTranslations,
     };
     const found = validateProject(candidate);
     setIssues(found);
@@ -96,15 +148,26 @@ export function ProjectEditor({ app, slug, go }: Props) {
       <p className="lede">{t("overview.tip")}</p>
 
       <section className="card stack">
+        <ContentLanguageBar
+          primaryLang={primaryLang}
+          translations={translations}
+          active={translationLocale || PRIMARY_VIEW}
+          supported={themeLanguages}
+          onPrimaryChange={changePrimaryLanguage}
+          onActiveChange={setActiveLanguage}
+          onAdd={addLanguage}
+          onRemove={removeLanguage}
+        />
+
         <div className="field">
           <label htmlFor="title">{t("editor.title")}</label>
           <input
             id="title"
             className="input"
-            value={project.title}
+            value={translation ? translation.title : project.title}
             aria-invalid={hasError("title") || undefined}
             aria-describedby={hasIssue("title") ? issuesId : undefined}
-            onChange={(e) => set("title", e.target.value)}
+            onChange={(e) => setLocalized("title", e.target.value)}
           />
         </div>
 
@@ -219,8 +282,8 @@ export function ProjectEditor({ app, slug, go }: Props) {
             <input
               id="desc"
               className="input"
-              value={project.description}
-              onChange={(e) => set("description", e.target.value)}
+              value={translation ? translation.description : project.description}
+              onChange={(e) => setLocalized("description", e.target.value)}
             />
           </div>
           <div className="field grow">
@@ -248,10 +311,11 @@ export function ProjectEditor({ app, slug, go }: Props) {
           <label>{t("projects.body")}</label>
           <div id="body" tabIndex={-1} className="focus-anchor">
             <MarkdownField
-              value={project.body}
-              onChange={(body) => set("body", body)}
+              key={`body-${translationLocale || "primary"}`}
+              value={translation ? translation.body : project.body}
+              onChange={(body) => setLocalized("body", body)}
               onUpload={app.uploadImage}
-              uploadContext={{ title: project.title }}
+              uploadContext={{ title: translation ? translation.title : project.title }}
               placeholder={t("editor.bodyPlaceholder")}
               site={app.site}
             />

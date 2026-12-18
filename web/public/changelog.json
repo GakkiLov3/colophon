@@ -1,5 +1,47 @@
 [
   {
+    "id": "0.5.5",
+    "version": "0.5.5",
+    "publishedAt": "2026-12-18T13:45:00Z",
+    "title": {
+      "zh": "让每一篇文章和作品都会说多种语言",
+      "en": "Posts and projects that speak every language"
+    },
+    "highlights": {
+      "zh": [
+        "文章与作品支持逐条多语言：主语言加任意译文，主题按页面语言展示译文，没有译文时自动回退主语言；列表、归档、标签、RSS、上下篇与共享 Markdown 管线保持一致。",
+        "工作台编辑器可选择主语言、添加语言并完整复制富文本与媒体后只改文字，支持删除译文、未保存守卫与同一次提交写入全部文件。",
+        "MCP 同步支持 lang / translations，get_site、preview_changes 与删除一并处理译文；AI Agent 可保留图片与结构只翻译文字，经预览与用户确认后发布。"
+      ],
+      "en": [
+        "Per-entry multilingual posts and projects: declare a primary language and add any translations; themes show the matching translation and fall back to the primary content, across lists, archives, tags, RSS, prev/next and the shared Markdown pipeline.",
+        "The Studio editor chooses a primary language, adds a locale by copying rich text and media so only the words change, supports removing translations and unsaved-edit guards, and commits all translation files together.",
+        "MCP supports lang and translations end to end: get_site, preview_changes and deletion handle translations, so an AI agent can translate the prose while preserving images and structure, then publish after preview and confirmation."
+      ]
+    }
+  },
+  {
+    "id": "0.5.4",
+    "version": "0.5.4",
+    "publishedAt": "2026-12-18T13:00:00Z",
+    "title": {
+      "zh": "归档会筛选，作品卡片也更顺手",
+      "en": "Archive filters that work and cleaner project cards"
+    },
+    "highlights": {
+      "zh": [
+        "归档页支持 #posts / #projects 时间线与 ?tag= 标签筛选、清除与空状态，四套主题和模板行为一致，标签链接都能真正筛出内容。",
+        "Fuwari 与 Cactus 作品列表去掉「阅读全文 / 了解更多」按钮：标题悬停变色并出现箭头，封面图也可点击进入作品详情。",
+        "落地页每个主题缩略图都有浅色与深色两版，随站点明暗切换显示，不产生布局位移。"
+      ],
+      "en": [
+        "Archive pages support #posts / #projects timeline and ?tag= filtering with clear and empty states consistently across all four themes and the template, and tag links now actually filter entries.",
+        "Fuwari and Cactus project lists remove the extra “read more” buttons: titles highlight with an arrow on hover and cover images also open the project detail page.",
+        "Every landing-page theme thumbnail now has light and dark versions that swap with the site theme without layout shift."
+      ]
+    }
+  },
+  {
     "id": "0.5.3",
     "version": "0.5.3",
     "publishedAt": "2026-12-18T12:30:00Z",

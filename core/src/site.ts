@@ -3,10 +3,12 @@ import { AGENTS_GUIDE_PATH, agentsGuideChange } from "./agents-guide";
 import { normalizeLangOption, prepareOptionsUpdate, pruneMenu } from "./options";
 import { CoreError } from "./errors";
 import {
+  groupPostEntries,
+  groupProjectEntries,
   parseNote,
-  parsePost,
+  parsePostFile,
   parseProfile,
-  parseProject,
+  parseProjectFile,
   serializeNote,
   serializePost,
   serializeProfile,
@@ -609,29 +611,39 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
 
   const broken: { path: string; reason: string }[] = [];
 
-  const posts = (
+  const postEntries = (
     await mapLimit(postFiles, 6, async (entry) => {
       const raw = await readFile(gh, site, entry.path, ref);
       try {
-        return parsePost(slugOf(entry.name), raw ?? "");
+        return parsePostFile(entry.name, raw ?? "");
       } catch (e) {
         broken.push({ path: entry.path, reason: reasonOf(e) });
         return null;
       }
     })
   ).filter((post): post is NonNullable<typeof post> => post !== null);
+  const groupedPosts = groupPostEntries(postEntries);
+  for (const item of groupedPosts.broken) {
+    broken.push({ path: `${trimSlash(site.manifest.content.posts)}/${item.fileName}`, reason: item.reason });
+  }
+  const posts = groupedPosts.posts;
 
-  const projects = (
+  const projectEntries = (
     await mapLimit(projectFiles, 6, async (entry) => {
       const raw = await readFile(gh, site, entry.path, ref);
       try {
-        return parseProject(slugOf(entry.name), raw ?? "");
+        return parseProjectFile(entry.name, raw ?? "");
       } catch (e) {
         broken.push({ path: entry.path, reason: reasonOf(e) });
         return null;
       }
     })
   ).filter((project): project is NonNullable<typeof project> => project !== null);
+  const groupedProjects = groupProjectEntries(projectEntries);
+  for (const item of groupedProjects.broken) {
+    broken.push({ path: `${trimSlash(site.manifest.content.projects)}/${item.fileName}`, reason: item.reason });
+  }
+  const projects = groupedProjects.projects;
 
   const notes = (
     await mapLimit(notesFiles, 6, async (entry) => {

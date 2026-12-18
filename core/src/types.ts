@@ -1,5 +1,12 @@
 /** 内容契约。字段名不可改——所有主题都按这套读写。 */
 
+/** 单篇文章 / 作品的单语言译文内容；共享元数据（封面、标签、日期、链接等）始终来自主条目 */
+export interface ContentTranslation {
+  title: string;
+  description: string;
+  body: string;
+}
+
 export interface Post {
   slug: string;
   title: string;
@@ -11,6 +18,12 @@ export interface Post {
   cover: string;
   /** 不含 frontmatter 的 Markdown */
   body: string;
+  /** 主语言声明（如 zh_CN / en）；缺省视为站点主语言 */
+  lang?: string;
+  /** 译文映射（locale -> title / description / body）；写入时拆成同级 <slug>.<locale>.md 文件 */
+  translations?: Record<string, ContentTranslation>;
+  /** 内部解析：译文文件指向的主条目 slug；普通主条目不应带此字段 */
+  translationOf?: string;
   /** 未声明的 frontmatter 扩展字段（如 draft、pinned、repoUrl）；编辑时按原值保留 */
   extra?: Record<string, unknown>;
 }
@@ -27,6 +40,12 @@ export interface Project {
   /** 结束月份 YYYY-MM 或 "present"（可选，老作品没有） */
   end?: string;
   body: string;
+  /** 主语言声明（如 zh_CN / en）；缺省视为站点主语言 */
+  lang?: string;
+  /** 译文映射（locale -> title / description / body） */
+  translations?: Record<string, ContentTranslation>;
+  /** 内部解析：译文文件指向的主条目 slug */
+  translationOf?: string;
   /** 未声明的 frontmatter 扩展字段；编辑时按原值保留 */
   extra?: Record<string, unknown>;
 }

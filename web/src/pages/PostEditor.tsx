@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
+import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
@@ -8,6 +9,13 @@ import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 import { localDateString } from "../lib/notes-view";
+import {
+  PRIMARY_VIEW,
+  addTranslationCopy,
+  removeTranslation,
+  resolvePrimaryLanguage,
+  updateTranslation,
+} from "../lib/content-localization";
 
 interface Props {
   app: AppApi;
@@ -21,7 +29,16 @@ export function PostEditor({ app, slug, go }: Props) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
   const [dirty, setDirty] = useState(false);
+  const [activeLanguage, setActiveLanguage] = useState(PRIMARY_VIEW);
   const issuesId = useId();
+  const themeLanguages = app.site?.manifest.languages ?? [];
+  const siteLang = typeof app.state?.options?.lang === "string"
+    ? app.state.options.lang
+    : themeLanguages[0];
+  const primaryLang = resolvePrimaryLanguage(post.lang, siteLang, themeLanguages);
+  const translations = post.translations ?? {};
+  const translationLocale = activeLanguage !== PRIMARY_VIEW && translations[activeLanguage] ? activeLanguage : "";
+  const translation = translationLocale ? translations[translationLocale]! : null;
 
   useUnsavedGuard(dirty, persist);
   useFocusField();
@@ -36,10 +53,45 @@ export function PostEditor({ app, slug, go }: Props) {
     setDirty(true);
   };
 
+  const setLocalized = (field: "title" | "description" | "body", value: string) => {
+    if (translationLocale) {
+      setPost((prev) => ({
+        ...prev,
+        translations: updateTranslation(prev.translations, translationLocale, { [field]: value }),
+      }));
+      setDirty(true);
+    } else {
+      set(field, value);
+    }
+  };
+
+  const changePrimaryLanguage = (lang: string) => {
+    setPost((prev) => ({ ...prev, lang }));
+    setDirty(true);
+  };
+
+  const addLanguage = (locale: string) => {
+    const next = addTranslationCopy(post, post.translations, locale);
+    if (!next) return;
+    setPost((prev) => ({ ...prev, translations: next }));
+    setActiveLanguage(locale);
+    setDirty(true);
+  };
+
+  const removeLanguage = (locale: string) => {
+    if (!window.confirm(t("editor.removeLanguageConfirm"))) return;
+    setPost((prev) => ({ ...prev, translations: removeTranslation(prev.translations, locale) }));
+    if (activeLanguage === locale) setActiveLanguage(PRIMARY_VIEW);
+    setDirty(true);
+  };
+
   function persist(): boolean {
+    const nextTranslations = post.translations && Object.keys(post.translations).length > 0 ? post.translations : undefined;
     const candidate: Post = {
       ...post,
       slug: (draftSlug || slug || makeSlug(post.published)).trim(),
+      lang: primaryLang,
+      translations: nextTranslations,
     };
     const found = validatePost(candidate);
     setIssues(found);
@@ -79,15 +131,26 @@ export function PostEditor({ app, slug, go }: Props) {
       <p className="lede">{t("overview.tip")}</p>
 
       <section className="card stack">
+        <ContentLanguageBar
+          primaryLang={primaryLang}
+          translations={translations}
+          active={translationLocale || PRIMARY_VIEW}
+          supported={themeLanguages}
+          onPrimaryChange={changePrimaryLanguage}
+          onActiveChange={setActiveLanguage}
+          onAdd={addLanguage}
+          onRemove={removeLanguage}
+        />
+
         <div className="field">
           <label htmlFor="title">{t("editor.title")}</label>
           <input
             id="title"
             className="input"
-            value={post.title}
+            value={translation ? translation.title : post.title}
             aria-invalid={hasError("title") || undefined}
             aria-describedby={hasIssue("title") ? issuesId : undefined}
-            onChange={(e) => set("title", e.target.value)}
+            onChange={(e) => setLocalized("title", e.target.value)}
           />
         </div>
 
@@ -127,9 +190,9 @@ export function PostEditor({ app, slug, go }: Props) {
           <input
             id="desc"
             className="input"
-            value={post.description}
+            value={translation ? translation.description : post.description}
             aria-describedby={hasIssue("description") ? issuesId : undefined}
-            onChange={(e) => set("description", e.target.value)}
+            onChange={(e) => setLocalized("description", e.target.value)}
           />
         </div>
 
@@ -164,10 +227,11 @@ export function PostEditor({ app, slug, go }: Props) {
           <label>{t("editor.body")}</label>
           <div id="body" tabIndex={-1} className="focus-anchor">
             <MarkdownField
-              value={post.body}
-              onChange={(body) => set("body", body)}
+              key={`body-${translationLocale || "primary"}`}
+              value={translation ? translation.body : post.body}
+              onChange={(body) => setLocalized("body", body)}
               onUpload={app.uploadImage}
-              uploadContext={{ title: post.title, date: post.published }}
+              uploadContext={{ title: translation ? translation.title : post.title, date: post.published }}
               placeholder={t("editor.bodyPlaceholder")}
               site={app.site}
             />

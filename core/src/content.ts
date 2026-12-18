@@ -1,9 +1,41 @@
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import type { Change, Note, Post, Profile, Project, SiteManifest, SiteState } from "./types";
+import type { Change, ContentTranslation, Note, Post, Profile, Project, SiteManifest, SiteState } from "./types";
 
 export interface RawDoc {
   data: Record<string, unknown>;
   body: string;
+}
+
+/** Colophon 单篇内容可用的语言代码目录（与站点语言 / 主题语言包代码一致） */
+export interface ContentLanguageOption {
+  code: string;
+  label: string;
+  labelEn: string;
+}
+
+export const CONTENT_LANGUAGES: readonly ContentLanguageOption[] = [
+  { code: "zh_CN", label: "简体中文", labelEn: "Chinese (Simplified)" },
+  { code: "zh_TW", label: "繁體中文", labelEn: "Chinese (Traditional)" },
+  { code: "en", label: "English", labelEn: "English" },
+  { code: "ko", label: "한국어", labelEn: "Korean" },
+  { code: "ja", label: "日本語", labelEn: "Japanese" },
+  { code: "es", label: "Español", labelEn: "Spanish" },
+  { code: "id", label: "Bahasa Indonesia", labelEn: "Indonesian" },
+  { code: "th", label: "ไทย", labelEn: "Thai" },
+  { code: "tr", label: "Türkçe", labelEn: "Turkish" },
+  { code: "vi", label: "Tiếng Việt", labelEn: "Vietnamese" },
+];
+
+const CONTENT_LANG_BY_LOWER = new Map(CONTENT_LANGUAGES.map((item) => [item.code.toLowerCase(), item.code]));
+
+/** 把 zh-cn / ZH_cn / en 等写法规整成目录中的标准代码；不认识返回空串 */
+export function normalizeContentLang(value: string): string {
+  const key = String(value ?? "").trim().replace(/-/g, "_").toLowerCase();
+  return CONTENT_LANG_BY_LOWER.get(key) ?? "";
+}
+
+export function isContentLangCode(value: string): boolean {
+  return normalizeContentLang(value) === value;
 }
 
 const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
@@ -43,8 +75,8 @@ function extraYamlLines(extra: Record<string, unknown> | undefined): string[] {
   return yaml ? yaml.split(/\r?\n/) : [];
 }
 
-const POST_KNOWN = new Set(["title", "published", "description", "tags", "cover"]);
-const PROJECT_KNOWN = new Set(["title", "cover", "link", "description", "order", "start", "end"]);
+const POST_KNOWN = new Set(["title", "published", "description", "tags", "cover", "lang", "translationOf"]);
+const PROJECT_KNOWN = new Set(["title", "cover", "link", "description", "order", "start", "end", "lang", "translationOf"]);
 const PROFILE_KNOWN = new Set(["name", "tagline", "avatar", "bio", "email", "social"]);
 
 export function serializePost(post: Post): string {
@@ -55,6 +87,7 @@ export function serializePost(post: Post): string {
     `description: ${scalar(post.description)}`,
     `tags: ${inlineList(post.tags)}`,
     `cover: ${scalar(post.cover)}`,
+    ...(post.lang ? [`lang: ${scalar(post.lang)}`] : []),
     ...extraYamlLines(post.extra),
     "---",
     "",
@@ -77,8 +110,48 @@ export function serializeProject(project: Project): string {
   const end = project.end?.trim() ?? "";
   if (start) lines.push(`start: ${scalar(start)}`);
   if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
+  if (project.lang) lines.push(`lang: ${scalar(project.lang)}`);
   lines.push(...extraYamlLines(project.extra));
   lines.push("---", "", project.body.trim(), "");
+  return lines.join("\n");
+}
+
+/** 把单个译文写成同级 <slug>.<locale>.md；共享元数据从主条目复制以满足主题 schema，读取时仍以主条目为准 */
+export function serializePostTranslation(post: Post, locale: string, translation: ContentTranslation): string {
+  const lines = [
+    "---",
+    `title: ${scalar(translation.title)}`,
+    `published: ${post.published}`,
+    `description: ${scalar(translation.description)}`,
+    `tags: ${inlineList(post.tags)}`,
+    `cover: ${scalar(post.cover)}`,
+    `lang: ${scalar(locale)}`,
+    `translationOf: ${scalar(post.slug)}`,
+    ...extraYamlLines(post.extra),
+    "---",
+    "",
+    translation.body.trim(),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+export function serializeProjectTranslation(project: Project, locale: string, translation: ContentTranslation): string {
+  const lines = [
+    "---",
+    `title: ${scalar(translation.title)}`,
+    `cover: ${scalar(project.cover)}`,
+    `link: ${scalar(project.link)}`,
+    `description: ${scalar(translation.description)}`,
+    `order: ${project.order}`,
+  ];
+  const start = project.start?.trim() ?? "";
+  const end = project.end?.trim() ?? "";
+  if (start) lines.push(`start: ${scalar(start)}`);
+  if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
+  lines.push(`lang: ${scalar(locale)}`, `translationOf: ${scalar(project.slug)}`);
+  lines.push(...extraYamlLines(project.extra));
+  lines.push("---", "", translation.body.trim(), "");
   return lines.join("\n");
 }
 
@@ -105,6 +178,16 @@ export function serializeProfile(profile: Profile): string {
   return `${JSON.stringify(output, null, 2)}\n`;
 }
 
+function parseLangFields(data: Record<string, unknown>): { lang?: string; translationOf?: string } {
+  const rawLang = str(data.lang).trim();
+  const lang = rawLang ? normalizeContentLang(rawLang) || rawLang : "";
+  const translationOf = str(data.translationOf).trim();
+  return {
+    ...(lang ? { lang } : {}),
+    ...(translationOf ? { translationOf } : {}),
+  };
+}
+
 export function parsePost(slug: string, raw: string): Post {
   const { data, body } = splitFrontmatter(raw);
   const extra = extraFields(data, POST_KNOWN);
@@ -116,6 +199,7 @@ export function parsePost(slug: string, raw: string): Post {
     tags: strArray(data.tags),
     cover: str(data.cover),
     body,
+    ...parseLangFields(data),
     ...(extra ? { extra } : {}),
   };
 }
@@ -135,6 +219,7 @@ export function parseProject(slug: string, raw: string): Project {
     ...(start ? { start } : {}),
     ...(end ? { end } : {}),
     body,
+    ...parseLangFields(data),
     ...(extra ? { extra } : {}),
   };
 }
@@ -247,6 +332,55 @@ export function projectPath(manifest: SiteManifest, slug: string): string {
   return `${trimSlash(manifest.content.projects)}/${slug}.md`;
 }
 
+export function postTranslationPath(manifest: SiteManifest, slug: string, locale: string): string {
+  return `${trimSlash(manifest.content.posts)}/${slug}.${locale}.md`;
+}
+
+export function projectTranslationPath(manifest: SiteManifest, slug: string, locale: string): string {
+  return `${trimSlash(manifest.content.projects)}/${slug}.${locale}.md`;
+}
+
+/** 解析内容文件名（可带 .md）：hello-world.md 或 hello-world.en.md / hello-world.zh_CN.md */
+export function parseContentFilename(fileName: string): { slug: string; locale?: string } | null {
+  const name = fileName.endsWith(".md") ? fileName.slice(0, -3) : fileName;
+  if (!name || name.includes("/") || name.includes("\\")) return null;
+  const dot = name.indexOf(".");
+  if (dot < 0) return isValidSlug(name) ? { slug: name } : null;
+  const slug = name.slice(0, dot);
+  const rawLocale = name.slice(dot + 1);
+  if (!isValidSlug(slug) || !rawLocale) return null;
+  const locale = normalizeContentLang(rawLocale);
+  if (!locale || locale !== rawLocale) return null;
+  return { slug, locale };
+}
+
+/** 从文件名 + 原文解析文章（主条目或译文）；文件名与 frontmatter 的译文声明必须一致 */
+export function parsePostFile(fileName: string, raw: string): Post {
+  const name = parseContentFilename(fileName);
+  if (!name) throw new Error("文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
+  const post = parsePost(name.slug, raw);
+  if (name.locale) {
+    if (post.translationOf !== name.slug) throw new Error(`译文 frontmatter translationOf 必须是 ${name.slug}。`);
+    if (post.lang !== name.locale) throw new Error(`译文 frontmatter lang 必须是 ${name.locale}。`);
+  } else if (post.translationOf) {
+    throw new Error("译文文件必须命名为 <slug>.<locale>.md。");
+  }
+  return post;
+}
+
+export function parseProjectFile(fileName: string, raw: string): Project {
+  const name = parseContentFilename(fileName);
+  if (!name) throw new Error("文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
+  const project = parseProject(name.slug, raw);
+  if (name.locale) {
+    if (project.translationOf !== name.slug) throw new Error(`译文 frontmatter translationOf 必须是 ${name.slug}。`);
+    if (project.lang !== name.locale) throw new Error(`译文 frontmatter lang 必须是 ${name.locale}。`);
+  } else if (project.translationOf) {
+    throw new Error("译文文件必须命名为 <slug>.<locale>.md。");
+  }
+  return project;
+}
+
 export function profilePath(manifest: SiteManifest): string {
   return trimSlash(manifest.content.profile);
 }
@@ -340,6 +474,112 @@ export function removeProjectChange(manifest: SiteManifest, slug: string): Chang
   return { path: projectPath(manifest, slug), content: null };
 }
 
+/** 主条目 + 全部译文文件；保存一次时一起写入 */
+export function postChanges(manifest: SiteManifest, post: Post): Change[] {
+  return [
+    postChange(manifest, post),
+    ...Object.entries(post.translations ?? {}).map(([locale, translation]) => ({
+      path: postTranslationPath(manifest, post.slug, locale),
+      content: serializePostTranslation(post, locale, translation),
+    })),
+  ];
+}
+
+export function projectChanges(manifest: SiteManifest, project: Project): Change[] {
+  return [
+    projectChange(manifest, project),
+    ...Object.entries(project.translations ?? {}).map(([locale, translation]) => ({
+      path: projectTranslationPath(manifest, project.slug, locale),
+      content: serializeProjectTranslation(project, locale, translation),
+    })),
+  ];
+}
+
+/** 删除主条目时连译文一起删除 */
+export function removePostChanges(manifest: SiteManifest, post: Pick<Post, "slug" | "translations">): Change[] {
+  return [
+    removePostChange(manifest, post.slug),
+    ...Object.keys(post.translations ?? {}).map((locale) => ({
+      path: postTranslationPath(manifest, post.slug, locale),
+      content: null,
+    })),
+  ];
+}
+
+export function removeProjectChanges(manifest: SiteManifest, project: Pick<Project, "slug" | "translations">): Change[] {
+  return [
+    removeProjectChange(manifest, project.slug),
+    ...Object.keys(project.translations ?? {}).map((locale) => ({
+      path: projectTranslationPath(manifest, project.slug, locale),
+      content: null,
+    })),
+  ];
+}
+
+/**
+ * 把加载到的文章 / 作品条目（含译文文件解析结果）合并成主条目列表，
+ * 译文挂到主条目的 translations；孤立 / 重复 / 非法译文进入 broken。
+ */
+export function groupPostEntries(entries: Post[]): {
+  posts: Post[];
+  broken: { fileName: string; reason: string }[];
+} {
+  const grouped = groupLocalizedEntries(entries);
+  return { posts: grouped.items, broken: grouped.broken };
+}
+
+export function groupProjectEntries(entries: Project[]): {
+  projects: Project[];
+  broken: { fileName: string; reason: string }[];
+} {
+  const grouped = groupLocalizedEntries(entries);
+  return { projects: grouped.items, broken: grouped.broken };
+}
+
+function groupLocalizedEntries<T extends {
+  slug: string;
+  title: string;
+  description: string;
+  body: string;
+  lang?: string;
+  translationOf?: string;
+  translations?: Record<string, ContentTranslation>;
+}>(entries: T[]): { items: T[]; broken: { fileName: string; reason: string }[] } {
+  const broken: { fileName: string; reason: string }[] = [];
+  const primaries = new Map<string, T>();
+  for (const entry of entries) {
+    if (entry.translationOf) continue;
+    primaries.set(entry.slug, { ...entry, ...(entry.translations ? { translations: { ...entry.translations } } : {}) } as T);
+  }
+  for (const entry of entries) {
+    if (!entry.translationOf) continue;
+    const primary = primaries.get(entry.translationOf);
+    const locale = normalizeContentLang(entry.lang ?? "");
+    const fileName = `${entry.translationOf}.${entry.lang || "unknown"}.md`;
+    if (!primary) {
+      broken.push({ fileName, reason: `译文缺少主条目 ${entry.translationOf}。` });
+      continue;
+    }
+    if (!locale || entry.lang !== locale) {
+      broken.push({ fileName, reason: "译文的 lang 不是支持的语言代码。" });
+      continue;
+    }
+    const existing = primary.translations?.[locale];
+    if (existing) {
+      broken.push({ fileName, reason: `主条目已经有 ${locale} 译文。` });
+      continue;
+    }
+    primaries.set(entry.translationOf, {
+      ...primary,
+      translations: {
+        ...(primary.translations ?? {}),
+        [locale]: { title: entry.title, description: entry.description, body: entry.body },
+      },
+    });
+  }
+  return { items: [...primaries.values()], broken };
+}
+
 export function profileChange(manifest: SiteManifest, profile: Profile): Change {
   return { path: profilePath(manifest), content: serializeProfile(profile) };
 }
@@ -383,32 +623,32 @@ export function sanitizePendingChanges(manifest: SiteManifest, changes: Change[]
     }
 
     if (change.path.startsWith(postsPrefix) && change.path.endsWith(".md")) {
-      const slug = change.path.slice(postsPrefix.length, -3);
-      if (!isValidSlug(slug)) continue;
+      const fileName = change.path.slice(postsPrefix.length);
+      if (!parseContentFilename(fileName)) continue;
       if (change.content === null) {
         valid.push(change);
       } else {
         try {
-          parsePost(slug, change.content);
+          parsePostFile(fileName, change.content);
           valid.push(change);
         } catch {
-          // 丢弃损坏的 YAML frontmatter
+          // 丢弃损坏的 YAML frontmatter 或文件名不合法
         }
       }
       continue;
     }
 
     if (change.path.startsWith(projectsPrefix) && change.path.endsWith(".md")) {
-      const slug = change.path.slice(projectsPrefix.length, -3);
-      if (!isValidSlug(slug)) continue;
+      const fileName = change.path.slice(projectsPrefix.length);
+      if (!parseContentFilename(fileName)) continue;
       if (change.content === null) {
         valid.push(change);
       } else {
         try {
-          parseProject(slug, change.content);
+          parseProjectFile(fileName, change.content);
           valid.push(change);
         } catch {
-          // 丢弃损坏的 YAML frontmatter
+          // 丢弃损坏的 YAML frontmatter 或文件名不合法
         }
       }
       continue;
@@ -449,8 +689,14 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
   const profPath = trimSlash(manifest.content.profile);
 
   let profile = state.profile;
-  const postsBySlug = new Map(state.posts.map((post) => [post.slug, post]));
-  const projectsBySlug = new Map(state.projects.map((project) => [project.slug, project]));
+  const postsBySlug = new Map(state.posts.map((post) => [
+    post.slug,
+    { ...post, ...(post.translations ? { translations: { ...post.translations } } : {}) },
+  ]));
+  const projectsBySlug = new Map(state.projects.map((project) => [
+    project.slug,
+    { ...project, ...(project.translations ? { translations: { ...project.translations } } : {}) },
+  ]));
   const notesBySlug = new Map((state.notes ?? []).map((note) => [note.slug, note]));
 
   for (const change of valid) {
@@ -460,16 +706,80 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
     }
 
     if (change.path.startsWith(postsPrefix) && change.path.endsWith(".md")) {
-      const slug = change.path.slice(postsPrefix.length, -3);
-      if (change.content === null) postsBySlug.delete(slug);
-      else postsBySlug.set(slug, parsePost(slug, change.content));
+      const fileName = change.path.slice(postsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name) continue;
+      if (change.content === null) {
+        if (!name.locale) {
+          postsBySlug.delete(name.slug);
+        } else {
+          const prev = postsBySlug.get(name.slug);
+          if (prev?.translations) {
+            const translations = { ...prev.translations };
+            delete translations[name.locale];
+            if (Object.keys(translations).length === 0) delete prev.translations;
+            else prev.translations = translations;
+          }
+        }
+      } else if (!name.locale) {
+        const parsed = parsePostFile(fileName, change.content);
+        const prev = postsBySlug.get(name.slug);
+        postsBySlug.set(name.slug, {
+          ...parsed,
+          ...(prev?.translations ? { translations: { ...prev.translations } } : {}),
+        });
+      } else {
+        const parsed = parsePostFile(fileName, change.content);
+        const prev = postsBySlug.get(name.slug);
+        if (prev) {
+          postsBySlug.set(name.slug, {
+            ...prev,
+            translations: {
+              ...(prev.translations ?? {}),
+              [name.locale]: { title: parsed.title, description: parsed.description, body: parsed.body },
+            },
+          });
+        }
+      }
       continue;
     }
 
     if (change.path.startsWith(projectsPrefix) && change.path.endsWith(".md")) {
-      const slug = change.path.slice(projectsPrefix.length, -3);
-      if (change.content === null) projectsBySlug.delete(slug);
-      else projectsBySlug.set(slug, parseProject(slug, change.content));
+      const fileName = change.path.slice(projectsPrefix.length);
+      const name = parseContentFilename(fileName);
+      if (!name) continue;
+      if (change.content === null) {
+        if (!name.locale) {
+          projectsBySlug.delete(name.slug);
+        } else {
+          const prev = projectsBySlug.get(name.slug);
+          if (prev?.translations) {
+            const translations = { ...prev.translations };
+            delete translations[name.locale];
+            if (Object.keys(translations).length === 0) delete prev.translations;
+            else prev.translations = translations;
+          }
+        }
+      } else if (!name.locale) {
+        const parsed = parseProjectFile(fileName, change.content);
+        const prev = projectsBySlug.get(name.slug);
+        projectsBySlug.set(name.slug, {
+          ...parsed,
+          ...(prev?.translations ? { translations: { ...prev.translations } } : {}),
+        });
+      } else {
+        const parsed = parseProjectFile(fileName, change.content);
+        const prev = projectsBySlug.get(name.slug);
+        if (prev) {
+          projectsBySlug.set(name.slug, {
+            ...prev,
+            translations: {
+              ...(prev.translations ?? {}),
+              [name.locale]: { title: parsed.title, description: parsed.description, body: parsed.body },
+            },
+          });
+        }
+      }
       continue;
     }
 
