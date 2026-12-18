@@ -32,6 +32,7 @@ function zhPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): 
     `5. ${readStep}`,
     "6. 以后每次帮我改内容，先用 upsert_post、upsert_project、upsert_note、upload_image、update_profile 或 update_options 暂存，并用 preview_changes 展示字段变化、将写入的完整内容和 AGENTS.md 更新；只有我明确确认后，才调用 publish 且 confirm=true。发布后调用 get_status 告诉我构建结果。小笺只接受 date 和 Markdown 正文，不要传 tags、标题、摘要、描述或封面。要删除内容时，先用 get_site 查看并向我展示目标，取得我明确确认后再调用 delete_content（confirm=true）暂存删除，并用 preview_changes 展示将删除的字段与内容；删除同样只在 publish 且 confirm=true 后生效；图片只通过 upload_image 传入 base64 数据（二进制 ≤5MB，仅 png/jpg/gif/webp/avif，拒绝 SVG），不要读取任意本地路径或代抓远程 URL，也不要打印 base64。",
     "7. 如果我要新建网站，先用 list_templates 和我确认主题、仓库名和网站公开可见，再调用 create_site 且 confirm=true；不要擅自创建公开仓库。",
+    "8. 如果我要换主题，先用 list_templates 和我确认目标主题、能力以及保留内容的承诺，再调用 set_theme 且 confirm=true；有未发布暂存时先发布或放弃；仓库有新提交时不要强推，重新读取后再试。",
     "",
     "如果你当前客户端不允许你添加 MCP server 或运行命令，请直接告诉我需要点什么、粘贴什么，不要假装已经连上。",
   ].join("\n");
@@ -55,6 +56,7 @@ function enPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): 
     `5. ${readStep}`,
     "6. For every future content change, first stage it with upsert_post, upsert_project, upsert_note, upload_image, update_profile, or update_options, and use preview_changes to show me field diffs, the exact content to be written and any AGENTS.md guide update. Only call publish with confirm=true after I explicitly confirm. Then call get_status and tell me how the build is doing. Notes accept only date and a Markdown body; do not pass tags, title, summary, description, or cover. Before deleting content, inspect and show the target with get_site and get my explicit confirmation, then call delete_content with confirm=true to stage it; use preview_changes to show the fields/content to be deleted. Deletion also becomes final only with publish(confirm=true). For images use upload_image with base64 data only (binary <=5MB, png/jpg/gif/webp/avif only, no SVG); never read arbitrary local paths, fetch remote URLs on my behalf, or print base64.",
     "7. If I want to create a new site, first confirm the theme, repository name and public visibility with me using list_templates, then call create_site with confirm=true; never create a public repository on your own.",
+    "8. If I want to switch themes, first confirm the target theme, capabilities and content-preservation promise with me using list_templates, then call set_theme with confirm=true; publish or discard any staged changes first; if the repository moved, do not force anything—re-read and retry.",
     "",
     "If your current client does not let you add an MCP server or run commands, tell me exactly what to click or paste instead. Do not pretend to be connected.",
   ].join("\n");

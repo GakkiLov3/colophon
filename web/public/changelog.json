@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.5.3",
+    "version": "0.5.3",
+    "publishedAt": "2026-12-18T12:30:00Z",
+    "title": {
+      "zh": "让 AI 把内容、媒体和主题都管起来",
+      "en": "Let your agent manage content, media and themes"
+    },
+    "highlights": {
+      "zh": [
+        "MCP 工具面扩到 16 个：新增只读暂存预览、作品与小笺编辑、站点按类型或 slug 读取、主题语言与能力元数据，以及确认后的图片上传、内容删除与主题切换。",
+        "上传图片校验真实格式、大小与重名，预览只显示路径、字节与 SHA-256 而不回显 base64；删除内容与切换主题都需要独立确认、单次 commit 与父提交校验，仓库有新提交时不覆盖。",
+        "提示词、工具说明与工作台同步新的安全流程；历史回退仍只在浏览器工作台使用，不开放 MCP。"
+      ],
+      "en": [
+        "The MCP surface grows to 16 tools: read-only staged previews, project and note editing, site reads by kind or slug, theme language and capability metadata, plus confirmed image uploads, content deletion and theme switching.",
+        "Image uploads validate real format, size and filename collisions; previews show path, bytes and SHA-256 without echoing base64. Deletion and theme switches each require explicit confirmation, one commit and parent checks, never overwriting newer commits.",
+        "Prompts, tool descriptions and the Studio now share the safer workflow; history rollback remains browser-only and is not exposed through MCP."
+      ]
+    }
+  },
+  {
     "id": "0.5.2",
     "version": "0.5.2",
     "publishedAt": "2026-12-18T10:40:00Z",

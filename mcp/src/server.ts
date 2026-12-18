@@ -3,7 +3,7 @@ import { CoreError, type GitHub, type Issue } from "@colophon/core";
 import { z } from "zod";
 import { AuthError, makeGitHub, resolveAuth } from "./auth";
 import { loadConfig, SERVER_NAME, SERVER_VERSION, type McpConfig } from "./config";
-import { AgentSession, publicIssue, type DeleteContentInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
+import { AgentSession, publicIssue, type DeleteContentInput, type SetThemeInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
 
 export interface ColophonServerOptions {
   getGitHub?: () => Promise<GitHub>;
@@ -130,8 +130,9 @@ Workflow:
 6. Notes (小笺) have no tags, title, summary, description or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
 7. Upload images only with upload_image using name + base64 image data (png/jpg/gif/webp/avif, <= 5MB binary, no SVG). Never read arbitrary local paths or fetch remote URLs on the user's behalf; images are committed with publish in the same commit.
 8. To delete content: first inspect and show the target with get_site, get explicit confirmation from the user, then call delete_content with confirm=true to stage it; inspect the staged deletion with preview_changes and run validate before asking for the final publish confirmation. Deletion is staged and only becomes final with publish(confirm=true); never delete a whole site. Git history still keeps deleted content.
-9. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
-10. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
+9. Use set_theme to switch a site's theme only after showing the target theme name/capabilities and the content-preservation promise from list_templates/get_site and getting explicit user confirmation; pass confirm=true. It requires no staged changes and uses a fresh HEAD/expectedParentSha, so remote changes cause a conflict instead of overwriting content. Then use get_status.
+10. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
+11. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
 
 ---
 Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.3 Agent 契约（MCP）。
@@ -144,8 +145,9 @@ Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本
 6. 小笺（notes）没有 tags、标题、摘要、描述或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
 7. 图片只能用 upload_image 传 name 与 base64 图片数据（png/jpg/gif/webp/avif，二进制不超过 5MB，不支持 SVG）。不要替用户读取任意本地路径或抓取远程 URL；图片随 publish 在同一次提交写入。
 8. 删除内容前先用 get_site 查看并展示目标，取得用户明确确认后再调用 delete_content 传 kind、slug 与 confirm=true 暂存删除；随后用 preview_changes 展示将删除的字段/内容并运行 validate，再询问最终发布确认。删除只在暂存中，最终由 publish(confirm=true) 提交；不要删除整站。Git 历史仍保留已删内容。
-9. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
-10. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;;
+9. 换主题前先用 list_templates / get_site 向用户展示目标主题名称、能力与保留内容的承诺并取得明确确认，再调用 set_theme 且 confirm=true；要求当前没有暂存改动，并使用 fresh HEAD / expectedParentSha，远端有新提交时返回冲突、不覆盖内容。提交后调用 get_status。
+10. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
+11. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;
@@ -433,6 +435,28 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       handle(async () => {
         const gh = await getGitHub();
         return session.updateOptions(gh, { site: args.site, patch: args.patch });
+      }),
+  );
+
+  server.registerTool(
+    "set_theme",
+    {
+      title: "Switch site theme",
+      description: bi(
+        "切换站点主题（真实外部写入，创建一次 commit）。theme 必须是 list_templates 返回的 id；调用前先向用户展示目标主题名称、语言/能力与保留内容（文章、作品、小笺、资料、站点设置、about 与已上传图片）的承诺并取得明确确认，再传 confirm=true。要求当前 MCP 会话没有暂存改动；以 fresh HEAD / expectedParentSha 提交，仓库有新提交时失败且不覆盖内容；更新受管 AGENTS.md，不直接编辑主题源码或工作流。返回 commit SHA 与文件数，之后调用 get_status 查看构建。",
+        "Switch the site theme (a real external write that creates one commit). theme must be an id returned by list_templates; before calling, show the user the target theme name, languages/capabilities and the promise to keep content (posts, projects, notes, profile, site settings, about and uploaded images), get explicit confirmation, then pass confirm=true. Requires no staged changes in this MCP session; commits with a fresh HEAD / expectedParentSha and fails without overwriting if the repository moved. Updates the managed AGENTS.md and never edits theme source or workflows directly. Returns the commit SHA and file count; call get_status afterwards.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        theme: z.string().min(1).describe(bi("目标主题 id，来自 list_templates（如 fuwari、cactus、sphere）", "Target theme id from list_templates (e.g. fuwari, cactus, sphere)")),
+        confirm: z.literal(true).describe(bi("先展示目标主题并取得用户明确确认后才传 true；否则不要调用本工具", "Pass true only after showing the target theme and getting explicit user confirmation; otherwise do not call this tool")),
+      },
+      annotations: { ...EXTERNAL_WRITE, title: "Switch theme", destructiveHint: true },
+    },
+    async (args) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.setTheme(gh, config, args as SetThemeInput);
       }),
   );
 

@@ -94,6 +94,27 @@ export function createFakeGitHub() {
   let blobSeq = 0;
   let treeSeq = 0;
   let commitSeq = 0;
+  const themeFiles = new Map<string, string>();
+  const themeTree: { path: string; type: "blob"; sha: string }[] = [];
+  const themeManifests: Record<string, unknown> = {
+    fuwari: testManifest,
+    sphere: testSphereManifest,
+    cactus: testCactusManifest,
+  };
+  let themeSeq = 0;
+  for (const [themeId, themeManifest] of Object.entries(themeManifests)) {
+    const files: Record<string, string> = {
+      ".site.json": JSON.stringify(themeManifest),
+      "astro.config.mjs": `// ${themeId} config\n`,
+      [`src/components/${themeId}/Badge.astro`]: `<span>${themeId}</span>\n`,
+      "src/pages/index.astro": `---\n// ${themeId} home\n---\n`,
+    };
+    for (const [rel, content] of Object.entries(files)) {
+      const sha = `theme-${themeId}-${(themeSeq += 1)}`;
+      themeFiles.set(sha, content);
+      themeTree.push({ path: `themes/${themeId}/${rel}`, type: "blob", sha });
+    }
+  }
 
   function dirListing(path: string) {
     const prefix = path.replace(/\/+$/, "") + "/";
@@ -169,6 +190,16 @@ export function createFakeGitHub() {
       });
     }
 
+    if (path === "/repos/GakkiLov3/colophon-themes/git/trees/main") {
+      return respond(200, { tree: themeTree, truncated: false });
+    }
+    const themeBlobMatch = path.match(/^\/repos\/GakkiLov3\/colophon-themes\/git\/blobs\/(.+)$/);
+    if (themeBlobMatch) {
+      const content = themeFiles.get(themeBlobMatch[1]!);
+      return content === undefined
+        ? respond(404, { message: "not found" })
+        : respond(200, { encoding: "base64", content: toBase64(content) });
+    }
     const themeManifestMatch = path.match(/^\/repos\/GakkiLov3\/colophon-themes\/contents\/themes\/(fuwari|sphere|cactus)\/\.site\.json$/);
     if (themeManifestMatch) {
       const selected =
@@ -221,6 +252,17 @@ export function createFakeGitHub() {
         });
       }
 
+      const treeGet = rest.match(/^git\/trees\/([^/]+)$/);
+      if (treeGet && method === "GET" && treeGet[1] === "main") {
+        return respond(200, {
+          truncated: false,
+          tree: [...state.files.keys()].map((filePath, index) => ({
+            path: filePath,
+            type: "blob",
+            sha: `file-sha-${index}`,
+          })),
+        });
+      }
       if (rest === "git/ref/heads/main") {
         return respond(200, { object: { sha: state.head } });
       }

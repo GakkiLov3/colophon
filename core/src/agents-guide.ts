@@ -64,6 +64,7 @@ export function renderAgentsGuide(
     "- 作品时间段 `start` / `end` 用 `YYYY-MM`，进行中的项目用 `end: present`；不确定就留空。",
     "- 小笺只接受 `date`（真实 `YYYY-MM-DD`）和 Markdown 正文，没有 tags / 标题 / 摘要 / 描述 / 封面；向 `upsert_note` 传这些字段会被拒绝，主题未启用 notes 能力时不要写小笺。",
     "- 图片只通过 `upload_image` 传 `name` + `base64`（png / jpg / gif / webp / avif，≤5MB，不支持 SVG）；校验魔数、重名自动 `-2/-3`，最终随 `publish(confirm=true)` 一次提交。不要读取任意本地路径或代抓远程 URL。",
+    "- 换主题用 `set_theme`：先向用户展示目标主题与保留内容承诺并取得明确确认，传 `confirm=true`；要求没有暂存改动、使用 fresh HEAD / `expectedParentSha`，仓库有新提交时冲突不覆盖，不能直接编辑主题源码。",
     "- 不修改 `.site.json`、`src/_colophon/**`、主题代码和 `.github/workflows/**`；换主题、改站点设置走 Colophon 工作台或 MCP。历史回退（`rollback` / `rollbackTo`）和删除整站不在 MCP 开放，继续只在浏览器工作台。",
     "- 新建文章需要 title、published（真实日期 YYYY-MM-DD）和正文；slug 缺省时可生成 `post-YYYYMMDD-xxxx`。",
     "- 封面、头像、链接允许 `https://` / `http://` 或以 `/` 开头的站内路径；拒绝 `javascript:`、`data:`、`//`。微信社交条目的 url 是微信号纯文本。",

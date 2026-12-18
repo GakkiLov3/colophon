@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   AGENTS_GUIDE_PATH,
   agentsGuideChange,
+  applyThemeWithResult,
   commitAgentChanges,
   connectSite,
   CoreError,
@@ -498,6 +499,11 @@ export interface DeleteContentInput {
   slug: string;
 }
 
+export interface SetThemeInput {
+  site?: string;
+  theme: string;
+}
+
 export interface GetSiteFilters {
   kind?: ContentKind;
   slug?: string;
@@ -886,6 +892,51 @@ export class AgentSession {
       },
       agentGuide: bi("仓库根目录 AGENTS.md 已写入当前主题的内容契约。", "The repository-root AGENTS.md now contains the content contract for the current theme."),
       next: bi(`用 get_site({ "site": "${site.repo}" }) 查看初始内容；发布内容前先 upsert_post 并通过 publish。`, `Use get_site({ "site": "${site.repo}" }) to inspect the initial content; before publishing, stage with upsert_* and publish.`),
+    };
+  }
+
+  async setTheme(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput) {
+    return this.exclusive(() => this.setThemeNow(gh, config, input));
+  }
+
+  private async setThemeNow(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput) {
+    if (this.pending) {
+      throw new CoreError("invalid_input", "有暂存改动尚未发布，请先 publish 或 discard_changes，再换主题。");
+    }
+    const themeId = typeof input.theme === "string" ? input.theme.trim() : "";
+    if (!themeId) throw new CoreError("invalid_input", "请选择要切换的主题 id（来自 list_templates）。");
+    const site = await this.resolveSite(gh, input.site);
+    const headSha = await getBranchHead(gh, site);
+    const applied = await applyThemeWithResult(
+      gh,
+      site,
+      { themes: config.themes, themeId },
+      {
+        expectedParentSha: headSha,
+        conflictMessage: "仓库刚才有新提交，主题还没有切换。请刷新后重试。",
+      },
+    );
+    const nextSite = applied.site;
+    return {
+      status: "switched" as const,
+      site: siteId(nextSite),
+      url: nextSite.url,
+      previousTheme: { id: site.manifest.id ?? null, name: site.manifest.name },
+      theme: {
+        id: nextSite.manifest.id ?? null,
+        name: nextSite.manifest.name,
+        languages: nextSite.manifest.languages ?? [],
+        routes: nextSite.manifest.routes ?? [],
+        supportsNotes: notesEnabled(nextSite.manifest),
+      },
+      commitSha: applied.commit.commitSha,
+      previousSha: applied.commit.previousSha,
+      files: applied.commit.files,
+      pending: [] as PendingSummary[],
+      next: bi(
+        "主题切换已提交，GitHub Actions 构建通常需要 1–2 分钟。调用 get_status 查看进度，或在浏览器工作台 / 站点确认新外观与旧内容。",
+        "The theme switch was committed. GitHub Actions usually takes 1–2 minutes; call get_status to follow the build or check the new look and existing content in the browser Studio / site.",
+      ),
     };
   }
 

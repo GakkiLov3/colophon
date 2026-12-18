@@ -1,4 +1,4 @@
-# `@colophon/mcp` — Colophon Agent 契约（0.5.3 Phase B）
+# `@colophon/mcp` — Colophon Agent 契约（0.5.3）
 
 薄 stdio MCP 适配层：把 `@colophon/core` 的内容校验、单次提交、站点设置和构建状态暴露给用户自己带的 AI agent（OpenCode / WorkBuddy / Cursor / Claude Code 等）。**不自建 AI、不存用户内容、不在服务端持有 token。**
 
@@ -57,6 +57,7 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `upsert_note` | **否，仅暂存** | 新建/更新小笺，只有 `date`（真实 `YYYY-MM-DD`）与 Markdown 正文；主题需启用 notes 能力，否则 `unsupported_capability`；传 `tags` / 标题 / 摘要 / 描述 / 封面会被拒绝；省略 slug 用 Core 规则生成 |
 | `upload_image` | **否，仅暂存** | 传入带合法扩展名的 `name` + base64 图片数据（可选 `title` / `date`，`date` 非空且为真实 `YYYY-MM-DD`）：只支持 png / jpg / gif / webp / avif、二进制 ≤5MB、拒绝 SVG；Core 校验扩展名、真实魔数与重名自动 `-2/-3`，连续点号标题转为连字符；返回可读文件名、`/uploads/...` 站内路径、字节数与 SHA-256，不返回 base64；最终随同一次 `publish` 写入 `public/uploads/` |
 | `delete_content` | **否，仅暂存** | 用 `get_site` 展示目标并取得用户明确确认后，传 `confirm: true` 暂存删除一篇文章/作品/小笺；再用 `preview_changes` 展示将删除的字段/内容，真正删除只在 `publish(confirm: true)`；不能删整站、配置、主题源码、工作流或上传图片；Git 历史仍保留旧内容，历史回退仍只在浏览器工作台 |
+| `set_theme` | 是（立即） | 切换站点主题，必须传 `theme`（来自 `list_templates`）与 `confirm: true`；先向用户展示目标主题名称、语言/能力与保留内容的承诺并取得明确确认。要求当前 MCP 会话无暂存改动；使用 fresh HEAD / `expectedParentSha`，冲突不覆盖；保留文章/作品/小笺/资料/站点设置/about/uploads，更新受管 `AGENTS.md` 并返回 commit 详情；不编辑主题源码或工作流 |
 | `update_profile` | **否，仅暂存** | 局部更新个人资料；`social` 传入时整体替换；保留 `profile.json` 的未声明扩展字段 |
 | `update_options` | **否，仅暂存** | 局部补丁更新语言、主题选项、identity、menu 等；普通对象深合并（局部 identity 更新保留 logo/favicon 等兄弟键），数组整体替换；`identity:null` / `menu:null` 清空；未知键与 key/token/secret 类字段会被拒绝 |
 | `validate` | 否 | 校验当前站点 + 暂存改动（含 `site.json` 白名单与敏感字段）；返回 `scope / slug / field / code / message / hint` 结构化问题，不暴露仓库文件路径 |
@@ -64,9 +65,9 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `get_status` | 否 | 查看最新或指定 commit 的 Actions 构建阶段（准备 / 渲染 / 上线）与失败位置 |
 | `discard_changes` | 否 | 放弃当前 MCP 会话的暂存改动 |
 
-### 规划中的能力（0.5.3 Phase C 尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
+### 规划之外的边界
 
-当前发布的 MCP 有上表的 15 个工具；以下为 0.5.3 最后阶段规划能力，未实现前不会出现在工具列表里：
+当前发布的 MCP 有上表的 16 个工具；0.5.3 规划的能力已全部提供：
 
 - **主题**：`set_theme`（需独立确认；保留内容、资料、小笺与设置；无 pending、fresh HEAD / `expectedParentSha`）。
 - **明确不开放 / 不做**：历史回退（`rollback` / `rollbackTo`）暂不开放 MCP，继续只在浏览器工作台；不做 `delete_site`、任意文件读写、直接改 `.site.json` / 工作流 / 主题源码、通过 MCP 写入 token 或统计 key、自动发布、服务端暂存。
@@ -74,6 +75,7 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 ### 暂存与确认
 
 - `upsert_post` / `upsert_project` / `upsert_note` / `upload_image` / `delete_content` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿与图片 base64 不持久化，避免在用户仓库里留下未发布内容；`preview_changes` 只读展示字段前后值、将写入的完整文本内容与图片的文件名、计划站内路径、字节数、SHA-256（不返回 base64），图片本身的字节随 `publish` 提交；删除未发布的暂存新建只会撤销草稿，不生成远端删除。
+- `set_theme` 与 `publish` / `create_site` 同级：真实外部写、必须单独确认；要求当前没有暂存改动，不能绕过暂存门禁。成功后不产生 pending，`discard_changes` 不会撤销已提交的主题切换；仓库在切换前有新提交时返回 `commit_conflict`，保留远端与用户内容。
 - `publish` 前必须把改动摘要与正文预览展示给用户，并得到明确同意；`confirm` 是必填的 `true`。若仓库在暂存后有新提交，publish 返回 `commit_conflict` 并保留暂存，由用户决定丢弃重来。
 - 同一 MCP server 的读写/暂存/发布调用**串行执行**，并发工具调用不会互相覆盖 pending 或丢掉其中一次修改；待发布草稿仍只在进程内存里。
 - MCP 的 instructions、工具描述、错误 hint、登录错误与成功响应的 `next` / `message` 为**英文 + 中文双语**，英文用户可以让 agent 全程用英文交互；核心校验 `message` 仍以中文为主，agent 应用用户语言解释（保留 `code` / 字段 / `hint`）。

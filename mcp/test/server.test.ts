@@ -67,6 +67,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
         "list_templates",
         "preview_changes",
         "publish",
+        "set_theme",
         "update_options",
         "update_profile",
         "upload_image",
@@ -96,6 +97,12 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(del?.inputSchema.required).toEqual(expect.arrayContaining(["kind", "slug", "confirm"]));
     expect(client.getInstructions()).toContain("preview_changes");
     expect(del?.description).toContain("确认");
+    const setTheme = tools.tools.find((tool) => tool.name === "set_theme");
+    expect(setTheme?.annotations?.readOnlyHint).toBe(false);
+    expect(setTheme?.annotations?.destructiveHint).toBe(true);
+    expect(setTheme?.inputSchema.required).toEqual(expect.arrayContaining(["theme", "confirm"]));
+    expect(setTheme?.description).toContain("保留内容");
+    expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
     expect(client.getServerVersion()?.version).toBe("0.5.3");
@@ -400,6 +407,33 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(fake.state.files.has("src/content/posts/hello.md")).toBe(false);
     const after = await call(client, "validate", { site: "my-site" });
     expect(after.body.pending).toEqual([]);
+    await close();
+  });
+
+  it("requires confirmation and switches themes through MCP with commit details", async () => {
+    const unconfirmed = await call(client, "set_theme", { site: "my-site", theme: "sphere" });
+    expect(unconfirmed.isError).toBe(true);
+    const declined = await call(client, "set_theme", { site: "my-site", theme: "sphere", confirm: false });
+    expect(declined.isError).toBe(true);
+    expect(fake.state.head).toBe("head1");
+    expect(fake.state.files.has("src/components/sphere/Badge.astro")).toBe(false);
+    const switched = await call(client, "set_theme", { site: "my-site", theme: "sphere", confirm: true });
+    expect(switched.isError).toBe(false);
+    expect(switched.body).toMatchObject({
+      status: "switched",
+      site: "student/my-site",
+      previousTheme: { id: "fuwari", name: "Fuwari" },
+      theme: { id: "sphere", name: "Sphere", supportsNotes: true },
+      pending: [],
+    });
+    expect(typeof switched.body.commitSha).toBe("string");
+    expect(switched.body.files).toBeGreaterThan(0);
+    expect(fake.state.files.has("src/components/sphere/Badge.astro")).toBe(true);
+    expect(fake.state.files.get("src/content/posts/hello.md")).toContain('title: "Hello"');
+    expect(fake.state.files.has("AGENTS.md")).toBe(true);
+    const status = await call(client, "get_status", { site: "my-site", commit_sha: switched.body.commitSha });
+    expect(status.isError).toBe(false);
+    expect(status.body.run.sha).toBe(switched.body.commitSha);
     await close();
   });
 

@@ -342,12 +342,21 @@ function mergeOptionDefaults(
  * 换主题 / 更新主题文件 = 把目标主题的文件写进仓库，同时把内容搬到目标主题声明的目录。
  * 老站点（例如旧 Sphere 的 src/content/blog）在「更新主题文件」时会自动搬到 src/content/posts。
  */
-export async function applyTheme(
+export interface ApplyThemeResult {
+  site: Site;
+  commit: CommitResult;
+}
+
+/**
+ * 换主题或更新主题文件，同时返回本次 commit 详情（MCP set_theme 用来报告提交 SHA 与构建）。
+ * 保留既有 applyTheme 调用方的简单 Site 返回。
+ */
+export async function applyThemeWithResult(
   gh: GitHub,
   site: Site,
   options: ApplyThemeOptions,
   commitOptions?: CommitOptions,
-): Promise<Site> {
+): Promise<ApplyThemeResult> {
   const registry = await getThemeRegistry(gh, options.themes.owner, options.themes.repo);
   const theme = registry.find((item) => item.id === options.themeId);
   if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
@@ -479,7 +488,7 @@ export async function applyTheme(
   if (guide) changes.push(guide);
 
   const sameTheme = site.manifest.id !== undefined && site.manifest.id === theme.id;
-  await commitChanges(
+  const commit = await commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },
     changes,
@@ -491,7 +500,17 @@ export async function applyTheme(
   );
 
   const manifest = await readManifest(gh, site.owner, site.repo);
-  return toSite(site.owner, site.repo, site.branch, manifest);
+  return { site: toSite(site.owner, site.repo, site.branch, manifest), commit };
+}
+
+export async function applyTheme(
+  gh: GitHub,
+  site: Site,
+  options: ApplyThemeOptions,
+  commitOptions?: CommitOptions,
+): Promise<Site> {
+  const applied = await applyThemeWithResult(gh, site, options, commitOptions);
+  return applied.site;
 }
 
 export async function connectSite(gh: GitHub, owner: string, repo: string): Promise<Site> {

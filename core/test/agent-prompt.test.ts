@@ -19,6 +19,7 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("upsert_note");
     expect(prompt).toContain("upload_image");
     expect(prompt).toContain("delete_content");
+    expect(prompt).toContain("set_theme");
     expect(prompt).toContain("5MB");
     expect(prompt).toContain("preview_changes");
     expect(prompt).toContain("小笺只接受 date 和 Markdown 正文");
@@ -36,6 +37,7 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("upsert_note");
     expect(prompt).toContain("upload_image");
     expect(prompt).toContain("delete_content");
+    expect(prompt).toContain("set_theme");
     expect(prompt).toContain("5MB");
     expect(prompt).toContain("do not ask me");
     expect(prompt).toContain("Do not pretend to be connected");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentSession, publicIssue, type PendingSession } from "../src/session";
-import { createFakeGitHub, testNotesManifest } from "./fake-github";
+import { createFakeGitHub, testManifest, testNotesManifest } from "./fake-github";
 
 type SiteView = {
   site: {
@@ -1238,6 +1238,103 @@ describe("AgentSession", () => {
     expect(state.files.has("src/content/posts/hello.md")).toBe(true);
     expect(state.head).toBe("head1");
     expect(fake.calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("switches themes with commit details, preserves content and rejects pending or remote-conflicted switches", async () => {
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    state.files.set("src/content/spec/about.md", "# About\n\nCustom about.");
+    state.files.set("public/uploads/keep.png", "kept-image");
+    state.files.set("src/content/notes/memo.md", "---\ndate: 2026-12-18\n---\n\nKeep this note.");
+    state.files.set("src/components/fuwari/Badge.astro", "<span>old fuwari</span>\n");
+    const session = new AgentSession();
+    const switched = await session.setTheme(gh, config, { site: "my-site", theme: "sphere" });
+    expect(switched).toMatchObject({
+      status: "switched",
+      site: "student/my-site",
+      url: "https://student.github.io/my-site/",
+      previousTheme: { id: "fuwari", name: "Fuwari" },
+      theme: { id: "sphere", name: "Sphere", supportsNotes: true },
+      previousSha: "head1",
+      pending: [],
+    });
+    expect(switched.commitSha).toMatch(/^commit\d+$/);
+    expect(switched.files).toBeGreaterThan(0);
+    expect(JSON.parse(state.files.get(".site.json")!) as { id?: string }).toMatchObject({ id: "sphere" });
+    expect(state.files.get("src/content/posts/hello.md")).toContain('title: "Hello"');
+    expect(state.files.get("src/content/spec/about.md")).toContain("Custom about.");
+    expect(state.files.get("public/uploads/keep.png")).toBe("kept-image");
+    expect(state.files.get("src/content/notes/memo.md")).toContain("Keep this note.");
+    expect(state.files.get("src/data/profile.json")).toContain("Demo");
+    expect(state.files.get("src/data/site.json")).toContain('"zh_CN"');
+    expect(state.files.has("src/components/sphere/Badge.astro")).toBe(true);
+    expect(state.files.has("src/components/fuwari/Badge.astro")).toBe(false);
+    expect(state.files.get("AGENTS.md")).toContain("src/content/notes/*.md");
+    expect((await session.discardChanges(gh, "my-site")).discarded).toBe(false);
+    expect((await session.getSite(gh, "my-site") as { site: { theme: { id: string } } }).site.theme.id).toBe("sphere");
+
+    const cactus = await session.setTheme(gh, config, { site: "my-site", theme: "cactus" });
+    expect(cactus).toMatchObject({
+      status: "switched",
+      previousTheme: { id: "sphere" },
+      theme: { id: "cactus", supportsNotes: true },
+      pending: [],
+    });
+    expect(state.files.has("src/components/cactus/Badge.astro")).toBe(true);
+    expect(state.files.has("src/components/sphere/Badge.astro")).toBe(false);
+    expect(state.files.get("src/content/notes/memo.md")).toContain("Keep this note.");
+    expect(state.files.get("public/uploads/keep.png")).toBe("kept-image");
+    expect(state.files.get("src/content/spec/about.md")).toContain("Custom about.");
+
+    const backToFuwari = await session.setTheme(gh, config, { site: "my-site", theme: "fuwari" });
+    expect(backToFuwari).toMatchObject({
+      status: "switched",
+      previousTheme: { id: "cactus" },
+      theme: { id: "fuwari" },
+      pending: [],
+    });
+    expect(state.files.has("src/components/fuwari/Badge.astro")).toBe(true);
+    expect(state.files.has("src/components/cactus/Badge.astro")).toBe(false);
+    expect(state.files.get("src/content/notes/memo.md")).toContain("Keep this note.");
+    expect((await session.validate(gh, "my-site")).ok).toBe(true);
+
+    await session.upsertPost(gh, { site: "my-site", slug: "staged-theme-post", title: "Staged", body: "Staged body." });
+    const headBefore = state.head;
+    const patchesBefore = fake.calls.filter((call) => call.method === "PATCH").length;
+    await expect(session.setTheme(gh, config, { site: "my-site", theme: "cactus" })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("暂存"),
+    });
+    expect(state.head).toBe(headBefore);
+    expect(fake.calls.filter((call) => call.method === "PATCH").length).toBe(patchesBefore);
+    expect((await session.validate(gh, "my-site")).pending).toHaveLength(1);
+    await session.discardChanges(gh, "my-site");
+
+    await expect(session.setTheme(gh, config, { site: "my-site", theme: "missing-theme" })).rejects.toMatchObject({
+      code: "template_unavailable",
+    });
+    expect(state.head).toBe(headBefore);
+
+    const conflictFake = createFakeGitHub();
+    const originalRequest = conflictFake.gh.request.bind(conflictFake.gh);
+    let headReads = 0;
+    (conflictFake.gh as unknown as { request: typeof conflictFake.gh.request }).request = (async (
+      ...args: Parameters<typeof conflictFake.gh.request>
+    ) => {
+      const result = await originalRequest(...args);
+      if (args[1] === "/repos/student/my-site/git/ref/heads/main") {
+        headReads += 1;
+        if (headReads === 1) conflictFake.state.head = "remote-moved";
+      }
+      return result;
+    }) as typeof conflictFake.gh.request;
+    const conflicting = new AgentSession();
+    await expect(
+      conflicting.setTheme(conflictFake.gh, config, { site: "my-site", theme: "cactus" }),
+    ).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(conflictFake.state.files.get(".site.json")).toBe(JSON.stringify(testManifest));
+    expect(conflictFake.calls.some((call) => call.method === "PATCH")).toBe(false);
+    expect(conflictFake.state.head).toBe("remote-moved");
   });
 
   it("formats issues without exposing repository paths", () => {
