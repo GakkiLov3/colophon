@@ -11,25 +11,36 @@ import {
   getRunForCommit,
   getRunJobs,
   getSite,
+  getThemeManifest,
   getThemeRegistry,
   listSites,
+  makeNoteSlug,
+  noteChange,
   notesEnabled,
+  parseNote,
   parsePost,
+  parseProject,
   postChange,
   prepareOptionsUpdate,
   profileChange,
   profilePath,
+  projectChange,
   readFile,
   runStage,
+  sortNotes,
   summarizeRunStages,
+  validateNote,
   validatePost,
   validateProfile,
+  validateProject,
   validateSiteState,
   type Change,
   type GitHub,
   type Issue,
+  type Note,
   type Post,
   type Profile,
+  type Project,
   type Site,
   type SiteState,
 } from "@colophon/core";
@@ -75,6 +86,232 @@ function newSlug(date: string, existing: Iterable<string>): string {
   return `post-${date.replace(/-/g, "")}-${randomBytes(4).toString("hex")}`;
 }
 
+function newProjectSlug(now: Date, existing: Iterable<string>): string {
+  const used = new Set(existing);
+  const date = localDate(now).replace(/-/g, "");
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const suffix = randomBytes(2).toString("hex").slice(0, 4);
+    const slug = `project-${date}-${suffix}`;
+    if (!used.has(slug)) return slug;
+  }
+  return `project-${date}-${randomBytes(4).toString("hex")}`;
+}
+
+const FORBIDDEN_NOTE_FIELDS = ["tags", "title", "summary", "description", "cover"] as const;
+
+function rejectForbiddenNoteFields(input: unknown, fallbackSlug?: string): void {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return;
+  const record = input as Record<string, unknown>;
+  const present = FORBIDDEN_NOTE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(record, field) && record[field] !== undefined);
+  if (present.length === 0) return;
+  const slug = fallbackSlug && fallbackSlug.trim() ? fallbackSlug.trim() : "(未命名)";
+  const issues: Issue[] = present.map((field) => ({
+    level: "error",
+    path: `notes/${slug}.md#${field}`,
+    code: "field_unsupported",
+    message: `小笺不支持 ${field} 字段；只保留 date 与 Markdown 正文，没有标签、标题、摘要或封面。`,
+  }));
+  throw errorForIssues(issues);
+}
+
+interface NormalizedGetSiteFilters {
+  kinds: Set<ContentKind>;
+  slug?: string;
+}
+
+function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilters {
+  const kind = input.kind;
+  const kindsInput = input.kinds;
+  if (kind !== undefined && kindsInput !== undefined) {
+    throw new CoreError("invalid_input", "kind 与 kinds 只能传一个。");
+  }
+  if (kind !== undefined && !CONTENT_KINDS.includes(kind)) {
+    throw new CoreError("invalid_input", "kind 只能是 post、project 或 note。");
+  }
+  let kinds = new Set<ContentKind>(CONTENT_KINDS);
+  if (kindsInput !== undefined) {
+    if (!Array.isArray(kindsInput) || kindsInput.length === 0) {
+      throw new CoreError("invalid_input", "kinds 必须是非空数组，只能包含 post、project 或 note。");
+    }
+    for (const item of kindsInput) {
+      if (!CONTENT_KINDS.includes(item)) {
+        throw new CoreError("invalid_input", "kinds 只能包含 post、project 或 note。");
+      }
+    }
+    kinds = new Set(kindsInput);
+  } else if (kind !== undefined) {
+    kinds = new Set<ContentKind>([kind]);
+  }
+  let slug: string | undefined;
+  if (input.slug !== undefined) {
+    if (kind === undefined) {
+      throw new CoreError("invalid_input", "按 slug 读取单条内容时必须同时指定 kind（post / project / note）。");
+    }
+    const clean = input.slug.trim();
+    if (!clean) throw new CoreError("invalid_input", "slug 不能为空。");
+    slug = clean;
+  }
+  return { kinds, ...(slug !== undefined ? { slug } : {}) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function previewFields(before: unknown, after: unknown, keys: string[]): PreviewField[] {
+  const beforeRecord = isRecord(before) ? before : null;
+  const afterRecord = isRecord(after) ? after : null;
+  if (!afterRecord) return [];
+  const fields: PreviewField[] = [];
+  for (const key of keys) {
+    const beforeValue = beforeRecord && beforeRecord[key] !== undefined ? beforeRecord[key] : null;
+    const afterValue = afterRecord[key] !== undefined ? afterRecord[key] : null;
+    if (!beforeRecord || JSON.stringify(beforeValue) !== JSON.stringify(afterValue)) {
+      fields.push({ field: key, before: beforeValue, after: afterValue });
+    }
+  }
+  return fields;
+}
+
+function buildPreviewEntries(
+  pending: PendingSession,
+  existingGuide: string | null,
+  guide: Change | null,
+): PreviewEntry[] {
+  const { manifest } = pending.site;
+  const prefixOf = (dir: string | undefined): string =>
+    typeof dir === "string" && dir.trim() ? `${dir.replace(/^\/+|\/+$/g, "")}/` : "";
+  const postsPrefix = prefixOf(manifest.content.posts);
+  const projectsPrefix = prefixOf(manifest.content.projects);
+  const notesDir = notesEnabled(manifest) ? manifest.content.notes : undefined;
+  const notesPrefix = prefixOf(notesDir);
+  const profileFilePath = profilePath(manifest);
+  const basePosts = new Map(pending.baseline.posts.map((post) => [post.slug, post]));
+  const baseProjects = new Map(pending.baseline.projects.map((project) => [project.slug, project]));
+  const baseNotes = new Map(pending.baseline.notes.map((note) => [note.slug, note]));
+  const entries: PreviewEntry[] = [];
+
+  for (const [path, change] of pending.changes) {
+    if (path === AGENT_OPTIONS_PATH) {
+      const keys = changedTopLevelKeys(pending.baseline.options, pending.options);
+      entries.push({
+        kind: "site",
+        action: "update",
+        fields: keys.map((key) => ({
+          field: key,
+          before: pending.baseline.options[key] ?? null,
+          after: pending.options[key] ?? null,
+        })),
+        content: change.content,
+      });
+      continue;
+    }
+    if (path === profileFilePath) {
+      entries.push({
+        kind: "profile",
+        action: "update",
+        fields: previewFields(pending.baseline.profile, pending.effective.profile, [
+          "name",
+          "tagline",
+          "avatar",
+          "bio",
+          "email",
+          "social",
+          "extra",
+        ]),
+        content: change.content,
+      });
+      continue;
+    }
+    if (postsPrefix && path.startsWith(postsPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(postsPrefix.length, -3);
+      const before = basePosts.get(slug) ?? null;
+      if (change.content === null) {
+        if (before) entries.push({ kind: "post", action: "delete", slug, title: before.title, content: null });
+      } else {
+        const after = parsePost(slug, change.content);
+        entries.push({
+          kind: "post",
+          action: before ? "update" : "create",
+          slug,
+          title: after.title,
+          fields: previewFields(before, after, ["title", "published", "description", "tags", "cover", "body", "extra"]),
+          content: change.content,
+        });
+      }
+      continue;
+    }
+    if (projectsPrefix && path.startsWith(projectsPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(projectsPrefix.length, -3);
+      const before = baseProjects.get(slug) ?? null;
+      if (change.content === null) {
+        if (before) entries.push({ kind: "project", action: "delete", slug, title: before.title, content: null });
+      } else {
+        const after = parseProject(slug, change.content);
+        entries.push({
+          kind: "project",
+          action: before ? "update" : "create",
+          slug,
+          title: after.title,
+          fields: previewFields(before, after, [
+            "title",
+            "cover",
+            "link",
+            "description",
+            "order",
+            "start",
+            "end",
+            "body",
+            "extra",
+          ]),
+          content: change.content,
+        });
+      }
+      continue;
+    }
+    if (notesPrefix && path.startsWith(notesPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(notesPrefix.length, -3);
+      const before = baseNotes.get(slug) ?? null;
+      if (change.content === null) {
+        if (before) entries.push({ kind: "note", action: "delete", slug, date: before.date, content: null });
+      } else {
+        const after = parseNote(slug, change.content);
+        entries.push({
+          kind: "note",
+          action: before ? "update" : "create",
+          slug,
+          date: after.date,
+          fields: previewFields(before, after, ["date", "body"]),
+          content: change.content,
+        });
+      }
+    }
+  }
+
+  if (guide) {
+    entries.push({
+      kind: "agentGuide",
+      action: existingGuide === null ? "create" : "update",
+      fields: [{ field: "AGENTS.md", before: existingGuide, after: guide.content }],
+      content: guide.content,
+    });
+  }
+
+  const rank: Record<PreviewEntry["kind"], number> = {
+    post: 0,
+    project: 1,
+    note: 2,
+    profile: 3,
+    site: 4,
+    image: 5,
+    agentGuide: 6,
+  };
+  const sortKey = (entry: PreviewEntry): string =>
+    `${rank[entry.kind]}:${entry.kind}:${entry.slug ?? entry.name ?? ""}:${entry.action}`;
+  entries.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  return entries;
+}
+
 export interface PublicIssue {
   level: "error" | "warning";
   scope: "post" | "project" | "note" | "profile" | "site" | "content";
@@ -107,11 +344,37 @@ export function publicIssue(issue: Issue): PublicIssue {
   return { ...base, scope: "content" };
 }
 
+export type ContentKind = "post" | "project" | "note";
+export const CONTENT_KINDS: readonly ContentKind[] = ["post", "project", "note"];
+
 export type PendingSummary =
-  | { kind: "post"; action: "create" | "update"; slug: string; title: string }
+  | { kind: "post"; action: "create" | "update" | "delete"; slug: string; title: string }
+  | { kind: "project"; action: "create" | "update" | "delete"; slug: string; title: string }
+  | { kind: "note"; action: "create" | "update" | "delete"; slug: string; date: string }
+  | { kind: "image"; action: "create"; name: string; path: string }
   | { kind: "profile"; action: "update" }
   | { kind: "site"; action: "update"; keys: string[] }
   | { kind: "agentGuide"; action: "update" };
+
+export interface PreviewField {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface PreviewEntry {
+  kind: "post" | "project" | "note" | "profile" | "site" | "image" | "agentGuide";
+  action: "create" | "update" | "delete";
+  slug?: string;
+  title?: string;
+  date?: string;
+  name?: string;
+  /** 图片发布后的公开站内路径，如 /uploads/...；不含仓库原始路径 */
+  sitePath?: string;
+  fields?: PreviewField[];
+  /** 将写入的完整文本内容（Markdown / JSON / AGENTS.md）；删除为 null；图片不返回 base64 */
+  content?: string | null;
+}
 
 export interface PendingSession {
   key: string;
@@ -132,6 +395,31 @@ export interface UpsertPostInput {
   tags?: string[];
   cover?: string;
   body?: string;
+}
+
+export interface UpsertProjectInput {
+  site?: string;
+  slug?: string;
+  title?: string;
+  description?: string;
+  cover?: string;
+  link?: string;
+  order?: number;
+  start?: string;
+  end?: string;
+}
+
+export interface UpsertNoteInput {
+  site?: string;
+  slug?: string;
+  date?: string;
+  body?: string;
+}
+
+export interface GetSiteFilters {
+  kind?: ContentKind;
+  slug?: string;
+  kinds?: ContentKind[];
 }
 
 export interface UpdateProfileInput {
@@ -166,7 +454,15 @@ function changedTopLevelKeys(base: Record<string, unknown>, next: Record<string,
 
 function pendingSummary(pending: PendingSession): PendingSummary[] {
   const result: PendingSummary[] = [];
-  const basePosts = new Set(pending.baseline.posts.map((post) => post.slug));
+  const { manifest } = pending.site;
+  const prefixOf = (dir: string | undefined): string =>
+    typeof dir === "string" && dir.trim() ? `${dir.replace(/^\/+|\/+$/g, "")}/` : "";
+  const postsPrefix = prefixOf(manifest.content.posts);
+  const projectsPrefix = prefixOf(manifest.content.projects);
+  const notesPrefix = notesEnabled(manifest) ? prefixOf(manifest.content.notes) : "";
+  const basePosts = new Map(pending.baseline.posts.map((post) => [post.slug, post]));
+  const baseProjects = new Map(pending.baseline.projects.map((project) => [project.slug, project]));
+  const baseNotes = new Map(pending.baseline.notes.map((note) => [note.slug, note]));
   for (const [path, change] of pending.changes) {
     if (path === AGENT_OPTIONS_PATH) {
       result.push({
@@ -174,22 +470,45 @@ function pendingSummary(pending: PendingSession): PendingSummary[] {
         action: "update",
         keys: changedTopLevelKeys(pending.baseline.options, pending.options),
       });
-    } else if (path === profilePath(pending.site.manifest)) {
+    } else if (path === profilePath(manifest)) {
       result.push({ kind: "profile", action: "update" });
-    } else if (change.content !== null) {
-      const postsPrefix = `${pending.site.manifest.content.posts.replace(/^\/+|\/+$/g, "")}/`;
-      if (path.startsWith(postsPrefix) && path.endsWith(".md")) {
-        const slug = path.slice(postsPrefix.length, -3);
+    } else if (postsPrefix && path.startsWith(postsPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(postsPrefix.length, -3);
+      const before = basePosts.get(slug);
+      if (change.content === null) {
+        if (before) result.push({ kind: "post", action: "delete", slug, title: before.title });
+      } else {
         try {
           const post = parsePost(slug, change.content);
-          result.push({
-            kind: "post",
-            action: basePosts.has(slug) ? "update" : "create",
-            slug,
-            title: post.title,
-          });
+          result.push({ kind: "post", action: before ? "update" : "create", slug, title: post.title });
         } catch {
-          result.push({ kind: "post", action: basePosts.has(slug) ? "update" : "create", slug, title: "" });
+          result.push({ kind: "post", action: before ? "update" : "create", slug, title: "" });
+        }
+      }
+    } else if (projectsPrefix && path.startsWith(projectsPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(projectsPrefix.length, -3);
+      const before = baseProjects.get(slug);
+      if (change.content === null) {
+        if (before) result.push({ kind: "project", action: "delete", slug, title: before.title });
+      } else {
+        try {
+          const project = parseProject(slug, change.content);
+          result.push({ kind: "project", action: before ? "update" : "create", slug, title: project.title });
+        } catch {
+          result.push({ kind: "project", action: before ? "update" : "create", slug, title: "" });
+        }
+      }
+    } else if (notesPrefix && path.startsWith(notesPrefix) && path.endsWith(".md")) {
+      const slug = path.slice(notesPrefix.length, -3);
+      const before = baseNotes.get(slug);
+      if (change.content === null) {
+        if (before) result.push({ kind: "note", action: "delete", slug, date: before.date });
+      } else {
+        try {
+          const note = parseNote(slug, change.content);
+          result.push({ kind: "note", action: before ? "update" : "create", slug, date: note.date });
+        } catch {
+          result.push({ kind: "note", action: before ? "update" : "create", slug, date: "" });
         }
       }
     }
@@ -295,25 +614,31 @@ export class AgentSession {
    * 取当前站点内容；如果同一站点有未过期的暂存改动，返回暂存后的视图。
    * baseSha 变化时返回仓库最新内容，并标记 pendingStale。
    */
-  async getSite(gh: GitHub, target?: string, includeContent = true) {
-    return this.exclusive(() => this.getSiteNow(gh, target, includeContent));
+  async getSite(gh: GitHub, target?: string, includeContent = true, filters: GetSiteFilters = {}) {
+    return this.exclusive(() => this.getSiteNow(gh, target, includeContent, filters));
   }
 
-  private async getSiteNow(gh: GitHub, target?: string, includeContent = true) {
+  private async getSiteNow(
+    gh: GitHub,
+    target?: string,
+    includeContent = true,
+    filters: GetSiteFilters = {},
+  ) {
     if (!target || !target.trim()) {
       const sites = await this.listSites(gh);
       return { sites, pending: this.pendingView(), ...(this.pendingSite() ? { pendingSite: this.pendingSite() } : {}) };
     }
+    const normalizedFilters = normalizeGetSiteFilters(filters);
     const site = await this.resolveSite(gh, target);
     const { state, headSha } = await this.freshState(gh, site);
     const samePending = Boolean(this.pending && this.pending.key === siteKey(site));
     const usePending = Boolean(samePending && this.pending!.baseSha === headSha);
     const effective = usePending ? { ...this.pending!.effective, options: this.pending!.options } : state;
     const options = usePending ? this.pending!.options : state.options;
-    const posts = includeContent
+    const allPosts = includeContent
       ? effective.posts
       : effective.posts.map((post) => ({ slug: post.slug, title: post.title, published: post.published, description: post.description, tags: post.tags, cover: post.cover }));
-    const projects = includeContent
+    const allProjects = includeContent
       ? effective.projects
       : effective.projects.map((project) => ({
           slug: project.slug,
@@ -325,9 +650,44 @@ export class AgentSession {
           ...(project.start ? { start: project.start } : {}),
           ...(project.end ? { end: project.end } : {}),
         }));
-    const notes = includeContent
+    const allNotes = includeContent
       ? effective.notes
       : effective.notes.map((note) => ({ slug: note.slug, date: note.date }));
+
+    let posts: unknown[] = allPosts;
+    let projects: unknown[] = allProjects;
+    let notes: unknown[] = allNotes;
+    let total = 0;
+    if (normalizedFilters.slug !== undefined) {
+      const slug = normalizedFilters.slug;
+      const kind = [...normalizedFilters.kinds][0]!;
+      if (kind === "post") {
+        const found = allPosts.find((post) => post.slug === slug);
+        if (!found) throw new CoreError("not_found", `没有找到文章「${slug}」。`);
+        posts = [found];
+        projects = [];
+        notes = [];
+      } else if (kind === "project") {
+        const found = allProjects.find((project) => project.slug === slug);
+        if (!found) throw new CoreError("not_found", `没有找到作品「${slug}」。`);
+        posts = [];
+        projects = [found];
+        notes = [];
+      } else {
+        const found = allNotes.find((note) => note.slug === slug);
+        if (!found) throw new CoreError("not_found", `没有找到小笺「${slug}」。`);
+        posts = [];
+        projects = [];
+        notes = [found];
+      }
+      total = 1;
+    } else {
+      posts = normalizedFilters.kinds.has("post") ? allPosts : [];
+      projects = normalizedFilters.kinds.has("project") ? allProjects : [];
+      notes = normalizedFilters.kinds.has("note") ? allNotes : [];
+      total = posts.length + projects.length + notes.length;
+    }
+
     return {
       site: {
         id: siteId(site),
@@ -348,6 +708,7 @@ export class AgentSession {
       posts,
       projects,
       notes,
+      total,
       options,
       lastRun: state.lastRun ?? null,
       ...(includeContent ? {} : { contentOmitted: true }),
@@ -494,6 +855,149 @@ export class AgentSession {
       issues: issues.map(publicIssue),
       pending: pendingSummary(pending),
       next: bi("改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。", "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation."),
+    };
+  }
+
+  async previewChanges(gh: GitHub | null | (() => Promise<GitHub>), target?: string) {
+    return this.exclusive(() => this.previewChangesNow(gh, target));
+  }
+
+  private async previewChangesNow(
+    gh: GitHub | null | (() => Promise<GitHub>),
+    target?: string,
+  ) {
+    if (!this.pending) return { site: null, pending: [] as PendingSummary[], changes: [] as PreviewEntry[], total: 0 };
+    const pending = this.pending;
+    let client: GitHub | null = typeof gh === "function" ? null : gh;
+    if (target && target.trim()) {
+      if (!client && typeof gh === "function") client = await gh();
+      if (!client) throw new CoreError("unauthorized");
+      const resolved = await this.resolveSite(client, target);
+      if (siteKey(resolved) !== pending.key) {
+        throw new CoreError("invalid_input", `暂存的是 ${siteId(pending.site)}，不是 ${siteId(resolved)}。`);
+      }
+    }
+    if (!client && typeof gh === "function") client = await gh();
+    if (!client) throw new CoreError("unauthorized");
+    const existingGuide = await readFile(client, pending.site, AGENTS_GUIDE_PATH, pending.baseSha);
+    const guide = agentsGuideChange(pending.site, existingGuide);
+    const changes = buildPreviewEntries(pending, existingGuide, guide);
+    const summary = pendingSummary(pending);
+    if (guide) summary.push({ kind: "agentGuide", action: "update" });
+    return {
+      site: siteId(pending.site),
+      url: pending.site.url,
+      pending: summary,
+      changes,
+      total: changes.length,
+    };
+  }
+
+  async upsertProject(gh: GitHub, input: UpsertProjectInput, now: Date = new Date()) {
+    return this.exclusive(() => this.upsertProjectNow(gh, input, now));
+  }
+
+  private async upsertProjectNow(gh: GitHub, input: UpsertProjectInput, now: Date = new Date()) {
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
+    const existing = rawSlug !== undefined ? state.projects.find((project) => project.slug === rawSlug) : undefined;
+    const maxOrder = state.projects.reduce((max, project) => (Number.isFinite(project.order) ? Math.max(max, project.order) : max), 0);
+    const slug = rawSlug !== undefined ? rawSlug : newProjectSlug(now, state.projects.map((project) => project.slug));
+    const base: Project =
+      existing ??
+      {
+        slug,
+        title: "",
+        cover: "",
+        link: "",
+        description: "",
+        order: input.order !== undefined ? input.order : maxOrder + 1,
+        body: "",
+      };
+    let start = base.start;
+    if (input.start !== undefined) {
+      const trimmed = input.start.trim();
+      start = trimmed ? trimmed : undefined;
+    }
+    let end = base.end;
+    if (input.end !== undefined) {
+      const trimmed = input.end.trim();
+      end = trimmed ? trimmed : undefined;
+    }
+    const project: Project = {
+      slug,
+      title: input.title !== undefined ? input.title : base.title,
+      cover: input.cover !== undefined ? input.cover : base.cover,
+      link: input.link !== undefined ? input.link : base.link,
+      description: input.description !== undefined ? input.description : base.description,
+      order: input.order !== undefined ? input.order : base.order,
+      body: base.body,
+      ...(start ? { start } : {}),
+      ...(end ? { end } : {}),
+      ...(base.extra ? { extra: { ...base.extra } } : {}),
+    };
+    const issues = validateProject(project);
+    if (issues.some((issue) => issue.level === "error")) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw errorForIssues(issues);
+    }
+    const change = projectChange(site.manifest, project);
+    pending.changes.set(change.path, change);
+    const projects = [...state.projects.filter((item) => item.slug !== slug), project].sort(
+      (a, b) => a.order - b.order || a.slug.localeCompare(b.slug),
+    );
+    pending.effective = { ...state, projects };
+    return {
+      status: "staged" as const,
+      project,
+      issues: issues.map(publicIssue),
+      pending: pendingSummary(pending),
+      next: bi(
+        "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+        "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation.",
+      ),
+    };
+  }
+
+  async upsertNote(gh: GitHub, input: UpsertNoteInput, now: Date = new Date()) {
+    return this.exclusive(() => this.upsertNoteNow(gh, input, now));
+  }
+
+  private async upsertNoteNow(gh: GitHub, input: UpsertNoteInput, now: Date = new Date()) {
+    rejectForbiddenNoteFields(input, typeof input.slug === "string" ? input.slug : undefined);
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (!notesEnabled(site.manifest)) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），请先在浏览器工作台换到支持小笺的主题。");
+    }
+    const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
+    const existing = rawSlug !== undefined ? state.notes.find((note) => note.slug === rawSlug) : undefined;
+    const slug = rawSlug !== undefined ? rawSlug : makeNoteSlug(now, state.notes.map((note) => note.slug));
+    const base: Note =
+      existing ?? { slug, date: input.date !== undefined ? input.date : localDate(now), body: input.body ?? "" };
+    const note: Note = {
+      slug,
+      date: input.date !== undefined ? input.date : base.date,
+      body: input.body !== undefined ? input.body : base.body,
+    };
+    const issues = validateNote(note);
+    if (issues.some((issue) => issue.level === "error")) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw errorForIssues(issues);
+    }
+    const change = noteChange(site.manifest, note);
+    pending.changes.set(change.path, change);
+    const notes = sortNotes([...state.notes.filter((item) => item.slug !== slug), note]);
+    pending.effective = { ...state, notes };
+    return {
+      status: "staged" as const,
+      note,
+      issues: issues.map(publicIssue),
+      pending: pendingSummary(pending),
+      next: bi(
+        "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+        "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation.",
+      ),
     };
   }
 
@@ -709,15 +1213,32 @@ export class AgentSession {
 
   async listTemplates(gh: GitHub, config: LocalMcpConfig) {
     const registry = await getThemeRegistry(gh, config.themes.owner, config.themes.repo);
-    return {
-      themes: registry.map((theme) => ({
-        id: theme.id,
-        name: theme.name,
-        ...(theme.description ? { description: theme.description } : {}),
-        ...(theme.descriptionEn ? { descriptionEn: theme.descriptionEn } : {}),
-        ...(theme.demo ? { demo: theme.demo } : {}),
-        ...(theme.thumb ? { thumb: theme.thumb } : {}),
-      })),
-    };
+    const themes = await Promise.all(
+      registry.map(async (theme) => {
+        const manifest = await getThemeManifest(gh, config.themes.owner, config.themes.repo, theme.dir);
+        return {
+          id: theme.id,
+          name: theme.name,
+          ...(theme.description ? { description: theme.description } : {}),
+          ...(theme.descriptionEn ? { descriptionEn: theme.descriptionEn } : {}),
+          ...(theme.demo ? { demo: theme.demo } : {}),
+          ...(theme.thumb ? { thumb: theme.thumb } : {}),
+          languages: manifest.languages ?? [],
+          routes: manifest.routes ?? [],
+          supportsNotes: notesEnabled(manifest),
+          capabilities: {
+            catalog: manifest.capabilities?.catalog ?? 1,
+            provides: manifest.capabilities?.provides ?? [],
+          },
+          options: (manifest.options ?? []).map((option) => ({
+            key: option.key,
+            type: option.type,
+            default: option.default,
+            ...(option.requires ? { requires: option.requires } : {}),
+          })),
+        };
+      }),
+    );
+    return { themes };
   }
 }

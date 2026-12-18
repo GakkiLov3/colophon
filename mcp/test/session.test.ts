@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentSession, publicIssue } from "../src/session";
-import { createFakeGitHub } from "./fake-github";
+import { createFakeGitHub, testNotesManifest } from "./fake-github";
 
 type SiteView = {
   site: {
@@ -33,6 +33,19 @@ describe("AgentSession", () => {
     const themes = await session.listTemplates(gh, config);
     expect(themes.themes.map((theme) => theme.id)).toEqual(["fuwari", "sphere"]);
     expect(JSON.stringify(themes)).not.toContain('"dir"');
+    const fuwari = themes.themes.find((theme) => theme.id === "fuwari");
+    expect(fuwari).toMatchObject({
+      languages: ["zh_CN", "en"],
+      supportsNotes: false,
+      capabilities: { catalog: 1, provides: [] },
+    });
+    expect(fuwari?.options).toContainEqual({ key: "themeColorHue", type: "number", default: 250 });
+    const sphere = themes.themes.find((theme) => theme.id === "sphere");
+    expect(sphere).toMatchObject({
+      supportsNotes: true,
+      capabilities: { catalog: 1, provides: ["notes"] },
+    });
+    expect(sphere?.routes?.some((route) => route.path === "/notes/")).toBe(true);
     const sites = await session.getSite(gh);
     expect(sites).toMatchObject({ sites: [{ repo: "my-site", url: "https://student.github.io/my-site/" }] });
   });
@@ -411,6 +424,282 @@ describe("AgentSession", () => {
     const snapshot = view(await session.getSite(gh, "my-site"));
     expect(snapshot.lastRun).toMatchObject({ id: 999, status: "in_progress" });
     expect(snapshot.pending).toEqual([{ kind: "post", action: "create", slug: "pending-run", title: "Pending run" }]);
+  });
+
+  it("filters get_site by kind, kind+slug and kinds with matching totals", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    const session = new AgentSession();
+    const all = (await session.getSite(gh, "my-site")) as {
+      posts: { slug: string; body?: string }[];
+      projects: unknown[];
+      notes: unknown[];
+      total: number;
+    };
+    expect(all).toMatchObject({ total: 1, projects: [], notes: [] });
+    expect(all.posts[0]?.slug).toBe("hello");
+
+    const postsOnly = (await session.getSite(gh, "my-site", true, { kind: "post" })) as typeof all;
+    expect(postsOnly.posts).toHaveLength(1);
+    expect(postsOnly.projects).toEqual([]);
+    expect(postsOnly.notes).toEqual([]);
+    expect(postsOnly.total).toBe(1);
+
+    const emptyProjects = (await session.getSite(gh, "my-site", true, { kinds: ["project", "note"] })) as typeof all;
+    expect(emptyProjects).toMatchObject({ posts: [], projects: [], notes: [], total: 0 });
+
+    const single = (await session.getSite(gh, "my-site", true, { kind: "post", slug: "hello" })) as typeof all;
+    expect(single.total).toBe(1);
+    expect(single.posts[0]).toMatchObject({ slug: "hello", body: "Hello body." });
+    expect(single.projects).toEqual([]);
+    expect(single.notes).toEqual([]);
+
+    const meta = (await session.getSite(gh, "my-site", false, { kind: "post", slug: "hello" })) as typeof all;
+    expect(meta.posts[0]).not.toHaveProperty("body");
+    expect(meta.total).toBe(1);
+
+    await expect(session.getSite(gh, "my-site", true, { slug: "hello" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      session.getSite(gh, "my-site", true, { kind: "post", kinds: ["post"] }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(session.getSite(gh, "my-site", true, { kinds: [] })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(session.getSite(gh, "my-site", true, { kind: "post", slug: "missing" })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(session.getSite(gh, "my-site", true, { kind: "note", slug: "missing" })).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("stages and publishes a new project with generated slug and validates fields", async () => {
+    const { gh, state, calls } = createFakeGitHub();
+    const session = new AgentSession();
+    const created = await session.upsertProject(
+      gh,
+      {
+        site: "my-site",
+        title: "Live Project",
+        description: "A project",
+        cover: "/uploads/cover.png",
+        link: "https://example.com/work",
+        order: 2,
+        start: "2026-01",
+        end: "present",
+      },
+      new Date(2026, 11, 18),
+    );
+    expect(created.project.slug).toMatch(/^project-20261218-[a-f0-9]{4}$/);
+    expect(created.project).toMatchObject({
+      title: "Live Project",
+      description: "A project",
+      cover: "/uploads/cover.png",
+      link: "https://example.com/work",
+      order: 2,
+      start: "2026-01",
+      end: "present",
+    });
+    expect(created.pending).toEqual([
+      { kind: "project", action: "create", slug: created.project.slug, title: "Live Project" },
+    ]);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    const checked = await session.validate(gh, "my-site");
+    expect(checked).toMatchObject({ ok: true, errors: 0 });
+    await session.publish(gh, "my-site");
+    expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("title: \"Live Project\"");
+    expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("end: present");
+
+    const rejected = new AgentSession();
+    await expect(
+      rejected.upsertProject(gh, { site: "my-site", title: "Bad", link: "javascript:alert(1)" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      rejected.upsertProject(gh, { site: "my-site", title: "Bad", start: "2026-13" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      rejected.upsertProject(gh, { site: "my-site", title: "Bad", end: "someday" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(rejected.hasPending).toBe(false);
+  });
+
+  it("partially updates a project and preserves extension fields", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(
+      "src/content/projects/existing.md",
+      `---\ntitle: "Existing"\ncover: "/uploads/old.png"\nlink: "https://example.com/old"\ndescription: "Old description"\norder: 1\nstart: 2025-01\nend: present\ndraft: true\ncustomField: keep-me\n---\n\nProject body.\n`,
+    );
+    const session = new AgentSession();
+    const updated = await session.upsertProject(gh, {
+      site: "my-site",
+      slug: "existing",
+      title: "Existing updated",
+      link: "",
+    });
+    expect(updated.project).toMatchObject({
+      slug: "existing",
+      title: "Existing updated",
+      cover: "/uploads/old.png",
+      link: "",
+      description: "Old description",
+      order: 1,
+      start: "2025-01",
+      end: "present",
+      body: "Project body.",
+      extra: { draft: true, customField: "keep-me" },
+    });
+    expect(updated.pending).toEqual([
+      { kind: "project", action: "update", slug: "existing", title: "Existing updated" },
+    ]);
+    await session.publish(gh, "my-site");
+    const raw = state.files.get("src/content/projects/existing.md") ?? "";
+    expect(raw).toContain('title: "Existing updated"');
+    expect(raw).toContain("draft: true");
+    expect(raw).toContain("customField: keep-me");
+    expect(raw).toMatch(/^title:/gm);
+    expect(raw.match(/^title:/gm)).toHaveLength(1);
+  });
+
+  it("rejects upsert_note on a theme without notes and accepts no forbidden fields", async () => {
+    const { gh, state, calls } = createFakeGitHub();
+    const session = new AgentSession();
+    await expect(
+      session.upsertNote(gh, { site: "my-site", date: "2026-12-18", body: "Note" }),
+    ).rejects.toMatchObject({ code: "unsupported_capability" });
+    expect(session.hasPending).toBe(false);
+
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    for (const field of ["tags", "title", "summary", "description", "cover"]) {
+      await expect(
+        session.upsertNote(gh, {
+          site: "my-site",
+          date: "2026-12-18",
+          body: "Note",
+          [field]: "not allowed",
+        } as never),
+      ).rejects.toMatchObject({
+        code: "invalid_input",
+        details: { issues: [expect.objectContaining({ code: "field_unsupported", path: expect.stringContaining(`#${field}`) })] },
+      });
+    }
+    await expect(
+      session.upsertNote(gh, { site: "my-site", date: "2026-02-30", body: "Note" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      session.upsertNote(gh, { site: "my-site", date: "2026-12-18", body: "  " }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(session.hasPending).toBe(false);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
+  it("stages, updates and publishes notes with generated slugs and only date/body", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    const session = new AgentSession();
+    const fixedNow = new Date(Date.UTC(2026, 11, 18, 10, 30));
+    const created = await session.upsertNote(
+      gh,
+      { site: "my-site", date: "2026-12-18", body: "First note body." },
+      fixedNow,
+    );
+    expect(created.note).toEqual({ slug: "20261218-1030", date: "2026-12-18", body: "First note body." });
+    expect(created.pending).toEqual([
+      { kind: "note", action: "create", slug: "20261218-1030", date: "2026-12-18" },
+    ]);
+    expect((await session.validate(gh, "my-site")).ok).toBe(true);
+    await session.publish(gh, "my-site");
+    const stored = state.files.get("src/content/notes/20261218-1030.md") ?? "";
+    expect(stored).toContain("date: 2026-12-18");
+    expect(stored).toContain("First note body.");
+    expect(stored).not.toContain("tags");
+
+    const updated = await session.upsertNote(gh, {
+      site: "my-site",
+      slug: "20261218-1030",
+      body: "Updated note body.",
+    });
+    expect(updated.note).toEqual({ slug: "20261218-1030", date: "2026-12-18", body: "Updated note body." });
+    expect(updated.pending).toEqual([
+      { kind: "note", action: "update", slug: "20261218-1030", date: "2026-12-18" },
+    ]);
+    await session.publish(gh, "my-site");
+    const after = state.files.get("src/content/notes/20261218-1030.md") ?? "";
+    expect(after).toContain("date: 2026-12-18");
+    expect(after).toContain("Updated note body.");
+  });
+
+  it("returns deterministic preview_changes matching what publish writes", async () => {
+    const { gh, state, calls } = createFakeGitHub();
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    const session = new AgentSession();
+    let authCalls = 0;
+    const empty = await session.previewChanges(async () => {
+      authCalls += 1;
+      return gh;
+    });
+    expect(empty).toMatchObject({ site: null, pending: [], changes: [], total: 0 });
+    expect(authCalls).toBe(0);
+
+    const fixedNow = new Date(Date.UTC(2026, 11, 18, 11, 0));
+    await session.upsertPost(gh, {
+      site: "my-site",
+      slug: "new-post",
+      title: "New post",
+      published: "2026-12-18",
+      body: "New body",
+      tags: ["a"],
+    });
+    await session.upsertPost(gh, { site: "my-site", slug: "hello", title: "Hello edited" });
+    const project = await session.upsertProject(gh, { site: "my-site", title: "Preview project", order: 1 });
+    const note = await session.upsertNote(gh, { site: "my-site", date: "2026-12-18", body: "Preview note" }, fixedNow);
+    await session.updateProfile(gh, { site: "my-site", tagline: "Preview tagline" });
+    await session.updateOptions(gh, { site: "my-site", patch: { lang: "en" } });
+
+    const preview = await session.previewChanges(gh, "my-site");
+    expect(preview.site).toBe("student/my-site");
+    expect(Array.isArray(preview.changes)).toBe(true);
+    expect(preview.total).toBe(preview.changes.length);
+    expect(preview.changes.map((entry) => `${entry.kind}:${entry.slug ?? ""}:${entry.action}`)).toEqual([
+      "post:hello:update",
+      "post:new-post:create",
+      `project:${project.project.slug}:create`,
+      `note:${note.note.slug}:create`,
+      "profile::update",
+      "site::update",
+      "agentGuide::create",
+    ]);
+    const newPost = preview.changes.find((entry) => entry.kind === "post" && entry.slug === "new-post");
+    expect(newPost).toMatchObject({ action: "create", title: "New post" });
+    expect(newPost?.fields).toEqual(expect.arrayContaining([{ field: "title", before: null, after: "New post" }]));
+    expect(newPost?.content).toContain("New body");
+    const updatedPost = preview.changes.find((entry) => entry.kind === "post" && entry.slug === "hello");
+    expect(updatedPost?.fields).toContainEqual({ field: "title", before: "Hello", after: "Hello edited" });
+    expect(updatedPost?.fields?.some((field) => field.field === "body")).toBe(false);
+    const siteEntry = preview.changes.find((entry) => entry.kind === "site");
+    expect(siteEntry?.fields).toContainEqual({ field: "lang", before: "zh_CN", after: "en" });
+    const guide = preview.changes.find((entry) => entry.kind === "agentGuide");
+    expect(guide).toMatchObject({ action: "create" });
+    expect(guide?.content).toContain("<!-- colophon:agents-guide:start -->");
+    expect(JSON.stringify(preview)).not.toContain('"dir"');
+
+    const again = await session.previewChanges(gh, "my-site");
+    expect(again).toEqual(preview);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+
+    await session.publish(gh, "my-site");
+    for (const entry of preview.changes) {
+      if (entry.kind === "post" && entry.slug) {
+        expect(state.files.get(`src/content/posts/${entry.slug}.md`)).toBe(entry.content);
+      } else if (entry.kind === "project" && entry.slug) {
+        expect(state.files.get(`src/content/projects/${entry.slug}.md`)).toBe(entry.content);
+      } else if (entry.kind === "note" && entry.slug) {
+        expect(state.files.get(`src/content/notes/${entry.slug}.md`)).toBe(entry.content);
+      } else if (entry.kind === "profile") {
+        expect(state.files.get("src/data/profile.json")).toBe(entry.content);
+      } else if (entry.kind === "site") {
+        expect(state.files.get("src/data/site.json")).toBe(entry.content);
+      } else if (entry.kind === "agentGuide") {
+        expect(state.files.get("AGENTS.md")).toBe(entry.content);
+      }
+    }
   });
 
   it("formats issues without exposing repository paths", () => {

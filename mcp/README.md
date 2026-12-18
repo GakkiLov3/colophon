@@ -48,10 +48,13 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 
 | 工具 | 是否写 GitHub | 说明 |
 |---|---|---|
-| `list_templates` | 否 | 读取主题清单（id、名称、说明、演示地址）；不暴露主题目录路径 |
+| `list_templates` | 否 | 读取主题清单（id、名称、说明、演示地址、语言、路由、`supportsNotes`、能力目录、选项摘要）；不暴露主题目录路径 |
 | `create_site` | 是（立即） | 必须传 `confirm: true`；用选定主题创建公开仓库、写入主题与 `AGENTS.md`、开启 Pages；只在向用户确认仓库名、主题和公开可见后调用 |
-| `get_site` | 否 | 不带 `site` 时列出站点；带 `site` 时返回资料、文章、作品、小笺、设置、主题可选选项/路由、最近构建摘要 `lastRun` 与暂存摘要；`include_content=false` 只看元数据；只返回当前站点的暂存摘要 |
+| `get_site` | 否 | 不带 `site` 时列出站点；带 `site` 时返回资料、文章、作品、小笺、设置、主题可选选项/路由、最近构建摘要 `lastRun` 与暂存摘要；`include_content=false` 只看元数据；`kinds` 过滤内容类型，`kind` + `slug` 只读单条，`total` 为匹配总数；只返回当前站点的暂存摘要 |
+| `preview_changes` | 否 | 只读确定性预览当前暂存：逐项 kind/action/slug/title/date、字段前后值、将写入的完整正文/设置内容与 `AGENTS.md` 指南更新；结果与实际 `publish` 写入一致，不含仓库原始路径、不写 GitHub |
 | `upsert_post` | **否，仅暂存** | 新建/更新文章；省略 `slug` 自动生成；已有 slug 只改传入字段，并保留 `draft` / `pinned` / 自定义 frontmatter 扩展字段；日期/标签/封面先过 core 校验 |
+| `upsert_project` | **否，仅暂存** | 新建/更新作品；支持 `slug/title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`，空串清除时间段）；省略 slug 自动生成；保留正文、未传字段与扩展字段；复用 Core 项目校验 |
+| `upsert_note` | **否，仅暂存** | 新建/更新小笺，只有 `date`（真实 `YYYY-MM-DD`）与 Markdown 正文；主题需启用 notes 能力，否则 `unsupported_capability`；传 `tags` / 标题 / 摘要 / 描述 / 封面会被拒绝；省略 slug 用 Core 规则生成 |
 | `update_profile` | **否，仅暂存** | 局部更新个人资料；`social` 传入时整体替换；保留 `profile.json` 的未声明扩展字段 |
 | `update_options` | **否，仅暂存** | 局部补丁更新语言、主题选项、identity、menu 等；普通对象深合并（局部 identity 更新保留 logo/favicon 等兄弟键），数组整体替换；`identity:null` / `menu:null` 清空；未知键与 key/token/secret 类字段会被拒绝 |
 | `validate` | 否 | 校验当前站点 + 暂存改动（含 `site.json` 白名单与敏感字段）；返回 `scope / slug / field / code / message / hint` 结构化问题，不暴露仓库文件路径 |
@@ -59,18 +62,17 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `get_status` | 否 | 查看最新或指定 commit 的 Actions 构建阶段（准备 / 渲染 / 上线）与失败位置 |
 | `discard_changes` | 否 | 放弃当前 MCP 会话的暂存改动 |
 
-### 规划中的能力（尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
+### 规划中的能力（0.5.3 B/C 尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
 
-当前发布的 MCP 仍只有上表的 10 个工具；以下为 0.5.3 的规划能力，未实现前不会出现在工具列表里：
+当前发布的 MCP 有上表的 13 个工具；以下为 0.5.3 其余规划能力，未实现前不会出现在工具列表里：
 
-- **只读 / 内容补齐**：`preview_changes` 确定性暂存预览、`get_site` 单条读取与过滤、`list_templates` 语言 / 路由 / 能力元数据、`upsert_project`、`upsert_note`。
 - **媒体与删除**：`upload_image`（暂存图片，随 `publish` 同一次提交）、`delete_content`（暂存删除，需用户确认）。
 - **主题**：`set_theme`（需独立确认；保留内容、资料、小笺与设置）。
 - **明确不开放 / 不做**：历史回退（`rollback` / `rollbackTo`）暂不开放 MCP，继续只在浏览器工作台；不做 `delete_site`、任意文件读写、直接改 `.site.json` / 工作流 / 主题源码、通过 MCP 写入 token 或统计 key、自动发布、服务端暂存。
 
 ### 暂存与确认
 
-- `upsert_post` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿不持久化，避免在用户仓库里留下未发布内容。
+- `upsert_post` / `upsert_project` / `upsert_note` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿不持久化，避免在用户仓库里留下未发布内容；`preview_changes` 只读展示字段前后值与将写入的完整内容。
 - `publish` 前必须把改动摘要与正文预览展示给用户，并得到明确同意；`confirm` 是必填的 `true`。若仓库在暂存后有新提交，publish 返回 `commit_conflict` 并保留暂存，由用户决定丢弃重来。
 - 同一 MCP server 的读写/暂存/发布调用**串行执行**，并发工具调用不会互相覆盖 pending 或丢掉其中一次修改；待发布草稿仍只在进程内存里。
 - MCP 的 instructions、工具描述、错误 hint、登录错误与成功响应的 `next` / `message` 为**英文 + 中文双语**，英文用户可以让 agent 全程用英文交互；核心校验 `message` 仍以中文为主，agent 应用用户语言解释（保留 `code` / 字段 / `hint`）。

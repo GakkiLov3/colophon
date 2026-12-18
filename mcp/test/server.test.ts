@@ -64,15 +64,20 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
         "get_site",
         "get_status",
         "list_templates",
+        "preview_changes",
         "publish",
         "update_options",
         "update_profile",
+        "upsert_note",
         "upsert_post",
+        "upsert_project",
         "validate",
       ].sort(),
     );
     const read = tools.tools.find((tool) => tool.name === "get_site");
     expect(read?.annotations?.readOnlyHint).toBe(true);
+    const preview = tools.tools.find((tool) => tool.name === "preview_changes");
+    expect(preview?.annotations?.readOnlyHint).toBe(true);
     const publish = tools.tools.find((tool) => tool.name === "publish");
     expect(publish?.annotations?.readOnlyHint).toBe(false);
     expect(publish?.inputSchema.required).toContain("confirm");
@@ -205,6 +210,88 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(bad.text).not.toContain(".md");
     expect(bad.body.error).not.toHaveProperty("details");
     expect(await fake.calls.some((item) => item.method === "PATCH")).toBe(false);
+    await close();
+  });
+
+  it("filters, previews and stages projects and notes over the MCP protocol", async () => {
+    const templates = await call(client, "list_templates");
+    expect(templates.isError).toBe(false);
+    const fuwari = templates.body.themes.find((theme: { id: string }) => theme.id === "fuwari");
+    expect(fuwari).toMatchObject({ languages: ["zh_CN", "en"], supportsNotes: false });
+    expect(fuwari.options).toContainEqual({ key: "themeColorHue", type: "number", default: 250 });
+    expect(templates.body.themes.find((theme: { id: string }) => theme.id === "sphere").supportsNotes).toBe(true);
+    expect(templates.text).not.toContain('"dir"');
+
+    const single = await call(client, "get_site", { site: "my-site", kind: "post", slug: "hello" });
+    expect(single.isError).toBe(false);
+    expect(single.body).toMatchObject({ total: 1 });
+    expect(single.body.posts).toHaveLength(1);
+    expect(single.body.projects).toEqual([]);
+    expect(single.body.notes).toEqual([]);
+    expect(single.body.posts[0].body).toBe("Hello body.");
+
+    const empty = await call(client, "preview_changes");
+    expect(empty.isError).toBe(false);
+    expect(empty.body).toMatchObject({ site: null, changes: [], total: 0 });
+    const badFilter = await call(client, "get_site", { site: "my-site", slug: "hello" });
+    expect(badFilter.isError).toBe(true);
+    expect(badFilter.body.error.code).toBe("invalid_input");
+
+    const project = await call(client, "upsert_project", {
+      site: "my-site",
+      slug: "mcp-project",
+      title: "MCP Project",
+      description: "A staged project",
+      order: 1,
+      start: "2026-01",
+      end: "present",
+    });
+    expect(project.isError).toBe(false);
+    expect(project.body).toMatchObject({
+      status: "staged",
+      pending: [{ kind: "project", action: "create", slug: "mcp-project", title: "MCP Project" }],
+    });
+    expect(fake.state.files.has("src/content/projects/mcp-project.md")).toBe(false);
+
+    const preview = await call(client, "preview_changes", { site: "my-site" });
+    expect(preview.isError).toBe(false);
+    expect(preview.body.changes.map((entry: { kind: string }) => entry.kind)).toEqual(["project", "agentGuide"]);
+    expect(preview.body.changes[0]).toMatchObject({
+      kind: "project",
+      action: "create",
+      slug: "mcp-project",
+      title: "MCP Project",
+    });
+    expect(preview.body.changes[0].fields).toEqual(
+      expect.arrayContaining([{ field: "title", before: null, after: "MCP Project" }]),
+    );
+    expect(preview.body.changes[0].content).toContain("end: present");
+    const validation = await call(client, "validate", { site: "my-site" });
+    expect(validation.body.ok).toBe(true);
+    const discarded = await call(client, "discard_changes", { site: "my-site" });
+    expect(discarded.body).toMatchObject({ discarded: true, files: 1 });
+
+    const badNote = await call(client, "upsert_note", {
+      site: "my-site",
+      slug: "bad-note",
+      date: "2026-12-18",
+      body: "Note body",
+      tags: ["no"],
+    });
+    expect(badNote.isError).toBe(true);
+    expect(badNote.body.error.code).toBe("invalid_input");
+    expect(badNote.body.error.issues).toEqual([
+      expect.objectContaining({ scope: "note", slug: "bad-note", field: "tags", code: "field_unsupported" }),
+    ]);
+    const unsupported = await call(client, "upsert_note", {
+      site: "my-site",
+      slug: "note",
+      date: "2026-12-18",
+      body: "Note body",
+    });
+    expect(unsupported.isError).toBe(true);
+    expect(unsupported.body.error.code).toBe("unsupported_capability");
+    expect(fake.state.files.has("src/content/notes/note.md")).toBe(false);
     await close();
   });
 

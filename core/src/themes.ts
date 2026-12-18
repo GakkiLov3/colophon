@@ -1,5 +1,7 @@
 import { fromBase64, GitHub } from "./github";
 import { CoreError } from "./errors";
+import type { SiteManifest } from "./types";
+import { parseManifestText } from "./validate";
 
 export interface ThemeInfo {
   id: string;
@@ -39,6 +41,35 @@ export async function getThemeRegistry(
   } catch {
     throw new CoreError("invalid_manifest", "themes.json 不是合法的 JSON。");
   }
+}
+
+/** 读取一套主题的清单（.site.json），只取 manifest，不暴露主题目录给 MCP 输出 */
+export async function getThemeManifest(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  dir: string,
+  branch = "main",
+): Promise<SiteManifest> {
+  const cleanDir = dir.replace(/^\/+|\/+$/g, "");
+  if (!cleanDir || cleanDir.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\"))) {
+    throw new CoreError("template_unavailable", "主题目录不合法。");
+  }
+  const encodedDir = cleanDir.split("/").map(encodeURIComponent).join("/");
+  let entry: { content?: string };
+  try {
+    entry = await gh.request<{ content?: string }>(
+      "GET",
+      `/repos/${owner}/${repo}/contents/${encodedDir}/.site.json?ref=${encodeURIComponent(branch)}`,
+    );
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "not_found") {
+      throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
+    }
+    throw error;
+  }
+  if (!entry?.content) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
+  return parseManifestText(fromBase64(entry.content));
 }
 
 /** 读取一套主题的全部文件（路径已去掉主题目录前缀） */

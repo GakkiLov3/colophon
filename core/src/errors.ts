@@ -16,6 +16,7 @@ export type CoreErrorCode =
   | "commit_conflict"
   | "pages_unavailable"
   | "template_unavailable"
+  | "unsupported_capability"
   | "unknown";
 
 const HINTS: Partial<Record<CoreErrorCode, string>> = {
@@ -31,6 +32,7 @@ const HINTS: Partial<Record<CoreErrorCode, string>> = {
   commit_conflict: "仓库刚被别处改过，重试一次就好。",
   pages_unavailable: "没能开启 GitHub Pages，稍后重试或到仓库设置里手动开启。",
   template_unavailable: "模板暂时不可用，稍后再试。",
+  unsupported_capability: "当前主题不支持这个能力，先在浏览器工作台换到支持它的主题。",
 };
 
 export class CoreError extends Error {

@@ -26,6 +26,27 @@ const initialPost = `---\ntitle: "Hello"\npublished: 2026-12-01\ndescription: "F
 
 export const testProfile = { name: "Demo", tagline: "Hello", avatar: "", bio: "Bio", email: "", social: [] };
 
+export const testNotesManifest = {
+  ...testManifest,
+  content: { ...testManifest.content, notes: "src/content/notes" },
+  capabilities: { catalog: 1, provides: ["notes"] },
+};
+
+const testSphereManifest = {
+  ...testNotesManifest,
+  id: "sphere",
+  name: "Sphere",
+  options: [
+    { key: "postsPerPage", label: "每页文章", type: "number" as const, default: 8, min: 1, max: 50 },
+    { key: "features.rss", label: "RSS", type: "boolean" as const, default: true },
+  ],
+  routes: [
+    { path: "/", label: "首页", labelEn: "Home" },
+    { path: "/posts/", label: "文章", labelEn: "Posts" },
+    { path: "/notes/", label: "小笺", labelEn: "Notes" },
+  ],
+};
+
 export interface FakeState {
   head: string;
   files: Map<string, string>;
@@ -130,6 +151,12 @@ export function createFakeGitHub() {
           }),
         ),
       });
+    }
+
+    const themeManifestMatch = path.match(/^\/repos\/GakkiLov3\/colophon-themes\/contents\/themes\/(fuwari|sphere)\/\.site\.json$/);
+    if (themeManifestMatch) {
+      const selected = themeManifestMatch[1] === "fuwari" ? testManifest : testSphereManifest;
+      return respond(200, { type: "file", content: toBase64(JSON.stringify(selected)) });
     }
 
     if (path === "/repos/student/my-site") {

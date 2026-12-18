@@ -3,7 +3,7 @@ import { CoreError, type GitHub, type Issue } from "@colophon/core";
 import { z } from "zod";
 import { AuthError, makeGitHub, resolveAuth } from "./auth";
 import { loadConfig, SERVER_NAME, SERVER_VERSION, type McpConfig } from "./config";
-import { AgentSession, publicIssue, type UpsertPostInput, type UpdateProfileInput } from "./session";
+import { AgentSession, publicIssue, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
 
 export interface ColophonServerOptions {
   getGitHub?: () => Promise<GitHub>;
@@ -38,6 +38,7 @@ const CORE_HINTS: Record<string, string> = {
   repo_exists: bi("仓库名已经被占用，换一个 repo 名称。", "That repository name is already taken; choose another repo name."),
   template_unavailable: bi("主题 / 骨架仓暂时不可用；用 list_templates 确认主题 id。", "The theme or skeleton repository is unavailable; check theme ids with list_templates."),
   pages_unavailable: bi("GitHub Pages 暂时没能开启，稍后重试或到仓库 Settings → Pages 检查。", "GitHub Pages could not be enabled yet; retry later or check Settings → Pages in the repository."),
+  unsupported_capability: bi("当前主题不支持这个能力；先在浏览器工作台换到支持它的主题。", "The current theme does not support this capability; switch to a supporting theme in the browser Studio first."),
 };
 
 const AUTH_ERROR_EN: Record<string, string> = {
@@ -119,26 +120,28 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5 Agent contract (MCP).
+const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5.3 Agent contract (MCP).
 Workflow:
-1. Use list_templates / get_site to read site content, theme and settings; never ask for or output a GitHub token.
-2. Stage all content changes with upsert_post / update_profile / update_options (kept only in this MCP session, not written to GitHub yet), then run validate.
-3. Show the user the complete change summary and post/settings preview, and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
+1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
+2. Stage all content changes with upsert_post / upsert_project / upsert_note / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content that will be written, then run validate.
+3. Show the user the complete preview and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
 4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
-5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json.
-6. Notes (小笺) have no tags; use real YYYY-MM-DD dates for posts, projects and notes; slugs use lowercase ASCII letters, digits and hyphens only.
+5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json directly.
+6. Notes (小笺) have no tags, title, summary or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
 7. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
+8. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
 
 ---
-Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5 Agent 契约（MCP）。
+Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.3 Agent 契约（MCP）。
 工作流程：
-1. 用 list_templates / get_site 读取站点内容、主题与设置；不要索要或输出 GitHub token。
-2. 所有内容修改先用 upsert_post / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 validate 校验。
-3. 把完整的改动摘要和正文/设置变更展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
+1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
+2. 所有内容修改先用 upsert_post / upsert_project / upsert_note / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示字段前后值与将写入的完整内容，并运行 validate。
+3. 把完整预览展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
-5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不改主题文件/工作流/.site.json。
-6. 小笺（notes）没有 tags；文章、作品、小笺日期用真实 YYYY-MM-DD；slug 只用英文小写、数字、连字符。
-7. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。`;
+5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不直接改主题文件/工作流/.site.json。
+6. 小笺（notes）没有 tags、标题、摘要或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
+7. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
+8. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;
@@ -163,7 +166,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "list_templates",
     {
       title: "List Colophon themes",
-      description: bi("列出可用的 Colophon 主题（id、名称、说明、演示地址）。只读；建站前先让用户选择主题。", "List available Colophon themes (id, name, description, demo URL). Read-only; ask the user to choose one before creating a site."),
+      description: bi(
+        "列出可用的 Colophon 主题：id、名称、说明、演示地址、支持语言、路由、是否支持小笺、能力目录与选项摘要（key/type/默认值/requires）。只读；建站或换主题前先让用户选择主题。",
+        "List available Colophon themes with id, name, description, demo URL, supported languages, routes, notes support, capability catalog and option summaries (key/type/default/requires). Read-only; ask the user to choose before creating or switching a site's theme.",
+      ),
       inputSchema: {},
       annotations: { ...READ_ONLY, title: "List themes" },
     },
@@ -202,19 +208,103 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Read Colophon site",
       description: bi(
-        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文，include_content=false 只看元数据。",
-        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes content bodies by default; set include_content=false for metadata only.",
+        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文，include_content=false 只看元数据。可用 kinds 过滤内容类型（只返回所选类型，其余为空数组），或用 kind + slug 只读取单条；结果带 total 匹配总数。",
+        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes bodies by default; set include_content=false for metadata only. Use kinds to keep only selected content kinds (other arrays are empty), or kind + slug to read one item; the response includes total matches.",
       ),
       inputSchema: {
         site: SITE_ARG,
         include_content: z.boolean().optional().describe(bi("是否包含正文，默认 true", "Include content bodies; default true")),
+        kind: z
+          .enum(["post", "project", "note"])
+          .optional()
+          .describe(bi("只看一种内容类型；与 slug 同传时只返回那一条", "Limit to one content kind; with slug, return only that item")),
+        slug: z.string().optional().describe(bi("单条内容的 slug；必须同时传 kind", "Slug of one item; requires kind")),
+        kinds: z
+          .array(z.enum(["post", "project", "note"]))
+          .optional()
+          .describe(bi("按多个内容类型过滤，例如 [\"post\",\"note\"]；与 kind 不能同时传", "Filter by multiple kinds, e.g. [\"post\",\"note\"]; cannot be combined with kind")),
       },
       annotations: { ...READ_ONLY, title: "Read site" },
     },
     async (args) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.getSite(gh, args.site, args.include_content ?? true);
+        return session.getSite(gh, args.site, args.include_content ?? true, {
+          ...(args.kind !== undefined ? { kind: args.kind } : {}),
+          ...(args.slug !== undefined ? { slug: args.slug } : {}),
+          ...(args.kinds !== undefined ? { kinds: args.kinds } : {}),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "preview_changes",
+    {
+      title: "Preview staged changes",
+      description: bi(
+        "只读预览当前 MCP 会话暂存改动：逐项返回 kind / action（create / update / delete）/ slug / title / date、字段前后值、将写入的完整文本内容与（如需）AGENTS.md 指南更新；按确定性顺序排列，并与 publish 实际提交内容一致。无暂存时返回空列表。不写 GitHub。展示给用户确认后才调用 publish。",
+        "Read-only preview of staged changes in this MCP session: each entry has kind/action (create/update/delete), slug/title/date, before/after field values, the exact text content that will be written, and any AGENTS.md guide update; deterministic order and matches what publish commits. Returns an empty list when nothing is staged. Does not write GitHub. Show it to the user before asking to publish.",
+      ),
+      inputSchema: { site: SITE_ARG },
+      annotations: { ...READ_ONLY, title: "Preview staged changes" },
+    },
+    async (args) =>
+      handle(async () => session.previewChanges(getGitHub, args.site)),
+  );
+
+  server.registerTool(
+    "upsert_project",
+    {
+      title: "Stage a project",
+      description: bi(
+        "新建或更新一个作品（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；已有 slug 只更新传入字段并保留其它字段与未知扩展字段。start / end 用 YYYY-MM 或 end=\"present\"；传空字符串可清除对应时间段。",
+        "Create or update a project entry (Markdown). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create with a generated slug; an existing slug updates only supplied fields and keeps the rest plus unknown extension fields. start/end use YYYY-MM or end=\"present\"; pass an empty string to clear a period field.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        slug: z.string().optional().describe(bi("英文小写、数字、连字符的 slug；省略时新建作品", "Slug using lowercase ASCII letters, digits and hyphens; omit for a new project")),
+        title: z.string().optional().describe(bi("作品标题（新建必填）", "Project title (required when creating)")),
+        description: z.string().optional().describe(bi("作品简介", "Project description")),
+        cover: z.string().optional().describe(bi("封面图：http(s) URL 或 / 开头站内路径", "Cover image: http(s) URL or site-relative path starting with /")),
+        link: z.string().optional().describe(bi("项目链接：http(s)、mailto: 或 / 开头站内路径；留空可清除", "Project link: http(s), mailto: or / site-relative path; empty clears it")),
+        order: z.number().optional().describe(bi("排序数字；升序显示；新建省略时排在现有作品之后", "Sort number; ascending; omitted new projects go after existing ones")),
+        start: z.string().optional().describe(bi("开始月份 YYYY-MM（可选）；传空字符串清除", "Start month YYYY-MM (optional); empty string clears it")),
+        end: z.string().optional().describe(bi("结束月份 YYYY-MM 或 present（表示至今）；传空字符串清除", "End month YYYY-MM or present; empty string clears it")),
+      },
+      annotations: { ...STAGE_WRITE, title: "Stage project" },
+    },
+    async (args) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.upsertProject(gh, args as UpsertProjectInput);
+      }),
+  );
+
+  server.registerTool(
+    "upsert_note",
+    {
+      title: "Stage a note",
+      description: bi(
+        "新建或更新一条小笺（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。小笺只支持 date（YYYY-MM-DD）与 Markdown 正文，不支持 tags / 标题 / 摘要 / 封面；传入这些字段会被拒绝。主题必须声明并启用 notes 能力，否则返回 unsupported_capability。省略 slug 会新建并用核心规则生成；已有 slug 只更新传入字段。",
+        "Create or update a note (Markdown). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Notes support only date (YYYY-MM-DD) and Markdown body; tags, title, summary and cover are unsupported and rejected. The current theme must enable the notes capability or unsupported_capability is returned. Omit slug to create one using core slug rules; an existing slug updates only supplied fields.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        slug: z.string().optional().describe(bi("英文小写、数字、连字符的 slug；省略时新建小笺", "Slug using lowercase ASCII letters, digits and hyphens; omit for a new note")),
+        date: z.string().optional().describe(bi("日期 YYYY-MM-DD（真实日历日期）；新建默认本地今天", "Date YYYY-MM-DD (real calendar date); defaults to local today when creating")),
+        body: z.string().optional().describe(bi("Markdown 正文（新建必填；更新时可省略）", "Markdown body (required when creating; may omit on update)")),
+        tags: z.unknown().optional().describe(bi("不支持：小笺没有 tags；传入会被拒绝", "Not supported: notes have no tags; passing this is rejected")),
+        title: z.unknown().optional().describe(bi("不支持：小笺没有标题；传入会被拒绝", "Not supported: notes have no title; passing this is rejected")),
+        summary: z.unknown().optional().describe(bi("不支持：小笺没有摘要；传入会被拒绝", "Not supported: notes have no summary; passing this is rejected")),
+        description: z.unknown().optional().describe(bi("不支持：小笺没有摘要；传入会被拒绝", "Not supported: notes have no description; passing this is rejected")),
+        cover: z.unknown().optional().describe(bi("不支持：小笺没有封面；传入会被拒绝", "Not supported: notes have no cover; passing this is rejected")),
+      },
+      annotations: { ...STAGE_WRITE, title: "Stage note" },
+    },
+    async (args) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.upsertNote(gh, args as UpsertNoteInput);
       }),
   );
 

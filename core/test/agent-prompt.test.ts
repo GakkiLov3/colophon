@@ -15,6 +15,10 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("login");
     expect(prompt).toContain("confirm=true");
     expect(prompt).toContain("create_site 且 confirm=true");
+    expect(prompt).toContain("upsert_project");
+    expect(prompt).toContain("upsert_note");
+    expect(prompt).toContain("preview_changes");
+    expect(prompt).toContain("小笺只接受 date 和 Markdown 正文");
     expect(prompt).toContain("不要假装已经连上");
     expect(prompt).not.toMatch(/gho_|github_pat_|token=/i);
   });
@@ -25,6 +29,8 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("https://gakkilov3.github.io/my-site/");
     expect(prompt).toContain("confirm=true");
     expect(prompt).toContain("create_site with confirm=true");
+    expect(prompt).toContain("preview_changes");
+    expect(prompt).toContain("upsert_note");
     expect(prompt).toContain("do not ask me");
     expect(prompt).toContain("Do not pretend to be connected");
     expect(prompt).not.toContain("请帮我连接");
