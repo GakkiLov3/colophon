@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（新增 0.5.2 Low 残余清零计划；0.5.1 已交付；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（写入 0.5.2 Low 残余与 0.5.3 MCP 能力扩展计划；0.5.1 已交付；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -17,8 +17,9 @@
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.5.1** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
 | 下一版 | **0.5.2** —— 0.5.1 独立复审留下的 Low 残余清零（见 §3.1） |
+| 再下一版 | **0.5.3** —— MCP 内容、媒体与站点能力扩展（见 §3.2；不含历史回退） |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
-| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.3） |
+| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
 
 ---
 
@@ -86,13 +87,51 @@
 
 **0.5.2 退出条件**：7 项全部关闭；Core / MCP / Web 的 typecheck、test、build 与 strict unused 检查通过；App CI 成功；独立只读 subagent 复审 PASS（0 阻断项）；按 §5.1 完成真实生产双渠道核对（或记录明确的单渠道语义例外）并更新 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 或新增 0.5.2 验收记录；无未解释的 Low 遗留。
 
-### 3.2 v0.6 / v1.0 —— 打磨与公开
+### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（规划）
+
+> 目标：把 MCP 从“文章 / 资料 / 站点设置”补成个人站的完整维护入口。所有能力先实现为 Core 共享校验 / 操作，再由 MCP 做薄适配；工作台与 MCP 共用同一套规则。仍然无 Colophon 后端、无服务端暂存或数据库、不暴露仓库原始路径或 token、不放松 `publish(confirm: true)`。
+>
+> 双渠道按 [AGENTS.md](./AGENTS.md) §5.1：每个新工具在真实 stdio MCP 与真实生产浏览器分别验证，浏览器侧同时核对提示词 / AGENTS 指南和工作台；纯协议语义的单渠道例外必须写明理由与替代验证。实现顺序为 **A 只读 / 内容补齐 → B 媒体 / 删除 → C 主题切换**，每阶段独立只读 subagent 对抗式复审 PASS 后再进入下一阶段。
+>
+> 每新增或改动一个工具，同步更新 `mcp/src/server.ts` 的 instructions / 描述 / schema、`mcp/README.md`、`core/src/agents-guide.ts`、`core/src/agent-prompt.ts` 与对应测试，避免“能力列表”和真实工具面漂移。
+
+#### A. 只读预览与内容补齐（低风险，先做）
+
+| 工具 / 能力 | 行为 | 安全边界与验收要点 |
+|---|---|---|
+| `preview_changes`（只读） | 返回当前 MCP 会话暂存改动的确定性预览：逐项 `kind` / `action`（create / update / delete）/ `slug` / `title`、字段前后值、将写入的完整正文或设置值；无暂存时返回空列表 | 仅读，不写 GitHub；结果不含原始仓库路径；与 `publish` 实际提交的最终内容一致。测试 create / update / delete 混合暂存、profile、site、AGENTS 指南；真实 stdio 预览后再 publish 对比；浏览器侧核对用户可见预览与实际站点一致 |
+| `get_site` 单条读取与过滤（扩展现有只读工具） | 增加可选 `kind`（`post` / `project` / `note`）、`slug`、`kinds` 过滤；指定 `kind + slug` 时只返回该条（默认含正文，`include_content=false` 时只返回元数据），省略时保持现有全部返回结构；返回匹配总数 | 不存在 / 不匹配返回受控 `not_found` / `invalid_input`，不泄露原始文件路径；不改变现有 `get_site({site})` 调用兼容性。测试单条、过滤、空结果、与 pending 合并后的视图；真实大站点按条读取；浏览器侧核对条目可见性 |
+| `list_templates` 补元数据 | 在现有 id / name / description / descriptionEn / demo / thumb 外，增加 `languages`、`routes`、`supportsNotes`、`capabilities` 与选项摘要（key / type / 默认值 / 能力要求，不输出主题目录路径） | 只读；字段来自主题 manifest 解析结果而非目录枚举；用于建站 / 换主题前让 agent 说明主题支持的语言、小笺与功能。测试不泄露 `dir` 等内部字段，四套内置主题与模板信息完整；真实 stdio 调用；浏览器侧核对主题选择文案 |
+| `upsert_project`（暂存写入） | 新建 / 更新作品：`slug`（省略新建时自动生成）、`title`、`description`、`cover`、`link`、`order`、`start` / `end`（`YYYY-MM` 或 `end: "present"`）；已有 slug 只更新传入字段，保留未知扩展字段 | 复用 Core `parseProject` / `validateProject` / `projectChange` 与 `commitAgentChanges`；校验安全 URL、日期 / 时间段与 slug；不写外部链接抓取、不直接删除作品。测试字段校验、局部更新、扩展字段保留、pending 摘要；真实 MCP 暂存 → validate → 确认发布 → 页面出现；浏览器核对 `/projects/` 与 MCP 结果一致 |
+| `upsert_note`（暂存写入） | 新建 / 更新小笺：`date`（`YYYY-MM-DD`）、`body` Markdown；新建省略 `slug` 时用 Core `makeNoteSlug` 生成且与现有 slug 避冲突；已有 slug 更新时保留未传字段，明确拒绝 `tags` / 标题 / 摘要 / 封面字段 | 先检查当前主题 `notesEnabled` / `supportsNotes`，不支持的主题返回受控 `unsupported_capability`；一句话规则仍为无 tags；复用 `parseNote` / `validateNote` / `noteChange`。测试日期合法性与严格日历校验、空正文、slug 冲突、主题不支持、扩展字段保留；真实 MCP 发布后 `/notes/` 热力图与当天时间线可见；浏览器核对工作台与站点 |
+
+#### B. 媒体与删除（单独确认，中等风险）
+
+| 工具 / 能力 | 行为 | 安全边界与验收要点 |
+|---|---|---|
+| `upload_image`（暂存图片） | 接收 `name`、`base64`、可选 `title` / `date`；返回计划写入的站内 `/uploads/...` 路径与可读文件名；图片进入当前会话暂存，`publish(confirm: true)` 与内容一起在一次 commit 写入，或单独暂存后发布 | 复用 Core `uploadImage` 的扩展名、魔数、5MB 上限、拒绝 SVG、可读文件名与重名追加规则；先在 Core 抽出校验 / 文件名校验，不能走立即提交绕过暂存；冲突保留暂存；预计先做 base64 输入，不读取任意本地路径、不代抓远程 URL。测试 png / jpg / gif / webp / avif 通过、SVG / 伪造扩展名 / 超大 / 非法 base64 拒绝、重名 `-2`、并发冲突；真实 MCP 上传并发布，浏览器检查图片与路径；MCP 单文件 / 提示词大小边界写入文档 |
+| `delete_content`（暂存删除，需确认） | `site`、`kind`（`post` / `project` / `note`）、`slug`、`confirm: true`；只在暂存里标记删除并展示将删除条目标题 / 摘要，由 `publish(confirm: true)` 最终提交；传 `confirm:false` / 缺失不删除 | 先展示目标并取得用户确认才可传 `confirm:true`；Core 增加受控删除能力（仅允许合法内容目录、禁止主题 / 配置 / AGENTS / 上传文件 / 工作流），`commitAgentChanges` 仅接受由 `delete_content` 标记的删除改动，不能接受任意 `content:null`；不存在 / 已过期返回受控错误；删除小笺遵守当前主题是否启用；测试误删、空删、冲突与 `discard_changes` 恢复。真实 MCP 发布后站点对应 URL 移除 / 返回预期 404；浏览器核对工作台列表与站点；操作前提示删除仍可能保留在 Git 历史。`delete_site` 明确不做 |
+
+#### C. 主题切换（高影响，最后做）
+
+| 工具 / 能力 | 行为 | 安全边界与验收要点 |
+|---|---|---|
+| `set_theme`（真实站点变更，需确认） | `site`、`theme`（来自 `list_templates`）、`confirm: true`；先展示目标主题名称、语言 / 小笺支持与保留内容承诺，取得明确确认后调用 Core `applyTheme` 复制目标主题文件、切换 manifest、保留文章 / 作品 / 小笺 / 资料 / `site.json` / about；可同时更新受管 `AGENTS.md`；返回 commit 与用 `get_status` 查构建 | 与 `publish` / `create_site` 同级外部写，必须独立确认，不走内容暂存 commit；调用前要求没有未发布 MCP 暂存，并使用 `expectedParentSha` / fresh HEAD 防覆盖；浏览器若有未保存表单或未发布小笺草稿，切主题后远端 HEAD 变化必须让旧草稿发布冲突，不能静默覆盖；换主题失败不能删除用户内容；检查目标主题 manifest / 文件完整后再提交；测试四主题互换、内容 / 小笺 / 隐藏选项 / 资料保留、notes 不支持主题、冲突、缺主题错误、`discard_changes` 不误清主题结果；真实生产测试站切换并在浏览器 / MCP 两侧核对站点外观、路由与旧内容；不提供通过 MCP 编辑主题源码或放任一 `.github/workflows` |
+
+#### 明确不进入 0.5.3 的能力
+
+- **历史回退（`rollback` / `rollbackTo`）暂不开放 MCP**：继续只在浏览器工作台（含 `planRollback` 分级确认与 `removesNotes` 保护）。历史回退涉及批量删除与跨版本内容恢复，待未来单独评估，不加入本次能力列表。
+- 不做 `delete_site`、任意文件读写、直接改 `.site.json` / 工作流 / 主题源码、通过 MCP 写入 token / 统计只读 key、自动发布、服务端暂存或数据库。
+
+**0.5.3 退出条件**：A / B / C 阶段工具全部完成且同步 instructions、提示词、`AGENTS.md` 指南、`mcp/README.md` 与 Core/MCP 测试；Core / MCP / Web 门禁与 CI 通过；新增写入 / 删除 / 图片 / 主题能力均有真实 MCP 与真实生产浏览器双渠道证据（或按 §5.1 记录明确例外）；独立只读 subagent 复审 PASS；无未解释的 High / Medium / Low 遗留；更新验收文档与版本 / changelog。
+
+### 3.3 v0.6 / v1.0 —— 打磨与公开
 
 - **基础打磨**：错误文案全量中文化、新手引导、离线壳 / 本地优先草稿、文档、6+ 主题、升级路径。
 - **公开与稳定**：四套内置主题可访问性与本地化继续达标、再评估移动端；不增加新的平台业务或服务器依赖。
 - 目标：把 0.5 的 Agent 契约变成稳定、可公开使用的版本。
 
-### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
+### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 用户决定：只保留这个长期方向；放在 **1.0 之后**，不进入 0.5 / 0.6 / 1.0 的范围，也不在近期实现。这里只记要点。
 

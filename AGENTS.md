@@ -352,6 +352,8 @@ MCP（工作区 `mcp/`，包名 `@colophon/mcp`）的工具面：`list_templates
 - `AGENTS.md` 由 core `renderAgentsGuide` 根据 manifest 生成，用 `<!-- colophon:agents-guide:start/end -->` 标记块维护；建站、换主题 / 更新主题文件、MCP 发布时自动补建或更新，保留标记外人工内容；标记不完整或重复时原样保留，不覆盖用户文件。
 - 主接入方式是**自然语言 prompt**，不是让用户手改 MCP JSON：`core/src/agent-prompt.ts` 生成带站点地址的提示词（概览「AI 助手」复制）；agent 自行下载单文件服务器 `web/dist/mcp/colophon-mcp.mjs`（构建时由 `mcp/scripts/build-standalone.mjs` 生成，公开地址 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，不新增后端）、添加 stdio server、引导 `login` 并先只读 `get_site`。prompt 不包含任何 token；全局/项目级配置由客户端 agent 自行处理，客户端不能自动接入时提示词要求如实回退，不假装连上。手动 JSON 配置只作兜底，放在 `mcp/README.md`。
 
+后续 MCP 能力排期以 [PLAN.md](./PLAN.md) §3.2 为准；其中**历史回退（`rollback` / `rollbackTo`）暂不开放 MCP**，仍只在浏览器工作台。
+
 不做"AI 一键生成整站"；不在应用内接模型 / API key。
 
 ---

@@ -59,6 +59,15 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `get_status` | 否 | 查看最新或指定 commit 的 Actions 构建阶段（准备 / 渲染 / 上线）与失败位置 |
 | `discard_changes` | 否 | 放弃当前 MCP 会话的暂存改动 |
 
+### 规划中的能力（尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
+
+当前发布的 MCP 仍只有上表的 10 个工具；以下为 0.5.3 的规划能力，未实现前不会出现在工具列表里：
+
+- **只读 / 内容补齐**：`preview_changes` 确定性暂存预览、`get_site` 单条读取与过滤、`list_templates` 语言 / 路由 / 能力元数据、`upsert_project`、`upsert_note`。
+- **媒体与删除**：`upload_image`（暂存图片，随 `publish` 同一次提交）、`delete_content`（暂存删除，需用户确认）。
+- **主题**：`set_theme`（需独立确认；保留内容、资料、小笺与设置）。
+- **明确不开放 / 不做**：历史回退（`rollback` / `rollbackTo`）暂不开放 MCP，继续只在浏览器工作台；不做 `delete_site`、任意文件读写、直接改 `.site.json` / 工作流 / 主题源码、通过 MCP 写入 token 或统计 key、自动发布、服务端暂存。
+
 ### 暂存与确认
 
 - `upsert_post` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿不持久化，避免在用户仓库里留下未发布内容。
