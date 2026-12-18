@@ -1,10 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
 import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
-import { useFocusField } from "../lib/focus-field";
+import { focusFirstIssue, useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
@@ -47,6 +47,7 @@ export function PostEditor({ app, slug, go }: Props) {
   const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
   const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
   const missing = Boolean(slug) && app.state !== null && !existing;
+  const defaultSlug = useMemo(() => makeSlug(post.published, post.title), [post.published, post.title]);
 
   const set = <K extends keyof Post>(key: K, value: Post[K]) => {
     setPost((prev) => ({ ...prev, [key]: value }));
@@ -89,13 +90,13 @@ export function PostEditor({ app, slug, go }: Props) {
     const nextTranslations = post.translations && Object.keys(post.translations).length > 0 ? post.translations : undefined;
     const candidate: Post = {
       ...post,
-      slug: (draftSlug || slug || makeSlug(post.published)).trim(),
+      slug: (draftSlug || slug || defaultSlug).trim(),
       lang: primaryLang,
       translations: nextTranslations,
     };
     const found = validatePost(candidate);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return false;
+    if (found.some((issue) => issue.level === "error")) { focusFirstIssue(found); return false; }
     if (!app.savePost(candidate)) return false;
     setDirty(false);
     dismissUnsavedGuard();
@@ -130,7 +131,7 @@ export function PostEditor({ app, slug, go }: Props) {
       </div>
       <p className="lede">{t("overview.tip")}</p>
 
-      <section className="card stack">
+      <section className="card stack" id="language-fields" role="tabpanel" aria-label={t("editor.language")}>
         <ContentLanguageBar
           primaryLang={primaryLang}
           translations={translations}
@@ -161,7 +162,7 @@ export function PostEditor({ app, slug, go }: Props) {
               id="slug"
               className="input mono"
               value={draftSlug}
-              placeholder={makeSlug(post.published)}
+              placeholder={defaultSlug}
               aria-invalid={hasError("slug") || undefined}
               aria-describedby={hasIssue("slug") ? issuesId : undefined}
               onChange={(e) => {
@@ -264,7 +265,13 @@ function blankPost(): Post {
   return { slug: "", title: "", published: today, description: "", tags: [], cover: "", body: "" };
 }
 
-function makeSlug(date: string): string {
-  const suffix = Math.random().toString(36).slice(2, 6);
-  return `post-${date.replace(/-/g, "")}-${suffix}`;
+function makeSlug(date: string, title: string): string {
+  // 同一个标题与日期始终给出同一个可读候选 slug，避免创建后或重渲染时 placeholder 抖动。
+  let hash = 2166136261;
+  const source = `${title.trim().toLowerCase()}|${date}`;
+  for (let i = 0; i < source.length; i += 1) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `post-${date.replace(/-/g, "")}-${(hash >>> 0).toString(36).slice(0, 4).padStart(4, "0")}`;
 }

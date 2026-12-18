@@ -13,6 +13,7 @@ interface Props {
  */
 export function TagInput({ value, onChange, maxLength = 30 }: Props) {
   const [draft, setDraft] = useState("");
+  const [overLimit, setOverLimit] = useState(false);
   const composing = useRef(false);
 
   const commit = (raw: string) => {
@@ -21,10 +22,16 @@ export function TagInput({ value, onChange, maxLength = 30 }: Props) {
       .map((part) => part.trim())
       .filter(Boolean);
     if (parts.length === 0) return;
+    const tooLongPart = parts.find((part) => part.length > maxLength);
+    if (tooLongPart) {
+      setOverLimit(true);
+      setDraft(tooLongPart);
+      return;
+    }
+    setOverLimit(false);
     const next = [...value];
     for (const part of parts) {
-      const tag = part.slice(0, maxLength);
-      if (!next.includes(tag)) next.push(tag);
+      if (!next.includes(part)) next.push(part);
     }
     onChange(next);
     setDraft("");
@@ -32,7 +39,7 @@ export function TagInput({ value, onChange, maxLength = 30 }: Props) {
 
   const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
 
-  const tooLong = useMemo(() => draft.trim().length > maxLength, [draft, maxLength]);
+  const tooLong = useMemo(() => overLimit || draft.trim().length > maxLength, [overLimit, draft, maxLength]);
 
   return (
     <div className="tag-input" onClick={() => document.getElementById("tag-entry")?.focus()}>
@@ -56,13 +63,20 @@ export function TagInput({ value, onChange, maxLength = 30 }: Props) {
         id="tag-entry"
         className="tag-entry"
         aria-label={t("editor.tags")}
+        aria-invalid={tooLong || undefined}
+        name="tags"
+        autoComplete="off"
+        spellCheck={false}
         value={draft}
         placeholder={value.length === 0 ? t("editor.tagPlaceholder") : ""}
         onChange={(event) => {
           const raw = event.target.value;
           // 打上分隔符就地提交，粘贴一串也能拆开
           if (/[,，、\n]/.test(raw)) commit(raw);
-          else setDraft(raw);
+          else {
+            setDraft(raw);
+            setOverLimit(false);
+          }
         }}
         onKeyDown={(event) => {
           if (composing.current || event.nativeEvent.isComposing) return;

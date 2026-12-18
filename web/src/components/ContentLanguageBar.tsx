@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CONTENT_LANGUAGES, type ContentTranslation } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import { PRIMARY_VIEW, languageLabel } from "../lib/content-localization";
@@ -25,7 +25,28 @@ export function ContentLanguageBar({
   onRemove,
 }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const addFieldRef = useRef<HTMLDivElement>(null);
   const uiLocale = getLocale();
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setPickerOpen(false);
+        addButtonRef.current?.focus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!addFieldRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [pickerOpen]);
   const translationCodes = Object.keys(translations);
   const available = CONTENT_LANGUAGES.filter(
     (item) => item.code !== primaryLang && !translations[item.code],
@@ -52,9 +73,10 @@ export function ContentLanguageBar({
             ))}
           </select>
         </div>
-        <div className="field lang-add-field">
+        <div className="field lang-add-field" ref={addFieldRef}>
           <span className="label-like">{t("editor.translations")}</span>
           <button
+            ref={addButtonRef}
             type="button"
             className="btn btn-sm"
             aria-expanded={pickerOpen}
@@ -88,11 +110,32 @@ export function ContentLanguageBar({
         </div>
       )}
 
-      <div className="lang-tabs" role="tablist" aria-label={t("editor.language")}>
+      <div
+        className="lang-tabs"
+        role="tablist"
+        aria-label={t("editor.language")}
+        onKeyDown={(event) => {
+          if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+          const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+          const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
+          if (index < 0 || tabs.length === 0) return;
+          let next = index;
+          if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+          else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === "Home") next = 0;
+          else next = tabs.length - 1;
+          event.preventDefault();
+          tabs[next]?.focus();
+          tabs[next]?.click();
+        }}
+      >
         <button
           type="button"
           role="tab"
+          id="lang-tab-primary"
           aria-selected={!editingTranslation}
+          tabIndex={!editingTranslation ? 0 : -1}
+          aria-controls="language-fields"
           className={`lang-tab${!editingTranslation ? " active" : ""}`}
           onClick={() => onActiveChange(PRIMARY_VIEW)}
         >
@@ -103,7 +146,10 @@ export function ContentLanguageBar({
             <button
               type="button"
               role="tab"
+              id={`lang-tab-${code}`}
               aria-selected={active === code}
+              tabIndex={active === code ? 0 : -1}
+              aria-controls="language-fields"
               className={`lang-tab${active === code ? " active" : ""}`}
               onClick={() => onActiveChange(code)}
             >

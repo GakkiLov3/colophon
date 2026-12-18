@@ -28,9 +28,11 @@ export function Setup({ app }: { app: AppApi }) {
   useEffect(() => {
     if (mode !== "sub" || !validName) {
       setTaken(null);
+      setChecking(false);
       return;
     }
     let alive = true;
+    setTaken(null);
     setChecking(true);
     const timer = setTimeout(async () => {
       try {
@@ -56,7 +58,7 @@ export function Setup({ app }: { app: AppApi }) {
 
   const canCreate =
     app.busy === "" &&
-    (mode === "root" ? rootAvailable : validName && taken === false);
+    (mode === "root" ? rootAvailable : validName && !checking && taken === false);
 
   return (
     <div className="center">
@@ -108,11 +110,15 @@ export function Setup({ app }: { app: AppApi }) {
               <label htmlFor="repo-name">{t("setup.repoName")}</label>
               <input
                 id="repo-name"
+                name="repo-name"
                 className="input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={SUGGESTED_REPO}
                 autoComplete="off"
+                spellCheck={false}
+                autoCapitalize="off"
+                inputMode="url"
                 aria-invalid={(name.trim() !== "" && (!validName || taken === true)) || undefined}
                 aria-describedby={app.error ? "repo-name-status setup-error" : "repo-name-status"}
               />
@@ -202,6 +208,9 @@ export function Setup({ app }: { app: AppApi }) {
                 value={existing}
                 onChange={(event) => setExisting(event.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
                 autoComplete="off"
+                spellCheck={false}
+                autoCapitalize="off"
+                inputMode="url"
               />
               <button
                 className="btn"

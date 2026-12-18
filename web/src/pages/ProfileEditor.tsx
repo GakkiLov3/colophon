@@ -4,6 +4,7 @@ import { UploadButton } from "../components/UploadButton";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useUnsavedGuard } from "../lib/useUnsavedGuard";
+import { focusFirstIssue } from "../lib/focus-field";
 
 export function ProfileEditor({ app }: { app: AppApi }) {
   const initial = app.state?.profile;
@@ -30,7 +31,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
   function persist(): boolean {
     const found = validateProfile(profile);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return false;
+    if (found.some((issue) => issue.level === "error")) { focusFirstIssue(found); return false; }
     if (!app.saveProfile(profile)) return false;
     setDirty(false);
     setSaved(true);

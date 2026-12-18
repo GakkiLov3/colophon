@@ -94,6 +94,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
   upload.current = onUpload;
   context.current = onContext;
 
+  const bodyLabel = t("editor.body");
+  useEffect(() => {
+    const editable = host.current?.querySelector<HTMLElement>(".cm-content");
+    if (editable) editable.setAttribute("aria-label", bodyLabel);
+  }, [bodyLabel]);
+
   // 新建一次 CodeMirror；父组件的 value 变化走下面的 effect 同步，避免每次按键重建
   useEffect(() => {
     if (!host.current) return;

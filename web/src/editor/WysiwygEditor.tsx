@@ -879,7 +879,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         ref={fileRef}
         type="file"
         className="sr-only"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
         multiple
         onChange={(event) => {
           const files = event.target.files ? [...event.target.files] : [];

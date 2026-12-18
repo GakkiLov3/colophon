@@ -4,7 +4,12 @@ const KEY = "colophon.mode";
 const query = () => window.matchMedia("(prefers-color-scheme: dark)");
 
 export function getMode(): Mode {
-  const stored = localStorage.getItem(KEY);
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(KEY);
+  } catch {
+    stored = null;
+  }
   return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
 }
 
@@ -13,14 +18,20 @@ export function resolve(mode: Mode): "light" | "dark" {
 }
 
 export function applyMode(mode: Mode = getMode()): void {
-  document.documentElement.dataset.theme = resolve(mode);
+  if (typeof document === "undefined") return;
+  const resolved = resolve(mode);
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  const color = resolve(mode) === "dark" ? "#151a17" : "#f3efe6";
-  if (meta) meta.setAttribute("content", color);
+  if (meta) meta.setAttribute("content", resolved === "dark" ? "#151a17" : "#f3efe6");
 }
 
 export function setMode(mode: Mode): void {
-  localStorage.setItem(KEY, mode);
+  try {
+    localStorage.setItem(KEY, mode);
+  } catch {
+    // 存储不可用时仍然切换当前页面的明暗
+  }
   applyMode(mode);
 }
 

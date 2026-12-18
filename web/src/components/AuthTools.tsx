@@ -1,32 +1,36 @@
 import { useEffect, useState } from "react";
 import { setLocale, t, type Locale } from "../lib/i18n";
+import { applyMode, getMode, resolve, setMode as persistMode, type Mode } from "../lib/theme";
 import { UpdatesButton } from "./UpdatesButton";
 
 export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (next: Locale) => void }) {
-  const [mode, setMode] = useState<"light" | "dark">(() => {
-    const stored = (() => { try { return localStorage.getItem("colophon.mode"); } catch { return null; } })();
-    if (stored === "light" || stored === "dark") return stored;
-    if (typeof document !== "undefined" && document.documentElement.dataset.theme === "dark") return "dark";
-    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
-    return "light";
-  });
+  const [mode, setModeState] = useState<Mode>(() => getMode());
+  const resolved = resolve(mode);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
+    applyMode(mode);
+    // 系统明暗变化时，登录页也跟随刷新
+    const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mql) return;
+    const onChange = () => {
+      if (getMode() === "system") applyMode("system");
+    };
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
   }, [mode]);
 
   const cycle = () => {
-    const next = mode === "dark" ? "light" : "dark";
-    setMode(next);
-    try { localStorage.setItem("colophon.mode", next); } catch { /* ignore */ }
+    const next: Mode = resolved === "dark" ? "light" : "dark";
+    persistMode(next);
+    setModeState(next);
   };
 
+  const toggleLabel = resolved === "dark" ? t("mode.toLight") : t("mode.toDark");
   return (
     <div className="auth-tools">
       <UpdatesButton />
-      <button type="button" className="icon-btn" onClick={cycle} aria-label={t("mode.label")} title={t("mode.label")}>
-        {mode === "dark" ? "☀" : "☾"}
+      <button type="button" className="icon-btn" onClick={cycle} aria-label={toggleLabel} title={toggleLabel}>
+        {resolved === "dark" ? "☀" : "☾"}
       </button>
       <button
         type="button"

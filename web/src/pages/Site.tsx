@@ -230,7 +230,9 @@ export function Site({ app }: { app: AppApi }) {
             id="footer"
             className="input"
             value={identity.footer}
-            placeholder="© 2026 你的名字"
+            placeholder={zh ? "© 2026 你的名字" : "© 2026 Your Name"}
+            name="footer"
+            autoComplete="off"
             onChange={(event) => {
               setIdentity({ ...identity, footer: event.target.value });
               markDirty();
@@ -628,7 +630,7 @@ export function FieldRow({
     <div className="field">
       <div className="row-between">
         <div style={{ minWidth: 0 }}>
-          <label className="field-label" htmlFor={htmlFor}>{label}</label>
+          {htmlFor ? <label className="field-label" htmlFor={htmlFor}>{label}</label> : <span className="field-label">{label}</span>}
           {hint && <span className="hint">{hint}</span>}
         </div>
         {children}

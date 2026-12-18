@@ -393,6 +393,8 @@ const dict = {
   "mode.light": ["日间", "Light"],
   "mode.dark": ["夜间", "Dark"],
   "mode.system": ["跟随系统", "System"],
+  "mode.toLight": ["切换到日间", "Switch to light mode"],
+  "mode.toDark": ["切换到夜间", "Switch to dark mode"],
   "overview.eyebrow": ["你的网站", "Your site"],
   "overview.preview": ["实时预览", "Live preview"],
   "overview.inspect": ["发布与主题", "Publish and theme"],

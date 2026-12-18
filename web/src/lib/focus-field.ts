@@ -115,3 +115,34 @@ export function useFocusField(): void {
     };
   }, []);
 }
+
+
+/** 表单保存失败时把焦点和视口移到第一个错误字段，避免只显示底部 banner。 */
+export function focusFirstIssue(issues: { level: string; path: string }[]): void {
+  const first = issues.find((issue) => issue.level === "error");
+  if (!first || typeof document === "undefined") return;
+  const key = first.path.includes("#") ? first.path.split("#").pop()! : first.path.split(".").pop()!;
+  const ids: Record<string, string> = {
+    title: "title",
+    slug: "slug",
+    published: "date",
+    date: "date",
+    description: "desc",
+    desc: "desc",
+    cover: "cover",
+    body: "body",
+    link: "link",
+    order: "order",
+    start: "start-month",
+    end: "end-month",
+    name: "name",
+    tagline: "tagline",
+    avatar: "avatar",
+    bio: "bio",
+    email: "email",
+  };
+  const target = document.getElementById(ids[key] ?? key);
+  if (!target) return;
+  target.scrollIntoView({ block: "center", behavior: "auto" });
+  target.focus({ preventScroll: true });
+}

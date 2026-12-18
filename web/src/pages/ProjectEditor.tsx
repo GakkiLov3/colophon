@@ -3,7 +3,7 @@ import { validateProject, type Issue, type Project } from "@colophon/core";
 import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
-import { useFocusField } from "../lib/focus-field";
+import { focusFirstIssue, useFocusField } from "../lib/focus-field";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
@@ -112,7 +112,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
     };
     const found = validateProject(candidate);
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) return false;
+    if (found.some((issue) => issue.level === "error")) { focusFirstIssue(found); return false; }
     if (!app.saveProject(candidate)) return false;
     setDirty(false);
     dismissUnsavedGuard();
@@ -147,7 +147,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
       </div>
       <p className="lede">{t("overview.tip")}</p>
 
-      <section className="card stack">
+      <section className="card stack" id="language-fields" role="tabpanel" aria-label={t("editor.language")}>
         <ContentLanguageBar
           primaryLang={primaryLang}
           translations={translations}

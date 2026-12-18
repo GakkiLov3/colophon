@@ -14,6 +14,7 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
   const [loadError, setLoadError] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const { listSites } = app;
@@ -40,18 +41,37 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
 
   useEffect(() => {
     if (!open) return;
+    const frame = requestAnimationFrame(() => menuRef.current?.focus());
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = Array.from(
+        rootRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])') ?? [],
+      ).filter((item) => item.offsetParent !== null);
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !items.includes(active as HTMLElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !items.includes(active as HTMLElement))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -108,7 +128,7 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
       </button>
 
       {open && (
-        <div className="site-menu" id={menuId} role="dialog" aria-label={t("sites.switch")}>
+        <div className="site-menu" id={menuId} ref={menuRef} role="dialog" aria-label={t("sites.switch")} tabIndex={-1}>
           <div className="site-menu__head">
             <span>{t("sites.switch")}</span>
             {!loading && !loadError && <span className="site-menu__count">{sites.length}</span>}

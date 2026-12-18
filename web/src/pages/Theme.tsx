@@ -107,7 +107,7 @@ export function Theme({ app }: { app: AppApi }) {
                 <div style={{ aspectRatio: "16/10", background: "var(--surface)" }} />
               )}
               <div className="body">
-                <div className="name">{theme.name}</div>
+                <h2 className="name" style={{ margin: 0 }}>{theme.name}</h2>
                 {/* descriptions fallback to the default when no translated value exists */}
                 {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
               </div>
@@ -123,6 +123,7 @@ export function Theme({ app }: { app: AppApi }) {
                     <span className="badge ok">{t("theme.current")}</span>
                     <button
                       className="btn btn--secondary btn--sm"
+                      aria-label={`${t("theme.update")}: ${theme.name}`}
                       disabled={app.busy !== ""}
                       onClick={async () => setSwitched(await app.switchTheme(theme.id))}
                     >
@@ -132,6 +133,7 @@ export function Theme({ app }: { app: AppApi }) {
                 ) : (
                   <button
                     className="btn btn--secondary btn--sm"
+                    aria-label={`${t("theme.use")}: ${theme.name}`}
                     disabled={app.busy !== ""}
                     onClick={async () => setSwitched(await app.switchTheme(theme.id))}
                   >

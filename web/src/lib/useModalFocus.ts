@@ -10,6 +10,16 @@ const FOCUSABLE =
  * - 背景获得焦点时拉回，Escape 调 onClose
  * - 关闭时把焦点还给触发元素
  */
+let openModalCount = 0;
+
+function syncBackgroundInert(): void {
+  if (typeof document === "undefined") return;
+  const root = document.getElementById("root");
+  if (!root) return;
+  if (openModalCount > 0) (root as HTMLElement & { inert?: boolean }).inert = true;
+  else (root as HTMLElement & { inert?: boolean }).inert = false;
+}
+
 export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -20,6 +30,8 @@ export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTM
     const node = ref.current;
     if (!node) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    openModalCount += 1;
+    syncBackgroundInert();
 
     const focusables = (): HTMLElement[] => {
       if (!node) return [];
@@ -70,7 +82,9 @@ export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTM
     return () => {
       document.removeEventListener("focusin", redirectFocus);
       document.removeEventListener("keydown", onKeyDown, true);
-      if (previous && previous.isConnected) previous.focus();
+      openModalCount = Math.max(0, openModalCount - 1);
+      syncBackgroundInert();
+      if (previous && previous.isConnected && openModalCount === 0) previous.focus();
     };
   }, [open]);
 
