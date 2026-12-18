@@ -1,4 +1,4 @@
-# `@colophon/mcp` — Colophon Agent 契约（0.5.1）
+# `@colophon/mcp` — Colophon Agent 契约（0.5.2）
 
 薄 stdio MCP 适配层：把 `@colophon/core` 的内容校验、单次提交、站点设置和构建状态暴露给用户自己带的 AI agent（OpenCode / WorkBuddy / Cursor / Claude Code 等）。**不自建 AI、不存用户内容、不在服务端持有 token。**
 
@@ -117,4 +117,4 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 ```
 
-测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)。
+测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)；0.5.2 Low 残余清零与复审见 [`docs/acceptance-0.5.2.md`](../docs/acceptance-0.5.2.md)。

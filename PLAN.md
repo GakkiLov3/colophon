@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（写入 0.5.2 Low 残余与 0.5.3 MCP 能力扩展计划；0.5.1 已交付；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（0.5.2 Low 残余清零已交付；下一版 0.5.3 MCP 能力扩展；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -15,9 +15,8 @@
 | 应用 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） |
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
-| 当前版本 | **0.5.1** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
-| 下一版 | **0.5.2** —— 0.5.1 独立复审留下的 Low 残余清零（见 §3.1） |
-| 再下一版 | **0.5.3** —— MCP 内容、媒体与站点能力扩展（见 §3.2；不含历史回退） |
+| 当前版本 | **0.5.2** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；0.5.2 清零复审 Low 残余；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 与 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) |
+| 下一版 | **0.5.3** —— MCP 内容、媒体与站点能力扩展（见 §3.2；不含历史回退） |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
 
@@ -63,29 +62,16 @@
 | 0.4.x | 全仓 6 路对抗式审计修补：Core/主题 URL 白名单、严格日期与 manifest/选项校验、发布轮询容错、上传安全与并发、未保存路由守卫；四主题暗色/无 JS 可见性/reduced-motion/搜索/抽屉/本地化/表单可访问性；Web 焦点/AX/弹窗/落地页/本地化；清理未引用资源与文档漂移。验收与残余见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md) |
 | 0.4.6 | 六个表单与应用内离开确认（取消 / 放弃并离开 / 保存并离开，保存中阻止重复提交与导航，接受远端留在原页）；双语更新日志（`/changelog.json`）与登录后最近更新、登录/落地页/顶栏入口；工作台反馈：自然语言 + 完整预览 + 最小化公开上下文，用当前 GitHub 账号直接开 issue（无后端、不自动重试、不泄露 token/草稿）；独立对抗审计与生产验证见 [docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md) |
 | 0.4.7 | 非阻断残余总收口：保存中锁工作台键盘/指针且冲突弹窗可用、浏览器前进/后退确认按原历史条目取消/恢复、历史栈不被重压；Cactus Webmentions/Pagefind、Sphere 日期/阅读时长、共享 iframe/任务标签本地化；窄屏小笺热力图初始对齐最近日期；KaTeX/Fontsource 仅 woff2、多语言 `_astro` 去重；补反馈提交/版本回归测试、清未用 i18n/CSS、统一落地页演示链接，归档历史演示仓与清旧本地分支；验收与生产证据见 [docs/acceptance-0.4.7.md](./docs/acceptance-0.4.7.md) |
-| 0.5 / 0.5.1 | Agent 契约与 MCP：每站 `AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`；`@colophon/mcp` 10 工具 stdio 薄适配、会话内暂存 / 预览 / 确认发布 / 冲突保留 / 放弃、`list_templates` / `create_site` / `update_profile` / `update_options`；Device Flow + `GITHUB_TOKEN` 逃生舱；提示词主入口 + 单文件服务器；0.5.1 补 `create_site` 确认、双语 instructions / 描述 / hint / 成功与登录文案、站点设置白名单与凭据拒绝、嵌套深合并、未声明字段保留、并发调用串行、`lastRun` 与跨站暂存隔离、AGENTS 指南精确校验、桌面 / 移动工作台入口与焦点修复；真实 OpenCode、英文 subagent、WorkBuddy 与双渠道验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
+| 0.5 / 0.5.1 / 0.5.2 | Agent 契约与 MCP：每站 `AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`；`@colophon/mcp` 10 工具 stdio 薄适配、会话内暂存 / 预览 / 确认发布 / 冲突保留 / 放弃、`list_templates` / `create_site` / `update_profile` / `update_options`；Device Flow + `GITHUB_TOKEN` 逃生舱；提示词主入口 + 单文件服务器；0.5.1 补 `create_site` 确认、双语 instructions / 描述 / hint / 成功与登录文案、站点设置白名单与凭据拒绝、嵌套深合并、未声明字段保留、并发调用串行、`lastRun` 与跨站暂存隔离、AGENTS 指南精确校验、桌面 / 移动工作台入口与焦点修复；真实 OpenCode、英文 subagent、WorkBuddy 与双渠道验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
+| 0.5.2 | 0.5.1 复审 Low 残余清零：`discard_changes` pending 判断与按需 auth 全部进入串行队列；未声明隐藏主题选项 canonical 校验；`get_site.lastRun` 取远端 fresh state；`auth_failed` 双语登录指引；复制提示词 fallback 显式归还触发按钮焦点；CI 增加三包 strict unused；独立复审 PASS 见 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) |
 
 ---
 
 ## 3. 路线图
 
-### 3.1 v0.5.2 —— Low 残余清零（下一版）
+### 3.1 v0.5.2 —— Low 残余清零（已交付）
 
-> 目标：关闭 0.5.1 独立复审确认的全部 **Low 残余**，不增加新的产品能力、工具或后端，不放松 `confirm: true`、路径隔离或 token 安全边界。来源：[docs/acceptance-0.5.md](./docs/acceptance-0.5.md) §9 与 `/tmp/colophon-audit/audit-051-rereview.md`。
->
-> 验收规则按 [AGENTS.md](./AGENTS.md) §5.1：每项写明真实生产浏览器与 Colophon MCP 的验证或显式单渠道语义例外；最终由新的独立只读 subagent 对抗式复审 PASS，CI / 部署 / 验收文档同步收口。
-
-| # | 残余（0.5.1 复审 Low） | 修复要求 | 验收 |
-|---|---|---|---|
-| L1 | `discard_changes` 在会话串行队列外预读 `hasPending`，极端并发 `upsert_post` 后可能返回误导性的 `unauthorized` | `mcp/src/server.ts` / `session.ts`：把 pending 判断与按需获取 GitHub auth 一起放进 `exclusive` 会话队列；无 pending 时不取 auth，拒绝跨站时仍保留对方暂存 | MCP 协议测试：延迟 auth / GitHub 请求下并发 `upsert_post` + `discard_changes`，结果一致、无 GitHub 写入、无误导性 `unauthorized`；真实 stdio 并发探针 + 浏览器核对测试站 HEAD 未变（纯 MCP 协议语义，按 §5.1 记录例外） |
-| L2 | 隐藏内置主题选项（如 Sphere 下的 `themeColorHue`、`banner.src`）通过白名单但未按语义类型校验 | `core/src/options.ts`：为 `HIDDEN_THEME_OPTION_KEYS` 建立 canonical schema（`themeColorHue` 数字 0–360、`postsPerPage` 整数 ≥1、`features.rss` / `features.katex` 布尔、`banner.src` 字符串且安全资源 URL、`banner.position` `top/center/bottom`）；当前主题未声明时也校验，已声明时以 manifest schema 为准；保留跨主题切换的合法隐藏值 | Core 单测：各隐藏键合法 / 越界 / 错类型 / 不安全 URL 全覆盖，切换主题保留 `false` / `0` / `""`，不破坏四主题真实设置；MCP 真实 `update_options` 拒绝非法隐藏值并保留合法隐藏值；浏览器侧核对工作台不显示未声明选项、真实站点设置仍有效（校验边界按 §5.1 说明） |
-| L3 | 验收文档时间线与发布清单：最终代码 / 文档提交的 CI run、未测客户端结论、复审报告路径需要固定可查 | 验收记录写最终代码与文档提交 SHA、对应 CI run 结论、复审报告与未测客户端结论（0.5.1 已在 `d699e34` 补录）；将这几项加入 0.5.2 发版检查，不再依赖事后补记 | 文档交叉核对：验收记录的提交 / CI / 报告路径存在且结论为 success / PASS；最终 CI 对最终提交成功；双渠道证据矩阵完整 |
-| L4 | MCP 英文 `auth_failed` hint 仍只写 `colophon-mcp login`，未覆盖单文件安装 | `mcp/src/server.ts` 的认证错误提示统一同时给出 `node <server.mjs> login` 与 `colophon-mcp login`（与 `auth_required` / CLI 对齐），保持双语且不输出 token | server 单测 / MCP 协议测试断言两种命令形式；真实 stdio 用无效凭据返回脱敏 `auth_failed`，输出无 token / 路径；浏览器侧核对提示词中的登录指引一致（纯 MCP 错误文本语义，按 §5.1 记录例外） |
-| L5 | 同站已有 pending 时，`get_site.lastRun` 可能显示暂存时的旧构建快照 | `mcp/src/session.ts`：`get_site` 的 `lastRun` 使用本次 `freshState` 的最新远端构建状态（或明确标注为暂存快照）；`get_status` 仍查实时 run，不改变暂存内容 | MCP 测试：暂存后远端出现新 run / 完成，`get_site.lastRun` 与 `get_status` 一致；真实 stdio 暂存探针 + 浏览器核对站点显示；纯 MCP 协议语义例外按 §5.1 记录 |
-| L6 | 剪贴板 fallback 焦点恢复依赖 `document.activeElement`，Safari 等不自动聚焦按钮时可能丢失触发元素 | `web/src/components/AgentConnectSection.tsx`：点击处理器显式把触发按钮传入复制 / fallback 流程，Modal 关闭后归还该按钮；不依赖异步后的 `activeElement` | 真实生产浏览器（中文 / 英文、明暗、320 / 360 / 390px）：mock 剪贴板拒绝，弹窗可手动全选复制，Escape / 关闭按钮后焦点回到触发按钮；MCP 侧验证提示词文本与版本未变（纯浏览器呈现，按 §5.1 记录例外） |
-| L7 | 证据卫生：`/tmp/colophon-051/server-pre-hardening.mjs` 命名误导；双语音工具描述的探针正则误判 `bilingualDesc:false` | 清理 / 重命名临时文件，所有探针改用最终构建并记录 SHA-256；双语探针按真实英文词与中文词判断而非“连续 20 个 ASCII 字符”；证据索引注明最终提交 / 构建 | 最终单文件 SHA-256 等于生产下载与本地构建；探针输出与证据 JSON 可复现；验收记录引用最终文件与输出 |
-
-**0.5.2 退出条件**：7 项全部关闭；Core / MCP / Web 的 typecheck、test、build 与 strict unused 检查通过；App CI 成功；独立只读 subagent 复审 PASS（0 阻断项）；按 §5.1 完成真实生产双渠道核对（或记录明确的单渠道语义例外）并更新 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 或新增 0.5.2 验收记录；无未解释的 Low 遗留。
+0.5.1 复审留下的 L1–L7 全部关闭，独立只读 subagent 复审 PASS；验收证据见 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md)。
 
 ### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（规划）
 

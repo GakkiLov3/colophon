@@ -30,6 +30,7 @@
 | [acceptance-0.4.6.md](./acceptance-0.4.6.md) | 0.4.6：应用内离开确认、更新日志、反馈 |
 | [acceptance-0.4.7.md](./acceptance-0.4.7.md) | 0.4.7：非阻断残余总收口、独立审计与主题资源去重 |
 | [acceptance-0.5.md](./acceptance-0.5.md) | 0.5 / 0.5.1：Agent 契约、MCP 工具与确认门禁、双语文本层、真实客户端与双渠道验收（已交付） |
+| [acceptance-0.5.2.md](./acceptance-0.5.2.md) | 0.5.2：0.5.1 复审 Low 残余清零（并发 discard、隐藏选项校验、fresh lastRun、复制焦点）与复审 PASS（已交付） |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
 截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 与 [PLAN.md](../PLAN.md) 为准。
