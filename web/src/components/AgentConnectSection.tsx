@@ -14,8 +14,12 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     // 某些内嵌浏览器屏蔽 async clipboard；继续尝试选中复制。
   }
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const restoreFocus = () => {
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  };
+  const area = document.createElement("textarea");
   try {
-    const area = document.createElement("textarea");
     area.value = text;
     area.setAttribute("readonly", "");
     area.style.position = "fixed";
@@ -23,11 +27,13 @@ async function copyText(text: string): Promise<boolean> {
     area.style.opacity = "0";
     document.body.appendChild(area);
     area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
+    return document.execCommand("copy");
   } catch {
     return false;
+  } finally {
+    area.remove();
+    // 选中隐藏 textarea 会抢走按钮焦点；先还给触发按钮，失败弹窗才能把焦点送回原处。
+    restoreFocus();
   }
 }
 
