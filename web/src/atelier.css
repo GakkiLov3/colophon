@@ -912,7 +912,11 @@ html[data-theme="dark"] .modal {
 
 @media (max-width: 960px) {
   .body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    min-width: 0;
   }
 
   .side {
@@ -938,7 +942,8 @@ html[data-theme="dark"] .modal {
   }
 
   .studio {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
   }
 
   .inspect {
@@ -974,6 +979,22 @@ html[data-theme="dark"] .modal {
 
   .auth-card--split {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 12px;
+    gap: 6px;
+  }
+
+  .topbar .brand {
+    gap: 0;
+    font-size: 0;
+  }
+
+  .topbar .btn--sm {
+    padding: 0 10px;
   }
 }
 
