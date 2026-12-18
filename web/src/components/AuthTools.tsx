@@ -5,7 +5,8 @@ import { UpdatesButton } from "./UpdatesButton";
 
 export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (next: Locale) => void }) {
   const [mode, setModeState] = useState<Mode>(() => getMode());
-  const resolved = resolve(mode);
+  const [systemDark, setSystemDark] = useState(() => Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+  const resolved = mode === "system" ? (systemDark ? "dark" : "light") : resolve(mode);
 
   useEffect(() => {
     applyMode(mode);
@@ -13,6 +14,7 @@ export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (nex
     const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!mql) return;
     const onChange = () => {
+      setSystemDark(mql.matches);
       if (getMode() === "system") applyMode("system");
     };
     mql.addEventListener("change", onChange);

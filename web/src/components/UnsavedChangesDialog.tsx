@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
 import { unsavedGuard } from "../lib/unsaved-guard";
 import { completeUnsavedNavigation } from "../lib/useUnsavedGuard";
@@ -95,9 +96,11 @@ export function UnsavedChangesDialog() {
     if (result.outcome === "navigate") completeUnsavedNavigation(result.to);
   };
 
+  if (typeof document === "undefined") return null;
+
   return (
     <>
-      {open && (
+      {open && createPortal(
         <div
           className="modal-backdrop"
           onMouseDown={(event) => {
@@ -153,7 +156,8 @@ export function UnsavedChangesDialog() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {snapshot.saving && (
         <div className="guard-saving-backdrop">

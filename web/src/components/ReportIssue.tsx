@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import type { RunInfo, RunJob, Site } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import { useModalFocus } from "../lib/useModalFocus";
@@ -88,7 +89,9 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     );
   }
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("run.reportTitle")}>
       <div
         className="modal"
@@ -133,6 +136,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
