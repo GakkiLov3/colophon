@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-18（0.5.3 已交付；下一版为 0.6.0 桌面 PWA；双渠道验收见 AGENTS §5.1）
+修订：2026-12-18（0.5.3 已交付；0.6.0 前先做 0.5.4 / 0.5.5；之后为 0.6.0 桌面 PWA；双渠道验收见 AGENTS §5.1）
 
 ## 0. 现状
 
@@ -11,7 +11,7 @@
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
 | 当前版本 | **0.5.3** —— Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交；`@colophon/mcp` 16 个工具（读 / 暂存预览 / 内容编辑 / 图片上传 / 受控删除 / 主题切换 / 发布 / 状态）；提示词接入、单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与双语工具层。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md) |
-| 下一版 | **0.6.0** —— 桌面 PWA（macOS / Windows）：安装入口、离线应用壳与离线提示（§3.1）；之后是 0.6.x / 1.0 打磨与公开 |
+| 下一版 | **0.5.4 / 0.5.5** —— 0.6.0 前补齐落地页与主题交互，再加入单篇文章 / 作品多语言（§3.0）；之后 **0.6.0** 桌面 PWA（§3.1） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.3）与 [docs/README.md](./docs/README.md) |
 
@@ -39,6 +39,41 @@
 | 0.5.x | Agent 契约：`AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`、`@colophon/mcp` 16 工具（暂存 / 预览 / 校验 / 确认发布 / 冲突保留 / 放弃、项目与小笺、图片、受控删除、换主题）、Device Flow、提示词 + 单文件服务器、英文交互、站点设置白名单与扩展字段保留。历史回退不开放 MCP。证据：[acceptance-0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)。 |
 
 ## 3. 路线图
+
+### 3.0 v0.5.x —— 0.6.0 前的体验补齐（先于 0.6.0）
+
+> 0.5.3 之后、0.6.0 之前完成，不扩张 0.6.0 范围。拆分为 0.5.4（界面与交互，需求 1–4）与 0.5.5（单篇多语言，需求 5）。
+
+#### 3.0.1 v0.5.4 —— 落地页明暗缩略图、归档筛选与作品卡片交互
+
+- **落地页主题缩略图跟随明暗**：每套主题准备浅色 / 深色两张 1440×900 实际示例站截图（如 `theme-<id>-light.png` / `theme-<id>-dark.png`），分别从主题示例站的浅色 / 深色模式抓取，仍先清空存储、不得出现 token / 真名 / 别人的仓库；落地页初始脚本、顶栏手动切换与系统明暗（`prefers-color-scheme`）都同步切换卡片截图，用双图层或等价方式避免布局位移与闪烁，保留无障碍 alt、懒加载与现有 16:10 容器；同步更新 `AGENTS.md §9` 与主题文档。
+- **归档页 URL 筛选（全主题地板）**：四主题 + template 的 `/archive/` 都支持 URL 驱动筛选：
+  - `#posts` 只显示文章时间线；`#projects` 只显示作品时间线；无 hash 显示两者；直接打开、刷新、`hashchange` 均生效，筛选优先于同页锚点滚动；筛选后提供「查看全部」/ 清除入口与空态；内容卡片的「文章 / 作品」计数链接落到对应筛选结果。
+  - `/archive/?tag=<tag>` 真正按标签筛选（文章必筛；项目有标签时纳入同一规则），标签规范化与 URL 编解码安全，显示当前筛选条件与清除入口；Fuwari 标签链接继续走 `/archive/?tag=...`；其他主题若使用 `/tags/<slug>/` 标签页则验证该页确实只展示匹配条目；无匹配显示空态而不是全部内容。
+  - 审计四主题 + template 的内容卡片、归档、标签、文章 / 作品详情与页脚链接，统一修复不一致；筛选逻辑与样式放 `_shared/` 并由 `sync:kit` 同步，避免四套实现漂移；checker 增加 fixture 标签、链接目标和筛选数据钩子断言，真实生产浏览器逐主题验证筛选后的 DOM 与 URL 同步。
+- **Fuwari 作品列表交互**：移除「阅读全文」按钮；与 Fuwari 文章卡片一致，标题 hover 显示可点击并带向右箭头；点击封面图也能进入 `/projects/<slug>/`（保证可访问链接名）；保留可选的「查看项目」外链；清理因本次改动不再使用的 i18n key。
+- **Cactus 作品列表交互**：移除「了解更多 / 阅读全文」按钮；封面图与标题都链接到 `/projects/<slug>/`，hover 有明确反馈；保留可选外链；不出现孤立的阅读 CTA。同步审计 Sphere / Template 作品列表，保持标题 / 封面等自然详情入口，不新增阅读全文按钮。
+- **验收与退出条件**：四主题 + template `pnpm sync:kit:check` 与 `pnpm check:theme all`（根路径、`/demo/` 子路径、空态、默认与 `en` 外壳）PASS；`cd web && pnpm build`、copy-lint 0 FAIL、明暗切换与 1440×900 缩略图核对无位移；真实生产浏览器在四主题示例站验证 `#posts` / `#projects` / `?tag=` 筛选、标签点击、内容卡片计数链接、Fuwari 与 Cactus 的封面 / 标题 / 箭头跳转作品详情、无阅读全文 / 了解更多按钮；双渠道验收按 AGENTS §5.1 记录（纯主题呈现按规则记录单渠道语义例外并做替代验证）；版本、changelog、README / PLAN / 验收文档更新；独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low。
+
+#### 3.0.2 v0.5.5 —— 单篇文章 / 作品的单篇多语言
+
+- **目标**：文章与作品可逐条声明主语言并添加任意数量译文；主题按当前展示语言选择译文，缺失时回退主语言内容，不因 UI 语言而空白、隐藏或机器翻译。小笺不在本版范围。
+- **语言声明**：沿用主题语言代码（如 `zh_CN`、`zh_TW`、`en`、`ko`）；编辑器主语言默认站点 `lang`，语言选项来自 Colophon 语言目录并标注当前主题是否支持；译文可提前保存为当前主题暂不支持的语言（换主题后仍可用），但只有主题支持并构建对应语言外壳时才展示，否则回退主语言。
+- **内容模型与仓库布局**：
+  - 主条目仍是 `src/content/posts/<slug>.md` / `src/content/projects/<slug>.md`，新增可选 `lang` 字段；旧内容缺失 `lang` 视为站点主语言，无需迁移。
+  - 译文用同级扁平文件 `src/content/posts/<slug>.<locale>.md` / `projects/<slug>.<locale>.md`，frontmatter 含 `translationOf: <slug>`、`lang: <locale>` 与译文的 `title` / `description`，正文为译文 Markdown；slug、封面、标签、链接、日期、`order`、`start/end`、`draft` 等共享字段只从主条目读取，不重复保存。
+  - 译文不单独生成路由、不作为独立条目出现在列表 / 归档 / 标签 / 搜索 / RSS / sitemap；每个页面只出现一次，使用当前展示语言的标题、描述与正文；canonical / `hreflang` / sitemap 正确关联已有译文与默认语言 URL。
+- **Core、MCP 与写入**：`core` 统一解析 / 序列化 / 校验（语言代码白名单与归一化、主语言必填、同语言唯一、译文不可脱离主条目、主语言不可与译文重复、冲突与回退同时覆盖主条目和译文文件）；工作台与 MCP 共用同一套入口。`AGENTS.md` 受管指南说明译文约定；MCP `get_site` 返回译文摘要，`upsert_post` / `upsert_project` 增加可选 `lang` 与 `translations`（受控结构），`preview_changes` 展示译文差异与完整内容，`validate` / `publish` / 删除 / 回退同步处理译文，保持 16 个工具不新增工具。
+- **工作台编辑体验（文章 / 作品编辑器）**：
+  - 编辑器顶部显示主语言选择（默认站点语言）与「添加语言 / Add language」按钮；已添加的译文以标签 / 区块列出，可添加第二、第三…语言。
+  - 点击添加语言后，把主语言版本已填写的内容完整复制一份：标题、摘要与正文（富文本 / Markdown、图片、视频、公式、代码块、外链全部保留，不重新上传媒体）；新译文默认选中，用户只需修改文字；每次添加默认从主语言复制，不复制其他译文的修改。
+  - 仅 `title` / `description` / 正文随语言变化；共享字段（slug、封面、标签、外链、日期、`order`、`start/end`、`draft`）只显示一份并注明不随语言变化；切换语言保留未保存编辑；支持删除译文（确认）；修改主语言时目标语言若已有译文则明确提示阻止或提升已有译文，不静默丢内容。
+  - 离开守卫、保存中锁、冲突弹窗与焦点规则覆盖多语言草稿（任一译文 dirty 都触发守卫）；一次保存 / 发布把主条目与全部译文作为同一次提交的多个文件写入；远端冲突不覆盖任何语言；删除主条目时提示并一并处理译文。
+- **主题展示（全主题地板）**：
+  - 共享 `_shared/` 语言解析与内容选择 helper，四主题 + template 同步：按站点构建 / 展示语言选择译文；存在对应译文且主题支持该语言时，列表、归档、标签、文章 / 作品详情、RSS、分页、阅读时长与上一篇 / 下一篇都使用译文标题 / 摘要 / 正文；不存在译文时显示主语言版本（列表、详情、RSS 都回退），即使 UI 外壳是英文而主语言是中文，正文仍显示中文。
+  - 译文详情复用共享 Markdown 管线（图片、提示块、代码高亮、公式、视频、社交卡片与主语言一致）；封面、日期、标签、项目时段与外链等共享字段来自主条目；`<html lang>` 保持 UI 外壳语言，内容主体标注对应语言；OG / JSON-LD 使用当前显示内容；搜索语言属性与标签过滤正确。
+  - 旧内容与缺 `lang` 条目向后兼容；checker 注入主语言 `zh_CN` + `en` / `ko` 译文 fixture（文章与作品各一），验证默认语言与 `/en/`、`/ko/` 外壳展示译文、无译文回退主语言、共享图片地址、列表 / 归档不重复、标签筛选、RSS / `hreflang`；根路径与 `/demo/` 子路径均通过。
+- **验收与退出条件**：真实生产浏览器完整走通工作台：新建带主语言的文章与作品，添加第二 / 第三种语言并确认正文（含图片）自动复制，只改文字，保存发布，线上切换语言看到对应译文；无译文时切到英文外壳仍显示主语言；验证编辑 / 离开 / 冲突 / 删除边界；MCP 侧同样对 `get_site` / `upsert_*` / `preview_changes` / `validate` / `publish` / 删除做正反向验收并分别留存证据；Core / MCP / Web typecheck、tests、build、严格 unused、copy-lint、四主题 checker 全通过；版本（0.5.5）、`APP_VERSION` / `changelog.json`、`AGENTS.md`、`THEMES.md`、README / PLAN / 验收文档更新；独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low。
 
 ### 3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，下一版先做）
 
