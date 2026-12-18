@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite",
+    "build": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "deploy": "vite build && npx wrangler pages deploy dist --project-name colophonapp"
+    "deploy": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite build && npx wrangler pages deploy dist --project-name colophonapp"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

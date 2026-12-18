@@ -10,3 +10,6 @@ dist/
 # 版式检查脚本留下的 Chrome profile 与截图
 web/.taste/
 web/.taste-skill/build.json
+
+# 构建时由 mcp/scripts/build-standalone.mjs 生成的单文件服务器
+web/public/mcp/
