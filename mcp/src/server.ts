@@ -263,8 +263,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage a project",
       description: bi(
-        "新建或更新一个作品（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；已有 slug 只更新传入字段并保留其它字段与未知扩展字段。start / end 用 YYYY-MM 或 end=\"present\"；传空字符串可清除对应时间段。",
-        "Create or update a project entry (Markdown). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create with a generated slug; an existing slug updates only supplied fields and keeps the rest plus unknown extension fields. start/end use YYYY-MM or end=\"present\"; pass an empty string to clear a period field.",
+        "新建或更新一个作品（Markdown，支持正文）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；已有 slug 只更新传入字段并保留其它字段与未知扩展字段。start / end 用 YYYY-MM 或 end=\"present\"；传空字符串可清除对应时间段。",
+        "Create or update a project entry (Markdown, with a full body). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create with a generated slug; an existing slug updates only supplied fields and keeps the rest plus unknown extension fields. start/end use YYYY-MM or end=\"present\"; pass an empty string to clear a period field.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -276,6 +276,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         order: z.number().optional().describe(bi("排序数字；升序显示；新建省略时排在现有作品之后", "Sort number; ascending; omitted new projects go after existing ones")),
         start: z.string().optional().describe(bi("开始月份 YYYY-MM（可选）；传空字符串清除", "Start month YYYY-MM (optional); empty string clears it")),
         end: z.string().optional().describe(bi("结束月份 YYYY-MM 或 present（表示至今）；传空字符串清除", "End month YYYY-MM or present; empty string clears it")),
+        body: z.string().optional().describe(bi("Markdown 正文；更新时可省略以保留原文", "Markdown body; omit on update to keep the existing body")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage project" },
     },

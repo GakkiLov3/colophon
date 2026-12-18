@@ -587,6 +587,7 @@ describe("AgentSession", () => {
         order: 2,
         start: "2026-01",
         end: "present",
+        body: "## Process\n\n![First step](/uploads/step.png)\n\nA detailed project story.",
       },
       new Date(2026, 11, 18),
     );
@@ -599,6 +600,7 @@ describe("AgentSession", () => {
       order: 2,
       start: "2026-01",
       end: "present",
+      body: "## Process\n\n![First step](/uploads/step.png)\n\nA detailed project story.",
     });
     expect(created.pending).toEqual([
       { kind: "project", action: "create", slug: created.project.slug, title: "Live Project" },
@@ -609,6 +611,8 @@ describe("AgentSession", () => {
     await session.publish(gh, "my-site");
     expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("title: \"Live Project\"");
     expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("end: present");
+    expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("## Process");
+    expect(state.files.get(`src/content/projects/${created.project.slug}.md`)).toContain("![First step](/uploads/step.png)");
 
     const rejected = new AgentSession();
     await expect(
@@ -658,6 +662,15 @@ describe("AgentSession", () => {
     expect(raw).toContain("customField: keep-me");
     expect(raw).toMatch(/^title:/gm);
     expect(raw.match(/^title:/gm)).toHaveLength(1);
+    expect(raw).toContain("Project body.");
+    const rebody = await session.upsertProject(gh, {
+      site: "my-site",
+      slug: "existing",
+      body: "## Updated\n\nNew process notes.",
+    });
+    expect(rebody.project.body).toBe("## Updated\n\nNew process notes.");
+    await session.publish(gh, "my-site");
+    expect(state.files.get("src/content/projects/existing.md")).toContain("## Updated");
   });
 
   it("rejects upsert_note on a theme without notes and accepts no forbidden fields", async () => {

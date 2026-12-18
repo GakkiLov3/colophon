@@ -477,6 +477,7 @@ export interface UpsertProjectInput {
   order?: number;
   start?: string;
   end?: string;
+  body?: string;
 }
 
 export interface UpsertNoteInput {
@@ -1072,7 +1073,7 @@ export class AgentSession {
       link: input.link !== undefined ? input.link : base.link,
       description: input.description !== undefined ? input.description : base.description,
       order: input.order !== undefined ? input.order : base.order,
-      body: base.body,
+      body: input.body !== undefined ? input.body : base.body,
       ...(start ? { start } : {}),
       ...(end ? { end } : {}),
       ...(base.extra ? { extra: { ...base.extra } } : {}),

@@ -285,6 +285,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
       order: 1,
       start: "2026-01",
       end: "present",
+      body: "## Details\n\nProject details body.",
     });
     expect(project.isError).toBe(false);
     expect(project.body).toMatchObject({
@@ -307,6 +308,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
       expect.arrayContaining([{ field: "title", before: null, after: "MCP Project" }]),
     );
     expect(preview.body.changes[0].content).toContain("end: present");
+    expect(preview.body.changes[0].content).toContain("Project details body.");
     const validation = await call(client, "validate", { site: "my-site" });
     expect(validation.body.ok).toBe(true);
     const discarded = await call(client, "discard_changes", { site: "my-site" });
