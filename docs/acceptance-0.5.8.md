@@ -7,14 +7,14 @@
 
 | 仓库 / 产出 | 最终提交 / 标识 | Actions / 状态 |
 |---|---|---|
-| 主仓 `GakkiLov3/colophon` | `ddf899c`（主体功能、测试与 0.5.8 版本元数据）；`3ad744c`（独立复审发现的 E-02 / E-03 / E-05 / E-06 修复与回归测试）；最终文档提交见本文件历史 | CI（core / mcp / web typecheck + tests + strict unused + web build）本地全通过 |
+| 主仓 `GakkiLov3/colophon` | `ddf899c`（主体功能、测试与 0.5.8 版本元数据）；`3ad744c`（首轮独立复审发现的 E-02 / E-03 / E-05 / E-06 修复与回归测试）；`f0641b6`（第二轮复审发现的发布路径 `pendingBaseRef` 优先修复与回归测试）；最终文档提交见本文件历史 | CI（core / mcp / web typecheck + tests + strict unused + web build）本地全通过 |
 | 主题仓 `GakkiLov3/colophon-themes` | `42224a7`（语义 / 可访问性 / 健壮性修复）；`f0e2d33`（字面量 i18n key 检查）；`648f75e`（模板 README / `scripts/colophon-base.mjs` 与独立模板仓同步） | `pnpm sync:kit:check` 四主题 20 文件一致；`pnpm check:theme all` 四主题 PASS；`check:theme template` PASS |
 | 独立模板仓 `GakkiLov3/colophon-theme-template` | `353fe24`（补齐 C6 的 `colophonMarkdownLabels` 配置） | `completed/success` |
 | `colophon-demo` | `dddb2d9`（同上） | `completed/success` |
 | `colophon-fuwari` | `188129f`（同上） | `completed/success` |
 | `colophon-cactus` | `7cdb9b2`（同上） | `completed/success` |
 | `colophon-sphere` | `d1c7b6c`（同上） | `completed/success` |
-| 生产 Web | `https://dcdceb94.colophonapp.pages.dev` → `https://colophonapp.pages.dev` | 部署成功；工作台 bundle `assets/app-hLuV53ik.js` |
+| 生产 Web | `https://c49ac388.colophonapp.pages.dev` → `https://colophonapp.pages.dev` | 最终部署成功；工作台 bundle `assets/app-DWHiZw7J.js`（与本地 `web/dist` SHA-256 `3082e379678855f47b278f1d2bdb712747451a1854901e774233af51a343d01d` 一致）；历史部署 `8fed842a` 为 `app-BWnTJuUo.js`、`9ae814c5` 为 `app-g2pwWSw7.js`、`dcdceb94` 为 `app-hLuV53ik.js` |
 | 生产 MCP | `/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs`、`web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`~/.config/colophon-mcp/server.mjs` | SHA-256 全部 `254c7b6f477062d76d8c8fcefb815342d6c64fb08b7af64a6d0598c62b4b8080`；`--version = 0.5.8`；16 工具；`magpie library sync` 完成 |
 
 版本元数据：`mcp/package.json` / `mcp/src/config.ts` / `mcp/src/server.ts` / `mcp/test/server.test.ts` / `web/src/lib/feedback.ts` 均为 0.5.8；`web/public/changelog.json` 新增 0.5.8、0.5.7、0.5.6 三笔双语版本记录；`README.md` / `README.zh.md` / `AGENTS.md` 工具面版本号已同步。
@@ -25,7 +25,7 @@
 |---|---|
 | Core typecheck / test | 24 files / **288 tests passed**（含 `core/test/audit-058.test.ts` 新增 pages.yml / 分页过滤，`audit-058b.test.ts`、`translations.test.ts`） |
 | MCP typecheck / test / build | 4 files / **70 tests passed**（新增译文 extra 部分补丁保留）；standalone 构建成功 |
-| Web typecheck / test / build | **88 tests passed**（新增 cache 嵌套形状、配额失败内存草稿归属）；`pnpm --filter @colophon/web build` 成功 |
+| Web typecheck / test / build | **89 tests passed**（含 cache 嵌套形状、配额失败内存草稿归属、发布路径内存 base 优先）；`pnpm --filter @colophon/web build` 成功 |
 | 严格 unused | Core / MCP / Web `tsc --noEmit --noUnusedLocals --noUnusedParameters` 全部通过 |
 | 主题共享层 | `pnpm sync:kit:check`：cactus / fuwari / sphere / template 各 20 文件一致 |
 | 主题 checker | `pnpm check:theme all` 四主题均 PASS：static contract + shared kit sync + i18n coverage；root `/`；subpath `/demo/`；`katex-disabled` 构建；空小笺构建 |
@@ -44,8 +44,8 @@
 ### 4.1 ego-browser（生产 `https://colophonapp.pages.dev`）
 
 - 新任务空间 `colophon 058 final`：落地页加载生产资源；`title = Colophon · 把你想说的，写成自己的网站`；`#agent=true`、`#languages=true`；主题卡 href 指向 `colophon-fuwari` / `colophon-sphere` / `colophon-cactus`；无横向溢出；初始浅色图懒加载未请求、深色图已预加载（`naturalWidth=1440`）；滚动后六图全部 `complete=true, naturalWidth=1440`，明暗图 opacity 为 `1/0` 对应正确。
-- 新任务空间 `colophon 058 login check`：点击「使用 GitHub 登录」后进入工作台，最终 bundle 为 `https://colophonapp.pages.dev/assets/app-g2pwWSw7.js`；当前站点 `gakkilov3.github.io/colophon-fuwari`，概览显示 17 文章 / 5 作品 / 35 小笺；`#/posts/new` 加载新文章编辑器（标题输入存在，因另一个旧标签页仍持有租约，页面展示接管提示且 `#title` 被顶层弹窗 inert，故未写入测试内容）。
-- 既有生产浏览器证据（修复首轮部署 `https://8fed842a.colophonapp.pages.dev`，同一代码路径，最终构建仅版本号 / changelog / 核心加固变更）：未保存退出确认框 / 切站确认框与取消保留编辑、译文标题为空自动切 English 并聚焦 `#title`、重名 slug 报错且无 pending、改名 pending 为 4 个文件操作（写新主文件与译文 + 删旧主文件与译文）、取消 / 放弃离开清理 pending 且 `#root.inert=false`。
+- 2026-12-19 最终部署 `https://c49ac388.colophonapp.pages.dev` / 生产 `https://colophonapp.pages.dev` 的浏览器抽检（ego-browser 任务空间 `colophon 058 final2`，禁用缓存并带 no-cache 头，1440×900）：落地页 `#agent=true`、`#languages=true`、三张主题卡 href 为 `colophon-fuwari` / `colophon-sphere` / `colophon-cactus`、无横向溢出；滚动到 `#themes` 后六张截图全部 `complete=true, naturalWidth=1440`，初始浅色图 opacity `1` / 深色图 opacity `0`；点击明暗切换后 light/dark opacity 翻转为 `0/1/0/1/0/1`，主题卡矩形前后完全一致（`stable=true`）；`/app/` 实际加载最终 bundle `https://colophonapp.pages.dev/assets/app-DWHiZw7J.js`（网络抓取 SHA-256 与本地 `web/dist` 一致），页面到达 GitHub 登录入口；该次点击登录后浏览器侧出现「连不上 GitHub，检查网络后重试。」网络失败，未能完成最终部署上的已登录工作台写入交互，故不把登录后浏览器证据记到最终 bundle 上。
+- 历史生产部署的已登录工作台浏览器证据（与最终构建的差异仅版本 / 复审修复）：部署 `8fed842a` 加载 `assets/app-BWnTJuUo.js`，实测未保存退出确认框 / 切站确认框与取消保留编辑、译文标题为空自动切 English 并聚焦 `#title`、重名 slug 报错且无 pending、改名 pending 为 4 个文件操作（写新主文件与译文 + 删旧主文件与译文）、取消 / 放弃离开清理 pending 且 `#root.inert=false`；部署 `9ae814c5` 加载 `assets/app-g2pwWSw7.js`，登录后进入 `colophon-fuwari` 工作台概览（17 文章 / 5 作品 / 35 小笺）并打开 `#/posts/new` 编辑器（因另一旧标签页持有租约，`#title` 被顶层接管弹窗 inert，未写入测试内容）。最终 `DWHiZw7J` 构建上的交互依赖单元 / 回归测试与上述真实生产路径证据，最终部署已复测落地页、bundle 一致性、登录入口、MCP、站点与主题门禁。
 
 ### 4.2 Colophon MCP（生产凭据、真实 GitHub 仓库）
 
@@ -80,9 +80,16 @@
 5. **Low E-06**：cache 校验未覆盖 `state.broken` 与 posts / projects / notes / profile social 元素形状。→ 新增嵌套字段校验与多条缓存回归测试。
 6. **Low 文档 / 复审占位**：审计与验收文档在复审未通过前写成了已闭环且复审章节为空。→ 代码与站点修复完成后更新本文档、`docs/audit-0.5.x.md` 与最终复审结论，再由新一轮独立只读 subagent 复核。
 
-### 5.2 二次独立复审
+### 5.2 第二轮独立复审（`ses_d757dade8ffeb3Un93iMVM6JIw`）：FAIL（2 Low）
 
-（在修复提交 `3ad744c`、站点配置提交与文档更新后，由全新只读 subagent 复核；结论返回后在此填写。）
+第二轮独立只读复审确认首轮 6 项主修复、门禁、生产 MCP 哈希、五站配置与既有地板抽检均通过，但发现 2 个 Low 级问题：
+
+1. **E-03 同类的发布路径残留**：`publishNow` 与 `finishPublish` 仍先读 `readPendingBase(...) ?? pendingBaseRef.current`，配额失败后内存 base 前进到 B 时会用旧 A 作为 `expectedParentSha`，导致无效冲突循环或把旧 base 写回。→ 新增 `selectPendingBaseForDraft`，两处改为持有租约时内存 base 优先（失租约分支继续读取共享 storage），并新增回归测试；Web 89 tests 通过。
+2. **文档中的生产浏览器 bundle 证据不准确**：文档把旧 bundle `app-g2pwWSw7.js` / `app-hLuV53ik.js` 的浏览器证据混写到最终部署；且 `8fed842a` 实际加载 `app-BWnTJuUo.js`。→ 已如实区分各部署 assets，对最终部署 `c49ac388` 补记当前浏览器抽检（落地页、明暗切换、bundle 一致性、登录入口；登录时浏览器出现 GitHub 网络失败如实记录），并将已登录工作台交互证据明确归到 `8fed842a` / `9ae814c5`。
+
+### 5.3 第三轮独立复审
+
+（修复提交 `f0641b6`、最终部署 `c49ac388` 与文档更新后，由全新只读 subagent 复核；结论返回后在此填写。）
 
 ## 6. 残余与边界
 
