@@ -29,6 +29,7 @@
 | [acceptance-0.4.md](./acceptance-0.4.md) | 0.4：小笺、主题活动热力图与工作台活动热力图（末尾 §12 修订） |
 | [acceptance-0.4.6.md](./acceptance-0.4.6.md) | 0.4.6：应用内离开确认、更新日志、反馈 |
 | [acceptance-0.4.7.md](./acceptance-0.4.7.md) | 0.4.7：非阻断残余总收口、独立审计与主题资源去重 |
+| [acceptance-0.5.md](./acceptance-0.5.md) | 0.5：Agent 契约（进行中；已记录真实 OpenCode 提示词接入、Device Flow、暂存校验、发布与构建） |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
 截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 与 [PLAN.md](../PLAN.md) 为准。
