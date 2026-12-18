@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readCache } from "../src/lib/cache.ts";
-import { choosePendingSnapshot, pendingSourceFollowsMemory, writePending } from "../src/lib/pending.ts";
+import { choosePendingSnapshot, pendingSourceFollowsMemory, selectPendingBaseForDraft, writePending } from "../src/lib/pending.ts";
 
 function installStorage(options: { throwOnSet?: boolean; data?: Map<string, string> } = {}) {
   const data = options.data ?? new Map<string, string>();
@@ -99,4 +99,13 @@ test("memory draft stays authoritative after a quota failure while storage still
     storage: { changes: stale, baseSha: "head-old" },
   });
   assert.deepEqual(afterTakeover, { changes: stale, baseSha: "head-old" });
+});
+
+test("publishing uses an in-memory base advanced after quota failure instead of stale stored base", () => {
+  // storage is stuck at A; adoptOwnCommit / applyPublishRemote advanced only pendingBaseRef to B.
+  assert.equal(selectPendingBaseForDraft("B", "A", true), "B");
+  // after losing the lease, shared storage is the only source of truth.
+  assert.equal(selectPendingBaseForDraft("B", "A", false), "A");
+  assert.equal(selectPendingBaseForDraft(null, "A", true), "A");
+  assert.equal(selectPendingBaseForDraft(null, null, true), null);
 });

@@ -87,6 +87,7 @@ import {
   readPendingBase,
   choosePendingSnapshot,
   pendingSourceFollowsMemory,
+  selectPendingBaseForDraft,
   writePending,
   writePendingBase,
 } from "./pending";
@@ -1216,7 +1217,11 @@ export function useApp(): AppApi {
         return;
       }
       const remaining = remainingPendingAfterPublish(pendingRef.current, submitted);
-      const previousBase = readPendingBase(target.owner, target.repo) ?? pendingBaseRef.current;
+      const previousBase = selectPendingBaseForDraft(
+        pendingBaseRef.current,
+        readPendingBase(target.owner, target.repo),
+        ownsActiveLease(target),
+      );
       const nextBase = nextPendingBaseAfterPublish(
         remaining.length,
         previousBase,
@@ -1458,7 +1463,10 @@ export function useApp(): AppApi {
         return;
       }
       const localPaths = submitted.map((item) => item.path);
-      let expected = readPendingBase(target.owner, target.repo) ?? stateRef.current?.headSha ?? undefined;
+      let expected =
+        selectPendingBaseForDraft(pendingBaseRef.current, readPendingBase(target.owner, target.repo), ownsActiveLease(target)) ??
+        stateRef.current?.headSha ??
+        undefined;
       let inspectedFresh = false;
       while (true) {
         if (!ownsActiveLease(target)) {

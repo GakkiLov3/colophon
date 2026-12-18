@@ -107,3 +107,12 @@ export function choosePendingSnapshot<T extends Change>(options: {
 }): PendingSnapshot<T> {
   return options.fromMemory ? options.memory : options.storage;
 }
+
+/** Base SHA selection mirrors draft ownership: a lease owner prefers its in-memory base over possibly stale storage. */
+export function selectPendingBaseForDraft(
+  memoryBase: string | null,
+  storageBase: string | null,
+  ownsLease: boolean,
+): string | null {
+  return ownsLease ? memoryBase ?? storageBase : storageBase ?? memoryBase;
+}
