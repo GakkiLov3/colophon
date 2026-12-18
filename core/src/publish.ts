@@ -258,7 +258,8 @@ export function uploadTitleSlug(value: string): string {
     .normalize("NFC")
     .trim()
     .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-")
-    .replace(/-+/g, "-")
+    .replace(/\.{2,}/g, "-")
+    .replace(/-{2,}/g, "-")
     .replace(/^[-._]+|[-._]+$/g, "");
   const limited = Array.from(cleaned).slice(0, 40).join("").replace(/[-._]+$/g, "");
   return limited || "image";
@@ -339,8 +340,9 @@ export function validateImagePayload(name: string, base64: string): ValidatedIma
   if (typeof name !== "string" || typeof base64 !== "string") {
     throw new CoreError("invalid_input", "图片文件名和 base64 数据必须是字符串。");
   }
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  if (!IMAGE_EXT.test(ext)) {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
+  if (!ext || !IMAGE_EXT.test(ext)) {
     throw new CoreError("invalid_input", "只支持 png / jpg / gif / webp / avif，不支持 SVG。");
   }
   const bytes = base64.replace(/\s+/g, "");

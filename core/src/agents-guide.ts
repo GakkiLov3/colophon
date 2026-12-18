@@ -58,7 +58,7 @@ export function renderAgentsGuide(
     "",
     "## 怎么做",
     "",
-    "- 有 Colophon MCP 时优先用它：`get_site` 读取（可按 kind / kinds / kind+slug 过滤）；`upsert_post` / `upsert_project` / `upsert_note` / `upload_image` / `update_profile` / `update_options` 只暂存改动；`preview_changes` 查看字段前后值、将写入的完整内容与计划上传路径（不返回 base64）；`validate` 校验；把预览给用户确认后，再调用 `publish` 提交（一次 commit）；`delete_content` 只在用户明确确认后传入 `confirm=true` 暂存删除；`get_status` 查看构建；`discard_changes` 放弃暂存。",
+    "- 有 Colophon MCP 时优先用它：`get_site` 读取（可按 kind / kinds / kind+slug 过滤）；`upsert_post` / `upsert_project` / `upsert_note` / `upload_image` / `update_profile` / `update_options` 只暂存改动；`preview_changes` 查看字段前后值、将写入的完整内容与计划上传路径（不返回 base64）；`validate` 校验；把预览给用户确认后，再调用 `publish` 提交（一次 commit）；`delete_content` 先用 `get_site` 展示目标，取得用户明确确认后传入 `confirm=true` 暂存删除，再用 `preview_changes` 展示将删除的字段；`get_status` 查看构建；`discard_changes` 放弃暂存。",
     "- 没有 MCP 时可以直接编辑上述内容文件并一次提交；不要逐文件提交触发多次构建。",
     "- 修改前先读现有内容：更新文章 / 作品 / 小笺 / 资料时保留用户已有字段、未知的 frontmatter 扩展字段和无关文件。",
     "- 作品时间段 `start` / `end` 用 `YYYY-MM`，进行中的项目用 `end: present`；不确定就留空。",

@@ -1004,13 +1004,18 @@ describe("AgentSession", () => {
 
   it("rejects invalid image payloads before touching GitHub or leaving pending state", async () => {
     const PNG_12 = "iVBORw0KGgoAAAAN";
+    const JPG_4 = Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64");
     const fake = createFakeGitHub();
     const session = new AgentSession();
     const cases = [
       { name: "x.svg", base64: PNG_12 },
       { name: "x.png", base64: "iVBORw0K" },
       { name: "x.png", base64: "!!!!" },
+      { name: "jpg", base64: JPG_4 },
+      { name: ".png", base64: PNG_12 },
       { name: "x.png", base64: PNG_12, date: "2026-02-30" },
+      { name: "x.png", base64: PNG_12, date: "" },
+      { name: "x.png", base64: PNG_12, date: " 2026-12-18 " },
       { name: "x.png", base64: PNG_12, title: 42 as never },
     ];
     for (const input of cases) {
@@ -1021,6 +1026,64 @@ describe("AgentSession", () => {
     expect(fake.calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
     expect(fake.state.head).toBe("head1");
     expect(await session.validate(fake.gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+  });
+
+  it("publishes upload images whose title has consecutive dots and keeps error wording current", async () => {
+    const PNG_12 = "iVBORw0KGgoAAAAN";
+    const fake = createFakeGitHub();
+    const session = new AgentSession();
+    await expect(session.publish(fake.gh, "my-site")).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("upload_image"),
+    });
+    await expect(session.publish(fake.gh, "my-site")).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("delete_content"),
+    });
+    const uploaded = await session.uploadImage(fake.gh, {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "v1..0",
+      date: "2026-12-18",
+    });
+    expect(uploaded).toMatchObject({ image: { name: "v1-0-2026-12-18.png", path: "/uploads/v1-0-2026-12-18.png" } });
+    const imageName = (await session.previewChanges(fake.gh, "my-site")).changes.find((entry) => entry.kind === "image")?.name;
+    expect(imageName).toBe("v1-0-2026-12-18.png");
+    expect(imageName).not.toContain("..");
+    const published = await session.publish(fake.gh, "my-site");
+    expect(published.status).toBe("committed");
+    expect(fake.state.files.has("public/uploads/v1-0-2026-12-18.png")).toBe(true);
+    expect([...fake.state.files.keys()].some((path) => path.includes(".."))).toBe(false);
+  });
+
+  it("keeps a staged deletion on remote conflict and rejects malformed slugs before network reads", async () => {
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    const deleter = new AgentSession();
+    const malformed = new AgentSession();
+    const callsBefore = fake.calls.length;
+    await expect(
+      malformed.deleteContent(gh, { site: "my-site", kind: "post", slug: "Not A Slug" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(fake.calls.length).toBe(callsBefore);
+
+    await deleter.deleteContent(gh, { site: "my-site", kind: "post", slug: "hello" });
+    const other = new AgentSession();
+    await other.updateProfile(gh, { site: "my-site", tagline: "Remote profile move" });
+    await other.publish(gh, "my-site");
+    const movedHead = state.head;
+    await expect(deleter.publish(gh, "my-site")).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(state.head).toBe(movedHead);
+    expect(state.files.has("src/content/posts/hello.md")).toBe(true);
+    const preview = await deleter.previewChanges(gh, "my-site");
+    expect(preview.changes).toEqual([
+      expect.objectContaining({ kind: "post", action: "delete", slug: "hello", content: null }),
+    ]);
+    expect((await deleter.previewChanges(gh, "my-site")).changes).toEqual(preview.changes);
+    await expect(deleter.validate(gh, "my-site")).rejects.toMatchObject({ code: "commit_conflict" });
+    expect((await deleter.discardChanges(gh, "my-site")).discarded).toBe(true);
+    expect(await deleter.validate(gh, "my-site")).toMatchObject({ ok: true, pending: [] });
   });
 
   it("keeps staged images after a remote commit conflict and discards them cleanly", async () => {

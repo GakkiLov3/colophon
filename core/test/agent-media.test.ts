@@ -3,6 +3,7 @@ import {
   commitAgentChanges,
   deleteAgentChange,
   prepareImageUpload,
+  uploadTitleSlug,
   validateImagePayload,
 } from "../src/index";
 import { makeGitHub, manifest, site } from "./helpers";
@@ -72,6 +73,18 @@ describe("image payload validation and preparation", () => {
       base64: PNG,
     });
     expect(prepared.path).not.toContain("..");
+    expect(uploadTitleSlug("v1..0")).toBe("v1-0");
+    const dotted = prepareImageUpload({ name: "photo.png", base64: PNG, title: "v1..0", date: "2026-12-18" });
+    expect(dotted.path).toBe("public/uploads/v1-0-2026-12-18.png");
+    expect(dotted.path).not.toContain("..");
+  });
+
+  it("requires a real file extension so validation matches the generated filename", () => {
+    expect(() => validateImagePayload("jpg", JPG)).toThrowError(expect.objectContaining({ code: "invalid_input" }));
+    expect(() => validateImagePayload(".png", PNG)).toThrowError(expect.objectContaining({ code: "invalid_input" }));
+    expect(() => validateImagePayload("photo.", PNG)).toThrowError(expect.objectContaining({ code: "invalid_input" }));
+    const prepared = prepareImageUpload({ name: "photo.jpg", base64: JPG, title: "photo", date: "2026-12-18" });
+    expect(prepared.path).toBe("public/uploads/photo-2026-12-18.jpg");
   });
 });
 
@@ -134,6 +147,7 @@ describe("guarded deletions in commitAgentChanges", () => {
     const { gh, calls } = makeGitHub(captureServer());
     const invalid = [
       { path: "src/content/posts/hello.md", content: null },
+      { path: "src/content/posts/hello.md", content: null, delete: true },
       { path: "src/content/posts/hello.md", content: null, delete: false },
       { path: "src/content/posts/hello.md", content: "text", delete: true },
       { path: "AGENTS.md", content: null, delete: true },

@@ -14,6 +14,7 @@ import {
   getSite,
   getThemeManifest,
   getThemeRegistry,
+  isValidSlug,
   listSites,
   listUploadNames,
   makeNoteSlug,
@@ -1093,8 +1094,10 @@ export class AgentSession {
     if (input.title !== undefined && typeof input.title !== "string") {
       throw new CoreError("invalid_input", "图片标题必须是字符串。");
     }
-    if (input.date !== undefined && (typeof input.date !== "string" || normalizeDate(input.date) !== input.date)) {
-      throw new CoreError("invalid_input", "图片日期必须是真实存在的 YYYY-MM-DD。");
+    if (input.date !== undefined) {
+      if (typeof input.date !== "string" || !input.date || input.date.trim() !== input.date || normalizeDate(input.date) !== input.date) {
+        throw new CoreError("invalid_input", "图片日期必须是真实存在的 YYYY-MM-DD，不能省略成空字符串。");
+      }
     }
     const validated = validateImagePayload(input.name, input.base64);
     const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
@@ -1146,6 +1149,9 @@ export class AgentSession {
     }
     const slug = typeof input.slug === "string" ? input.slug.trim() : "";
     if (!slug) throw new CoreError("invalid_input", "要删除内容的 slug 不能为空。");
+    if (!isValidSlug(slug)) {
+      throw new CoreError("invalid_input", "要删除内容的 slug 只能使用英文小写、数字和连字符。");
+    }
     const labels: Record<ContentKind, string> = { post: "文章", project: "作品", note: "小笺" };
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     try {
@@ -1321,7 +1327,10 @@ export class AgentSession {
 
   private async publishNow(gh: GitHub, target?: string) {
     if (!this.pending) {
-      throw new CoreError("invalid_input", "没有待发布的改动。先用 upsert_post、upsert_project、upsert_note、update_profile 或 update_options 暂存。");
+      throw new CoreError(
+        "invalid_input",
+        "没有待发布的改动。先用 upsert_post、upsert_project、upsert_note、upload_image 或 delete_content 暂存（资料/设置用 update_profile / update_options）。",
+      );
     }
     const pending = this.pending;
     if (target && target.trim()) {

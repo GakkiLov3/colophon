@@ -55,8 +55,8 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `upsert_post` | **否，仅暂存** | 新建/更新文章；省略 `slug` 自动生成；已有 slug 只改传入字段，并保留 `draft` / `pinned` / 自定义 frontmatter 扩展字段；日期/标签/封面先过 core 校验 |
 | `upsert_project` | **否，仅暂存** | 新建/更新作品；支持 `slug/title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`，空串清除时间段）；省略 slug 自动生成；保留正文、未传字段与扩展字段；复用 Core 项目校验 |
 | `upsert_note` | **否，仅暂存** | 新建/更新小笺，只有 `date`（真实 `YYYY-MM-DD`）与 Markdown 正文；主题需启用 notes 能力，否则 `unsupported_capability`；传 `tags` / 标题 / 摘要 / 描述 / 封面会被拒绝；省略 slug 用 Core 规则生成 |
-| `upload_image` | **否，仅暂存** | 传入 `name` + base64 图片数据（可选 `title` / `date`）：只支持 png / jpg / gif / webp / avif、二进制 ≤5MB、拒绝 SVG；Core 校验扩展名、真实魔数与重名自动 `-2/-3`；返回可读文件名、`/uploads/...` 站内路径、字节数与 SHA-256，不返回 base64；最终随同一次 `publish` 写入 `public/uploads/` |
-| `delete_content` | **否，仅暂存** | 暂存删除一篇文章/作品/小笺，必须传 `confirm: true`；先展示目标并获用户明确确认再调用，真正删除只在 `publish(confirm: true)`；不能删整站、配置、主题源码、工作流或上传图片；Git 历史仍保留旧内容，历史回退仍只在浏览器工作台 |
+| `upload_image` | **否，仅暂存** | 传入带合法扩展名的 `name` + base64 图片数据（可选 `title` / `date`，`date` 非空且为真实 `YYYY-MM-DD`）：只支持 png / jpg / gif / webp / avif、二进制 ≤5MB、拒绝 SVG；Core 校验扩展名、真实魔数与重名自动 `-2/-3`，连续点号标题转为连字符；返回可读文件名、`/uploads/...` 站内路径、字节数与 SHA-256，不返回 base64；最终随同一次 `publish` 写入 `public/uploads/` |
+| `delete_content` | **否，仅暂存** | 用 `get_site` 展示目标并取得用户明确确认后，传 `confirm: true` 暂存删除一篇文章/作品/小笺；再用 `preview_changes` 展示将删除的字段/内容，真正删除只在 `publish(confirm: true)`；不能删整站、配置、主题源码、工作流或上传图片；Git 历史仍保留旧内容，历史回退仍只在浏览器工作台 |
 | `update_profile` | **否，仅暂存** | 局部更新个人资料；`social` 传入时整体替换；保留 `profile.json` 的未声明扩展字段 |
 | `update_options` | **否，仅暂存** | 局部补丁更新语言、主题选项、identity、menu 等；普通对象深合并（局部 identity 更新保留 logo/favicon 等兄弟键），数组整体替换；`identity:null` / `menu:null` 清空；未知键与 key/token/secret 类字段会被拒绝 |
 | `validate` | 否 | 校验当前站点 + 暂存改动（含 `site.json` 白名单与敏感字段）；返回 `scope / slug / field / code / message / hint` 结构化问题，不暴露仓库文件路径 |

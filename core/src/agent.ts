@@ -9,24 +9,29 @@ import { validateNote, validatePost, validateProfile, validateProject } from "./
 
 export const AGENT_OPTIONS_PATH = "src/data/site.json";
 
+/** 受控删除凭证：只有 deleteAgentChange 创建的 Change 才能通过 commitAgentChanges 删除 */
+const authorizedDeletes = new WeakSet<Change>();
+
 /** 构造 MCP 受控删除改动：只能删除当前主题启用且合法路径的文章/作品/小笺 */
 export function deleteAgentChange(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string): Change {
   if (typeof slug !== "string" || !isValidSlug(slug)) {
     throw new CoreError("invalid_input", "要删除内容的 slug 不在合法格式内。");
   }
+  let change: Change;
   if (kind === "post") {
-    return { path: postPath(manifest, slug), content: null, delete: true };
-  }
-  if (kind === "project") {
-    return { path: projectPath(manifest, slug), content: null, delete: true };
-  }
-  if (kind === "note") {
+    change = { path: postPath(manifest, slug), content: null, delete: true };
+  } else if (kind === "project") {
+    change = { path: projectPath(manifest, slug), content: null, delete: true };
+  } else if (kind === "note") {
     if (!notesEnabled(manifest) || !manifest.content.notes?.trim()) {
       throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），不能删除小笺。");
     }
-    return { path: notePath(manifest, slug), content: null, delete: true };
+    change = { path: notePath(manifest, slug), content: null, delete: true };
+  } else {
+    throw new CoreError("invalid_input", "只能删除文章、作品或小笺。");
   }
-  throw new CoreError("invalid_input", "只能删除文章、作品或小笺。");
+  authorizedDeletes.add(change);
+  return change;
 }
 
 /** 校验站点整份内容（工作台与 MCP 共用同一套规则）。 */
@@ -103,7 +108,12 @@ export async function commitAgentChanges(
     }
     seen.add(path);
     if (change.delete !== undefined) {
-      if (change.delete !== true || change.content !== null || change.encoding !== undefined) {
+      if (
+        change.delete !== true ||
+        change.content !== null ||
+        change.encoding !== undefined ||
+        !authorizedDeletes.has(change)
+      ) {
         throw new CoreError("invalid_input", "删除改动格式不合法。");
       }
       if (

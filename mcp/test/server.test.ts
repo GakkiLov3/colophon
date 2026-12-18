@@ -92,7 +92,10 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const del = tools.tools.find((tool) => tool.name === "delete_content");
     expect(del?.annotations?.readOnlyHint).toBe(false);
     expect(del?.annotations?.destructiveHint).toBe(true);
+    expect(del?.annotations?.idempotentHint).toBe(false);
     expect(del?.inputSchema.required).toEqual(expect.arrayContaining(["kind", "slug", "confirm"]));
+    expect(client.getInstructions()).toContain("preview_changes");
+    expect(del?.description).toContain("确认");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
     expect(client.getServerVersion()?.version).toBe("0.5.3");

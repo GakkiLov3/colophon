@@ -129,7 +129,7 @@ Workflow:
 5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json directly.
 6. Notes (小笺) have no tags, title, summary, description or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
 7. Upload images only with upload_image using name + base64 image data (png/jpg/gif/webp/avif, <= 5MB binary, no SVG). Never read arbitrary local paths or fetch remote URLs on the user's behalf; images are committed with publish in the same commit.
-8. To delete content: show the target, get explicit confirmation, then call delete_content with kind, slug and confirm=true. Deletion is staged and only becomes final with publish(confirm=true); never delete a whole site. Git history still keeps deleted content.
+8. To delete content: first inspect and show the target with get_site, get explicit confirmation from the user, then call delete_content with confirm=true to stage it; inspect the staged deletion with preview_changes and run validate before asking for the final publish confirmation. Deletion is staged and only becomes final with publish(confirm=true); never delete a whole site. Git history still keeps deleted content.
 9. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
 10. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
 
@@ -143,7 +143,7 @@ Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本
 5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不直接改主题文件/工作流/.site.json。
 6. 小笺（notes）没有 tags、标题、摘要、描述或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
 7. 图片只能用 upload_image 传 name 与 base64 图片数据（png/jpg/gif/webp/avif，二进制不超过 5MB，不支持 SVG）。不要替用户读取任意本地路径或抓取远程 URL；图片随 publish 在同一次提交写入。
-8. 删除内容前先展示目标并取得用户明确确认，再调用 delete_content 传 kind、slug 与 confirm=true。删除只在暂存中，最终由 publish(confirm=true) 提交；不要删除整站。Git 历史仍保留已删内容。
+8. 删除内容前先用 get_site 查看并展示目标，取得用户明确确认后再调用 delete_content 传 kind、slug 与 confirm=true 暂存删除；随后用 preview_changes 展示将删除的字段/内容并运行 validate，再询问最终发布确认。删除只在暂存中，最终由 publish(confirm=true) 提交；不要删除整站。Git 历史仍保留已删内容。
 9. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
 10. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;;
 
@@ -341,8 +341,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage content deletion",
       description: bi(
-        "暂存删除一篇文章、作品或小笺（Markdown）：只在当前 MCP 会话暂存，尚未修改 GitHub；必须先用 preview_changes 展示将删除的字段/内容并取得用户明确确认，再调用本工具传 confirm=true，最后经 publish(confirm=true) 才真正提交。不能删除整站、配置、主题源码、工作流或上传图片；Git 历史仍保留已删内容。历史回退仍只在浏览器工作台。",
-        "Stage deletion of one post, project or note (Markdown): staged only in this MCP session, not yet changed on GitHub. Show the fields/content to be deleted with preview_changes and get explicit user confirmation before calling this tool with confirm=true; it becomes final only with publish(confirm=true). Cannot delete a whole site, settings, theme source, workflows or uploaded images; Git history keeps deleted content. History rollback stays browser-only.",
+        "暂存删除一篇文章、作品或小笺（Markdown）：只在当前 MCP 会话暂存，尚未修改 GitHub。先用 get_site 查看并展示目标、取得用户明确确认，再调用本工具传 confirm=true；随后用 preview_changes 展示将删除的字段/内容并运行 validate，最后经 publish(confirm=true) 才真正提交。不能删除整站、配置、主题源码、工作流或上传图片；Git 历史仍保留已删内容。历史回退仍只在浏览器工作台。",
+        "Stage deletion of one post, project or note (Markdown): staged only in this MCP session, not yet changed on GitHub. First inspect and show the target with get_site and get explicit user confirmation before calling this tool with confirm=true; then show the staged deletion and fields/content with preview_changes, run validate, and only commit with publish(confirm=true). Cannot delete a whole site, settings, theme source, workflows or uploaded images; Git history keeps deleted content. History rollback stays browser-only.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -350,7 +350,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         slug: z.string().min(1).describe(bi("目标的 slug；必须存在于当前站点内容", "Target slug; must exist in the current site content")),
         confirm: z.literal(true).describe(bi("只有用户明确确认删除目标后才传 true；否则不要调用本工具", "Pass true only after the user explicitly confirms deleting the target; otherwise do not call this tool")),
       },
-      annotations: { ...STAGE_WRITE, destructiveHint: true, title: "Stage content deletion" },
+      annotations: { ...STAGE_WRITE, destructiveHint: true, idempotentHint: false, title: "Stage content deletion" },
     },
     async (args) =>
       handle(async () => {
