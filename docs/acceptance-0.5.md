@@ -65,7 +65,7 @@ WorkBuddy 5.13.1 / 5.13.2（`com.tencent.workbuddy.mac`）通过 CUA Driver 在�
 
 1. 新会话把中文提示词传给 WorkBuddy；它检查到会话 **没有原生 Colophon 工具**，随后自己下载了 `~/.config/colophon-mcp/server.mjs`（564,797 B，版本 0.5.1）并在 `~/.workbuddy/mcp.json` 写入 `mcpServers.colophon = {command:"node", args:[路径]}`；没有向用户索要 token，也没有读取/打印 token。
 2. 由于该会话没有自动出现原生工具，WorkBuddy 自己写了一个临时 stdio 客户端脚本并调用 MCP，成功列出 10 个工具，读取到真实站点状态：Fuwari（支持 notes、四种语言）、3 篇文章（包含 `english-mcp-acceptance-051`、`opencode-mcp-smoke-test`、`hello-world`）、1 个作品、3 条小笺、主题选项与最近构建 `#50257231934` 成功、`pending: []`、只读未修改任何内容。
-3. 退出并重开应用（升级到 5.13.2）后新建任务再次粘贴同一提示词；WorkBuddy 读取到配置中的 `colophon` 条目，但在新会话仍报告**没有暴露原生工具**，继续通过本机 stdio 客户端调用；截图证据 `/tmp/colophon-051/workbuddy-second.png`。**结论：WorkBuddy 可自行完成配置文件落地与真实 MCP stdio 读取，本机版本未把运行时新增的 MCP 暴露为 Agent 原生工具；这是 WorkBuddy 客户端的限制，不是 Colophon 服务器/Device Flow 失败。**该客户端不满足“原生工具直接出现”的理想路径，按 AGENTS §5.1 不把它记作原生工具验收通过，另以 OpenCode 原生工具 + 英文 subagent 作为通过证据。临时脚本仅用于回退读取，用户安装的长期配置仍是标准 `mcp.json` + 单文件服务器。
+3. 退出并重开应用（升级到 5.13.2）后新建任务再次粘贴同一提示词；WorkBuddy 读取到配置中的 `colophon` 条目，但在新会话仍报告**没有暴露原生工具**，继续通过本机 stdio 客户端调用；截图证据 `/tmp/colophon-051/workbuddy-second.png`。WorkBuddy 自身日志记录了对 `mcp__colophon__get_site` / `upsert_post` / `update_options` 的 ToolSearch，但 `exactMatches` 为空，`~/.workbuddy/mcp-tool-list.json` 也没有 colophon 条目；说明客户端没有把运行后写入的这份 `mcp.json` 服务器加入可用工具表（未由我们手改审批）。**结论：WorkBuddy 可自行完成配置文件落地与真实 MCP stdio 读取，本机版本未把运行时新增的 MCP 暴露为 Agent 原生工具；这是 WorkBuddy 客户端的限制，不是 Colophon 服务器 / Device Flow 失败。**该客户端不满足“原生工具直接出现”的理想路径，按 AGENTS §5.1 不把它记作原生工具验收通过，另以 OpenCode 原生工具 + 英文 subagent 作为通过证据。临时脚本仅用于回退读取，用户安装的长期配置仍是标准 `mcp.json` + 单文件服务器。
 4. 因此 WorkBuddy 的真实写入 / 菜单修改没有在本版另行操作；其读取到的状态与 OpenCode / 英文 subagent 写入后的结果一致，未把任何读取行为当作写入验收。
 
 ## 5. 独立对抗式审计
@@ -80,9 +80,11 @@ WorkBuddy 5.13.1 / 5.13.2（`com.tencent.workbuddy.mac`）通过 CUA Driver 在�
   - **F4–F12（Low）**：`get_site` 缺 `lastRun`；单文件 auth 提示缺少 `node <server.mjs> login`；跨站 pending 摘要串到其他站点；并发暂存竞争；`commitAgentChanges` 只查标记子串不检完整；auth 目录权限可能保持 0755；成功文案偏中文；剪贴板 fallback 丢触发焦点；README 错误契约与 SDK 实际 `-32602` 不一致。均修复并有对应单元测试 / 生产浏览器或 MCP 回查。
   - **F13（Medium，收口一致性）**：`AGENTS.md §5.1`、`PLAN.md`（原 §3.2 / §6）、`mcp/README.md`、验收记录与版本说明对“双渠道”的表述不一致。修复：§5.1 明确自有站点按可达渠道轮换、MCP 覆盖边界、新功能双渠道与两类显式单渠道语义例外；本页矩阵逐项列证据与例外；PLAN / README / 文档索引同步到 0.5.1。
 
-### 修复后独立复审
+### 修复后独立复审（PASS）
 
-> 详见本次交付最终复审小节（提交后由新的独立只读 subagent 复核）。
+- 报告：`/tmp/colophon-audit/audit-051-rereview.md`；独立只读审计对象为提交 `0ab28a765dac91cb37730e582c92e4bd3a1eb038`；全程未写仓库、未改生产仓库、未打印 token。
+- **裁决：PASS（0 个阻断项）**。首轮 F1–F13 全部关闭：任意层未知键 / `analytics.key` / 嵌套 `secret` / `menu[0].token` 被统一校验拒绝；普通对象深合并保留 `identity.logo/favicon`、`features.katex/robots`、`banner.position` 与 `false` / `0` / `""`；文章与 profile 未声明字段往返保留并由 MCP 透传；`lastRun`、跨站暂存隔离、目录 `0755→0700` / 文件 `0600`、受管 `AGENTS.md` 精确校验、错误契约、双语工具层、剪贴板 fallback 焦点与文档双渠道矩阵均复核通过。
+- 复审还独立核对了 `colophon-051-test` 的 Actions `50256454587` 与线上 HTML、`colophon-04-test` 的 `50257231934` / `50255951376` 提交链，以及 App CI：`bb0c998` 的 run `50259906642` 与 `0ab28a7` 的 run `50265241854` 均 `completed/success`。
 
 ## 6. 本地门禁
 
@@ -95,7 +97,7 @@ WorkBuddy 5.13.1 / 5.13.2（`com.tencent.workbuddy.mac`）通过 CUA Driver 在�
 | `cd web && npx tsc --noEmit --noUnusedLocals --noUnusedParameters` | 通过（strict unused） |
 | `copy-lint.mjs web/dist/index.html --kind software` | **0 FAIL / 2 既有 WARN** |
 | 主题仓 `sync:kit:check`、`check-theme.mjs all` | 本版未改主题；2026-12-17 主题 0.4.7 收口门禁已通过 |
-| App CI | 见 §8 最终提交对应 run（最后一次代码提交 `bb0c998` 的 run 在收口时确认） |
+| App CI | `bb0c998` → run `50259906642` `completed/success`；文档收口 `0ab28a7` → run `50265241854` `completed/success` |
 
 ## 7. 双渠道验收矩阵（按 AGENTS §5.1）
 
@@ -103,6 +105,7 @@ WorkBuddy 5.13.1 / 5.13.2（`com.tencent.workbuddy.mac`）通过 CUA Driver 在�
 |---|---|---|---|
 | 工作台复制 AI 提示词 / 中英文入口 / 剪贴板失败弹窗 | Ego Browser 实测生产英文 / 中文界面与明暗切换：fallback `role=dialog`、英文提示词 2,193 字符含站点 / `confirm=true`、Escape 后焦点回按钮；320 / 360 / 390px 无溢出 | `buildAgentConnectPrompt` 中英文单测；真实单文件 MCP SDK 握手读取 instructions；英文 subagent 实际使用英文提示词 | 纯浏览器呈现：浏览器侧测 UI，MCP 侧测同一提示词文本与版本；无对应 MCP 协议变化 |
 | 从提示词自行接入客户端并登录 | WorkBuddy 真实桌面：自己下载服务器、写 `mcp.json`、用 stdio 调用读取；客户端限制见 §4 | OpenCode 原生热加载 10 工具；Device Flow 真实登录写入 0600 文件；英文 subagent 全程英文运行 | WorkBuddy 原生工具未加载已如实记录；不以读取替代写入 |
+| Claude Code / Cursor 适配结论 | 本机未安装这两个客户端，未做真实客户端操作；不伪称已验收 | 标准 stdio MCP 配置与单文件服务器可被任何支持 stdio MCP 的客户端使用；`mcp/README.md` 给出兜底 JSON；提示词要求客户端不能自动添加 MCP 时如实指引，不假装连上 | 这两个客户端不在本次实机通过证据内；客户端不能自动接入时走 AGENTS §5.1 的回退指引，后续可用同样提示词补测 |
 | 暂存 → 校验 → 预览确认 → 发布文章 / 资料 | 生产首页 / Studio 实测看到英文验收流程写入的 tagline、文章 / 页脚等结果；生产浏览器回查站点内容 | 真实发布 `9780dca`、`42fd957`、`14d68bf`，Actions 成功；无 confirm 的 schema 拒绝；失败校验不落盘 | 纯 MCP 协议语义（`confirm:true`、schema、暂存）用真实 MCP 正 / 负测试；浏览器核对结果页面 |
 | 站点设置更新 / 安全校验 | 工作台页面只展示受控设置项；生产站点显示结果 | `update_options` 深合并暂存 / 丢弃、`analytics.key` 与未知键真实拒绝；六个真实站点设置校验通过；Core / MCP 单元测试 | 未知键 / 凭据无法从正常 UI 产生，属 MCP 输入边界；浏览器侧核对站点状态 |
 | 暂存冲突 / 放弃 | 生产页面核对远端已有内容仍在，无内容被覆盖 | 真实冲突产生 `commit_conflict`、保留暂存；`discard_changes` 清空；HEAD 不变 | 暂存与冲突是 MCP 会话语义；浏览器侧观察结果 |
@@ -121,6 +124,16 @@ WorkBuddy 5.13.1 / 5.13.2（`com.tencent.workbuddy.mac`）通过 CUA Driver 在�
   - 英文体验依赖 agent 解释 Core 中文校验 `message`；MCP instructions / 描述 / hint / 若干成功与登录文案已双语，Core 校验细节仍中文，已由英文 subagent 实际验收。
   - WorkBuddy 本机版本不暴露运行时新增 MCP 原生工具（见 §4），客户端支持情况以未来版本为准。
 
-## 9. 最终独立复审
+## 9. 复审确认的可接受 Low 残余（不阻断 0.5.1 交付）
 
-（待提交后由独立只读 subagent 复核并填写：审计对象、PASS / FAIL、关闭项与残余 Low。）
+1. `mcp/src/server.ts` + `session.ts`：`discard_changes` 在会话串行队列外预读 `hasPending`；极端并发 `upsert_post` 后紧跟 `discard_changes({site})` 可能返回误导性的 `unauthorized`（不写 GitHub、不丢已发布内容、不泄露 token）。后续可把判断与按需取 auth 一起移入 `exclusive`。
+2. `core/src/options.ts`：当前主题未声明的隐藏内置选项键（例如 Sphere 下的 `themeColorHue`）通过白名单但未做该主题语义类型校验；`validateOptions` 只做白名单与基础结构校验。后续可改成按 canonical 内置选项 schema 校验或只在目标主题声明后接收。
+3. 文档时间线：`docs/acceptance-0.5.md` 最终版本会晚于被审计的 `0ab28a7` 一个文档提交，代码与主题未变；该文档更新只补 §5 / §9 / §10 复审结果与 CI 记录。
+4. `mcp/src/server.ts`：MCP 内部错误映射的英文 `auth_failed` hint 仍只写 `colophon-mcp login`，未同时提示单文件安装的 `node <server.mjs> login`；CLI 与初始 `auth_required` hint 已覆盖单文件形式。
+5. `mcp/src/session.ts`：同站已有 pending 时，`get_site.lastRun` 可能显示暂存时的历史快照而不是最新远端 run；`get_status` 可查询实时构建状态。
+6. `web/src/components/AgentConnectSection.tsx`：剪贴板 fallback 依赖点击时 `activeElement` 是触发按钮；Chromium 生产实测已通过，Safari 等不自动聚焦按钮的浏览器属于可选加固边界。
+7. 证据目录中的 `/tmp/colophon-051/server-pre-hardening.mjs` 是复制的生产文件（与实际部署同 hash），文件名中的 pre-hardening 不代表旧构建；`/tmp` 证据 JSON 为本次审计可追溯快照，不进入仓库。
+
+## 10. 最终结论
+
+0.5.1 的 Core / MCP / Web 代码、真实生产 MCP 写入与冲突路径、英文交互、浏览器入口和双渠道矩阵均已交付；首轮独立对抗审计 FAIL 的阻断项已修复，独立复审在提交 `0ab28a7` 上 **PASS，0 个阻断项**。本页文档收尾只记录复审结果，不改变被审计代码。
