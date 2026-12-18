@@ -58,9 +58,11 @@ Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 
 
 ## 现在到哪了
 
-当前版本是 **0.4.7**：Fuwari / Cactus / Sphere / template 四套内置主题共享契约驱动的 kit；小笺以 Markdown 发布，带最近 365 天活动热力图与点击当天的时间线；工作台提供所见即所得编辑、主题选项、发布历史/回退、并发保护、应用内离开确认、更新日志与反馈；0.4.x 审计与残余修复已全部收口。
+当前版本是 **0.5.1 —— Agent 契约**：Fuwari / Cactus / Sphere / template 四套内置主题共享契约驱动的 kit；小笺以 Markdown 发布，带最近 365 天活动热力图与点击当天的时间线；工作台提供所见即所得编辑、主题选项、发布历史/回退、并发保护、应用内离开确认、更新日志与反馈。
 
-下一版是 **0.5 —— Agent 契约**（内容契约 → MCP → 用户仓库内置 `AGENTS.md` → 生产验证）。范围与验收标准见 [PLAN.md](./PLAN.md)；各版本验收与审计索引见 [docs/README.md](./docs/README.md)。
+0.5 增加每站 `AGENTS.md` 指南、受控的单次提交发布与 `@colophon/mcp`：10 个 MCP 工具、可下载的单文件 stdio 服务器、Device Flow 登录，以及工作台里一键复制的 AI 提示词，让用户不用手改配置就能接入自己的 agent。内容修改只在会话内暂存，明确确认后才发布；0.5.1 加固站点设置校验、嵌套合并、未声明字段保留与双语工具指引。验收证据见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)。
+
+下一步是 **0.6 / 1.0 —— 打磨与公开**；见 [PLAN.md](./PLAN.md)，各版本验收与审计索引见 [docs/README.md](./docs/README.md)。
 
 ## 文档地图
 

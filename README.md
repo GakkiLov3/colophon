@@ -58,9 +58,11 @@ Three trade-offs:
 
 ## Where it is now
 
-Current release is **0.4.7**: four built-in themes (Fuwari, Cactus, Sphere, template) share the contract-driven theme kit; notes publish as Markdown with a 365-day activity heatmap and day-jump timeline; the studio provides WYSIWYG editing, live theme options, publish history/rollback, concurrency protection, in-app leave confirmation, changelog and feedback; and the 0.4.x audits and residual fixes are closed.
+Current release is **0.5.1 — Agent contract**: four built-in themes (Fuwari, Cactus, Sphere, template) share the contract-driven theme kit; notes publish as Markdown with a 365-day activity heatmap and day-jump timeline; the studio provides WYSIWYG editing, live theme options, publish history/rollback, concurrency protection, in-app leave confirmation, changelog and feedback.
 
-Next is **0.5 — Agent contract** (content contract → MCP → per-repo `AGENTS.md` → production dogfood). Scope and acceptance criteria are in [PLAN.md](./PLAN.md); release acceptance records and audits are indexed in [docs/README.md](./docs/README.md).
+0.5 adds a per-site `AGENTS.md` guide, guarded single-commit agent publishing, and `@colophon/mcp`: 10 MCP tools plus a downloadable single-file stdio server, Device Flow login, and a copyable AI prompt in Studio so users can connect their own agent without hand-editing configuration. Content edits stay staged until explicit confirmation; 0.5.1 hardens site-setting validation, nested merges, unknown-field preservation and bilingual tool guidance. See [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) for acceptance evidence.
+
+Next is **0.6 / 1.0 — polish and public release**; see [PLAN.md](./PLAN.md), with release acceptance records and audits indexed in [docs/README.md](./docs/README.md).
 
 ## Docs
 

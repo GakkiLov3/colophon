@@ -141,11 +141,15 @@ scope 只有 `public_repo`；模板走"从骨架仓生成"，所以不需要 `wo
 
 ### 5.1 Colophon 自有站点更新与双渠道验收（2026-12-18 起）
 
-- **自家站点必须渠道化更新**：Colophon 自有的演示站、示例站、主题演示站、官方博客等站点的内容 / 资料 / 设置更新（文章、作品、小笺、菜单、页脚、站点设置、主题选项等），必须**随机或轮换**选择下面两个真实渠道之一来更新，禁止长期只用同一个渠道，禁止直接改仓库文件或手写内容 commit 绕过渠道：
+- **自家站点必须渠道化更新**：Colophon 自有的演示站、示例站、主题演示站、官方博客等站点的内容 / 资料 / 设置更新（文章、作品、小笺、资料、菜单、页脚、站点设置、主题选项等），每次必须从**当前可达的真实渠道**里随机或轮换选一个来更新，禁止长期只用同一个渠道，禁止直接改仓库文件或手写内容 commit 绕过渠道：
   1. **真实生产浏览器**：用本机 Ego Browser（`ego-browser`）或 CUA Driver 操作已部署的 Colophon 工作台 / 站点完成；
   2. **Colophon MCP**：通过已接入的 Colophon MCP 工具暂存、校验并在确认后发布。
-  每次更新在验收记录或对应说明里记下所用渠道与证据；这些更新同时作为日常真实 dogfood / 随机验收。主题源码、依赖同步、CI、README 等工程提交不在此列。
-- **新功能与验收必须双渠道**：从 2026-12-18 起，任何新功能的标准验收和测试**必须同时通过**真实生产浏览器渠道（Ego Browser 或 CUA Driver）和 Colophon MCP 渠道；只通过一个渠道、只有本地测试或构建通过都不算完成。立项和排期时必须同时写出两个渠道的验收步骤；如果某功能暂时缺少某个渠道的入口或工具，先把该渠道补进计划再算完成。两个渠道的证据分别记录在对应的 `docs/acceptance-*.md`。
+  - **渠道边界**：MCP 当前只覆盖文章、个人资料、站点设置（含菜单 / 页脚）和建站；作品、小笺、上传图片、换主题、删除内容 / 历史回退等类型目前只有浏览器入口，这些更新按浏览器渠道执行并在记录里注明，不能谎称走过 MCP；以后为它们增加了 MCP 工具，才纳入 MCP 轮换。反过来，MCP 的确认门禁、暂存、校验和会话内放弃等只有 MCP 语义的更新，仍需在浏览器侧核对结果站点 / 工作台可见状态。
+  - 每次更新在验收记录或对应说明里记下日期、站点、改动、渠道与证据；这些更新同时作为日常真实 dogfood / 随机验收。主题源码、依赖同步、CI、README 等工程提交不在此列。
+- **新功能与验收必须双渠道**：从 2026-12-18 起，任何新功能的标准验收和测试**必须同时覆盖**真实生产浏览器渠道（Ego Browser 或 CUA Driver）和 Colophon MCP 渠道，并在排期 / 验收文档里分别写出两渠道步骤与证据；只通过一个渠道、只有本地测试或构建通过都不算完成。缺某渠道入口或工具时，先把补入口写进计划；只有以下两类明确的单渠道语义例外可以豁免对应渠道，但必须写明理由并做替代验证：
+  1. **纯浏览器呈现**（如剪贴板失败弹窗、窄屏布局）：浏览器实测该呈现；MCP 侧验证与其绑定的契约（例如此例的提示词文本 / 版本）并记录“无对应 MCP 协议变化”。
+  2. **纯 MCP 协议语义**（如 `publish` / `create_site` 的 `confirm: true`、工具 schema、会话暂存 / 冲突）：MCP 侧做真实正向与负向测试；浏览器侧核对结果页面 / 工作台入口 / 版本与提示词，并记录“无对应浏览器操作”。
+  两个渠道的证据记录在对应的 `docs/acceptance-*.md`。
 
 ---
 
@@ -339,10 +343,12 @@ npx wrangler pages deploy dist --project-name colophonapp
 
 MCP（工作区 `mcp/`，包名 `@colophon/mcp`）的工具面：`list_templates`、`create_site`、`get_site`、`upsert_post`、`update_profile`、`update_options`、`validate`、`publish`、`get_status`、`discard_changes`。**不暴露原始文件路径**；价值在校验与反馈，不在写文件。
 
-- 内容修改（`upsert_post` / `update_profile` / `update_options`）只暂存在当前 MCP 会话内存，不直接写 GitHub；`publish` 必须带 `confirm: true`，工具说明与 MCP instructions 要求先展示预览并取得用户明确确认；`create_site`（创建公开仓库）同样必须带 `confirm: true` 且先取得用户确认。AI 不替用户发布未经确认的内容。MCP instructions / 工具描述 / 错误 hint 与登录错误为英中双语，英文用户由 agent 用英文交互；核心校验 `message` 以中文为主，agent 用用户语言解释并保留 `code` / 字段 / `hint`。
-- `publish` 通过 core `commitAgentChanges` 一次提交，只允许内容目录、个人资料、`src/data/site.json` 与带标记的 `AGENTS.md`，不删除内容、不碰主题代码 / `.site.json` / 工作流；带 `expectedParentSha`，冲突返回 `commit_conflict` 并保留暂存，由用户决定重试或 `discard_changes`。
-- 工具输出不返回仓库原始文件路径；校验问题转换为 `{scope, slug?, field?, code, message, hint?}`。错误只返回受控字段；不打印 token 或第三方原始响应。
-- 认证复用同一个 OAuth App 的公开 Client ID 的 Device Flow（`colophon-mcp login`，仅 `public_repo`，不需要 client secret），token 存本地配置文件（目录 0700 / 文件 0600；`COLOPHON_MCP_AUTH_FILE` 可覆盖）；`GITHUB_TOKEN` 作为逃生舱且优先。token 不进仓库、不打印。
+- 内容修改（`upsert_post` / `update_profile` / `update_options`）只暂存在当前 MCP 会话内存，不直接写 GitHub；同一 MCP server 内这些调用与 validate / publish / discard / get_site / get_status 串行执行，避免并发 `await` 互相覆盖暂存或丢弃两个并发改动之一。`publish` 必须带 `confirm: true`，工具说明与 MCP instructions 要求先展示预览并取得用户明确确认；`create_site`（创建公开仓库）同样必须带 `confirm: true` 且先取得用户确认。AI 不替用户发布未经确认的内容。MCP instructions / 工具描述 / 错误 hint、登录错误与成功响应的 `next` / `message` 为英中双语，英文用户由 agent 用英文交互；核心校验 `message` 仍以中文为主，agent 用用户语言解释并保留 `code` / 字段 / `hint`。MCP SDK 在进入工具前的 schema 校验错误（如缺少必填 `confirm`）是协议级 `MCP error -32602`，不属于 Colophon 的受控错误对象，不包含 token 或文件路径。
+- `site.json` 校验唯一实现：`validateOptions` / `prepareOptionsUpdate` / `validateSiteState` 共享站点设置白名单：`manifest.options[].key`、站点级键（`lang`、`shareImage`、`identity.{logo,favicon,footer}`、`menu[{label,href}]`、`features.robots`、`analytics.{id,showOnSite}`、`verification.{google,bing}`）与内置主题曾声明的隐藏选项键；任意层的未知键与 `key` / `token` / `secret` / `password` 等凭据字段一律报错，`validate()` 返回 `ok:false`、`publish` 拒绝提交。`update_options` 对普通对象深合并（identity 局部字段保留兄弟值，空字符串 / null 清空；数组整体替换），不丢已有字段。
+- 文章 / 作品 frontmatter 与 `profile.json` 的未声明扩展字段（如 `draft`、`pinned`、`ogImage`、`repoUrl`、自定义键）由 core 解析到 `extra` 并在更新 contract 字段时按原值保留；MCP `upsert_post` / `update_profile` 必须透传 `extra`（仍只写内容目录与 `profile.json` / `site.json` / `AGENTS.md`）。
+- `publish` 通过 core `commitAgentChanges` 一次提交，只允许内容目录、个人资料、`src/data/site.json` 与带标记的 `AGENTS.md`，不删除内容、不碰主题代码 / `.site.json` / 工作流；带 `expectedParentSha`，冲突返回 `commit_conflict` 并保留暂存，由用户决定重试或 `discard_changes`。`AGENTS.md` 必须是唯一、顺序正确的标记块且块内容与当前 manifest 的 `renderAgentsGuide` 完全一致（标记外人工内容可保留），伪造块被拒绝。
+- 工具输出不返回仓库原始文件路径；校验问题转换为 `{scope, slug?, field?, code, message, hint?}`。错误只返回受控字段；不打印 token 或第三方原始响应。`get_site` 返回最近一次构建摘要 `lastRun`；暂存只显示给同一站点，其他站点只给 `pendingSite`，不把 A 站暂存混进 B 站响应。
+- 认证复用同一个 OAuth App 的公开 Client ID 的 Device Flow（`node <server.mjs> login` 或 `colophon-mcp login`，仅 `public_repo`，不需要 client secret），token 存本地配置文件（目录 0700 / 文件 0600；`COLOPHON_MCP_AUTH_FILE` 可覆盖）；`GITHUB_TOKEN` 作为逃生舱且优先。token 不进仓库、不打印。
 - `AGENTS.md` 由 core `renderAgentsGuide` 根据 manifest 生成，用 `<!-- colophon:agents-guide:start/end -->` 标记块维护；建站、换主题 / 更新主题文件、MCP 发布时自动补建或更新，保留标记外人工内容；标记不完整或重复时原样保留，不覆盖用户文件。
 - 主接入方式是**自然语言 prompt**，不是让用户手改 MCP JSON：`core/src/agent-prompt.ts` 生成带站点地址的提示词（概览「AI 助手」复制）；agent 自行下载单文件服务器 `web/dist/mcp/colophon-mcp.mjs`（构建时由 `mcp/scripts/build-standalone.mjs` 生成，公开地址 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，不新增后端）、添加 stdio server、引导 `login` 并先只读 `get_site`。prompt 不包含任何 token；全局/项目级配置由客户端 agent 自行处理，客户端不能自动接入时提示词要求如实回退，不假装连上。手动 JSON 配置只作兜底，放在 `mcp/README.md`。
 

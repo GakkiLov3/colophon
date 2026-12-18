@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（新增 0.5.1 补全计划；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（0.5.1 交付；下一步见 §3.1；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -15,10 +15,9 @@
 | 应用 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） |
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
-| 当前版本 | **0.4.7**（0.4.6 的离开确认、更新日志与反馈之后，收口 0.4.5–0.4.6 遗留的非阻断问题：保存中 inert 锁背景、前进/后退历史栈、主题本地化/字体与多语言资源去重、死文案/样式与仓库卫生；审计修复见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md)，验收见 [docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md) / [docs/acceptance-0.4.7.md](./docs/acceptance-0.4.7.md)） |
-| 进行中 | **0.5 Agent 契约**（Core 契约、MCP 工具面、提示词接入、Device Flow 与 OpenCode 真实发布已跑通；余项列入 §3.2 v0.5.1） |
+| 当前版本 | **0.5.1** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
-| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
+| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.2） |
 
 ---
 
@@ -62,46 +61,19 @@
 | 0.4.x | 全仓 6 路对抗式审计修补：Core/主题 URL 白名单、严格日期与 manifest/选项校验、发布轮询容错、上传安全与并发、未保存路由守卫；四主题暗色/无 JS 可见性/reduced-motion/搜索/抽屉/本地化/表单可访问性；Web 焦点/AX/弹窗/落地页/本地化；清理未引用资源与文档漂移。验收与残余见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md) |
 | 0.4.6 | 六个表单与应用内离开确认（取消 / 放弃并离开 / 保存并离开，保存中阻止重复提交与导航，接受远端留在原页）；双语更新日志（`/changelog.json`）与登录后最近更新、登录/落地页/顶栏入口；工作台反馈：自然语言 + 完整预览 + 最小化公开上下文，用当前 GitHub 账号直接开 issue（无后端、不自动重试、不泄露 token/草稿）；独立对抗审计与生产验证见 [docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md) |
 | 0.4.7 | 非阻断残余总收口：保存中锁工作台键盘/指针且冲突弹窗可用、浏览器前进/后退确认按原历史条目取消/恢复、历史栈不被重压；Cactus Webmentions/Pagefind、Sphere 日期/阅读时长、共享 iframe/任务标签本地化；窄屏小笺热力图初始对齐最近日期；KaTeX/Fontsource 仅 woff2、多语言 `_astro` 去重；补反馈提交/版本回归测试、清未用 i18n/CSS、统一落地页演示链接，归档历史演示仓与清旧本地分支；验收与生产证据见 [docs/acceptance-0.4.7.md](./docs/acceptance-0.4.7.md) |
+| 0.5 / 0.5.1 | Agent 契约与 MCP：每站 `AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`；`@colophon/mcp` 10 工具 stdio 薄适配、会话内暂存 / 预览 / 确认发布 / 冲突保留 / 放弃、`list_templates` / `create_site` / `update_profile` / `update_options`；Device Flow + `GITHUB_TOKEN` 逃生舱；提示词主入口 + 单文件服务器；0.5.1 补 `create_site` 确认、双语 instructions / 描述 / hint / 成功与登录文案、站点设置白名单与凭据拒绝、嵌套深合并、未声明字段保留、并发调用串行、`lastRun` 与跨站暂存隔离、AGENTS 指南精确校验、桌面 / 移动工作台入口与焦点修复；真实 OpenCode、英文 subagent、WorkBuddy 与双渠道验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
 
 ---
 
 ## 3. 路线图
 
-### 3.1 v0.5 —— Agent 契约（下一版，1–2 周）
-
-| 任务 | 说明 |
-|---|---|
-| 每个用户仓库内置 `AGENTS.md` | 内容位置、字段、发布方式、常见错误怎么修；由 core 按 manifest 生成，用标记块维护并保留人工内容；建站、更新主题、MCP 发布时自动补齐 |
-| `colophon-mcp`（工作区 `mcp/`） | `list_templates` / `create_site` / `get_site` / `upsert_post` / `update_profile` / `update_options` / `validate` / `publish` / `get_status` / `discard_changes`；内容修改只暂存在 MCP 会话，`publish` 需 `confirm=true` 且只在用户确认后调用；不暴露原始文件路径，写操作集中在最后一次带 `expectedParentSha` 的提交 |
-| Device Flow | `colophon-mcp login`，复用同一个 OAuth App 公开 Client ID（仅 `public_repo`）；本地 token 文件权限 0600；`GITHUB_TOKEN` 作为逃生舱且优先 |
-| 自然语言接入（主入口） | 概览侧栏「复制 AI 提示词」把带站点地址的 prompt 复制给用户自己的 agent（Workbuddy / Cursor / Claude Code 等）；由 agent 自己下载单文件 MCP 服务器、添加 stdio server、引导 GitHub 授权并只读读取站点。用户不需要理解全局/项目级 MCP 配置；客户端不能自动接入时 prompt 要如实回退为下一步指引。单文件服务器由 Web 构建生成到 `/mcp/colophon-mcp.mjs`（不新增后端）；分发方式以后可替换，prompt 与按钮不变 |
-
-验收：在 Workbuddy（优先）和 Claude Code / Cursor 里粘贴概览复制出的提示词，不手动改全局/项目 MCP 配置即可连上；说"帮我加一篇文章 / 改菜单"，能走通暂存、预览、确认后发布和查看构建状态；客户端不支持自动添加 MCP 时能按提示回退。AI 不替用户直接发布未经确认的内容；全部工具经独立对抗式审计、MCP 协议测试与真实生产环境验证后，再把证据归档到 `docs/acceptance-0.5.md`。
-
-进展（2026-12-18）：10 个工具、提示词接入、Device Flow 与 OpenCode 真实发布已跑通（证据见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)）；剩余补全与验收统一列入 §3.2 v0.5.1。
-
-### 3.2 v0.5.1 —— 0.5 剩余验收、双渠道与多客户端补全
-
-> 目标：把 0.5 的主干从"OpenCode 跑通"补到全部验收标准可关闭；并开始执行 [AGENTS.md](./AGENTS.md) §5.1 的 Colophon 自有站点双渠道更新与双渠道验收规定。
-
-| 任务 | 说明 |
-|---|---|
-| 补齐真实 MCP 路径 | 在真实生产环境验证尚未真跑的 `list_templates`、`create_site`、`update_profile`、`discard_changes`；验证暂存后远端有新提交时 `publish` 报 `commit_conflict`、保留暂存、不覆盖远端；验证不带 `confirm:true` 不会发布；验证校验失败时的错误展示不泄露仓库原始路径。冲突/负向路径在真实仓库或与真实 GitHub 等价的可复现探针上留证据。 |
-| 英文交互验收与文本层 | 用英文界面复制出的英文提示词启动英文 subagent，完成只读 → 暂存 → 预览 → 确认 → 发布 → 查构建；检查 MCP server instructions、工具描述、校验/错误 `message`/`hint` 与写入仓库的 `AGENTS.md` 指南是否适合英文用户（必要时做英文/双语或按站点语言生成），并把结果写入验收文档。 |
-| 客户端与入口覆盖 | 至少补一次 WorkBuddy 真实接入验收（优先），以及 Claude Code / Cursor 的适配结论；验证客户端不能自动添加 MCP 时的提示词回退。对工作台「AI 助手」入口做中/英文、明暗、窄屏与剪贴板被拦截时的手动复制弹窗验收。 |
-| 独立对抗式审计 | 只读 subagent 审计 0.5 全套：工具输出不泄露路径、token/凭据不进输出/日志/仓库、`publish` 确认门禁、无删除、不碰主题/工作流/`.site.json`、暂存/冲突/放弃行为、MCP 指令与实际能力一致。审计发现修复后复审至 PASS，报告归档。 |
-| 双渠道 developer dogfood | 按 AGENTS §5.1：Colophon 自有的演示站、示例站、主题演示站、官方博客等内容/设置更新，随机或轮换通过真实生产浏览器（Ego Browser / CUA Driver）或 Colophon MCP 完成并记录渠道；不再用手写内容文件的方式更新自家博客内容。 |
-| 发布收口 | 同步发布版本号与更新日志（`web/src/lib/feedback.ts` 的 `APP_VERSION`、`web/public/changelog.json`）；把 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 从「进行中」改为最终验收记录并补齐证据；更新 PLAN §0/§2、README 版本说明与 docs 索引；确认最终 CI 与部署，决定 `colophon-04-test` 上验收文章/页脚及临时测试配置的保留或清理。 |
-
-0.5.1 也明确不属于本版补齐范围的边界：MCP 暂存仍只在会话内存（重启会丢未发布草稿）；暂不新增换主题、上传图片、编辑作品/小笺、删除内容/历史回退的 MCP 工具。但按 AGENTS §5.1，**以后新立项的功能**如果只在一个渠道存在，必须先把另一个渠道的入口或工具补进计划，否则不算完成。
-
-### 3.3 v0.6 / v1.0 —— 打磨与公开
+### 3.1 v0.6 / v1.0 —— 打磨与公开
 
 - **基础打磨**：错误文案全量中文化、新手引导、离线壳 / 本地优先草稿、文档、6+ 主题、升级路径。
 - **公开与稳定**：四套内置主题可访问性与本地化继续达标、再评估移动端；不增加新的平台业务或服务器依赖。
 - 目标：把 0.5 的 Agent 契约变成稳定、可公开使用的版本。
 
-### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
+### 3.2 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 用户决定：只保留这个长期方向；放在 **1.0 之后**，不进入 0.5 / 0.6 / 1.0 的范围，也不在近期实现。这里只记要点。
 
@@ -131,7 +103,7 @@
 | 主题功能是乘法 | 每主题单独接；应用按 `.site.json` 只显示支持的项；小笺已进入地板，检查器强制全部主题通过 |
 | 四套内置主题 i18n / 多语言完整度不同 | 0.3.5 统一补齐；以后由 `check:theme` 强制校验；小笺共享 i18n 键 |
 | 用户不会填统计标识符 | 三步指引 + `validate()` 当场报错 + 发布后抓首页确认 code 出现 |
-| 只读 key 被写进公开仓库 | 只进 `sessionStorage`；`validate()` 检查 `site.json` 不出现 key 字段 |
+| 只读 key 被写进公开仓库 | 只读 key 只进 `sessionStorage`；`validateOptions` / `validateSiteState` / MCP `validate` 与 `publish` 按站点设置白名单拒绝未知键与 `key` / `token` / `secret` / `password` 类字段；扩展字段只按声明结构保留 |
 | GoatCounter 不允许浏览器直连 | 开工前实测 CORS；不行就降级为"打开报表"链接，**不加服务端代理** |
 | 改主题 / 换主题丢内容 | 迁移 + 删除旧主题文件 + 跨主题拒绝；每次真站验证；小笺目录跨主题保护 |
 | 国内访问 GitHub 慢 | GraphQL + 缓存，冷启动 1.7s；接受为前提 |
@@ -147,7 +119,7 @@
 4. 改动主题或发布链路：在**真站**上逐条 `curl`，响应必须以 `</html>` 收尾才算完整。
 5. 换主题：内容不丢、URL 不变、设置仍生效。
 6. 每个子阶段由独立 subagent 做对抗式验收并留存证据。
-7. 双渠道验收：真实生产浏览器（Ego Browser / CUA Driver）与 Colophon MCP 都必须通过，标准和例外边界见 [AGENTS.md](./AGENTS.md) §5.1。
+7. 双渠道验收：真实生产浏览器（Ego Browser / CUA Driver）与 Colophon MCP 都必须覆盖，分别留存证据；只有 [AGENTS.md](./AGENTS.md) §5.1 写明的两类显式单渠道语义例外（纯浏览器呈现 / 纯 MCP 协议语义）可豁免对应渠道，并必须在验收记录写明理由与替代验证。
 
 各版本验收证据归档在 `docs/acceptance-*.md`，索引见 [docs/README.md](./docs/README.md)；全仓审计加固见 `docs/audit-0.4.x.md`。已完成版本的详细过程和数字不重复写进本文件。
 
@@ -159,6 +131,9 @@ pnpm --filter @colophon/core test
 pnpm --filter @colophon/core typecheck
 pnpm --filter @colophon/web test
 pnpm --filter @colophon/web typecheck
+pnpm --filter @colophon/mcp typecheck
+pnpm --filter @colophon/mcp test
+pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web build
 (cd core && pnpm smoke)             # read-only GitHub smoke
 (cd core && pnpm smoke -- --publish)
