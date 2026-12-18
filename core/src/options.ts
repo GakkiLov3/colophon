@@ -8,6 +8,35 @@ import { isSafeAssetUrl, isSafeLinkUrl } from "./url";
  */
 
 const FORBIDDEN_PATH_PARTS = new Set(["__proto__", "prototype", "constructor"]);
+const SECRET_FIELD = /^(?:key|api_?key|access_?token|refresh_?token|token|secret|client_?secret|password|passwd|credential|credentials|private_?key|authorization)$/i;
+
+/** 内置主题曾声明过的选项；换主题后隐藏值仍允许保留。 */
+const HIDDEN_THEME_OPTION_KEYS = new Set([
+  "themeColorHue",
+  "postsPerPage",
+  "features.rss",
+  "features.katex",
+  "banner.src",
+  "banner.position",
+]);
+
+const SITE_LEVEL_ALLOWED_PATHS = new Set([
+  "lang",
+  "shareImage",
+  "identity",
+  "identity.logo",
+  "identity.favicon",
+  "identity.footer",
+  "menu",
+  "features",
+  "features.robots",
+  "analytics",
+  "analytics.id",
+  "analytics.showOnSite",
+  "verification",
+  "verification.google",
+  "verification.bing",
+]);
 
 function splitPath(path: string): string[] {
   const parts = path.split(".").filter(Boolean);
@@ -86,6 +115,22 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * 把局部选项补丁叠到现有选项上：identity / menu 支持 null 清空，
  * 非法类型保留下来交给 validateOptions / validateIdentityAndMenu 报错。
  */
+function deepMergeObjects(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    const current = result[key];
+    result[key] = isPlainObject(current) && isPlainObject(value) ? deepMergeObjects(current, value) : value;
+  }
+  return result;
+}
+
+/**
+ * 把局部选项补丁叠到现有选项上：
+ * - identity / menu 支持 null 清空，identity 的局部字段补丁保留其他字段；
+ * - 普通对象按深合并保留未提到的兄弟键（数组整体替换）；
+ * - 非法类型与未知字段保留给 validateOptions / validateIdentityAndMenu 报错。
+ */
 export function applyOptionPatch(
   base: Record<string, unknown>,
   patch: Record<string, unknown>,
@@ -103,23 +148,26 @@ export function applyOptionPatch(
         merged = { ...merged, identity: value };
         continue;
       }
-      const cleaned: Record<string, unknown> = {};
-      for (const field of ["logo", "favicon", "footer"] as const) {
-        const raw = value[field];
-        if (raw === undefined || raw === null) continue;
-        if (typeof raw === "string") {
-          if (raw.trim() !== "") cleaned[field] = raw.trim();
-        } else {
-          // 非字符串保留给 validateIdentityAndMenu 报错，不能静默忽略
-          cleaned[field] = raw;
+      const current = isPlainObject(merged.identity) ? { ...merged.identity } : {};
+      const nextIdentity: Record<string, unknown> = { ...current };
+      for (const [field, raw] of Object.entries(value)) {
+        if (raw === undefined) continue;
+        if (field === "logo" || field === "favicon" || field === "footer") {
+          if (raw === null || (typeof raw === "string" && raw.trim() === "")) {
+            delete nextIdentity[field];
+            continue;
+          }
+          nextIdentity[field] = typeof raw === "string" ? raw.trim() : raw;
+          continue;
         }
+        nextIdentity[field] = raw;
       }
-      if (Object.keys(cleaned).length === 0) {
+      if (Object.keys(nextIdentity).length === 0) {
         const next = { ...merged };
         delete next.identity;
         merged = next;
       } else {
-        merged = { ...merged, identity: cleaned };
+        merged = { ...merged, identity: nextIdentity };
       }
       continue;
     }
@@ -149,7 +197,12 @@ export function applyOptionPatch(
       continue;
     }
     if (value === undefined) continue;
-    merged = writeOption(merged, key, value);
+    const existing = readOption(merged, key);
+    merged = writeOption(
+      merged,
+      key,
+      isPlainObject(existing) && isPlainObject(value) ? deepMergeObjects(existing, value) : value,
+    );
   }
   return merged;
 }
@@ -166,19 +219,112 @@ export function prepareOptionsUpdate(
   patch: Record<string, unknown>,
 ): PreparedOptionsUpdate {
   if (!isPlainObject(patch)) throw new CoreError("invalid_input", "站点设置格式不对。");
-  const validationInput = applyOptionPatch({}, patch);
+  const merged = applyOptionPatch(current, patch);
+  const normalized = normalizeLangOption(merged, manifest);
   const issues = [
-    ...validateOptions(validationInput, manifest),
-    ...validateIdentityAndMenu(validationInput, manifest),
+    ...validateOptions(normalized, manifest),
+    ...validateIdentityAndMenu(normalized, manifest),
   ];
   if (patch.lang !== undefined) {
     const langIssue = validateLangOption(patch.lang, manifest);
     if (langIssue) issues.push(langIssue);
   }
-  return {
-    options: normalizeLangOption(applyOptionPatch(current, patch), manifest),
-    issues,
+  return { options: normalized, issues };
+}
+
+function collectLeafPaths(value: unknown, prefix: string, out: string[]): void {
+  if (!isPlainObject(value)) {
+    if (prefix) out.push(prefix);
+    return;
+  }
+  const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+  if (entries.length === 0) {
+    if (prefix) out.push(prefix);
+    return;
+  }
+  for (const [key, item] of entries) {
+    collectLeafPaths(item, prefix ? `${prefix}.${key}` : key, out);
+  }
+}
+
+/** 校验 site.json 的站点级结构、白名单与敏感字段，防止把未知设置或凭据写进公开仓库。 */
+function validateSiteSettingPaths(options: Record<string, unknown>, manifest: SiteManifest, issues: Issue[]): void {
+  const allowed = new Set<string>([...SITE_LEVEL_ALLOWED_PATHS, ...HIDDEN_THEME_OPTION_KEYS]);
+  for (const option of manifest.options ?? []) allowed.add(option.key);
+
+  const leaves: string[] = [];
+  collectLeafPaths(options, "", leaves);
+  for (const path of leaves) {
+    const segments = path.split(".");
+    const fullPath = `site.json#${path}`;
+    if (segments.some((part) => FORBIDDEN_PATH_PARTS.has(part))) {
+      issues.push({
+        level: "error",
+        path: fullPath,
+        code: "option_unknown",
+        message: `站点设置里有不认识的字段：${path}。`,
+      });
+      continue;
+    }
+    if (segments.some((part) => SECRET_FIELD.test(part))) {
+      issues.push({
+        level: "error",
+        path: fullPath,
+        code: "secret_field",
+        message: "站点设置不能包含 key、token、secret 等凭据字段；凭据不要写进公开仓库。",
+        hint: "GoatCounter 只读 key 只保存在浏览器 sessionStorage，不写入 site.json。",
+      });
+      continue;
+    }
+    if (!allowed.has(path)) {
+      issues.push({
+        level: "error",
+        path: fullPath,
+        code: "option_unknown",
+        message: `站点设置里有不认识的字段：${path}。`,
+      });
+    }
+  }
+
+  const objectSetting = (key: string, label: string): Record<string, unknown> | null => {
+    const value = options[key];
+    if (value === undefined) return null;
+    if (!isPlainObject(value)) {
+      issues.push({ level: "error", path: `site.json#${key}`, code: "option_type", message: `「${label}」应该是一个设置对象。` });
+      return null;
+    }
+    return value;
   };
+  const features = objectSetting("features", "功能开关");
+  if (features && features.robots !== undefined && typeof features.robots !== "boolean") {
+    issues.push({ level: "error", path: "site.json#features.robots", code: "option_type", message: "「robots.txt」应该是开或关。" });
+  }
+  const analytics = objectSetting("analytics", "访问统计");
+  if (analytics) {
+    if (analytics.id !== undefined) {
+      if (typeof analytics.id !== "string" || (analytics.id.trim() !== "" && !/^[a-z0-9-]+$/i.test(analytics.id.trim()))) {
+        issues.push({ level: "error", path: "site.json#analytics.id", code: "option_type", message: "GoatCounter 站点代码只能包含字母、数字和连字符。" });
+      }
+    }
+    if (analytics.showOnSite !== undefined && typeof analytics.showOnSite !== "boolean") {
+      issues.push({ level: "error", path: "site.json#analytics.showOnSite", code: "option_type", message: "「在文章页显示阅读数」应该是开或关。" });
+    }
+  }
+  const verification = objectSetting("verification", "站长验证");
+  if (verification) {
+    for (const key of ["google", "bing"] as const) {
+      if (verification[key] !== undefined && typeof verification[key] !== "string") {
+        issues.push({ level: "error", path: `site.json#verification.${key}`, code: "option_type", message: `站长验证码 ${key} 应该是文字。` });
+      }
+    }
+  }
+  if (options.shareImage !== undefined) {
+    if (typeof options.shareImage !== "string") {
+      issues.push({ level: "error", path: "site.json#shareImage", code: "option_type", message: "站点分享图应该是图片地址。" });
+    } else if (options.shareImage.trim() !== "" && !isSafeAssetUrl(options.shareImage)) {
+      issues.push({ level: "error", path: "site.json#shareImage", code: "option_type", message: "站点分享图必须是 http(s) 图片地址或以 / 开头的站内路径。" });
+    }
+  }
 }
 
 export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
@@ -242,6 +388,11 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
       }
     }
   }
+  validateSiteSettingPaths(options, manifest, issues);
+  if (options.lang !== undefined) {
+    const langIssue = validateLangOption(options.lang, manifest);
+    if (langIssue) issues.push(langIssue);
+  }
   return issues;
 }
 
@@ -253,7 +404,7 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
 
   const identity = options.identity;
   if (identity !== undefined) {
-    if (!identity || typeof identity !== "object") {
+    if (!isPlainObject(identity)) {
       issues.push({ level: "error", path: "site.json#identity", code: "identity_invalid", message: "站点身份格式不对。" });
     } else {
       for (const key of ["logo", "favicon", "footer"] as const) {
@@ -332,6 +483,17 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
             path: `site.json#menu[${index}].href`,
             code: "menu_target",
             message: `「${link.label}」指向的页面这套主题没有。`,
+          });
+        }
+        for (const field of Object.keys(link)) {
+          if (field === "label" || field === "href") continue;
+          issues.push({
+            level: "error",
+            path: `site.json#menu[${index}].${field}`,
+            code: SECRET_FIELD.test(field) ? "secret_field" : "menu_invalid",
+            message: SECRET_FIELD.test(field)
+              ? "菜单项不能包含 key、token、secret 等凭据字段。"
+              : `菜单项里有不认识的字段：${field}。`,
           });
         }
       });

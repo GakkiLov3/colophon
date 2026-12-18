@@ -1,4 +1,5 @@
-import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START } from "./agents-guide";
+import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START, renderAgentsGuide } from "./agents-guide";
+import { validateIdentityAndMenu, validateOptions } from "./options";
 import { isValidSlug, notesEnabled, profilePath } from "./content";
 import { CoreError } from "./errors";
 import type { GitHub } from "./github";
@@ -28,6 +29,8 @@ export function validateSiteState(
       hint: "修正 frontmatter 再保存。",
     });
   }
+  issues.push(...validateOptions(state.options, state.site.manifest));
+  issues.push(...validateIdentityAndMenu(state.options, state.site.manifest));
   return issues;
 }
 
@@ -84,7 +87,16 @@ export async function commitAgentChanges(
     }
 
     if (path === AGENTS_GUIDE_PATH) {
-      if (!change.content.includes(AGENTS_GUIDE_START) || !change.content.includes(AGENTS_GUIDE_END)) {
+      const block = renderAgentsGuide(site);
+      const start = change.content.indexOf(AGENTS_GUIDE_START);
+      const end = change.content.indexOf(AGENTS_GUIDE_END);
+      const unique =
+        change.content.split(AGENTS_GUIDE_START).length === 2 &&
+        change.content.split(AGENTS_GUIDE_END).length === 2 &&
+        start >= 0 &&
+        end > start &&
+        change.content.slice(start, end + AGENTS_GUIDE_END.length) === block;
+      if (!unique) {
         throw new CoreError("invalid_input", "AGENTS.md 只能通过 Colophon 管理的指南块更新。");
       }
       kinds.add("agent guide");

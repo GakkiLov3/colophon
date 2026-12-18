@@ -23,7 +23,7 @@ export interface CliDeps {
 
 const USAGE = `Colophon MCP ${SERVER_VERSION}
 
-用法：
+用法（下面把 colophon-mcp 换成 node /path/to/server.mjs 也完全等价，单文件安装推荐这样用）：
   colophon-mcp                 在 stdio 上启动 MCP server（给 Claude Code / Cursor 等客户端）
   colophon-mcp serve           同上
   colophon-mcp login           用 GitHub Device Flow 登录（保存 token 到用户配置目录，权限 0600）

@@ -19,8 +19,8 @@ type ToolResult = {
 };
 
 const AUTH_HINT = bi(
-  "先在终端运行 `colophon-mcp login` 完成 GitHub Device Flow 登录，或在启动 MCP 时设置环境变量 GITHUB_TOKEN。",
-  "Run `colophon-mcp login` in a terminal to complete GitHub Device Flow, or set the GITHUB_TOKEN environment variable when starting MCP.",
+  "先在终端运行 `node <server.mjs> login`（单文件安装路径）或 `colophon-mcp login` 完成 GitHub Device Flow 登录，或在启动 MCP 时设置环境变量 GITHUB_TOKEN。",
+  "Run `node <server.mjs> login` (for the single-file install) or `colophon-mcp login` in a terminal to complete GitHub Device Flow, or set GITHUB_TOKEN when starting MCP.",
 );
 const CORE_HINTS: Record<string, string> = {
   unauthorized: AUTH_HINT,
@@ -41,7 +41,7 @@ const CORE_HINTS: Record<string, string> = {
 };
 
 const AUTH_ERROR_EN: Record<string, string> = {
-  auth_required: "Not signed in to GitHub. Run `colophon-mcp login` or set GITHUB_TOKEN.",
+  auth_required: "Not signed in to GitHub. Run `node <server.mjs> login` (or `colophon-mcp login`) or set GITHUB_TOKEN.",
   auth_failed: "GitHub authentication failed. Run `colophon-mcp login` again and check your connection.",
   auth_config: "GitHub login is not configured correctly. Check the OAuth app and Device Flow settings.",
 };

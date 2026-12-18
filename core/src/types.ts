@@ -11,6 +11,8 @@ export interface Post {
   cover: string;
   /** 不含 frontmatter 的 Markdown */
   body: string;
+  /** 未声明的 frontmatter 扩展字段（如 draft、pinned、repoUrl）；编辑时按原值保留 */
+  extra?: Record<string, unknown>;
 }
 
 export interface Project {
@@ -25,6 +27,8 @@ export interface Project {
   /** 结束月份 YYYY-MM 或 "present"（可选，老作品没有） */
   end?: string;
   body: string;
+  /** 未声明的 frontmatter 扩展字段；编辑时按原值保留 */
+  extra?: Record<string, unknown>;
 }
 
 /** 小笺：短内容，按 date 归入最近一年的活动热力图；无标题 / 摘要 / 封面 / 标签 */
@@ -48,6 +52,8 @@ export interface Profile {
   bio: string;
   email: string;
   social: SocialLink[];
+  /** 未声明的 profile.json 扩展字段；编辑时按原值保留 */
+  extra?: Record<string, unknown>;
 }
 
 /** 主题仓里的 .site.json */

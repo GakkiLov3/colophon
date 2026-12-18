@@ -23,9 +23,6 @@ import {
   readFile,
   runStage,
   summarizeRunStages,
-  validateIdentityAndMenu,
-  validateLangOption,
-  validateOptions,
   validatePost,
   validateProfile,
   validateSiteState,
@@ -39,6 +36,8 @@ import {
 } from "@colophon/core";
 import type { McpConfig as LocalMcpConfig } from "./config";
 import { AGENT_OPTIONS_PATH } from "@colophon/core";
+
+const bi = (zh: string, en: string): string => `${zh}\n${en}`;
 
 function siteId(site: Pick<Site, "owner" | "repo">): string {
   return `${site.owner}/${site.repo}`;
@@ -75,15 +74,6 @@ function newSlug(date: string, existing: Iterable<string>): string {
     if (!used.has(slug)) return slug;
   }
   return `post-${date.replace(/-/g, "")}-${randomBytes(4).toString("hex")}`;
-}
-
-function optionIssues(site: Site, options: Record<string, unknown>): Issue[] {
-  const issues = [...validateOptions(options, site.manifest), ...validateIdentityAndMenu(options, site.manifest)];
-  if (options.lang !== undefined) {
-    const langIssue = validateLangOption(options.lang, site.manifest);
-    if (langIssue) issues.push(langIssue);
-  }
-  return issues;
 }
 
 export interface PublicIssue {
@@ -214,14 +204,22 @@ function errorForIssues(issues: Issue[]): CoreError {
 }
 
 function effectiveIssues(pending: PendingSession): Issue[] {
-  return [
-    ...validateSiteState(pending.effective),
-    ...optionIssues(pending.site, pending.options),
-  ];
+  return validateSiteState({ ...pending.effective, options: pending.options });
 }
 
 export class AgentSession {
   private pending: PendingSession | null = null;
+  private operationTail: Promise<void> = Promise.resolve();
+
+  /** 同一会话的读写/暂存/发布串行执行，避免并发工具调用在 await 之间互相覆盖 pending。 */
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.operationTail.then(task, task);
+    this.operationTail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
 
   get hasPending(): boolean {
     return this.pending !== null;
@@ -299,15 +297,19 @@ export class AgentSession {
    * baseSha 变化时返回仓库最新内容，并标记 pendingStale。
    */
   async getSite(gh: GitHub, target?: string, includeContent = true) {
+    return this.exclusive(() => this.getSiteNow(gh, target, includeContent));
+  }
+
+  private async getSiteNow(gh: GitHub, target?: string, includeContent = true) {
     if (!target || !target.trim()) {
       const sites = await this.listSites(gh);
       return { sites, pending: this.pendingView(), ...(this.pendingSite() ? { pendingSite: this.pendingSite() } : {}) };
     }
     const site = await this.resolveSite(gh, target);
     const { state, headSha } = await this.freshState(gh, site);
-    const samePending = this.pending && this.pending.key === siteKey(site);
+    const samePending = Boolean(this.pending && this.pending.key === siteKey(site));
     const usePending = Boolean(samePending && this.pending!.baseSha === headSha);
-    const effective = usePending ? this.pending!.effective : state;
+    const effective = usePending ? { ...this.pending!.effective, options: this.pending!.options } : state;
     const options = usePending ? this.pending!.options : state.options;
     const posts = includeContent
       ? effective.posts
@@ -348,9 +350,11 @@ export class AgentSession {
       projects,
       notes,
       options,
+      lastRun: effective.lastRun ?? null,
       ...(includeContent ? {} : { contentOmitted: true }),
-      pending: this.pendingView(),
-      ...(this.pending && this.pending.key === siteKey(site) && !usePending ? { pendingStale: true } : {}),
+      pending: samePending ? this.pendingView() : [],
+      ...(this.pending && !samePending ? { pendingSite: this.pendingSite() } : {}),
+      ...(samePending && !usePending ? { pendingStale: true } : {}),
     };
   }
 
@@ -400,6 +404,10 @@ export class AgentSession {
   }
 
   async createSite(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
+    return this.exclusive(() => this.createSiteNow(gh, config, input));
+  }
+
+  private async createSiteNow(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
     if (this.pending) {
       throw new CoreError("invalid_input", "有暂存改动尚未发布，请先 publish 或 discard_changes。");
     }
@@ -431,12 +439,16 @@ export class AgentSession {
           options: site.manifest.options ?? [],
         },
       },
-      agentGuide: "仓库根目录 AGENTS.md 已写入当前主题的内容契约。",
-      next: `用 get_site({ "site": "${site.repo}" }) 查看初始内容；发布内容前先 upsert_post 并通过 publish。`,
+      agentGuide: bi("仓库根目录 AGENTS.md 已写入当前主题的内容契约。", "The repository-root AGENTS.md now contains the content contract for the current theme."),
+      next: bi(`用 get_site({ "site": "${site.repo}" }) 查看初始内容；发布内容前先 upsert_post 并通过 publish。`, `Use get_site({ "site": "${site.repo}" }) to inspect the initial content; before publishing, stage with upsert_* and publish.`),
     };
   }
 
   async upsertPost(gh: GitHub, input: UpsertPostInput, now: Date = new Date()) {
+    return this.exclusive(() => this.upsertPostNow(gh, input, now));
+  }
+
+  private async upsertPostNow(gh: GitHub, input: UpsertPostInput, now: Date = new Date()) {
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
     const existing = rawSlug !== undefined ? state.posts.find((post) => post.slug === rawSlug) : undefined;
@@ -463,6 +475,7 @@ export class AgentSession {
       tags: input.tags !== undefined ? normalizeTags(input.tags) : base.tags,
       cover: input.cover !== undefined ? input.cover : base.cover,
       body: input.body !== undefined ? input.body : base.body,
+      ...(base.extra ? { extra: { ...base.extra } } : {}),
     };
     const issues = validatePost(post);
     const errors = issues.filter((issue) => issue.level === "error");
@@ -481,11 +494,15 @@ export class AgentSession {
       post,
       issues: issues.map(publicIssue),
       pending: pendingSummary(pending),
-      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+      next: bi("改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。", "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation."),
     };
   }
 
   async updateProfile(gh: GitHub, input: UpdateProfileInput) {
+    return this.exclusive(() => this.updateProfileNow(gh, input));
+  }
+
+  private async updateProfileNow(gh: GitHub, input: UpdateProfileInput) {
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const current = state.profile;
     const profile: Profile = {
@@ -498,6 +515,7 @@ export class AgentSession {
         input.social !== undefined
           ? input.social.map((link) => ({ name: link.name, url: link.url }))
           : current.social,
+      ...(current.extra ? { extra: { ...current.extra } } : {}),
     };
     const issues = validateProfile(profile);
     if (issues.some((issue) => issue.level === "error")) {
@@ -512,11 +530,15 @@ export class AgentSession {
       profile,
       issues: issues.map(publicIssue),
       pending: pendingSummary(pending),
-      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+      next: bi("改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。", "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation."),
     };
   }
 
   async updateOptions(gh: GitHub, input: UpdateOptionsInput) {
+    return this.exclusive(() => this.updateOptionsNow(gh, input));
+  }
+
+  private async updateOptionsNow(gh: GitHub, input: UpdateOptionsInput) {
     const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
     const prepared = prepareOptionsUpdate(site.manifest, pending.options, input.patch);
     const errors = prepared.issues.filter((issue) => issue.level === "error");
@@ -526,42 +548,41 @@ export class AgentSession {
     }
     const content = `${JSON.stringify(prepared.options, null, 2)}\n`;
     pending.options = prepared.options;
+    pending.effective = { ...pending.effective, options: prepared.options };
     pending.changes.set(AGENT_OPTIONS_PATH, { path: AGENT_OPTIONS_PATH, content });
     return {
       status: "staged" as const,
       options: prepared.options,
       issues: prepared.issues.map(publicIssue),
       pending: pendingSummary(pending),
-      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+      next: bi("改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。", "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation."),
     };
   }
 
   async validate(gh: GitHub, target?: string) {
+    return this.exclusive(() => this.validateNow(gh, target));
+  }
+
+  private async validateNow(gh: GitHub, target?: string) {
     const site = await this.resolveSite(gh, target);
     const key = siteKey(site);
     if (this.pending && this.pending.key !== key) {
       throw new CoreError("invalid_input", "当前有其他站点的暂存改动，请先 publish 或 discard_changes。");
     }
     let effective: SiteState;
-    let options: Record<string, unknown>;
     let pending: PendingSummary[] = [];
     if (this.pending) {
       const headSha = await getBranchHead(gh, site);
       if (this.pending.baseSha !== headSha) {
         throw new CoreError("commit_conflict", "仓库在暂存之后有新提交，请 discard_changes 后重新读取再改。");
       }
-      effective = this.pending.effective;
-      options = this.pending.options;
+      effective = { ...this.pending.effective, options: this.pending.options };
       pending = pendingSummary(this.pending);
     } else {
       const fresh = await this.freshState(gh, site);
       effective = fresh.state;
-      options = fresh.state.options;
     }
-    const issues: Issue[] = [
-      ...validateSiteState({ ...effective, options }),
-      ...optionIssues(site, options),
-    ];
+    const issues: Issue[] = validateSiteState(effective);
     return {
       site: siteId(site),
       ok: !issues.some((issue) => issue.level === "error"),
@@ -573,6 +594,10 @@ export class AgentSession {
   }
 
   async publish(gh: GitHub, target?: string) {
+    return this.exclusive(() => this.publishNow(gh, target));
+  }
+
+  private async publishNow(gh: GitHub, target?: string) {
     if (!this.pending) throw new CoreError("invalid_input", "没有待发布的改动。先用 upsert_post、update_profile 或 update_options 暂存。");
     const pending = this.pending;
     if (target && target.trim()) {
@@ -605,11 +630,18 @@ export class AgentSession {
       previousSha: result.previousSha,
       files: result.files,
       summary,
-      next: "改动已提交，GitHub Actions 构建通常需要 1–2 分钟。调用 get_status 查看进度，或稍后打开站点确认。",
+      next: bi("改动已提交，GitHub Actions 构建通常需要 1–2 分钟。调用 get_status 查看进度，或稍后打开站点确认。", "Changes are committed. GitHub Actions usually takes 1–2 minutes; call get_status to follow progress or open the site shortly."),
     };
   }
 
   async discardChanges(
+    gh: GitHub | null,
+    target?: string,
+  ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
+    return this.exclusive(() => this.discardChangesNow(gh, target));
+  }
+
+  private async discardChangesNow(
     gh: GitHub | null,
     target?: string,
   ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
@@ -628,6 +660,10 @@ export class AgentSession {
   }
 
   async getStatus(gh: GitHub, target?: string, commitSha?: string) {
+    return this.exclusive(() => this.getStatusNow(gh, target, commitSha));
+  }
+
+  private async getStatusNow(gh: GitHub, target?: string, commitSha?: string) {
     const site = await this.resolveSite(gh, target);
     const pending = this.pending && this.pending.key === siteKey(site) ? pendingSummary(this.pending) : [];
     const run = commitSha
@@ -639,7 +675,7 @@ export class AgentSession {
         url: site.url,
         ...(commitSha ? { commitSha, state: "queued" as const } : { state: "no_runs" as const }),
         pending,
-        message: commitSha ? "还没有看到这个提交对应的 Actions run，稍后再查一次。" : "这个站点还没有 Actions 构建记录。",
+        message: commitSha ? bi("还没有看到这个提交对应的 Actions run，稍后再查一次。", "No Actions run is visible for this commit yet; check again shortly.") : bi("这个站点还没有 Actions 构建记录。", "This site has no Actions build runs yet."),
       };
     }
     const jobs = await getRunJobs(gh, site.owner, site.repo, run.id);
@@ -667,10 +703,10 @@ export class AgentSession {
       pending,
       next:
         state === "done"
-          ? "部署成功。打开站点确认效果。"
+          ? bi("部署成功。打开站点确认效果。", "Deployment succeeded; open the site to confirm the result.")
           : state === "failed" || state === "cancelled"
-            ? "构建没有成功；查看 run.url 的 Actions 日志排查。"
-            : "构建还在进行，稍后再调用 get_status。",
+            ? bi("构建没有成功；查看 run.url 的 Actions 日志排查。", "The build did not succeed; inspect the Actions log at run.url.")
+            : bi("构建还在进行，稍后再调用 get_status。", "The build is still running; call get_status again shortly."),
     };
   }
 

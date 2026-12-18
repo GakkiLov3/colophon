@@ -1,4 +1,4 @@
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { Change, Note, Post, Profile, Project, SiteManifest, SiteState } from "./types";
 
 export interface RawDoc {
@@ -20,6 +20,33 @@ const scalar = (value: string): string => JSON.stringify(value);
 
 const inlineList = (values: string[]): string => `[${values.map(scalar).join(", ")}]`;
 
+const EXTRA_BLOCKED = new Set(["__proto__", "prototype", "constructor"]);
+
+function extraFields(data: Record<string, unknown>, known: Set<string>): Record<string, unknown> | undefined {
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (known.has(key) || EXTRA_BLOCKED.has(key) || value === undefined) continue;
+    extra[key] = value;
+  }
+  return Object.keys(extra).length > 0 ? extra : undefined;
+}
+
+function extraYamlLines(extra: Record<string, unknown> | undefined): string[] {
+  if (!extra) return [];
+  const clean: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(extra)) {
+    if (EXTRA_BLOCKED.has(key) || value === undefined) continue;
+    clean[key] = value;
+  }
+  if (Object.keys(clean).length === 0) return [];
+  const yaml = stringifyYaml(clean, { lineWidth: 0 }).trimEnd();
+  return yaml ? yaml.split(/\r?\n/) : [];
+}
+
+const POST_KNOWN = new Set(["title", "published", "description", "tags", "cover"]);
+const PROJECT_KNOWN = new Set(["title", "cover", "link", "description", "order", "start", "end"]);
+const PROFILE_KNOWN = new Set(["name", "tagline", "avatar", "bio", "email", "social"]);
+
 export function serializePost(post: Post): string {
   const lines = [
     "---",
@@ -28,6 +55,7 @@ export function serializePost(post: Post): string {
     `description: ${scalar(post.description)}`,
     `tags: ${inlineList(post.tags)}`,
     `cover: ${scalar(post.cover)}`,
+    ...extraYamlLines(post.extra),
     "---",
     "",
     post.body.trim(),
@@ -49,6 +77,7 @@ export function serializeProject(project: Project): string {
   const end = project.end?.trim() ?? "";
   if (start) lines.push(`start: ${scalar(start)}`);
   if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
+  lines.push(...extraYamlLines(project.extra));
   lines.push("---", "", project.body.trim(), "");
   return lines.join("\n");
 }
@@ -59,11 +88,26 @@ export function serializeNote(note: Note): string {
 }
 
 export function serializeProfile(profile: Profile): string {
-  return `${JSON.stringify(profile, null, 2)}\n`;
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(profile.extra ?? {})) {
+    if (PROFILE_KNOWN.has(key) || EXTRA_BLOCKED.has(key) || value === undefined) continue;
+    extra[key] = value;
+  }
+  const output = {
+    name: profile.name,
+    tagline: profile.tagline,
+    avatar: profile.avatar,
+    bio: profile.bio,
+    email: profile.email,
+    social: profile.social,
+    ...extra,
+  };
+  return `${JSON.stringify(output, null, 2)}\n`;
 }
 
 export function parsePost(slug: string, raw: string): Post {
   const { data, body } = splitFrontmatter(raw);
+  const extra = extraFields(data, POST_KNOWN);
   return {
     slug,
     title: str(data.title),
@@ -72,6 +116,7 @@ export function parsePost(slug: string, raw: string): Post {
     tags: strArray(data.tags),
     cover: str(data.cover),
     body,
+    ...(extra ? { extra } : {}),
   };
 }
 
@@ -79,6 +124,7 @@ export function parseProject(slug: string, raw: string): Project {
   const { data, body } = splitFrontmatter(raw);
   const start = str(data.start).trim();
   const end = str(data.end).trim();
+  const extra = extraFields(data, PROJECT_KNOWN);
   return {
     slug,
     title: str(data.title),
@@ -89,6 +135,7 @@ export function parseProject(slug: string, raw: string): Project {
     ...(start ? { start } : {}),
     ...(end ? { end } : {}),
     body,
+    ...(extra ? { extra } : {}),
   };
 }
 
@@ -168,6 +215,7 @@ export function parseProfile(raw: string): Profile {
     data = {};
   }
   const social = Array.isArray(data.social) ? data.social : [];
+  const extra = extraFields(data, PROFILE_KNOWN);
   return {
     name: str(data.name),
     tagline: str(data.tagline),
@@ -178,6 +226,7 @@ export function parseProfile(raw: string): Profile {
       .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object")
       .map((entry) => ({ name: str(entry.name), url: str(entry.url) }))
       .filter((link) => link.name !== "" || link.url !== ""),
+    ...(extra ? { extra } : {}),
   };
 }
 

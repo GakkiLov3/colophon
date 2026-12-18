@@ -37,6 +37,7 @@ describe("auth token storage", () => {
     await writeStoredToken("gho_secret", { login: "octo" }, file, new Date("2026-12-18T00:00:00Z"));
     expect(await stat(file)).toMatchObject({ mode: expect.any(Number) });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect((await stat(join(file, ".."))).mode & 0o777).toBe(0o700);
     expect(await readStoredToken(file)).toEqual({
       token: "gho_secret",
       login: "octo",

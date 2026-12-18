@@ -14,7 +14,9 @@ type SiteView = {
   projects: unknown[];
   profile: { name: string };
   options: Record<string, unknown>;
+  lastRun?: unknown;
   pending: unknown[];
+  pendingSite?: string;
   pendingStale?: boolean;
 };
 const view = (value: unknown) => value as SiteView;
@@ -229,6 +231,137 @@ describe("AgentSession", () => {
     const session = new AgentSession();
     await expect(session.publish(gh)).rejects.toMatchObject({ code: "invalid_input" });
     expect(await session.discardChanges(gh)).toEqual({ discarded: false, files: 0, summary: [] });
+  });
+
+  it("rejects secret or unknown site options in update_options, validate and publish", async () => {
+    const { gh, state, calls } = createFakeGitHub();
+    const session = new AgentSession();
+    await expect(
+      session.updateOptions(gh, {
+        patch: { analytics: { id: "abc", key: "SUPER-SECRET-KEY" }, totallyUnknown: "x" },
+      }),
+    ).rejects.toMatchObject({
+      code: "invalid_input",
+      details: { issues: expect.arrayContaining([
+        expect.objectContaining({ code: "secret_field", path: "site.json#analytics.key" }),
+        expect.objectContaining({ code: "option_unknown", path: "site.json#totallyUnknown" }),
+      ]) },
+    });
+    expect(session.hasPending).toBe(false);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+
+    // A pre-existing malicious/legacy site.json is caught by validate and blocks publish.
+    const forged = createFakeGitHub();
+    forged.state.files.set(
+      "src/data/site.json",
+      JSON.stringify({ analytics: { id: "abc", key: "SUPER-SECRET-KEY" }, totallyUnknown: "x" }),
+    );
+    const forgedSession = new AgentSession();
+    const checked = await forgedSession.validate(forged.gh, "my-site");
+    expect(checked.ok).toBe(false);
+    expect(checked.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ scope: "site", field: "analytics.key", code: "secret_field" }),
+      expect.objectContaining({ scope: "site", field: "totallyUnknown", code: "option_unknown" }),
+    ]));
+    expect(JSON.stringify(checked)).not.toContain("src/data");
+    await forgedSession.upsertPost(forged.gh, { slug: "blocked", title: "Blocked", body: "Body" });
+    await expect(forgedSession.publish(forged.gh)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(forged.state.head).toBe("head1");
+    expect(forged.state.files.has("src/content/posts/blocked.md")).toBe(false);
+  });
+
+  it("deep-merges partial identity and nested option updates, preserving siblings", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(
+      "src/data/site.json",
+      JSON.stringify({
+        lang: "zh_CN",
+        identity: { logo: "/uploads/logo.png", favicon: "/uploads/fav.ico", footer: "old" },
+        analytics: { id: "old-site", showOnSite: false },
+        features: { rss: true, robots: true },
+        banner: { src: "/uploads/banner.png", position: "top" },
+      }),
+    );
+    const session = new AgentSession();
+    const staged = await session.updateOptions(gh, {
+      patch: { identity: { footer: "new" }, features: { rss: false }, analytics: { id: "new-site" } },
+    });
+    expect(staged.options).toEqual({
+      lang: "zh_CN",
+      identity: { logo: "/uploads/logo.png", favicon: "/uploads/fav.ico", footer: "new" },
+      analytics: { id: "new-site", showOnSite: false },
+      features: { rss: false, robots: true },
+      banner: { src: "/uploads/banner.png", position: "top" },
+    });
+    await session.publish(gh, "my-site");
+    expect(JSON.parse(state.files.get("src/data/site.json") ?? "{}")).toEqual(staged.options);
+  });
+
+  it("preserves unknown post frontmatter and profile fields when MCP updates contract fields", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(
+      "src/content/posts/hello.md",
+      `---\ntitle: "Hello"\npublished: 2026-12-01\ndescription: "First post"\ntags: ["start"]\ncover: ""\ndraft: true\ncustomField: keep-me\n---\n\nHello body.\n`,
+    );
+    state.files.set(
+      "src/data/profile.json",
+      JSON.stringify({ name: "Demo", tagline: "Hello", avatar: "", bio: "Bio", email: "", social: [], customKey: "keep-profile" }),
+    );
+    const session = new AgentSession();
+    await session.upsertPost(gh, { slug: "hello", title: "Hello edited" });
+    await session.updateProfile(gh, { tagline: "Tagline edited" });
+    await session.publish(gh, "my-site");
+    const post = state.files.get("src/content/posts/hello.md") ?? "";
+    expect(post).toContain('title: "Hello edited"');
+    expect(post).toContain("draft: true");
+    expect(post).toContain("customField: keep-me");
+    expect(post.match(/^title:/gm)).toHaveLength(1);
+    const profile = JSON.parse(state.files.get("src/data/profile.json") ?? "{}") as Record<string, unknown>;
+    expect(profile).toMatchObject({ tagline: "Tagline edited", customKey: "keep-profile", name: "Demo" });
+  });
+
+  it("returns the latest run summary from get_site and isolates another site's pending state", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    const before = view(await session.getSite(gh, "my-site"));
+    expect(before.lastRun).toBeNull();
+    await session.upsertPost(gh, { slug: "with-run", title: "With run", body: "Body" });
+    const published = await session.publish(gh, "my-site");
+    const after = view(await session.getSite(gh, "my-site"));
+    expect(after.lastRun).toMatchObject({ id: 101, status: "completed", conclusion: "success" });
+    expect(after.pending).toEqual([]);
+    expect(JSON.stringify(after.lastRun)).not.toContain("src/content");
+
+    // Simulate a staged change belonging to another site: get_site(target) must not label it as pending here.
+    await session.upsertPost(gh, { slug: "foreign", title: "Foreign", body: "Body" });
+    const internal = session as unknown as { pending: { key: string; site: { owner: string; repo: string } } };
+    internal.pending = { ...internal.pending!, key: "student/other-site", site: { owner: "student", repo: "other-site" } };
+    const isolated = view(await session.getSite(gh, "my-site"));
+    expect(isolated.pending).toEqual([]);
+    expect(isolated.pendingSite).toBe("student/other-site");
+    expect(JSON.stringify(isolated)).not.toContain('"slug": "foreign"');
+    void published;
+  });
+
+  it("serializes concurrent staging calls instead of losing one pending change", async () => {
+    const { gh } = createFakeGitHub();
+    const original = gh.request.bind(gh);
+    const slowGh = gh as unknown as { request: typeof gh.request };
+    slowGh.request = (async (...args: Parameters<typeof gh.request>) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return original(...args);
+    }) as typeof gh.request;
+    const session = new AgentSession();
+    const [a, b] = await Promise.all([
+      session.upsertPost(gh, { slug: "concurrent-a", title: "A", body: "A body" }),
+      session.upsertPost(gh, { slug: "concurrent-b", title: "B", body: "B body" }),
+    ]);
+    expect(a.status).toBe("staged");
+    expect(b.status).toBe("staged");
+    const checked = await session.validate(gh, "my-site");
+    expect(checked.ok).toBe(true);
+    const pending = checked.pending as { slug?: string }[];
+    expect(pending.map((item) => item.slug).sort()).toEqual(["concurrent-a", "concurrent-b"]);
   });
 
   it("formats issues without exposing repository paths", () => {

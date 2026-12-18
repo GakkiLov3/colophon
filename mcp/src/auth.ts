@@ -59,7 +59,10 @@ export async function writeStoredToken(
 ): Promise<void> {
   const trimmed = token.trim();
   if (!trimmed) throw new AuthError("auth_failed", "拿到的 GitHub token 是空的。");
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const directory = dirname(file);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  // mkdir 对已存在的目录不会收紧权限；确保凭据目录仅当前用户可读写。
+  await chmod(directory, 0o700).catch(() => undefined);
   const payload: AuthFile = {
     token: trimmed,
     ...(meta.login ? { login: meta.login } : {}),

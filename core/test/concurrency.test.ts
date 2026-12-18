@@ -180,7 +180,7 @@ describe("updateOptions with expectedParentSha", () => {
   it("merges options into latest site.json and commits with the expected parent", async () => {
     const { gh, calls } = makeGitHub((call) => {
       if (call.path.startsWith(`${API}/contents/src/data/site.json`)) {
-        return { body: { type: "file", content: base64({ themeColorHue: 100, shared: "remote" }) } };
+        return { body: { type: "file", content: base64({ themeColorHue: 100, analytics: { id: "remote-site", showOnSite: false } }) } };
       }
       if (call.path === `${API}/git/ref/heads/main`) return { body: { object: { sha: "head-2" } } };
       if (call.path === `${API}/git/commits/head-2`) return { body: { sha: "head-2", tree: { sha: "tree-2" } } };
@@ -204,7 +204,7 @@ describe("updateOptions with expectedParentSha", () => {
     expect(body.tree[0]?.path).toBe("src/data/site.json");
     const blob = calls.find((call) => call.path === `${API}/git/blobs`);
     const written = JSON.parse(atob((blob?.body as { content: string }).content));
-    expect(written).toEqual({ themeColorHue: 200, shared: "remote", features: { rss: false } });
+    expect(written).toEqual({ themeColorHue: 200, analytics: { id: "remote-site", showOnSite: false }, features: { rss: false } });
   });
 });
 

@@ -159,16 +159,17 @@ describe("commitAgentChanges", () => {
 
   it("commits allowed content/options changes in one commit with the expected parent", async () => {
     const { gh, calls } = makeGitHub(stubServer("p", "p"));
+    const guideSite = { ...baseSite, manifest: { ...notesManifest, id: "fuwari" } };
     const result = await commitAgentChanges(
       gh,
-      { ...baseSite, manifest: { ...notesManifest, id: "fuwari" } },
+      guideSite,
       [
         { path: "src/content/posts/hello.md", content: "post" },
         { path: "src/content/projects/p.md", content: "project" },
         { path: "src/content/notes/n.md", content: "note" },
         { path: "src/data/profile.json", content: "{}" },
         { path: "src/data/site.json", content: "{}" },
-        { path: "AGENTS.md", content: "<!-- colophon:agents-guide:start -->\nguide\n<!-- colophon:agents-guide:end -->\n" },
+        { path: "AGENTS.md", content: renderAgentsGuide(guideSite) },
       ],
       { expectedParentSha: "p" },
     );
@@ -204,6 +205,28 @@ describe("commitAgentChanges", () => {
       ]),
     ).rejects.toMatchObject({ code: "invalid_input" });
     expect(calls).toHaveLength(0);
+  });
+
+  it("accepts the canonical managed guide block with surrounding user text and rejects arbitrary blocks", async () => {
+    const guideSite = { ...baseSite, manifest: { ...notesManifest, id: "fuwari" } };
+    const block = renderAgentsGuide(guideSite);
+    const withHuman = `# My own notes\n\n${block}\n\nCustom notes after the block.\n`;
+    const { gh, calls } = makeGitHub(stubServer("p", "p"));
+    const result = await commitAgentChanges(gh, guideSite, [{ path: "AGENTS.md", content: withHuman }]);
+    expect(result).toMatchObject({ commitSha: "c1", previousSha: "p", files: 1 });
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+
+    const forged = [
+      block.replace("Colophon", "pwned"),
+      `${block}\n${block}`,
+      block.replace("<!-- colophon:agents-guide:start -->", ""),
+      block.replace("<!-- colophon:agents-guide:end -->", ""),
+    ];
+    for (const content of forged) {
+      const before = calls.length;
+      await expect(commitAgentChanges(gh, guideSite, [{ path: "AGENTS.md", content }])).rejects.toMatchObject({ code: "invalid_input" });
+      expect(calls.length).toBe(before);
+    }
   });
 
   it("rejects a stale expectedParentSha and does not patch the ref", async () => {
