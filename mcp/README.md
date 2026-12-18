@@ -89,4 +89,4 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 ```
 
-测试覆盖真实 MCP 协议（内存传输 + 假 GitHub）、暂存 / 校验 / 冲突 / 并发 / 图片 / 删除 / 主题切换与 CLI / Device Flow。真实生产验收见 [docs/acceptance-0.5.md](../docs/acceptance-0.5.md)、[0.5.2](../docs/acceptance-0.5.2.md)、[0.5.3](../docs/acceptance-0.5.3.md)。
+测试覆盖真实 MCP 协议（内存传输 + 假 GitHub）、暂存 / 校验 / 冲突 / 并发 / 图片 / 删除 / 主题切换与 CLI / Device Flow。真实生产验收见 [docs/acceptance-0.5.md](../docs/acceptance-0.5.md)、[0.5.2](../docs/acceptance-0.5.2.md)、[0.5.3](../docs/acceptance-0.5.3.md)、[0.5.4](../docs/acceptance-0.5.4.md)、[0.5.5](../docs/acceptance-0.5.5.md)。
