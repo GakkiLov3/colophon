@@ -61,14 +61,13 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 | `src/validate.ts` | 内容校验与中文提示 |
 | `src/selfcheck.ts` | 发布前非阻断提示（标题、描述、图片 alt / 分享图） |
 | `src/preview.ts` | 阅读预览与主题共享 Markdown 扩展的纯逻辑语义 |
-| `src/publish.ts` / `src/concurrency.ts` | 单次 commit、上传冲突重试、并发租约辅助 |
+| `src/publish.ts` / `src/concurrency.ts` | 单次 commit、受控图片上传、并发租约辅助 |
 | `src/runs.ts` | 按 commit 找构建、轮询、阶段映射 |
-| `src/themes.ts` | 读 `colophon-themes` 的注册表与主题文件树 |
+| `src/themes.ts` | 读 `colophon-themes` 的注册表、主题文件树与主题 manifest 元数据 |
+| `src/agent.ts` / `src/agents-guide.ts` / `src/agent-prompt.ts` | MCP / agent 的站点校验与唯一受控写入口、用户仓库 `AGENTS.md` 指南与标记块合并、工作台复制的接入提示词；`prepareOptionsUpdate` 在 `src/options.ts` 复用 |
 
 ## 约定
 
-- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`content.notes`（声明小笺能力时）与 `site.json`，路径越界直接抛错。
+- 所有写操作只碰 `content.posts`、`content.projects`、`content.profile`、`content.notes`（声明小笺能力时）、`src/data/site.json`、受控 `public/uploads/` 图片、带标记的 `AGENTS.md` 与受控内容删除，路径越界直接抛错。
 - 发布永远是**一个 commit**；逐文件写会触发 N 次构建。
 - 错误一律是 `CoreError`，带 `code`（UI/MCP 按它本地化）和中文 `message`。
-
-- `src/agent.ts` / `src/agents-guide.ts`：MCP / agent 的校验与唯一写入口（只允许内容与站点设置、单次提交）、用户仓库 `AGENTS.md` 模板与标记块合并；`prepareOptionsUpdate` 在 `src/options.ts` 复用。

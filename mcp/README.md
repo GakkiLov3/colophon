@@ -6,7 +6,7 @@
 
 打开 Colophon 工作台 `/#/`（概览）右侧「AI 助手」，点 **复制 AI 提示词**，粘给 Workbuddy、Cursor 或 Claude Code 等支持 shell / MCP 的 agent。提示词包含当前站点地址与接入步骤：agent 自己下载单文件服务器、添加 stdio MCP、引导 GitHub Device Flow 授权，然后只读查看站点；用户不需要理解全局/项目级 MCP 配置。提示词不含 token。
 
-公开的单文件地址是 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，由 Web 构建生成（`web/dist/mcp/colophon-mcp.mjs`）。分发方式以后可以替换，prompt 生成器和按钮不需要变；手动配置 JSON 只作兜底。
+公开的单文件地址是 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，由 Web 构建生成（`web/dist/mcp/colophon-mcp.mjs`）。分发方式以后可以替换，prompt 生成器和按钮不需要变；手动配置 JSON 只作兜底。已安装过的单文件客户端（例如 magpie Library 的 `colophon` 指向 `~/.config/colophon-mcp/server.mjs`）升级时要用新版本覆盖该文件并重启/重连 MCP 进程，再核对版本与工具数；只更新构建而保留旧本地副本会让客户端继续运行旧工具。
 
 ## 本地构建与手动接入（开发 / 兜底）
 
@@ -122,4 +122,4 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 ```
 
-测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、图片校验与删除确认、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)；0.5.2 Low 残余清零与复审见 [`docs/acceptance-0.5.2.md`](../docs/acceptance-0.5.2.md)。
+测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、图片校验与删除确认、主题切换与内容保留、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)；0.5.2 Low 残余清零与复审见 [`docs/acceptance-0.5.2.md`](../docs/acceptance-0.5.2.md)；0.5.3 Phase A/B/C 扩展与双渠道验收见 [`docs/acceptance-0.5.3.md`](../docs/acceptance-0.5.3.md)。

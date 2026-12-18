@@ -76,7 +76,7 @@ MCP 工具面由 0.5.1 的 10 个扩到 **16 个**：
 
 - 历史回退 `rollback` / `rollbackTo` 明确不开放 MCP，仅浏览器入口；0.5.3 不新增该工具。
 - `preview_changes`、`set_theme` 的确认门禁、暂存串行、冲突错误等 MCP 协议语义主要通过真实 MCP + 单元测试验证；浏览器侧核对结果站点外观、内容保留、工作台 Theme 当前项与远端冲突弹窗（见 §1.3）。
-- Cursor / Claude Code 未安装；WorkBuddy 版本限制与 OpenCode 原生验收记录沿用 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)。
+- Cursor / Claude Code 未安装；WorkBuddy 版本限制与 OpenCode 原生验收记录沿用 [docs/acceptance-0.5.md](./acceptance-0.5.md)。
 - 证据文件：`/tmp/colophon-053a/prod-a.json`、`/tmp/colophon-053b/`、`/tmp/colophon-053c/prod-theme-sphere.json`、`/tmp/colophon-053c/prod-theme-fuwari.json`、`/tmp/colophon-053c/prod-browser-sphere.json`、`/tmp/colophon-053c/prod-browser-fuwari.json`、`/tmp/colophon-053c/prod-browser-conflict2.json`、`/tmp/colophon-053c/prod-theme-fixed.json`、`/tmp/colophon-053c/prod-theme-fixed2.json` 及对应 PNG 与探针脚本（`prod-theme.mjs`、`prod-theme-fixed.mjs`、`prod-theme-fixed2.mjs`、`prod-browser-*.js`、`browser-conflict2.js`）。
 
 ## 5. 发布记录

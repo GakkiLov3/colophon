@@ -11,6 +11,7 @@
 | [PLAN.md](../PLAN.md) | 当前版本、路线图、未决问题、风险、验收标准与常用命令 |
 | [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
 | [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
+| [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、16 个工具、登录与安全约定 |
 
 ## 设计与历史记录
 

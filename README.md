@@ -9,7 +9,8 @@ Colophon is a personal website publishing platform for anyone: sign in with your
 You get `https://<username>.github.io`, with your content stored as Markdown in your own repository.
 
 - App: <https://colophonapp.pages.dev> (`/` is the landing page, `/app/` is the studio)
-- Demo: <https://gakkilov3.github.io/colophon-demo/>
+- Demo: <https://gakkilov3.github.io/colophon-demo/> · Theme demos: [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- Releases: <https://github.com/GakkiLov3/colophon/releases>
 - License: MIT
 
 ---
@@ -62,7 +63,7 @@ Current release is **0.5.3 — Agent contract**: four built-in themes (Fuwari, C
 
 0.5 adds a per-site `AGENTS.md` guide, guarded single-commit agent publishing, and `@colophon/mcp`: a downloadable single-file stdio server, Device Flow login, a copyable AI prompt in Studio so users can connect their own agent without hand-editing configuration, and clear staged changes with explicit confirmation before publishing. 0.5.1 hardens site-setting validation, nested merges, unknown-field preservation and bilingual tool guidance; 0.5.2 clears re-audit low residuals. 0.5.3 expands MCP to 16 tools: read-only staged previews, site reads by kind or slug, rich template metadata, project and note editing, validated image uploads, guarded content deletion and confirmed theme switching with content preservation. History rollback stays browser-only. See [docs/acceptance-0.5.md](./docs/acceptance-0.5.md), [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) and [docs/acceptance-0.5.3.md](./docs/acceptance-0.5.3.md) for acceptance evidence.
 
-Next is **0.6 / 1.0 — polish and public release**; see [PLAN.md](./PLAN.md), with release acceptance records and audits indexed in [docs/README.md](./docs/README.md).
+Next is **0.6.0 — desktop PWA (macOS / Windows)** — install-to-desktop entry, offline app shell and offline notice — followed by 0.6.x / 1.0 polish and public release; see [PLAN.md](./PLAN.md), with release notes in [GitHub Releases](https://github.com/GakkiLov3/colophon/releases) and acceptance records and audits indexed in [docs/README.md](./docs/README.md).
 
 ## Docs
 
@@ -85,13 +86,14 @@ The maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are currently written
 
 ```text
 core/    pure TS: content parsing and validation, single-commit publish, build status, site options. Runs in the browser and Node
+mcp/     @colophon/mcp: stdio MCP adapter, CLI/Device Flow and the single-file server published for user agents
 web/     static landing page + studio (Vite + React); functions/api/token.ts is the only server-side code
 ```
 
 Two separate repositories (not in this one):
 
 - `colophon-template` — the skeleton behind every user repo; one shared workflow
-- `colophon-themes` — every theme, one directory per theme
+- `colophon-themes` — every theme, one directory per theme, with the contract checker and template theme
 
 ---
 
@@ -101,9 +103,13 @@ Two separate repositories (not in this one):
 pnpm install
 
 # Tests and type checking (run from the repository root)
-pnpm --filter @colophon/core test
 pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/mcp typecheck
+pnpm --filter @colophon/mcp test
+pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web typecheck
+pnpm --filter @colophon/web test
 
 # Real GitHub smoke test (read-only)
 (cd core && pnpm smoke)

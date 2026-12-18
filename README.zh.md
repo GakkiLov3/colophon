@@ -9,7 +9,8 @@ Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 
 就得到 `https://<用户名>.github.io` 的个人网站。内容存成 Markdown，放在你自己的仓库里。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 是落地页，`/app/` 是工作台）
-- 演示站：<https://gakkilov3.github.io/colophon-demo/>
+- 演示站：<https://gakkilov3.github.io/colophon-demo/> · 主题演示：[Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- 更新日志与版本：[GitHub Releases](https://github.com/GakkiLov3/colophon/releases)
 - 开源：MIT
 
 ---
@@ -62,7 +63,7 @@ Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 
 
 0.5 增加每站 `AGENTS.md` 指南、受控的单次提交发布与 `@colophon/mcp`：可下载的单文件 stdio 服务器、Device Flow 登录、工作台里一键复制的 AI 提示词，让用户不用手改配置就能接入自己的 agent；内容修改只在会话内暂存，明确确认后才发布。0.5.1 加固站点设置校验、嵌套合并、未声明字段保留与双语工具指引；0.5.2 清零复审 Low 残余。0.5.3 把 MCP 扩展到 16 个工具：只读暂存预览、按类型或 slug 读取站点、完整主题元数据、作品与小笺编辑、经过校验的图片上传、受控内容删除，以及保留内容并需确认的主题切换；历史回退仍只在浏览器工作台。验收证据见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)、[docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) 与 [docs/acceptance-0.5.3.md](./docs/acceptance-0.5.3.md)。
 
-下一步是 **0.6 / 1.0 —— 打磨与公开**；见 [PLAN.md](./PLAN.md)，各版本验收与审计索引见 [docs/README.md](./docs/README.md)。
+下一步是 **0.6.0 —— 桌面 PWA（macOS / Windows）**：安装到桌面的入口、离线应用壳与离线提示；之后是 0.6.x / 1.0 打磨与公开。见 [PLAN.md](./PLAN.md)，版本更新历史见 [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)，各版本验收与审计索引见 [docs/README.md](./docs/README.md)。
 
 ## 文档地图
 
@@ -83,13 +84,14 @@ Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 
 
 ```text
 core/    纯 TS：内容解析与校验、一次提交发布、构建状态查询、站点选项。浏览器和 Node 都能跑
+mcp/     @colophon/mcp：stdio MCP 适配层、CLI / Device Flow 与分发给用户 agent 的单文件服务器
 web/     落地页（静态）+ 工作台（Vite + React）；functions/api/token.ts 是唯一的服务端
 ```
 
 另外两个独立仓库（不在本仓库里）：
 
 - `colophon-template` —— 用户仓库的骨架，只有一份通用 workflow
-- `colophon-themes` —— 所有主题，一套主题一个目录
+- `colophon-themes` —— 所有主题，一套主题一个目录，含主题契约检查器与合规模板
 
 ---
 
@@ -99,9 +101,13 @@ web/     落地页（静态）+ 工作台（Vite + React）；functions/api/toke
 pnpm install
 
 # 测试与类型检查（在仓库根目录执行）
-pnpm --filter @colophon/core test
 pnpm --filter @colophon/core typecheck
+pnpm --filter @colophon/core test
+pnpm --filter @colophon/mcp typecheck
+pnpm --filter @colophon/mcp test
+pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web typecheck
+pnpm --filter @colophon/web test
 
 # 真实 GitHub 冒烟（只读）
 (cd core && pnpm smoke)
