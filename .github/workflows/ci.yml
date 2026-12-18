@@ -23,3 +23,6 @@ jobs:
       - run: pnpm --filter @colophon/web typecheck
       - run: pnpm --filter @colophon/web test
       - run: pnpm --filter @colophon/web build
+      - run: pnpm --filter @colophon/mcp typecheck
+      - run: pnpm --filter @colophon/mcp test
+      - run: pnpm --filter @colophon/mcp build

@@ -1,0 +1,233 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { AuthError } from "../src/auth";
+import { createColophonServer } from "../src/server";
+import { createFakeGitHub } from "./fake-github";
+
+const config = {
+  skeleton: { owner: "GakkiLov3", repo: "colophon-template" },
+  themes: { owner: "GakkiLov3", repo: "colophon-themes" },
+};
+
+async function connect(server: ReturnType<typeof createColophonServer>) {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "colophon-test", version: "0.0.0" });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+
+async function call(
+  client: Client,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<{ text: string; body: Record<string, any>; isError: boolean }> {
+  const result = await client.callTool({ name, arguments: args });
+  const first = ((result as { content?: unknown[] }).content ?? [])[0] as { type?: string; text?: string } | undefined;
+  const text = first && first.type === "text" && typeof first.text === "string" ? first.text : "";
+  let body: Record<string, any> = {};
+  try {
+    body = JSON.parse(text) as Record<string, any>;
+  } catch {
+    body = {};
+  }
+  return { text, body, isError: Boolean(result.isError) };
+}
+
+describe("Colophon MCP server over stdio protocol (in-memory transport)", () => {
+  let fake: ReturnType<typeof createFakeGitHub>;
+  let server: ReturnType<typeof createColophonServer>;
+  let client: Client;
+  let close: () => Promise<void>;
+
+  beforeEach(async () => {
+    fake = createFakeGitHub();
+    server = createColophonServer({ getGitHub: async () => fake.gh, config });
+    const connected = await connect(server);
+    client = connected.client;
+    close = connected.close;
+  });
+
+  it("registers the coarse 0.5 tool surface and read-only tools", async () => {
+    const tools = await client.listTools();
+    expect(tools.tools.map((tool) => tool.name).sort()).toEqual(
+      [
+        "create_site",
+        "discard_changes",
+        "get_site",
+        "get_status",
+        "list_templates",
+        "publish",
+        "update_options",
+        "update_profile",
+        "upsert_post",
+        "validate",
+      ].sort(),
+    );
+    const read = tools.tools.find((tool) => tool.name === "get_site");
+    expect(read?.annotations?.readOnlyHint).toBe(true);
+    const publish = tools.tools.find((tool) => tool.name === "publish");
+    expect(publish?.annotations?.readOnlyHint).toBe(false);
+    expect(publish?.inputSchema.required).toContain("confirm");
+    expect(client.getInstructions()).toContain("只有用户明确确认后");
+    await close();
+  });
+
+  it("runs read -> stage -> validate -> publish -> status through MCP tool calls", async () => {
+    const templates = await call(client, "list_templates");
+    expect(templates.isError).toBe(false);
+    expect(templates.body.themes.map((theme: { id: string }) => theme.id)).toEqual(["fuwari", "sphere"]);
+    expect(templates.text).not.toContain('"dir"');
+
+    const sites = await call(client, "get_site");
+    expect(sites.body.sites[0].repo).toBe("my-site");
+
+    const site = await call(client, "get_site", { site: "my-site" });
+    expect(site.isError).toBe(false);
+    expect(site.body.site).toMatchObject({ id: "student/my-site", theme: { id: "fuwari", name: "Fuwari" } });
+    expect(site.body.posts[0]).toMatchObject({ slug: "hello", title: "Hello" });
+    expect(site.text).not.toContain("src/content");
+    expect(site.text).not.toContain("src/data");
+
+    const meta = await call(client, "get_site", { site: "my-site", include_content: false });
+    expect(meta.body.posts[0]).not.toHaveProperty("body");
+
+    const staged = await call(client, "upsert_post", {
+      site: "my-site",
+      slug: "mcp-post",
+      title: "MCP Post",
+      published: "2026-12-18",
+      tags: ["mcp", "  agent ", "mcp"],
+      body: "Written through MCP.",
+    });
+    expect(staged.isError).toBe(false);
+    expect(staged.body).toMatchObject({ status: "staged", post: { slug: "mcp-post", published: "2026-12-18", tags: ["mcp", "agent"] } });
+    expect(staged.body.pending).toEqual([{ kind: "post", action: "create", slug: "mcp-post", title: "MCP Post" }]);
+    expect(staged.text).not.toContain("src/content");
+    expect(fake.state.files.has("src/content/posts/mcp-post.md")).toBe(false);
+
+    const validation = await call(client, "validate", { site: "my-site" });
+    expect(validation.body).toMatchObject({ ok: true, errors: 0, pending: [{ kind: "post", slug: "mcp-post" }] });
+
+    const missingConfirm = await call(client, "publish", { site: "my-site" });
+    expect(missingConfirm.isError).toBe(true);
+    expect(fake.state.files.has("src/content/posts/mcp-post.md")).toBe(false);
+
+    const published = await call(client, "publish", { site: "my-site", confirm: true });
+    expect(published.isError).toBe(false);
+    expect(published.body).toMatchObject({
+      status: "committed",
+      files: 2,
+      summary: [{ kind: "post", slug: "mcp-post" }, { kind: "agentGuide" }],
+    });
+    expect(published.text).not.toContain("src/content");
+    expect(fake.state.files.get("AGENTS.md")).toContain("src/content/posts/*.md");
+    expect(fake.state.files.get("src/content/posts/mcp-post.md")).toContain('title: "MCP Post"');
+    expect(fake.state.files.get("src/content/posts/mcp-post.md")).toContain("Written through MCP.");
+
+    const status = await call(client, "get_status", { site: "my-site", commit_sha: published.body.commitSha });
+    expect(status.isError).toBe(false);
+    expect(status.body).toMatchObject({ state: "done", site: "student/my-site" });
+    expect(status.body.stages.some((stage: { id: string; state: string }) => stage.id === "render" && stage.state === "ok")).toBe(true);
+
+    const after = await call(client, "get_site", { site: "my-site" });
+    expect(after.body.pending).toEqual([]);
+    expect(after.body.posts.map((post: { slug: string }) => post.slug)).toContain("mcp-post");
+    await close();
+  });
+
+  it("stages profile/settings, exposes structured validation errors and discards", async () => {
+    const profile = await call(client, "update_profile", {
+      name: "Updated",
+      website: "ignored because unknown schema key",
+    });
+    // Zod strips unknown keys by default; only explicit fields are staged.
+    expect(profile.isError).toBe(false);
+    expect(profile.body.profile).toMatchObject({ name: "Updated", tagline: "Hello", social: [] });
+    expect(profile.body.pending).toEqual([{ kind: "profile", action: "update" }]);
+
+    const options = await call(client, "update_options", {
+      patch: { lang: "en", features: { rss: false }, menu: [{ label: " 文章 ", href: "/posts/" }] },
+    });
+    expect(options.isError).toBe(false);
+    expect(options.body).toMatchObject({
+      status: "staged",
+      options: { lang: "en", features: { rss: false }, menu: [{ label: "文章", href: "/posts/" }] },
+    });
+
+    const invalid = await call(client, "update_options", { patch: { menu: [{ label: "缺失", href: "/missing/" }] } });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.body.error.code).toBe("invalid_input");
+    expect(invalid.body.error.issues).toEqual([
+      expect.objectContaining({ scope: "site", field: "menu[0].href", code: "menu_target", level: "error" }),
+    ]);
+    expect(invalid.text).not.toContain("src/data");
+
+    const validation = await call(client, "validate", { site: "my-site" });
+    expect(validation.body.ok).toBe(true);
+    expect(validation.body.pending.map((item: { kind: string }) => item.kind)).toEqual(["profile", "site"]);
+
+    const discarded = await call(client, "discard_changes", { site: "my-site" });
+    expect(discarded.isError).toBe(false);
+    expect(discarded.body).toMatchObject({ discarded: true, files: 2 });
+    expect(fake.state.files.get("src/data/profile.json")).toContain('"Demo"');
+    expect(fake.state.files.get("src/data/site.json")).toBe(JSON.stringify({ lang: "zh_CN" }));
+
+    const publishAfterDiscard = await call(client, "publish", { site: "my-site", confirm: true });
+    expect(publishAfterDiscard.isError).toBe(true);
+    expect(publishAfterDiscard.body.error.code).toBe("invalid_input");
+    expect(fake.state.runs).toHaveLength(0);
+    await close();
+  });
+
+  it("maps invalid content to structured issues without leaking repository paths", async () => {
+    const bad = await call(client, "upsert_post", { slug: "Bad Slug", title: "", published: "2026-02-30", body: "x" });
+    expect(bad.isError).toBe(true);
+    expect(bad.body.error.code).toBe("invalid_input");
+    expect(bad.body.error.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scope: "post", field: "slug", code: "slug_invalid", level: "error" }),
+        expect.objectContaining({ scope: "post", field: "title", code: "title_required", level: "error" }),
+        expect.objectContaining({ scope: "post", field: "published", code: "date_invalid", level: "error" }),
+      ]),
+    );
+    expect(bad.text).not.toContain("src/content");
+    expect(bad.text).not.toContain(".md");
+    expect(bad.body.error).not.toHaveProperty("details");
+    expect(await fake.calls.some((item) => item.method === "PATCH")).toBe(false);
+    await close();
+  });
+
+  it("reports auth_required with login instructions instead of throwing", async () => {
+    const unauthServer = createColophonServer({
+      config,
+      getGitHub: async () => {
+        throw new AuthError("auth_required", "还没有登录 GitHub。");
+      },
+    });
+    const connected = await connect(unauthServer);
+    const result = await call(connected.client, "get_site");
+    expect(result.isError).toBe(true);
+    expect(result.body.error).toMatchObject({ code: "auth_required", hint: expect.stringContaining("colophon-mcp login") });
+    const noPending = await call(connected.client, "discard_changes");
+    // discard_changes with nothing staged is a local no-op and does not require GitHub auth
+    expect(noPending.isError).toBe(false);
+    expect(noPending.body.discarded).toBe(false);
+    await connected.close();
+  });
+
+  it("rejects invalid create_site input before touching GitHub", async () => {
+    const bad = await call(client, "create_site", { theme: "fuwari", repo: "../bad" });
+    expect(bad.isError).toBe(true);
+    expect(bad.body.error.code).toBe("invalid_input");
+    expect(fake.calls.filter((item) => item.path.includes("/generate"))).toHaveLength(0);
+    await close();
+  });
+});

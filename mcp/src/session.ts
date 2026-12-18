@@ -1,0 +1,690 @@
+import { randomBytes } from "node:crypto";
+import {
+  AGENTS_GUIDE_PATH,
+  agentsGuideChange,
+  applyPendingChanges,
+  commitAgentChanges,
+  connectSite,
+  CoreError,
+  createSite,
+  getBranchHead,
+  getLatestRun,
+  getRunForCommit,
+  getRunJobs,
+  getSite,
+  getThemeRegistry,
+  listSites,
+  notesEnabled,
+  parsePost,
+  postChange,
+  prepareOptionsUpdate,
+  profileChange,
+  profilePath,
+  readFile,
+  runStage,
+  summarizeRunStages,
+  validateIdentityAndMenu,
+  validateLangOption,
+  validateOptions,
+  validatePost,
+  validateProfile,
+  validateSiteState,
+  type Change,
+  type GitHub,
+  type Issue,
+  type Post,
+  type Profile,
+  type Site,
+  type SiteState,
+} from "@colophon/core";
+import type { McpConfig as LocalMcpConfig } from "./config";
+import { AGENT_OPTIONS_PATH } from "@colophon/core";
+
+function siteId(site: Pick<Site, "owner" | "repo">): string {
+  return `${site.owner}/${site.repo}`;
+}
+
+function siteKey(site: Pick<Site, "owner" | "repo">): string {
+  return `${site.owner}/${site.repo}`.toLowerCase();
+}
+
+function localDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of tags) {
+    const value = raw.trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+}
+
+function newSlug(date: string, existing: Iterable<string>): string {
+  const used = new Set(existing);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const suffix = randomBytes(2).toString("hex").slice(0, 4);
+    const slug = `post-${date.replace(/-/g, "")}-${suffix}`;
+    if (!used.has(slug)) return slug;
+  }
+  return `post-${date.replace(/-/g, "")}-${randomBytes(4).toString("hex")}`;
+}
+
+function optionIssues(site: Site, options: Record<string, unknown>): Issue[] {
+  const issues = [...validateOptions(options, site.manifest), ...validateIdentityAndMenu(options, site.manifest)];
+  if (options.lang !== undefined) {
+    const langIssue = validateLangOption(options.lang, site.manifest);
+    if (langIssue) issues.push(langIssue);
+  }
+  return issues;
+}
+
+export interface PublicIssue {
+  level: "error" | "warning";
+  scope: "post" | "project" | "note" | "profile" | "site" | "content";
+  slug?: string;
+  field?: string;
+  code: string;
+  message: string;
+  hint?: string;
+}
+
+/** 把 core 校验结果转换成面向 Agent 的结构化错误，不暴露仓库原始文件路径。 */
+export function publicIssue(issue: Issue): PublicIssue {
+  const base = {
+    level: issue.level,
+    code: issue.code,
+    message: issue.message,
+    ...(issue.hint ? { hint: issue.hint } : {}),
+  };
+  const md = issue.path.match(/^(posts|projects|notes)\/(.+)\.md#(.*)$/);
+  if (md) {
+    const scope = md[1] === "posts" ? "post" : md[1] === "projects" ? "project" : "note";
+    return { ...base, scope, slug: md[2], field: md[3] };
+  }
+  const profile = issue.path.match(/^profile(?:\.(.*)|\[(.*)\])?$/);
+  if (profile) {
+    return { ...base, scope: "profile", ...(profile[1] || profile[2] ? { field: profile[1] ?? `[${profile[2]}]` } : {}) };
+  }
+  const sitePath = issue.path.match(/^site\.json#(.*)$/);
+  if (sitePath) return { ...base, scope: "site", field: sitePath[1] };
+  return { ...base, scope: "content" };
+}
+
+export type PendingSummary =
+  | { kind: "post"; action: "create" | "update"; slug: string; title: string }
+  | { kind: "profile"; action: "update" }
+  | { kind: "site"; action: "update"; keys: string[] }
+  | { kind: "agentGuide"; action: "update" };
+
+export interface PendingSession {
+  key: string;
+  site: Site;
+  baseSha: string;
+  baseline: SiteState;
+  effective: SiteState;
+  options: Record<string, unknown>;
+  changes: Map<string, Change>;
+}
+
+export interface UpsertPostInput {
+  site?: string;
+  slug?: string;
+  title?: string;
+  published?: string;
+  description?: string;
+  tags?: string[];
+  cover?: string;
+  body?: string;
+}
+
+export interface UpdateProfileInput {
+  site?: string;
+  name?: string;
+  tagline?: string;
+  avatar?: string;
+  bio?: string;
+  email?: string;
+  social?: { name: string; url: string }[];
+}
+
+export interface UpdateOptionsInput {
+  site?: string;
+  patch: Record<string, unknown>;
+}
+
+export interface CreateSiteInput {
+  theme: string;
+  repo: string;
+  description?: string;
+}
+
+function changedTopLevelKeys(base: Record<string, unknown>, next: Record<string, unknown>): string[] {
+  const keys = new Set([...Object.keys(base), ...Object.keys(next)]);
+  const changed: string[] = [];
+  for (const key of keys) {
+    if (JSON.stringify(base[key]) !== JSON.stringify(next[key])) changed.push(key);
+  }
+  return changed.sort();
+}
+
+function pendingSummary(pending: PendingSession): PendingSummary[] {
+  const result: PendingSummary[] = [];
+  const basePosts = new Set(pending.baseline.posts.map((post) => post.slug));
+  for (const [path, change] of pending.changes) {
+    if (path === AGENT_OPTIONS_PATH) {
+      result.push({
+        kind: "site",
+        action: "update",
+        keys: changedTopLevelKeys(pending.baseline.options, pending.options),
+      });
+    } else if (path === profilePath(pending.site.manifest)) {
+      result.push({ kind: "profile", action: "update" });
+    } else if (change.content !== null) {
+      const postsPrefix = `${pending.site.manifest.content.posts.replace(/^\/+|\/+$/g, "")}/`;
+      if (path.startsWith(postsPrefix) && path.endsWith(".md")) {
+        const slug = path.slice(postsPrefix.length, -3);
+        try {
+          const post = parsePost(slug, change.content);
+          result.push({
+            kind: "post",
+            action: basePosts.has(slug) ? "update" : "create",
+            slug,
+            title: post.title,
+          });
+        } catch {
+          result.push({ kind: "post", action: basePosts.has(slug) ? "update" : "create", slug, title: "" });
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function errorForIssues(issues: Issue[]): CoreError {
+  const first = issues.find((issue) => issue.level === "error");
+  return new CoreError("invalid_input", first?.message ?? "内容校验没有通过。", { details: { issues } });
+}
+
+function effectiveIssues(pending: PendingSession): Issue[] {
+  return [
+    ...validateSiteState(pending.effective),
+    ...optionIssues(pending.site, pending.options),
+  ];
+}
+
+export class AgentSession {
+  private pending: PendingSession | null = null;
+
+  get hasPending(): boolean {
+    return this.pending !== null;
+  }
+
+  pendingView(): PendingSummary[] {
+    return this.pending ? pendingSummary(this.pending) : [];
+  }
+
+  pendingSite(): string | null {
+    return this.pending ? siteId(this.pending.site) : null;
+  }
+
+  /** 列出当前登录账号下的 Colophon 站点（不带仓库文件路径）。 */
+  async listSites(gh: GitHub) {
+    const sites = await listSites(gh);
+    return sites.map((site) => ({
+      repo: site.repo,
+      url: site.url,
+      ...(site.description ? { description: site.description } : {}),
+      ...(site.updatedAt ? { updatedAt: site.updatedAt } : {}),
+    }));
+  }
+
+  /** 解析 site 参数；唯一站点可省略，多个站点时必须指定。 */
+  async resolveSite(gh: GitHub, target?: string): Promise<Site> {
+    const sites = await listSites(gh);
+    if (sites.length === 0) {
+      throw new CoreError("not_found", "你还没有 Colophon 站点，请先用 create_site 创建一个。");
+    }
+    if (!target || !target.trim()) {
+      if (sites.length === 1) return connectSite(gh, sites[0]!.owner, sites[0]!.repo);
+      throw new CoreError(
+        "invalid_input",
+        `你有多个站点，请用 site 指定一个：${sites.map((site) => site.repo).join("、")}。`,
+      );
+    }
+    const needle = target.trim();
+    let urlNeedle: string | null = null;
+    if (/^https?:\/\//i.test(needle)) {
+      try {
+        const parsed = new URL(needle);
+        urlNeedle = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "").toLowerCase();
+      } catch {
+        urlNeedle = null;
+      }
+    }
+    const found = sites.find((site) => {
+      const lowerRepo = site.repo.toLowerCase();
+      const full = `${site.owner}/${site.repo}`.toLowerCase();
+      const siteUrl = site.url.replace(/\/+$/, "").toLowerCase();
+      return (
+        lowerRepo === needle.toLowerCase() ||
+        full === needle.toLowerCase() ||
+        (urlNeedle !== null && siteUrl === urlNeedle)
+      );
+    });
+    if (!found) {
+      throw new CoreError(
+        "not_found",
+        `找不到站点「${needle}」。可用站点：${sites.map((site) => site.repo).join("、")}。`,
+      );
+    }
+    return connectSite(gh, found.owner, found.repo);
+  }
+
+  private async freshState(gh: GitHub, site: Site): Promise<{ state: SiteState; headSha: string }> {
+    const state = await getSite(gh, site);
+    const headSha = state.headSha ?? (await getBranchHead(gh, site));
+    return { state, headSha };
+  }
+
+  /**
+   * 取当前站点内容；如果同一站点有未过期的暂存改动，返回暂存后的视图。
+   * baseSha 变化时返回仓库最新内容，并标记 pendingStale。
+   */
+  async getSite(gh: GitHub, target?: string, includeContent = true) {
+    if (!target || !target.trim()) {
+      const sites = await this.listSites(gh);
+      return { sites, pending: this.pendingView(), ...(this.pendingSite() ? { pendingSite: this.pendingSite() } : {}) };
+    }
+    const site = await this.resolveSite(gh, target);
+    const { state, headSha } = await this.freshState(gh, site);
+    const samePending = this.pending && this.pending.key === siteKey(site);
+    const usePending = Boolean(samePending && this.pending!.baseSha === headSha);
+    const effective = usePending ? this.pending!.effective : state;
+    const options = usePending ? this.pending!.options : state.options;
+    const posts = includeContent
+      ? effective.posts
+      : effective.posts.map((post) => ({ slug: post.slug, title: post.title, published: post.published, description: post.description, tags: post.tags, cover: post.cover }));
+    const projects = includeContent
+      ? effective.projects
+      : effective.projects.map((project) => ({
+          slug: project.slug,
+          title: project.title,
+          cover: project.cover,
+          link: project.link,
+          description: project.description,
+          order: project.order,
+          ...(project.start ? { start: project.start } : {}),
+          ...(project.end ? { end: project.end } : {}),
+        }));
+    const notes = includeContent
+      ? effective.notes
+      : effective.notes.map((note) => ({ slug: note.slug, date: note.date }));
+    return {
+      site: {
+        id: siteId(site),
+        repo: site.repo,
+        owner: site.owner,
+        url: site.url,
+        branch: site.branch,
+        theme: {
+          id: site.manifest.id ?? null,
+          name: site.manifest.name,
+          routes: site.manifest.routes ?? [],
+          languages: site.manifest.languages ?? [],
+          options: site.manifest.options ?? [],
+        },
+        ...(notesEnabled(site.manifest) ? { supportsNotes: true } : { supportsNotes: false }),
+      },
+      profile: effective.profile,
+      posts,
+      projects,
+      notes,
+      options,
+      ...(includeContent ? {} : { contentOmitted: true }),
+      pending: this.pendingView(),
+      ...(this.pending && this.pending.key === siteKey(site) && !usePending ? { pendingStale: true } : {}),
+    };
+  }
+
+  private assertNoForeignPending(key: string): void {
+    if (this.pending && this.pending.key !== key) {
+      throw new CoreError(
+        "invalid_input",
+        `当前有 ${siteId(this.pending.site)} 的暂存改动，请先 publish 或 discard_changes，再操作其他站点。`,
+      );
+    }
+    if (this.pending && this.pending.key === key) {
+      // 由调用方结合 fresh head 检查；这里仅占位保持流程清晰。
+    }
+  }
+
+  private async ensurePendingForMutation(
+    gh: GitHub,
+    target: string | undefined,
+    allowIfStale = false,
+  ): Promise<{ pending: PendingSession; state: SiteState; site: Site }> {
+    const site = await this.resolveSite(gh, target);
+    const key = siteKey(site);
+    this.assertNoForeignPending(key);
+    const { state, headSha } = await this.freshState(gh, site);
+    if (this.pending) {
+      if (!allowIfStale && this.pending.baseSha !== headSha) {
+        throw new CoreError(
+          "commit_conflict",
+          "仓库在暂存之后有新提交，暂存改动已过期。请 discard_changes 后重新读取站点再改。",
+        );
+      }
+      // 同一 HEAD 下保留暂存状态，只刷新最近一次构建信息
+      this.pending.effective = { ...this.pending.effective, lastRun: state.lastRun };
+      return { pending: this.pending, state: this.pending.effective, site };
+    }
+    const pending: PendingSession = {
+      key,
+      site,
+      baseSha: headSha,
+      baseline: state,
+      effective: state,
+      options: state.options,
+      changes: new Map(),
+    };
+    this.pending = pending;
+    return { pending, state, site };
+  }
+
+  async createSite(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
+    if (this.pending) {
+      throw new CoreError("invalid_input", "有暂存改动尚未发布，请先 publish 或 discard_changes。");
+    }
+    const repo = input.repo.trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo) || repo === "." || repo === ".." || repo.endsWith(".git")) {
+      throw new CoreError("invalid_input", "仓库名只能包含字母、数字、点、下划线和连字符，并以字母或数字开头（最多 100 个字符）。");
+    }
+    const themeId = input.theme.trim();
+    if (!themeId) throw new CoreError("invalid_input", "请选择一个主题 id。");
+    const site = await createSite(gh, {
+      skeleton: config.skeleton,
+      themes: config.themes,
+      themeId,
+      repoName: repo,
+      ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+    });
+    return {
+      site: {
+        id: siteId(site),
+        repo: site.repo,
+        owner: site.owner,
+        url: site.url,
+        branch: site.branch,
+        theme: {
+          id: site.manifest.id ?? null,
+          name: site.manifest.name,
+          routes: site.manifest.routes ?? [],
+          languages: site.manifest.languages ?? [],
+          options: site.manifest.options ?? [],
+        },
+      },
+      agentGuide: "仓库根目录 AGENTS.md 已写入当前主题的内容契约。",
+      next: `用 get_site({ "site": "${site.repo}" }) 查看初始内容；发布内容前先 upsert_post 并通过 publish。`,
+    };
+  }
+
+  async upsertPost(gh: GitHub, input: UpsertPostInput, now: Date = new Date()) {
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
+    const existing = rawSlug !== undefined ? state.posts.find((post) => post.slug === rawSlug) : undefined;
+    const slug =
+      rawSlug !== undefined
+        ? rawSlug
+        : newSlug(input.published ?? localDate(now), state.posts.map((post) => post.slug));
+    const base: Post =
+      existing ??
+      {
+        slug,
+        title: "",
+        published: input.published ?? localDate(now),
+        description: "",
+        tags: [],
+        cover: "",
+        body: "",
+      };
+    const post: Post = {
+      slug,
+      title: input.title !== undefined ? input.title : base.title,
+      published: input.published !== undefined ? input.published : base.published,
+      description: input.description !== undefined ? input.description : base.description,
+      tags: input.tags !== undefined ? normalizeTags(input.tags) : base.tags,
+      cover: input.cover !== undefined ? input.cover : base.cover,
+      body: input.body !== undefined ? input.body : base.body,
+    };
+    const issues = validatePost(post);
+    const errors = issues.filter((issue) => issue.level === "error");
+    if (errors.length > 0) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw errorForIssues(issues);
+    }
+    const change = postChange(site.manifest, post);
+    pending.changes.set(change.path, change);
+    const posts = [...state.posts.filter((item) => item.slug !== slug), post].sort((a, b) =>
+      b.published.localeCompare(a.published) || b.slug.localeCompare(a.slug),
+    );
+    pending.effective = { ...state, posts };
+    return {
+      status: "staged" as const,
+      post,
+      issues: issues.map(publicIssue),
+      pending: pendingSummary(pending),
+      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+    };
+  }
+
+  async updateProfile(gh: GitHub, input: UpdateProfileInput) {
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    const current = state.profile;
+    const profile: Profile = {
+      name: input.name !== undefined ? input.name : current.name,
+      tagline: input.tagline !== undefined ? input.tagline : current.tagline,
+      avatar: input.avatar !== undefined ? input.avatar : current.avatar,
+      bio: input.bio !== undefined ? input.bio : current.bio,
+      email: input.email !== undefined ? input.email : current.email,
+      social:
+        input.social !== undefined
+          ? input.social.map((link) => ({ name: link.name, url: link.url }))
+          : current.social,
+    };
+    const issues = validateProfile(profile);
+    if (issues.some((issue) => issue.level === "error")) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw errorForIssues(issues);
+    }
+    const change = profileChange(site.manifest, profile);
+    pending.changes.set(change.path, change);
+    pending.effective = { ...state, profile };
+    return {
+      status: "staged" as const,
+      profile,
+      issues: issues.map(publicIssue),
+      pending: pendingSummary(pending),
+      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+    };
+  }
+
+  async updateOptions(gh: GitHub, input: UpdateOptionsInput) {
+    const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
+    const prepared = prepareOptionsUpdate(site.manifest, pending.options, input.patch);
+    const errors = prepared.issues.filter((issue) => issue.level === "error");
+    if (errors.length > 0) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw errorForIssues(prepared.issues);
+    }
+    const content = `${JSON.stringify(prepared.options, null, 2)}\n`;
+    pending.options = prepared.options;
+    pending.changes.set(AGENT_OPTIONS_PATH, { path: AGENT_OPTIONS_PATH, content });
+    return {
+      status: "staged" as const,
+      options: prepared.options,
+      issues: prepared.issues.map(publicIssue),
+      pending: pendingSummary(pending),
+      next: "改动只在当前 MCP 会话暂存，尚未写入 GitHub。核对预览并让用户明确确认后调用 publish。",
+    };
+  }
+
+  async validate(gh: GitHub, target?: string) {
+    const site = await this.resolveSite(gh, target);
+    const key = siteKey(site);
+    if (this.pending && this.pending.key !== key) {
+      throw new CoreError("invalid_input", "当前有其他站点的暂存改动，请先 publish 或 discard_changes。");
+    }
+    let effective: SiteState;
+    let options: Record<string, unknown>;
+    let pending: PendingSummary[] = [];
+    if (this.pending) {
+      const headSha = await getBranchHead(gh, site);
+      if (this.pending.baseSha !== headSha) {
+        throw new CoreError("commit_conflict", "仓库在暂存之后有新提交，请 discard_changes 后重新读取再改。");
+      }
+      effective = this.pending.effective;
+      options = this.pending.options;
+      pending = pendingSummary(this.pending);
+    } else {
+      const fresh = await this.freshState(gh, site);
+      effective = fresh.state;
+      options = fresh.state.options;
+    }
+    const issues: Issue[] = [
+      ...validateSiteState({ ...effective, options }),
+      ...optionIssues(site, options),
+    ];
+    return {
+      site: siteId(site),
+      ok: !issues.some((issue) => issue.level === "error"),
+      errors: issues.filter((issue) => issue.level === "error").length,
+      warnings: issues.filter((issue) => issue.level === "warning").length,
+      issues: issues.map(publicIssue),
+      pending,
+    };
+  }
+
+  async publish(gh: GitHub, target?: string) {
+    if (!this.pending) throw new CoreError("invalid_input", "没有待发布的改动。先用 upsert_post、update_profile 或 update_options 暂存。");
+    const pending = this.pending;
+    if (target && target.trim()) {
+      const resolved = await this.resolveSite(gh, target);
+      if (siteKey(resolved) !== pending.key) {
+        throw new CoreError("invalid_input", `暂存的是 ${siteId(pending.site)}，不是 ${siteId(resolved)}。`);
+      }
+    }
+    const issues = effectiveIssues(pending);
+    if (issues.some((issue) => issue.level === "error")) {
+      throw errorForIssues(issues);
+    }
+    const existingGuide = await readFile(gh, pending.site, AGENTS_GUIDE_PATH, pending.baseSha);
+    const guide = agentsGuideChange(pending.site, existingGuide);
+    const changes = [...pending.changes.values()];
+    if (guide && !pending.changes.has(guide.path)) changes.push(guide);
+    const summary: PendingSummary[] = [
+      ...pendingSummary(pending),
+      ...(guide ? [{ kind: "agentGuide" as const, action: "update" as const }] : []),
+    ];
+    const result = await commitAgentChanges(gh, pending.site, changes, {
+      expectedParentSha: pending.baseSha,
+    });
+    this.pending = null;
+    return {
+      status: "committed" as const,
+      site: siteId(pending.site),
+      url: pending.site.url,
+      commitSha: result.commitSha,
+      previousSha: result.previousSha,
+      files: result.files,
+      summary,
+      next: "改动已提交，GitHub Actions 构建通常需要 1–2 分钟。调用 get_status 查看进度，或稍后打开站点确认。",
+    };
+  }
+
+  async discardChanges(
+    gh: GitHub | null,
+    target?: string,
+  ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
+    if (!this.pending) return { discarded: false, files: 0, summary: [] };
+    if (target && target.trim()) {
+      if (!gh) throw new CoreError("unauthorized");
+      const resolved = await this.resolveSite(gh, target);
+      if (siteKey(resolved) !== this.pending.key) {
+        throw new CoreError("invalid_input", `暂存的是 ${siteId(this.pending.site)}，不是 ${siteId(resolved)}。`);
+      }
+    }
+    const summary = pendingSummary(this.pending);
+    const files = this.pending.changes.size;
+    this.pending = null;
+    return { discarded: true, files, summary };
+  }
+
+  async getStatus(gh: GitHub, target?: string, commitSha?: string) {
+    const site = await this.resolveSite(gh, target);
+    const pending = this.pending && this.pending.key === siteKey(site) ? pendingSummary(this.pending) : [];
+    const run = commitSha
+      ? await getRunForCommit(gh, site.owner, site.repo, commitSha)
+      : await getLatestRun(gh, site.owner, site.repo, site.branch);
+    if (!run) {
+      return {
+        site: siteId(site),
+        url: site.url,
+        ...(commitSha ? { commitSha, state: "queued" as const } : { state: "no_runs" as const }),
+        pending,
+        message: commitSha ? "还没有看到这个提交对应的 Actions run，稍后再查一次。" : "这个站点还没有 Actions 构建记录。",
+      };
+    }
+    const jobs = await getRunJobs(gh, site.owner, site.repo, run.id);
+    const state = runStage(run, jobs);
+    const stages = summarizeRunStages(run, jobs);
+    return {
+      site: siteId(site),
+      url: site.url,
+      ...(commitSha ? { commitSha } : {}),
+      state,
+      run: {
+        id: run.id,
+        status: run.status,
+        conclusion: run.conclusion,
+        branch: run.branch,
+        sha: run.sha ?? null,
+        url: run.url,
+        createdAt: run.createdAt,
+        updatedAt: run.updatedAt,
+      },
+      stages: stages.stages,
+      failedStage: stages.failedStage,
+      failedStepKey: stages.failedStepKey,
+      failureKind: stages.failureKind,
+      pending,
+      next:
+        state === "done"
+          ? "部署成功。打开站点确认效果。"
+          : state === "failed" || state === "cancelled"
+            ? "构建没有成功；查看 run.url 的 Actions 日志排查。"
+            : "构建还在进行，稍后再调用 get_status。",
+    };
+  }
+
+  async listTemplates(gh: GitHub, config: LocalMcpConfig) {
+    const registry = await getThemeRegistry(gh, config.themes.owner, config.themes.repo);
+    return {
+      themes: registry.map((theme) => ({
+        id: theme.id,
+        name: theme.name,
+        ...(theme.description ? { description: theme.description } : {}),
+        ...(theme.descriptionEn ? { descriptionEn: theme.descriptionEn } : {}),
+        ...(theme.demo ? { demo: theme.demo } : {}),
+        ...(theme.thumb ? { thumb: theme.thumb } : {}),
+      })),
+    };
+  }
+}
