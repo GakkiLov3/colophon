@@ -156,6 +156,7 @@ export async function getSiteStateGraphQL(
 interface LoadResult {
   viewer: { login: string; name: string | null; avatarUrl: string };
   repository: {
+    isArchived?: boolean;
     defaultBranchRef: { name: string; target?: { oid?: string } | null } | null;
     manifest: Blob | null;
     profile: Blob | null;
@@ -171,6 +172,7 @@ const LOAD_QUERY = `
 query Load($owner: String!, $repo: String!) {
   viewer { login name avatarUrl }
   repository(owner: $owner, name: $repo) {
+    isArchived
     defaultBranchRef { name target { ... on Commit { oid } } }
     manifest: object(expression: "HEAD:.site.json") { ... on Blob { text } }
     profile: object(expression: "HEAD:src/data/profile.json") { ... on Blob { text } }
@@ -206,6 +208,8 @@ export async function loadSiteState(
   } catch {
     return null;
   }
+  // 归档仓库不是正常可编辑站点：让快速启动回退到 REST connectSite，由其抛出 repo_archived。
+  if (data.repository?.isArchived) return null;
   if (!data.repository?.manifest?.text) return null;
 
   const manifest = parseManifestText(data.repository.manifest.text);

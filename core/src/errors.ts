@@ -10,6 +10,7 @@ export type CoreErrorCode =
   | "rate_limited"
   | "network"
   | "repo_exists"
+  | "repo_archived"
   | "not_colophon_site"
   | "invalid_manifest"
   | "invalid_input"
@@ -26,6 +27,7 @@ const HINTS: Partial<Record<CoreErrorCode, string>> = {
   rate_limited: "GitHub 限流了，等一分钟再试。",
   network: "连不上 GitHub，检查网络后重试。",
   repo_exists: "这个仓库名已经被占用了，换一个名字，或者先处理旧仓库。",
+  repo_archived: "这个站点仓库已经归档，请先在 GitHub 取消归档，再回到 Colophon 编辑。",
   not_colophon_site: "这个仓库不是 Colophon 站点（缺少 .site.json）。",
   invalid_manifest: ".site.json 格式不对，缺少必要字段。",
   invalid_input: "有字段没填对，看下面的提示改一下。",

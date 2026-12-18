@@ -31,7 +31,7 @@ node mcp/dist/index.js --help        # login / status / logout / stdio server
 |---|---|---|
 | `list_templates` | 否 | 主题 id / 名称 / 说明 / 演示 / 语言 / 路由 / `supportsNotes` / 能力 / 选项摘要；不暴露主题目录 |
 | `create_site` | 是，需 `confirm: true` | 先确认仓库名、主题与公开可见；创建公开仓库、写主题与 `AGENTS.md`、开启 Pages |
-| `get_site` | 否 | 列站点；指定站点返回资料、内容、`lang` / 逐条 `translations`、设置、主题选项 / 路由、`lastRun` 与暂存摘要；`kind` / `slug` / `kinds` 过滤、`include_content=false` 只返回元数据（含译文标题/摘要）；只显示同站 pending |
+| `get_site` | 否 | 列站点（只含未归档、带 `.site.json` 的公开仓库）；指定站点返回资料、内容、`lang` / 逐条 `translations`、设置、主题选项 / 路由、`lastRun` 与暂存摘要；`kind` / `slug` / `kinds` 过滤、`include_content=false` 只返回元数据（含译文标题/摘要）；只显示同站 pending；指定已归档仓库返回 `repo_archived` |
 | `preview_changes` | 否 | 只读确定性预览暂存：字段前后值、将写入的完整内容（译文条目另带 `locale`）、`AGENTS.md` 更新；图片只给文件名、站内路径、字节数、SHA-256，不回显 base64；与 `publish` 一致 |
 | `upsert_post` | 仅暂存 | 新建 / 局部更新文章（Markdown 正文）；`lang` 主语言 + `translations: { "<locale>": { title?, description?, body? } | null }` 逐条译文（适合 AI 翻译，共享字段取主条目，`null` 删除译文）；保留未知扩展字段（如 `draft`、`pinned`）；省略 slug 自动生成 |
 | `upsert_project` | 仅暂存 | 新建 / 局部更新作品：`title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`）、完整 Markdown 正文、`lang` / `translations` 逐条译文；保留扩展字段 |

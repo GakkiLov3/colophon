@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64, toBase64 } from "../src/github";
-import { applyTheme, applyThemeWithResult, createSite, listSites, migrateContentChanges, readManifest, siteUrl } from "../src/site";
+import { applyTheme, applyThemeWithResult, connectSite, createSite, listSites, migrateContentChanges, readManifest, siteUrl } from "../src/site";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
 
@@ -899,12 +899,14 @@ describe("listSites", () => {
                       name: "my-site",
                       description: "My corner of the web",
                       updatedAt: "2026-12-15T08:00:00Z",
+                      isArchived: false,
                       manifest: { oid: "a" },
                     },
                     {
                       name: "old-notes",
                       description: null,
                       updatedAt: "2026-12-14T08:00:00Z",
+                      isArchived: false,
                       manifest: null,
                     },
                   ],
@@ -963,5 +965,58 @@ describe("listSites", () => {
     expect(calls).toHaveLength(2);
     const second = calls[1]!;
     expect((second.body as { variables: { cursor: string } }).variables.cursor).toBe("page-2");
+    const graphqlBodies = calls.map((call) => JSON.stringify(call.body));
+    expect(graphqlBodies[0]).toContain("isArchived");
+  });
+
+  it("omits archived repositories even when they contain .site.json, without blocking active duplicates", async () => {
+    const { gh } = makeGitHub((call) => {
+      if (call.path !== "/graphql") return { status: 404, body: { message: "not found" } };
+      const cursor = (call.body as { variables?: { cursor?: string | null } }).variables?.cursor ?? null;
+      const nodes = cursor
+        ? [
+            { name: "legacy-site", description: "archived", updatedAt: "2026-12-16T08:00:00Z", isArchived: true, manifest: { oid: "legacy" } },
+            { name: "live-site", description: "live", updatedAt: "2026-12-15T08:00:00Z", isArchived: false, manifest: { oid: "live" } },
+          ]
+        : [
+            { name: "demo-legacy", description: "archived", updatedAt: "2026-12-17T08:00:00Z", isArchived: true, manifest: { oid: "old" } },
+            { name: "archived-no-manifest", description: null, updatedAt: "2026-12-17T08:00:00Z", isArchived: true, manifest: null },
+          ];
+      return {
+        body: {
+          data: {
+            viewer: {
+              login: "student",
+              repositories: {
+                nodes,
+                pageInfo: cursor ? { hasNextPage: false, endCursor: null } : { hasNextPage: true, endCursor: "page-2" },
+              },
+            },
+          },
+        },
+      };
+    });
+    const sites = await listSites(gh);
+    expect(sites.map((site) => site.repo)).toEqual(["live-site"]);
+  });
+
+  it("connectSite rejects an archived repository before reading the manifest", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path === "/repos/student/legacy-site") {
+        return {
+          body: {
+            name: "legacy-site",
+            default_branch: "main",
+            private: false,
+            archived: true,
+            html_url: "https://github.com/student/legacy-site",
+            owner: { login: "student" },
+          },
+        };
+      }
+      return { status: 404, body: { message: "not found" } };
+    });
+    await expect(connectSite(gh, "student", "legacy-site")).rejects.toMatchObject({ code: "repo_archived" });
+    expect(calls.some((call) => call.path.includes("/contents/.site.json"))).toBe(false);
   });
 });

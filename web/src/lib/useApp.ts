@@ -74,7 +74,7 @@ import {
   remainingPendingAfterRemote,
 } from "./concurrency-rules";
 import { clearAllActivityCaches } from "./activity";
-import { isPermanentSiteError, isUnauthorizedError } from "./boot-policy";
+import { errorCode, isPermanentSiteError, isUnauthorizedError } from "./boot-policy";
 import { pendingNoteSlugs } from "./notes-view";
 import { pollPublishRun } from "./publish-poll";
 import { t } from "./i18n";
@@ -418,6 +418,7 @@ export function useApp(): AppApi {
   const locate = useCallback(async (client: GitHub, login: string) => {
     // 先回到上次用的站点：项目站的地址不是 <login>.github.io，只靠探测根仓库会找不到
     const remembered = rememberedSite();
+    let rememberedArchived = false;
     if (remembered && remembered.owner.toLowerCase() === login.toLowerCase()) {
       try {
         const connected = await connectSite(client, remembered.owner, remembered.repo);
@@ -426,8 +427,27 @@ export function useApp(): AppApi {
         setPhase("ready");
         return;
       } catch (error) {
-        if (isPermanentSiteError(error)) localStorage.removeItem(SITE_KEY);
-        else throw error;
+        if (isPermanentSiteError(error)) {
+          localStorage.removeItem(SITE_KEY);
+          rememberedArchived = errorCode(error) === "repo_archived";
+        } else throw error;
+      }
+    }
+
+    // 上次使用的站点已归档：自动切到账号下另一个未归档 Colophon 站点，不把用户丢回建站页。
+    if (rememberedArchived) {
+      try {
+        const available = await listUserSites(client);
+        if (available.length > 0) {
+          const connected = await connectSite(client, available[0]!.owner, available[0]!.repo);
+          rememberSite(connected);
+          setSite(connected);
+          await loadState(connected);
+          setPhase("ready");
+          return;
+        }
+      } catch (error) {
+        console.warn("[colophon] could not recover from archived remembered site", error);
       }
     }
 

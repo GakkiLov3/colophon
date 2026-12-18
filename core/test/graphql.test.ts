@@ -47,6 +47,23 @@ describe("loadSiteState", () => {
     expect(calls.filter((call) => call.path.includes("/contents/"))).toHaveLength(0);
   });
 
+  it("returns null for archived repositories so boot falls back to the guarded REST path", async () => {
+    const { gh } = makeGitHub((call) => {
+      if (call.path === "/graphql") {
+        return {
+          body: {
+            data: {
+              viewer: { login: "student", name: "Student", avatarUrl: "" },
+              repository: { isArchived: true, manifest: { text: JSON.stringify(manifest) } },
+            },
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+    expect(await loadSiteState(gh, "student", "legacy")).toBeNull();
+  });
+
   it("returns null when the repo is not a Colophon site", async () => {
     const { gh } = makeGitHub((call) => {
       if (call.path === "/graphql") {

@@ -120,6 +120,10 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
 
     const sites = await call(client, "get_site");
     expect(sites.body.sites[0].repo).toBe("my-site");
+    expect(sites.body.sites.map((entry: { repo: string }) => entry.repo)).toEqual(["my-site"]);
+    const archived = await call(client, "get_site", { site: "legacy-site" });
+    expect(archived.isError).toBe(true);
+    expect(archived.body.error.code).toBe("repo_archived");
 
     const site = await call(client, "get_site", { site: "my-site" });
     expect(site.isError).toBe(false);

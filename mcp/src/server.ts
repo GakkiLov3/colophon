@@ -36,6 +36,10 @@ const CORE_HINTS: Record<string, string> = {
   network: bi("连不上 GitHub，检查网络后重试。", "Could not reach GitHub; check your connection and retry."),
   not_found: bi("目标仓库或内容不存在；用 get_site 查看可用站点。", "The repository or content was not found; use get_site to list available sites."),
   repo_exists: bi("仓库名已经被占用，换一个 repo 名称。", "That repository name is already taken; choose another repo name."),
+  repo_archived: bi(
+    "该站点仓库已归档，请在 GitHub 取消归档后再用 Colophon 编辑；已归档仓库不会出现在站点列表中。",
+    "This site repository is archived. Unarchive it on GitHub before editing with Colophon; archived repositories are omitted from the site list.",
+  ),
   template_unavailable: bi("主题 / 骨架仓暂时不可用；用 list_templates 确认主题 id。", "The theme or skeleton repository is unavailable; check theme ids with list_templates."),
   pages_unavailable: bi("GitHub Pages 暂时没能开启，稍后重试或到仓库 Settings → Pages 检查。", "GitHub Pages could not be enabled yet; retry later or check Settings → Pages in the repository."),
   unsupported_capability: bi("当前主题不支持这个能力；先在浏览器工作台换到支持它的主题。", "The current theme does not support this capability; switch to a supporting theme in the browser Studio first."),

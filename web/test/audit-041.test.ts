@@ -85,6 +85,7 @@ test("boot policy only forgets a site on permanent errors and only logs out on a
   assert.equal(isPermanentSiteError({ code: "not_found" }), true);
   assert.equal(isPermanentSiteError({ code: "not_colophon_site" }), true);
   assert.equal(isPermanentSiteError({ code: "invalid_manifest" }), true);
+  assert.equal(isPermanentSiteError({ code: "repo_archived" }), true);
   assert.equal(isPermanentSiteError({ code: "network" }), false);
   assert.equal(isPermanentSiteError({ code: "rate_limited" }), false);
   assert.equal(isPermanentSiteError(new Error("offline")), false);

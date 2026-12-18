@@ -163,7 +163,15 @@ export function createFakeGitHub() {
                     name: "my-site",
                     description: "My site",
                     updatedAt: "2026-12-18T00:00:00Z",
+                    isArchived: false,
                     manifest: { oid: "manifest-oid" },
+                  },
+                  {
+                    name: "legacy-site",
+                    description: "Archived legacy site",
+                    updatedAt: "2026-12-17T00:00:00Z",
+                    isArchived: true,
+                    manifest: { oid: "legacy-oid" },
                   },
                 ],
                 pageInfo: { hasNextPage: false, endCursor: null },
@@ -209,6 +217,17 @@ export function createFakeGitHub() {
             ? testSphereManifest
             : testCactusManifest;
       return respond(200, { type: "file", content: toBase64(JSON.stringify(selected)) });
+    }
+
+    if (path === "/repos/student/legacy-site") {
+      return respond(200, {
+        name: "legacy-site",
+        default_branch: "main",
+        private: false,
+        archived: true,
+        html_url: "https://github.com/student/legacy-site",
+        owner: { login: "student" },
+      });
     }
 
     if (path === "/repos/student/my-site") {

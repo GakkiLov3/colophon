@@ -32,6 +32,7 @@ import {
   postTranslationPath,
   prepareImageUpload,
   prepareOptionsUpdate,
+  getRepo,
   profileChange,
   profilePath,
   projectChanges,
@@ -815,6 +816,27 @@ export class AgentSession {
       );
     });
     if (!found) {
+      // 已归档仓库已从 sites 列表排除；显式传入时给出准确的 repo_archived，而不是含糊的 not_found。
+      const repoOnly = needle.replace(/^https?:\/\/[^/]+\//i, "").replace(/\/+$/, "");
+      const [maybeOwner, maybeRepo] = repoOnly.includes("/") ? repoOnly.split("/", 2) : [undefined, repoOnly];
+      if (maybeRepo && /^[A-Za-z0-9_.-]+$/.test(maybeRepo)) {
+        try {
+          const login = sites[0]!.owner;
+          if (!maybeOwner || maybeOwner.toLowerCase() === login.toLowerCase()) {
+            const info = await getRepo(gh, login, maybeRepo);
+            if (info?.archived) {
+              throw new CoreError(
+                "repo_archived",
+                `${login}/${maybeRepo} 已经归档，请先在 GitHub 取消归档。`,
+                { details: { owner: login, repo: maybeRepo } },
+              );
+            }
+          }
+        } catch (error) {
+          if (error instanceof CoreError && error.code === "repo_archived") throw error;
+          // 其他错误忽略，仍按 not_found 返回可用站点。
+        }
+      }
       throw new CoreError(
         "not_found",
         `找不到站点「${needle}」。可用站点：${sites.map((site) => site.repo).join("、")}。`,

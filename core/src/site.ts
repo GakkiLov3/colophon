@@ -31,6 +31,7 @@ interface RepoInfo {
   default_branch: string;
   private: boolean;
   html_url: string;
+  archived?: boolean;
   owner: { login: string };
 }
 
@@ -77,6 +78,7 @@ interface SiteListResult {
         name: string;
         description: string | null;
         updatedAt: string;
+        isArchived?: boolean | null;
         manifest: { oid: string } | null;
       } | null)[];
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
@@ -93,6 +95,7 @@ query ColophonSites($cursor: String) {
         name
         description
         updatedAt
+        isArchived
         manifest: object(expression: "HEAD:.site.json") { ... on Blob { oid } }
       }
       pageInfo { hasNextPage endCursor }
@@ -100,7 +103,7 @@ query ColophonSites($cursor: String) {
   }
 }`;
 
-/** 列出当前登录账号下带 .site.json 的公开仓库，供工作台切换站点。 */
+/** 列出当前登录账号下带 .site.json 的未归档公开仓库，供工作台切换站点。 */
 export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
   const sites: SiteSummary[] = [];
   const seen = new Set<string>();
@@ -113,6 +116,8 @@ export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
     const repositories = viewer.repositories;
 
     for (const node of repositories.nodes) {
+      // 已归档仓库不再接受写入，不能当作正常站点；跳过时也不占用 seen，避免分页脏数据挡住同页活跃项。
+      if (node?.isArchived) continue;
       if (!node?.manifest?.oid || !node.name) continue;
       const key = node.name.toLowerCase();
       if (seen.has(key)) continue;
@@ -518,6 +523,11 @@ export async function applyTheme(
 export async function connectSite(gh: GitHub, owner: string, repo: string): Promise<Site> {
   const info = await getRepo(gh, owner, repo);
   if (!info) throw new CoreError("not_found");
+  if (info.archived) {
+    throw new CoreError("repo_archived", `${owner}/${repo} 已经归档，请先在 GitHub 取消归档。`, {
+      details: { owner, repo },
+    });
+  }
   const manifest = await readManifest(gh, owner, repo);
   return toSite(owner, repo, info.default_branch, manifest);
 }
