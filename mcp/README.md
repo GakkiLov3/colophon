@@ -1,4 +1,4 @@
-# `@colophon/mcp` — Colophon Agent 契约（0.5.3 Phase A）
+# `@colophon/mcp` — Colophon Agent 契约（0.5.3 Phase B）
 
 薄 stdio MCP 适配层：把 `@colophon/core` 的内容校验、单次提交、站点设置和构建状态暴露给用户自己带的 AI agent（OpenCode / WorkBuddy / Cursor / Claude Code 等）。**不自建 AI、不存用户内容、不在服务端持有 token。**
 
@@ -55,6 +55,8 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `upsert_post` | **否，仅暂存** | 新建/更新文章；省略 `slug` 自动生成；已有 slug 只改传入字段，并保留 `draft` / `pinned` / 自定义 frontmatter 扩展字段；日期/标签/封面先过 core 校验 |
 | `upsert_project` | **否，仅暂存** | 新建/更新作品；支持 `slug/title/description/cover/link/order/start/end`（`YYYY-MM` 或 `end:"present"`，空串清除时间段）；省略 slug 自动生成；保留正文、未传字段与扩展字段；复用 Core 项目校验 |
 | `upsert_note` | **否，仅暂存** | 新建/更新小笺，只有 `date`（真实 `YYYY-MM-DD`）与 Markdown 正文；主题需启用 notes 能力，否则 `unsupported_capability`；传 `tags` / 标题 / 摘要 / 描述 / 封面会被拒绝；省略 slug 用 Core 规则生成 |
+| `upload_image` | **否，仅暂存** | 传入 `name` + base64 图片数据（可选 `title` / `date`）：只支持 png / jpg / gif / webp / avif、二进制 ≤5MB、拒绝 SVG；Core 校验扩展名、真实魔数与重名自动 `-2/-3`；返回可读文件名、`/uploads/...` 站内路径、字节数与 SHA-256，不返回 base64；最终随同一次 `publish` 写入 `public/uploads/` |
+| `delete_content` | **否，仅暂存** | 暂存删除一篇文章/作品/小笺，必须传 `confirm: true`；先展示目标并获用户明确确认再调用，真正删除只在 `publish(confirm: true)`；不能删整站、配置、主题源码、工作流或上传图片；Git 历史仍保留旧内容，历史回退仍只在浏览器工作台 |
 | `update_profile` | **否，仅暂存** | 局部更新个人资料；`social` 传入时整体替换；保留 `profile.json` 的未声明扩展字段 |
 | `update_options` | **否，仅暂存** | 局部补丁更新语言、主题选项、identity、menu 等；普通对象深合并（局部 identity 更新保留 logo/favicon 等兄弟键），数组整体替换；`identity:null` / `menu:null` 清空；未知键与 key/token/secret 类字段会被拒绝 |
 | `validate` | 否 | 校验当前站点 + 暂存改动（含 `site.json` 白名单与敏感字段）；返回 `scope / slug / field / code / message / hint` 结构化问题，不暴露仓库文件路径 |
@@ -62,22 +64,21 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | `get_status` | 否 | 查看最新或指定 commit 的 Actions 构建阶段（准备 / 渲染 / 上线）与失败位置 |
 | `discard_changes` | 否 | 放弃当前 MCP 会话的暂存改动 |
 
-### 规划中的能力（0.5.3 B/C 尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
+### 规划中的能力（0.5.3 Phase C 尚未提供，见 [PLAN.md](../PLAN.md) §3.2）
 
-当前发布的 MCP 有上表的 13 个工具；以下为 0.5.3 其余规划能力，未实现前不会出现在工具列表里：
+当前发布的 MCP 有上表的 15 个工具；以下为 0.5.3 最后阶段规划能力，未实现前不会出现在工具列表里：
 
-- **媒体与删除**：`upload_image`（暂存图片，随 `publish` 同一次提交）、`delete_content`（暂存删除，需用户确认）。
-- **主题**：`set_theme`（需独立确认；保留内容、资料、小笺与设置）。
+- **主题**：`set_theme`（需独立确认；保留内容、资料、小笺与设置；无 pending、fresh HEAD / `expectedParentSha`）。
 - **明确不开放 / 不做**：历史回退（`rollback` / `rollbackTo`）暂不开放 MCP，继续只在浏览器工作台；不做 `delete_site`、任意文件读写、直接改 `.site.json` / 工作流 / 主题源码、通过 MCP 写入 token 或统计 key、自动发布、服务端暂存。
 
 ### 暂存与确认
 
-- `upsert_post` / `upsert_project` / `upsert_note` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿不持久化，避免在用户仓库里留下未发布内容；`preview_changes` 只读展示字段前后值与将写入的完整内容。
+- `upsert_post` / `upsert_project` / `upsert_note` / `upload_image` / `delete_content` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿与图片 base64 不持久化，避免在用户仓库里留下未发布内容；`preview_changes` 只读展示字段前后值、将写入的完整文本内容与图片的文件名、计划站内路径、字节数、SHA-256（不返回 base64），图片本身的字节随 `publish` 提交；删除未发布的暂存新建只会撤销草稿，不生成远端删除。
 - `publish` 前必须把改动摘要与正文预览展示给用户，并得到明确同意；`confirm` 是必填的 `true`。若仓库在暂存后有新提交，publish 返回 `commit_conflict` 并保留暂存，由用户决定丢弃重来。
 - 同一 MCP server 的读写/暂存/发布调用**串行执行**，并发工具调用不会互相覆盖 pending 或丢掉其中一次修改；待发布草稿仍只在进程内存里。
 - MCP 的 instructions、工具描述、错误 hint、登录错误与成功响应的 `next` / `message` 为**英文 + 中文双语**，英文用户可以让 agent 全程用英文交互；核心校验 `message` 仍以中文为主，agent 应用用户语言解释（保留 `code` / 字段 / `hint`）。
 - Colophon 自己返回的错误是受控的 `{error:{code,message,hint?,issues?}}`；MCP SDK 在进入工具前做的 schema 校验（例如缺少必填 `confirm: true`）会以协议级 `MCP error -32602` 返回，不包含 token 或文件路径。
-- 写路径只允许内容目录、个人资料、`src/data/site.json` 和带 Colophon 标记的 `AGENTS.md`；不能改主题代码、`.site.json` 或工作流，也不支持删除内容。`AGENTS.md` 只能包含与当前 manifest 的 `renderAgentsGuide` 完全一致的唯一受管块，标记外人工内容可保留。
+- 写路径只允许内容目录（含受控删除文章/作品/小笺）、个人资料、`src/data/site.json`、`public/uploads/` 下通过魔数校验的受控图片（含合法 base64 编码）和带 Colophon 标记的 `AGENTS.md`；不能改主题代码、`.site.json` 或工作流，拒绝任意 `content: null` 删除、目录穿越、SVG 或超过 5MB 的图片。`AGENTS.md` 只能包含与当前 manifest 的 `renderAgentsGuide` 完全一致的唯一受管块，标记外人工内容可保留。
 - 工具结果不返回仓库原始文件路径（校验问题转换成 `scope`/`slug`/`field`）。
 - `site.json` 只允许当前 manifest 声明的主题选项、已知内置主题的隐藏选项、`lang`、`shareImage`、`identity.{logo,favicon,footer}`、`menu[{label,href}]`、`features.robots`、`analytics.{id,showOnSite}`、`verification.{google,bing}`；任意层未知键或 `key`/`token`/`secret`/`password` 等凭据字段会被 `validate` / `publish` 拒绝，凭据绝不写入公开仓库。
 
@@ -119,4 +120,4 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 ```
 
-测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)；0.5.2 Low 残余清零与复审见 [`docs/acceptance-0.5.2.md`](../docs/acceptance-0.5.2.md)。
+测试用内存传输走真实 MCP 协议（`test/server.test.ts`），并用本地假 GitHub 验证读取、暂存、选项白名单/深合并、扩展字段保留、并发暂存、冲突、单次提交、图片校验与删除确认、`AGENTS.md` 更新与构建状态；Device Flow/CLI 在 `test/auth.test.ts` 用假 OAuth 响应覆盖。0.5 / 0.5.1 的真实生产走查、英文交互、冲突与独立对抗式复审记录见 [`docs/acceptance-0.5.md`](../docs/acceptance-0.5.md)；0.5.2 Low 残余清零与复审见 [`docs/acceptance-0.5.2.md`](../docs/acceptance-0.5.2.md)。

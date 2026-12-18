@@ -1,13 +1,33 @@
 import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START, renderAgentsGuide } from "./agents-guide";
 import { validateIdentityAndMenu, validateOptions } from "./options";
-import { isValidSlug, notesEnabled, profilePath } from "./content";
+import { isValidSlug, notePath, notesEnabled, postPath, profilePath, projectPath } from "./content";
 import { CoreError } from "./errors";
 import type { GitHub } from "./github";
-import { commitChangesDetailed, type CommitResult, type FileChange } from "./publish";
-import type { Change, Issue, Site, SiteState } from "./types";
+import { commitChangesDetailed, validateImagePayload, type CommitResult, type FileChange } from "./publish";
+import type { Change, Issue, Site, SiteManifest, SiteState } from "./types";
 import { validateNote, validatePost, validateProfile, validateProject } from "./validate";
 
 export const AGENT_OPTIONS_PATH = "src/data/site.json";
+
+/** 构造 MCP 受控删除改动：只能删除当前主题启用且合法路径的文章/作品/小笺 */
+export function deleteAgentChange(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string): Change {
+  if (typeof slug !== "string" || !isValidSlug(slug)) {
+    throw new CoreError("invalid_input", "要删除内容的 slug 不在合法格式内。");
+  }
+  if (kind === "post") {
+    return { path: postPath(manifest, slug), content: null, delete: true };
+  }
+  if (kind === "project") {
+    return { path: projectPath(manifest, slug), content: null, delete: true };
+  }
+  if (kind === "note") {
+    if (!notesEnabled(manifest) || !manifest.content.notes?.trim()) {
+      throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），不能删除小笺。");
+    }
+    return { path: notePath(manifest, slug), content: null, delete: true };
+  }
+  throw new CoreError("invalid_input", "只能删除文章、作品或小笺。");
+}
 
 /** 校验站点整份内容（工作台与 MCP 共用同一套规则）。 */
 export function validateSiteState(
@@ -82,8 +102,55 @@ export async function commitAgentChanges(
       throw new CoreError("invalid_input", "待发布改动里有不合法或重复的文件。");
     }
     seen.add(path);
+    if (change.delete !== undefined) {
+      if (change.delete !== true || change.content !== null || change.encoding !== undefined) {
+        throw new CoreError("invalid_input", "删除改动格式不合法。");
+      }
+      if (
+        path === AGENTS_GUIDE_PATH ||
+        path === AGENT_OPTIONS_PATH ||
+        path === profile ||
+        path.startsWith("public/uploads/")
+      ) {
+        throw new CoreError("invalid_input", "Agent 只能删除文章、作品或小笺，不能删除配置、指南或图片。");
+      }
+      if (assertMarkdownIn(change, manifest.content.posts, "文章")) {
+        kinds.add("posts");
+      } else if (assertMarkdownIn(change, manifest.content.projects, "作品")) {
+        kinds.add("projects");
+      } else if (notesDir && assertMarkdownIn(change, notesDir, "小笺")) {
+        kinds.add("notes");
+      } else {
+        throw new CoreError("invalid_input", "Agent 只能删除文章、作品或小笺。");
+      }
+      files.push({ path, content: null });
+      continue;
+    }
     if (change.content === null || typeof change.content !== "string") {
       throw new CoreError("invalid_input", "Agent 只能新增或修改内容，不能删除文件。");
+    }
+    if (change.encoding !== undefined) {
+      if (change.encoding !== "base64") {
+        throw new CoreError("invalid_input", "不支持的改动编码。");
+      }
+      if (!path.startsWith("public/uploads/")) {
+        throw new CoreError("invalid_input", "Agent 只能把图片写入 public/uploads/。");
+      }
+      const fileName = path.slice("public/uploads/".length);
+      if (
+        !fileName ||
+        fileName === "." ||
+        fileName === ".." ||
+        fileName.startsWith(".") ||
+        fileName.includes("/") ||
+        fileName.includes("\\")
+      ) {
+        throw new CoreError("invalid_input", "图片文件名不合法。");
+      }
+      const validated = validateImagePayload(fileName, change.content);
+      kinds.add("images");
+      files.push({ path, content: { base64: validated.base64 } });
+      continue;
     }
 
     if (path === AGENTS_GUIDE_PATH) {

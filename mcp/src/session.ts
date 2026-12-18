@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   AGENTS_GUIDE_PATH,
   agentsGuideChange,
@@ -6,6 +6,7 @@ import {
   connectSite,
   CoreError,
   createSite,
+  deleteAgentChange,
   getBranchHead,
   getLatestRun,
   getRunForCommit,
@@ -14,13 +15,16 @@ import {
   getThemeManifest,
   getThemeRegistry,
   listSites,
+  listUploadNames,
   makeNoteSlug,
+  normalizeDate,
   noteChange,
   notesEnabled,
   parseNote,
   parsePost,
   parseProject,
   postChange,
+  prepareImageUpload,
   prepareOptionsUpdate,
   profileChange,
   profilePath,
@@ -29,6 +33,7 @@ import {
   runStage,
   sortNotes,
   summarizeRunStages,
+  validateImagePayload,
   validateNote,
   validatePost,
   validateProfile,
@@ -55,6 +60,10 @@ function siteId(site: Pick<Site, "owner" | "repo">): string {
 
 function siteKey(site: Pick<Site, "owner" | "repo">): string {
   return `${site.owner}/${site.repo}`.toLowerCase();
+}
+
+function sha256Base64(base64: string): string {
+  return createHash("sha256").update(Buffer.from(base64, "base64")).digest("hex");
 }
 
 function localDate(date: Date): string {
@@ -199,6 +208,22 @@ function buildPreviewEntries(
   const entries: PreviewEntry[] = [];
 
   for (const [path, change] of pending.changes) {
+    if (path.startsWith("public/uploads/") && change.encoding === "base64" && typeof change.content === "string") {
+      const fileName = path.slice("public/uploads/".length);
+      const sitePath = `/uploads/${fileName}`;
+      const bytes = Buffer.from(change.content, "base64").length;
+      const sha256 = sha256Base64(change.content);
+      entries.push({
+        kind: "image",
+        action: "create",
+        name: fileName,
+        sitePath,
+        bytes,
+        sha256,
+        fields: [{ field: "file", before: null, after: { name: fileName, sitePath, bytes, sha256 } }],
+      });
+      continue;
+    }
     if (path === AGENT_OPTIONS_PATH) {
       const keys = changedTopLevelKeys(pending.baseline.options, pending.options);
       entries.push({
@@ -410,6 +435,9 @@ export interface PreviewEntry {
   name?: string;
   /** 图片发布后的公开站内路径，如 /uploads/...；不含仓库原始路径 */
   sitePath?: string;
+  /** 图片字节数与 SHA-256（预览不返回 base64 原文） */
+  bytes?: number;
+  sha256?: string;
   fields?: PreviewField[];
   /** 将写入的完整文本内容（Markdown / JSON / AGENTS.md）；删除为 null；图片不返回 base64 */
   content?: string | null;
@@ -453,6 +481,20 @@ export interface UpsertNoteInput {
   slug?: string;
   date?: string;
   body?: string;
+}
+
+export interface UploadImageInput {
+  site?: string;
+  name: string;
+  base64: string;
+  title?: string;
+  date?: string;
+}
+
+export interface DeleteContentInput {
+  site?: string;
+  kind: ContentKind;
+  slug: string;
 }
 
 export interface GetSiteFilters {
@@ -503,7 +545,10 @@ function pendingSummary(pending: PendingSession): PendingSummary[] {
   const baseProjects = new Map(pending.baseline.projects.map((project) => [project.slug, project]));
   const baseNotes = new Map(pending.baseline.notes.map((note) => [note.slug, note]));
   for (const [path, change] of pending.changes) {
-    if (path === AGENT_OPTIONS_PATH) {
+    if (path.startsWith("public/uploads/") && change.encoding === "base64") {
+      const name = path.slice("public/uploads/".length);
+      result.push({ kind: "image", action: "create", name, path: `/uploads/${name}` });
+    } else if (path === AGENT_OPTIONS_PATH) {
       result.push({
         kind: "site",
         action: "update",
@@ -1038,6 +1083,141 @@ export class AgentSession {
         "Changes are staged only in this MCP session and are not on GitHub yet. Review the preview and call publish only after explicit user confirmation.",
       ),
     };
+  }
+
+  async uploadImage(gh: GitHub, input: UploadImageInput) {
+    return this.exclusive(() => this.uploadImageNow(gh, input));
+  }
+
+  private async uploadImageNow(gh: GitHub, input: UploadImageInput) {
+    if (input.title !== undefined && typeof input.title !== "string") {
+      throw new CoreError("invalid_input", "图片标题必须是字符串。");
+    }
+    if (input.date !== undefined && (typeof input.date !== "string" || normalizeDate(input.date) !== input.date)) {
+      throw new CoreError("invalid_input", "图片日期必须是真实存在的 YYYY-MM-DD。");
+    }
+    const validated = validateImagePayload(input.name, input.base64);
+    const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
+    try {
+      const remote = await listUploadNames(gh, site, pending.baseSha);
+      const staged = [...pending.changes.keys()]
+        .filter((path) => path.startsWith("public/uploads/"))
+        .map((path) => path.slice("public/uploads/".length));
+      const prepared = prepareImageUpload({
+        name: input.name,
+        base64: validated.base64,
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.date !== undefined ? { date: input.date } : {}),
+        existing: [...remote, ...staged],
+      });
+      pending.changes.set(prepared.path, {
+        path: prepared.path,
+        content: prepared.base64,
+        encoding: "base64",
+      });
+      return {
+        status: "staged" as const,
+        image: {
+          name: prepared.fileName,
+          path: prepared.sitePath,
+          bytes: prepared.size,
+          sha256: sha256Base64(prepared.base64),
+        },
+        pending: pendingSummary(pending),
+        next: bi(
+          "图片只在当前 MCP 会话暂存，尚未写入 GitHub。用 preview_changes 展示路径与字节信息；用户明确确认后调用 publish 与其它改动一起在同一次提交写入。",
+          "The image is staged only in this MCP session and is not on GitHub yet. Show its planned path and byte info with preview_changes, then call publish after explicit confirmation to commit it with any other staged changes in one commit.",
+        ),
+      };
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
+  }
+
+  async deleteContent(gh: GitHub, input: DeleteContentInput) {
+    return this.exclusive(() => this.deleteContentNow(gh, input));
+  }
+
+  private async deleteContentNow(gh: GitHub, input: DeleteContentInput) {
+    const kind = input.kind;
+    if (kind !== "post" && kind !== "project" && kind !== "note") {
+      throw new CoreError("invalid_input", "kind 只能是 post、project 或 note。");
+    }
+    const slug = typeof input.slug === "string" ? input.slug.trim() : "";
+    if (!slug) throw new CoreError("invalid_input", "要删除内容的 slug 不能为空。");
+    const labels: Record<ContentKind, string> = { post: "文章", project: "作品", note: "小笺" };
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    try {
+      if (kind === "note" && !notesEnabled(site.manifest)) {
+        throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），不能删除小笺。");
+      }
+      const currentList: { slug: string }[] =
+        kind === "post" ? state.posts : kind === "project" ? state.projects : state.notes;
+      const target = currentList.find((item) => item.slug === slug) as
+        | Post
+        | Project
+        | Note
+        | undefined;
+      if (!target) {
+        throw new CoreError("not_found", `没有找到${labels[kind]}「${slug}」。`);
+      }
+      const baselineList: { slug: string }[] =
+        kind === "post"
+          ? pending.baseline.posts
+          : kind === "project"
+            ? pending.baseline.projects
+            : pending.baseline.notes;
+      const existedInBaseline = baselineList.some((item) => item.slug === slug);
+      const change = deleteAgentChange(site.manifest, kind, slug);
+      if (!existedInBaseline) {
+        // 刚暂存、尚未发布的新内容：直接撤销草稿，不生成远端删除
+        pending.changes.delete(change.path);
+        pending.effective = {
+          ...state,
+          ...(kind === "post"
+            ? { posts: state.posts.filter((item) => item.slug !== slug) }
+            : kind === "project"
+              ? { projects: state.projects.filter((item) => item.slug !== slug) }
+              : { notes: state.notes.filter((item) => item.slug !== slug) }),
+        };
+        if (pending.changes.size === 0) this.pending = null;
+        return {
+          status: "unstaged" as const,
+          kind,
+          slug,
+          pending: this.pending ? pendingSummary(this.pending) : [],
+          next: bi(
+            `已移除尚未发布的${labels[kind]}草稿，没有需要提交的删除。`,
+            `Removed the unpublished ${kind} draft; no repository deletion is pending.`,
+          ),
+        };
+      }
+      pending.changes.set(change.path, change);
+      pending.effective = {
+        ...state,
+        ...(kind === "post"
+          ? { posts: state.posts.filter((item) => item.slug !== slug) }
+          : kind === "project"
+            ? { projects: state.projects.filter((item) => item.slug !== slug) }
+            : { notes: state.notes.filter((item) => item.slug !== slug) }),
+      };
+      return {
+        status: "staged" as const,
+        kind,
+        slug,
+        action: "delete" as const,
+        ...(kind === "note" ? { date: (target as Note).date } : { title: (target as Post | Project).title }),
+        pending: pendingSummary(pending),
+        next: bi(
+          `删除${labels[kind]}的改动只在当前 MCP 会话暂存，尚未写入 GitHub。用 preview_changes 展示将删除的字段与内容，用户明确确认后调用 publish(confirm:true) 才会真正提交；Git 历史仍保留旧内容。`,
+          `The ${kind} deletion is staged only in this MCP session and is not on GitHub yet. Show the fields/content in preview_changes, then call publish(confirm=true) only after explicit confirmation; Git history still keeps the old content.`,
+        ),
+      };
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
   }
 
   async updateProfile(gh: GitHub, input: UpdateProfileInput) {

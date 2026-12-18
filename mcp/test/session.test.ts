@@ -928,6 +928,255 @@ describe("AgentSession", () => {
     );
   });
 
+  it("stages images with validation, readable dedupe names, metadata preview and one-commit publish", async () => {
+    const PNG_12 = "iVBORw0KGgoAAAAN";
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    state.files.set("public/uploads/我的-图片-2026-12-18.png", "existing");
+    const session = new AgentSession();
+    const first = await session.uploadImage(gh, {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "我的 图片",
+      date: "2026-12-18",
+    });
+    expect(first).toMatchObject({
+      status: "staged",
+      image: {
+        name: "我的-图片-2026-12-18-2.png",
+        path: "/uploads/我的-图片-2026-12-18-2.png",
+        bytes: 12,
+      },
+    });
+    const second = await session.uploadImage(gh, {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "我的 图片",
+      date: "2026-12-18",
+    });
+    expect(second).toMatchObject({
+      image: { name: "我的-图片-2026-12-18-3.png", path: "/uploads/我的-图片-2026-12-18-3.png" },
+    });
+    const preview = await session.previewChanges(gh, "my-site");
+    const images = preview.changes.filter((entry) => entry.kind === "image");
+    expect(images).toHaveLength(2);
+    expect(images[0]).toMatchObject({
+      kind: "image",
+      action: "create",
+      name: "我的-图片-2026-12-18-2.png",
+      sitePath: "/uploads/我的-图片-2026-12-18-2.png",
+      bytes: 12,
+      fields: [
+        {
+          field: "file",
+          before: null,
+          after: {
+            name: "我的-图片-2026-12-18-2.png",
+            sitePath: "/uploads/我的-图片-2026-12-18-2.png",
+            bytes: 12,
+          },
+        },
+      ],
+    });
+    expect(JSON.stringify(preview)).not.toContain(PNG_12);
+    expect(await session.validate(gh, "my-site")).toMatchObject({ ok: true, errors: 0, warnings: 0 });
+    const published = await session.publish(gh, "my-site");
+    expect(published.status).toBe("committed");
+    expect(published.files).toBe(3);
+    expect(published.summary).toContainEqual({ kind: "agentGuide", action: "create" });
+    expect(published.summary.filter((entry) => entry.kind === "image")).toHaveLength(2);
+    expect(state.files.has("public/uploads/我的-图片-2026-12-18-2.png")).toBe(true);
+    expect(state.files.has("public/uploads/我的-图片-2026-12-18-3.png")).toBe(true);
+    expect(JSON.stringify(published)).not.toContain(PNG_12);
+    // 发布后远端 uploads 已包含本次与既有图片，继续上传必须取下一个序号
+    const third = await session.uploadImage(gh, {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "我的 图片",
+      date: "2026-12-18",
+    });
+    expect(third).toMatchObject({ image: { name: "我的-图片-2026-12-18-4.png" } });
+    expect((await session.discardChanges(gh, "my-site")).discarded).toBe(true);
+  });
+
+  it("rejects invalid image payloads before touching GitHub or leaving pending state", async () => {
+    const PNG_12 = "iVBORw0KGgoAAAAN";
+    const fake = createFakeGitHub();
+    const session = new AgentSession();
+    const cases = [
+      { name: "x.svg", base64: PNG_12 },
+      { name: "x.png", base64: "iVBORw0K" },
+      { name: "x.png", base64: "!!!!" },
+      { name: "x.png", base64: PNG_12, date: "2026-02-30" },
+      { name: "x.png", base64: PNG_12, title: 42 as never },
+    ];
+    for (const input of cases) {
+      await expect(session.uploadImage(fake.gh, { site: "my-site", ...input })).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+    }
+    expect(fake.calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+    expect(fake.state.head).toBe("head1");
+    expect(await session.validate(fake.gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+  });
+
+  it("keeps staged images after a remote commit conflict and discards them cleanly", async () => {
+    const PNG_12 = "iVBORw0KGgoAAAAN";
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    const uploader = new AgentSession();
+    const other = new AgentSession();
+    await uploader.uploadImage(gh, {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "Conflict",
+      date: "2026-12-18",
+    });
+    await other.upsertPost(gh, {
+      site: "my-site",
+      slug: "remote-move",
+      title: "Remote move",
+      published: "2026-12-18",
+      body: "Remote commit.",
+    });
+    await other.publish(gh, "my-site");
+    const movedHead = state.head;
+    await expect(uploader.publish(gh, "my-site")).rejects.toMatchObject({ code: "commit_conflict" });
+    expect(state.head).toBe(movedHead);
+    expect(state.files.has("public/uploads/Conflict-2026-12-18.png")).toBe(false);
+    const preview = await uploader.previewChanges(gh, "my-site");
+    expect(preview.changes).toEqual([
+      expect.objectContaining({ kind: "image", action: "create", name: "Conflict-2026-12-18.png" }),
+    ]);
+    expect(JSON.stringify(preview)).not.toContain(PNG_12);
+    const discarded = await uploader.discardChanges(gh, "my-site");
+    expect(discarded).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "image", action: "create" }] });
+    expect(await uploader.validate(gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+  });
+
+  it("stages, previews and publishes guarded content deletions for posts, projects and notes", async () => {
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    const session = new AgentSession();
+    const beforeHead = state.head;
+    const postDelete = await session.deleteContent(gh, { site: "my-site", kind: "post", slug: "hello" });
+    expect(postDelete).toMatchObject({
+      status: "staged",
+      kind: "post",
+      slug: "hello",
+      action: "delete",
+      title: "Hello",
+      pending: [{ kind: "post", action: "delete", slug: "hello", title: "Hello" }],
+    });
+    const preview = await session.previewChanges(gh, "my-site");
+    const deleted = preview.changes.find((entry) => entry.kind === "post");
+    expect(deleted).toMatchObject({
+      action: "delete",
+      slug: "hello",
+      content: null,
+      fields: expect.arrayContaining([
+        { field: "title", before: "Hello", after: null },
+        { field: "body", before: "Hello body.", after: null },
+        { field: "tags", before: ["start"], after: null },
+      ]),
+    });
+    expect(await session.validate(gh, "my-site")).toMatchObject({ ok: true });
+    expect(view(await session.getSite(gh, "my-site", true, { kind: "post" })).posts).toEqual([]);
+    const published = await session.publish(gh, "my-site");
+    expect(published.status).toBe("committed");
+    expect(published.files).toBe(2);
+    expect(published.summary).toContainEqual({ kind: "post", action: "delete", slug: "hello", title: "Hello" });
+    expect(published.summary).toContainEqual({ kind: "agentGuide", action: "create" });
+    expect(state.head).not.toBe(beforeHead);
+    expect(state.files.has("src/content/posts/hello.md")).toBe(false);
+    expect(await session.validate(gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+
+    // 主题不支持小笺时受控拒绝且不留暂存
+    const baseSession = new AgentSession();
+    await expect(
+      baseSession.deleteContent(gh, { site: "my-site", kind: "note", slug: "memo" }),
+    ).rejects.toMatchObject({ code: "unsupported_capability" });
+    expect(await baseSession.validate(gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+
+    // 在启用 notes 的主题下，新建并发布作品/小笺后再受控删除
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    state.files.set("public/uploads/keep.png", "keep");
+    const media = new AgentSession();
+    await media.upsertProject(gh, { site: "my-site", slug: "temp-project", title: "Temp project" });
+    await media.publish(gh, "my-site");
+    const projectDelete = await media.deleteContent(gh, { site: "my-site", kind: "project", slug: "temp-project" });
+    expect(projectDelete).toMatchObject({ status: "staged", kind: "project", action: "delete", title: "Temp project" });
+    expect((await media.previewChanges(gh, "my-site")).changes[0]).toMatchObject({
+      kind: "project",
+      action: "delete",
+      slug: "temp-project",
+      content: null,
+      fields: expect.arrayContaining([{ field: "title", before: "Temp project", after: null }]),
+    });
+    expect((await media.publish(gh, "my-site")).summary).toContainEqual({
+      kind: "project",
+      action: "delete",
+      slug: "temp-project",
+      title: "Temp project",
+    });
+    expect(state.files.has("src/content/projects/temp-project.md")).toBe(false);
+
+    await media.upsertNote(gh, { site: "my-site", slug: "temp-note", date: "2026-12-18", body: "Temporary note." });
+    await media.publish(gh, "my-site");
+    const noteDelete = await media.deleteContent(gh, { site: "my-site", kind: "note", slug: "temp-note" });
+    expect(noteDelete).toMatchObject({ status: "staged", kind: "note", action: "delete", date: "2026-12-18" });
+    expect((await media.previewChanges(gh, "my-site")).changes[0]).toMatchObject({
+      kind: "note",
+      action: "delete",
+      slug: "temp-note",
+      content: null,
+      fields: expect.arrayContaining([{ field: "body", before: "Temporary note.", after: null }]),
+    });
+    await media.publish(gh, "my-site");
+    expect(state.files.has("src/content/notes/temp-note.md")).toBe(false);
+    expect(state.files.has("public/uploads/keep.png")).toBe(true);
+  });
+
+  it("cancels unpublished staged creations and validates deletion targets without touching GitHub", async () => {
+    const fake = createFakeGitHub();
+    const { gh, state } = fake;
+    const session = new AgentSession();
+    await expect(
+      session.deleteContent(gh, { site: "my-site", kind: "post", slug: "" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      session.deleteContent(gh, { site: "my-site", kind: "post", slug: "missing" }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      session.deleteContent(gh, { site: "my-site", kind: "term" as never, slug: "x" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+
+    await session.upsertPost(gh, { site: "my-site", slug: "draft-post", title: "Draft", body: "Draft body" });
+    const cancelled = await session.deleteContent(gh, { site: "my-site", kind: "post", slug: "draft-post" });
+    expect(cancelled).toMatchObject({ status: "unstaged", kind: "post", slug: "draft-post", pending: [] });
+    expect(await session.validate(gh, "my-site")).toMatchObject({ ok: true, pending: [] });
+
+    // 忽略不存在目标时保留已有暂存改动
+    await session.upsertPost(gh, { site: "my-site", slug: "draft-post", title: "Draft", body: "Draft body" });
+    await expect(
+      session.deleteContent(gh, { site: "my-site", kind: "project", slug: "missing-project" }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    expect((await session.validate(gh, "my-site")).pending).toHaveLength(1);
+
+    // 已发布内容暂存删除后再放弃，远端不变
+    const discardSession = new AgentSession();
+    await discardSession.deleteContent(gh, { site: "my-site", kind: "post", slug: "hello" });
+    const discarded = await discardSession.discardChanges(gh, "my-site");
+    expect(discarded).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "post", action: "delete" }] });
+    expect(state.files.has("src/content/posts/hello.md")).toBe(true);
+    expect(state.head).toBe("head1");
+    expect(fake.calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+  });
+
   it("formats issues without exposing repository paths", () => {
     expect(publicIssue({ level: "error", path: "posts/a.md#title", code: "title_required", message: "no" })).toEqual({
       level: "error",

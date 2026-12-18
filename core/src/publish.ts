@@ -328,21 +328,85 @@ function matchesImageMagic(ext: string, binary: string): boolean {
   return false;
 }
 
-/** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
-export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOptions): Promise<string> {
-  const ext = options.name.split(".").pop()?.toLowerCase() ?? "";
+export interface ValidatedImagePayload {
+  ext: string;
+  base64: string;
+  size: number;
+}
+
+/** 校验 base64 图片负载（扩展名、大小、魔数）；不写 GitHub，不生成文件名 */
+export function validateImagePayload(name: string, base64: string): ValidatedImagePayload {
+  if (typeof name !== "string" || typeof base64 !== "string") {
+    throw new CoreError("invalid_input", "图片文件名和 base64 数据必须是字符串。");
+  }
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (!IMAGE_EXT.test(ext)) {
     throw new CoreError("invalid_input", "只支持 png / jpg / gif / webp / avif，不支持 SVG。");
   }
-
-  const bytes = options.base64.replace(/\s+/g, "");
+  const bytes = base64.replace(/\s+/g, "");
   if (!bytes) throw new CoreError("invalid_input", "图片文件是空的。");
   const decodedLength = Math.floor((bytes.length * 3) / 4) - (bytes.endsWith("==") ? 2 : bytes.endsWith("=") ? 1 : 0);
   if (decodedLength > MAX_UPLOAD_BYTES) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
   const binary = decodeBase64Bytes(bytes);
+  if (binary.length > MAX_UPLOAD_BYTES) throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
   if (!matchesImageMagic(ext, binary)) {
     throw new CoreError("invalid_input", "文件内容与图片扩展名不一致。");
   }
+  return { ext, base64: bytes, size: binary.length };
+}
+
+export interface PreparedImageUpload {
+  path: string;
+  sitePath: string;
+  fileName: string;
+  base64: string;
+  size: number;
+}
+
+/** 生成可读且不冲突的站内图片路径；供工作台立即提交与 MCP 暂存共用 */
+export function prepareImageUpload(input: {
+  name: string;
+  base64: string;
+  title?: string | undefined;
+  date?: string | undefined;
+  existing?: Iterable<string> | undefined;
+}): PreparedImageUpload {
+  const validated = validateImagePayload(input.name, input.base64);
+  const fileName = uploadFileName({
+    title: input.title,
+    name: input.name,
+    date: input.date,
+    existing: input.existing,
+  });
+  return {
+    path: `public/uploads/${fileName}`,
+    sitePath: `/uploads/${fileName}`,
+    fileName,
+    base64: validated.base64,
+    size: validated.size,
+  };
+}
+
+/** 读取 uploads 目录现有文件名；目录不存在视为空 */
+export async function listUploadNames(gh: GitHub, site: Site, ref: string): Promise<string[]> {
+  try {
+    const listing = await gh.request<{ name?: string }[]>(
+      "GET",
+      `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(ref)}`,
+    );
+    if (!Array.isArray(listing)) return [];
+    return listing
+      .map((entry) => (entry && typeof entry.name === "string" ? entry.name : null))
+      .filter((name): name is string => typeof name === "string" && name !== "");
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "not_found") return [];
+    throw error;
+  }
+}
+
+/** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
+export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOptions): Promise<string> {
+  const validated = validateImagePayload(options.name, options.base64);
 
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -351,32 +415,25 @@ export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOp
       `/repos/${site.owner}/${site.repo}/git/ref/heads/${encodeURIComponent(site.branch)}`,
     );
     const parentSha = ref.object.sha;
-    const existing: string[] = [];
-    try {
-      const listing = await gh.request<{ name?: string }[]>(
-        "GET",
-        `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(parentSha)}`,
-      );
-      if (Array.isArray(listing)) {
-        for (const entry of listing) if (entry && typeof entry.name === "string") existing.push(entry.name);
-      }
-    } catch (error) {
-      if (!(error instanceof CoreError) || error.code !== "not_found") throw error;
-    }
-
-    const file = uploadFileName({ title: options.title, name: options.name, date: options.date, existing });
-    const path = `public/uploads/${file}`;
+    const existing = await listUploadNames(gh, site, parentSha);
+    const prepared = prepareImageUpload({
+      title: options.title,
+      name: options.name,
+      base64: validated.base64,
+      date: options.date,
+      existing,
+    });
 
     try {
       const committed = await commitChangesDetailed(
         gh,
         { owner: site.owner, repo: site.repo, branch: site.branch },
-        [{ path, content: { base64: bytes } }],
-        `colophon: upload ${file}`,
+        [{ path: prepared.path, content: { base64: prepared.base64 } }],
+        `colophon: upload ${prepared.fileName}`,
         { expectedParentSha: parentSha, conflictMessage: "上传时仓库刚有新提交，请重试。" },
       );
       options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
-      return `/uploads/${file}`;
+      return prepared.sitePath;
     } catch (error) {
       lastError = error;
       if (!(error instanceof CoreError) || error.code !== "commit_conflict" || attempt === 2) throw error;

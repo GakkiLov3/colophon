@@ -17,6 +17,9 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("create_site 且 confirm=true");
     expect(prompt).toContain("upsert_project");
     expect(prompt).toContain("upsert_note");
+    expect(prompt).toContain("upload_image");
+    expect(prompt).toContain("delete_content");
+    expect(prompt).toContain("5MB");
     expect(prompt).toContain("preview_changes");
     expect(prompt).toContain("小笺只接受 date 和 Markdown 正文");
     expect(prompt).toContain("不要假装已经连上");
@@ -31,6 +34,9 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("create_site with confirm=true");
     expect(prompt).toContain("preview_changes");
     expect(prompt).toContain("upsert_note");
+    expect(prompt).toContain("upload_image");
+    expect(prompt).toContain("delete_content");
+    expect(prompt).toContain("5MB");
     expect(prompt).toContain("do not ask me");
     expect(prompt).toContain("Do not pretend to be connected");
     expect(prompt).not.toContain("请帮我连接");

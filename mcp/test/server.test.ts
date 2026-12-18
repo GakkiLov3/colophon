@@ -60,6 +60,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual(
       [
         "create_site",
+        "delete_content",
         "discard_changes",
         "get_site",
         "get_status",
@@ -68,6 +69,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
         "publish",
         "update_options",
         "update_profile",
+        "upload_image",
         "upsert_note",
         "upsert_post",
         "upsert_project",
@@ -83,6 +85,14 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(publish?.inputSchema.required).toContain("confirm");
     const createSite = tools.tools.find((tool) => tool.name === "create_site");
     expect(createSite?.inputSchema.required).toContain("confirm");
+    const upload = tools.tools.find((tool) => tool.name === "upload_image");
+    expect(upload?.annotations?.readOnlyHint).toBe(false);
+    expect(upload?.annotations?.destructiveHint).toBe(false);
+    expect(upload?.annotations?.idempotentHint).toBe(false);
+    const del = tools.tools.find((tool) => tool.name === "delete_content");
+    expect(del?.annotations?.readOnlyHint).toBe(false);
+    expect(del?.annotations?.destructiveHint).toBe(true);
+    expect(del?.inputSchema.required).toEqual(expect.arrayContaining(["kind", "slug", "confirm"]));
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
     expect(client.getServerVersion()?.version).toBe("0.5.3");
@@ -323,6 +333,70 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(unsupported.isError).toBe(true);
     expect(unsupported.body.error.code).toBe("unsupported_capability");
     expect(fake.state.files.has("src/content/notes/note.md")).toBe(false);
+    await close();
+  });
+
+  it("stages images and confirm-gated deletions through MCP and commits them together", async () => {
+    const PNG_12 = "iVBORw0KGgoAAAAN";
+    const unconfirmed = await call(client, "delete_content", { site: "my-site", kind: "post", slug: "hello" });
+    expect(unconfirmed.isError).toBe(true);
+    const declined = await call(client, "delete_content", {
+      site: "my-site",
+      kind: "post",
+      slug: "hello",
+      confirm: false,
+    });
+    expect(declined.isError).toBe(true);
+    expect(fake.state.head).toBe("head1");
+    expect(fake.state.files.has("src/content/posts/hello.md")).toBe(true);
+
+    const uploaded = await call(client, "upload_image", {
+      site: "my-site",
+      name: "photo.png",
+      base64: PNG_12,
+      title: "AI upload",
+      date: "2026-12-18",
+    });
+    expect(uploaded.isError).toBe(false);
+    expect(uploaded.body).toMatchObject({
+      status: "staged",
+      image: { name: "AI-upload-2026-12-18.png", path: "/uploads/AI-upload-2026-12-18.png", bytes: 12 },
+    });
+    expect(uploaded.text).not.toContain(PNG_12);
+    const deleted = await call(client, "delete_content", {
+      site: "my-site",
+      kind: "post",
+      slug: "hello",
+      confirm: true,
+    });
+    expect(deleted.isError).toBe(false);
+    expect(deleted.body).toMatchObject({ status: "staged", kind: "post", slug: "hello", action: "delete" });
+    const preview = await call(client, "preview_changes", { site: "my-site" });
+    expect(preview.isError).toBe(false);
+    expect(preview.body.pending).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "image", action: "create" }),
+        expect.objectContaining({ kind: "post", action: "delete", slug: "hello" }),
+      ]),
+    );
+    expect(preview.text).not.toContain(PNG_12);
+    expect(preview.body.changes.find((entry: { kind: string }) => entry.kind === "image")).toMatchObject({
+      action: "create",
+      name: "AI-upload-2026-12-18.png",
+      sitePath: "/uploads/AI-upload-2026-12-18.png",
+      bytes: 12,
+    });
+    const validated = await call(client, "validate", { site: "my-site" });
+    expect(validated.isError).toBe(false);
+    expect(validated.body).toMatchObject({ ok: true, errors: 0, warnings: 0 });
+    const published = await call(client, "publish", { site: "my-site", confirm: true });
+    expect(published.isError).toBe(false);
+    expect(published.body.status).toBe("committed");
+    expect(published.body.summary).toContainEqual({ kind: "post", action: "delete", slug: "hello", title: "Hello" });
+    expect(fake.state.files.has("public/uploads/AI-upload-2026-12-18.png")).toBe(true);
+    expect(fake.state.files.has("src/content/posts/hello.md")).toBe(false);
+    const after = await call(client, "validate", { site: "my-site" });
+    expect(after.body.pending).toEqual([]);
     await close();
   });
 

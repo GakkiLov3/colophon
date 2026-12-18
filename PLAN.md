@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（0.5.2 Low 残余清零已交付；0.5.3 MCP 能力扩展进行中：Phase A 已实现，B/C 待做；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（0.5.2 Low 残余清零已交付；0.5.3 MCP 能力扩展进行中：Phase A/B 已实现，C 待做；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -16,7 +16,7 @@
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.5.2** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；0.5.2 清零复审 Low 残余；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 与 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) |
-| 下一版 | **0.5.3**（进行中）—— MCP 内容、媒体与站点能力扩展：Phase A 已实现，B/C 待做（见 §3.2；不含历史回退） |
+| 下一版 | **0.5.3**（进行中）—— MCP 内容、媒体与站点能力扩展：Phase A/B 已实现，C 待做（见 §3.2；不含历史回退） |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
 
@@ -73,7 +73,7 @@
 
 0.5.1 复审留下的 L1–L7 全部关闭，独立只读 subagent 复审 PASS；验收证据见 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md)。
 
-### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（进行中：Phase A 已实现，B/C 待做）
+### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（进行中：Phase A/B 已实现，C 待做）
 
 > 目标：把 MCP 从“文章 / 资料 / 站点设置”补成个人站的完整维护入口。所有能力先实现为 Core 共享校验 / 操作，再由 MCP 做薄适配；工作台与 MCP 共用同一套规则。仍然无 Colophon 后端、无服务端暂存或数据库、不暴露仓库原始路径或 token、不放松 `publish(confirm: true)`。
 >

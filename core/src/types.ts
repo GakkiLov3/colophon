@@ -175,6 +175,10 @@ export interface SiteState {
 export interface Change {
   path: string;
   content: string | null;
+  /** 仅受控删除流程设置的标记；commitAgentChanges 拒绝未标记的 content: null */
+  delete?: true;
+  /** content 为 base64 图片数据时使用；只允许 public/uploads 下的图片文件 */
+  encoding?: "base64";
 }
 
 export type IssueLevel = "error" | "warning";

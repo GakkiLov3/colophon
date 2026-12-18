@@ -3,7 +3,7 @@ import { CoreError, type GitHub, type Issue } from "@colophon/core";
 import { z } from "zod";
 import { AuthError, makeGitHub, resolveAuth } from "./auth";
 import { loadConfig, SERVER_NAME, SERVER_VERSION, type McpConfig } from "./config";
-import { AgentSession, publicIssue, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
+import { AgentSession, publicIssue, type DeleteContentInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
 
 export interface ColophonServerOptions {
   getGitHub?: () => Promise<GitHub>;
@@ -123,25 +123,29 @@ const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotent
 const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5.3 Agent contract (MCP).
 Workflow:
 1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
-2. Stage all content changes with upsert_post / upsert_project / upsert_note / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content that will be written, then run validate.
+2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
 3. Show the user the complete preview and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
 4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
 5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json directly.
 6. Notes (小笺) have no tags, title, summary, description or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
-7. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
-8. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
+7. Upload images only with upload_image using name + base64 image data (png/jpg/gif/webp/avif, <= 5MB binary, no SVG). Never read arbitrary local paths or fetch remote URLs on the user's behalf; images are committed with publish in the same commit.
+8. To delete content: show the target, get explicit confirmation, then call delete_content with kind, slug and confirm=true. Deletion is staged and only becomes final with publish(confirm=true); never delete a whole site. Git history still keeps deleted content.
+9. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
+10. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
 
 ---
 Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.3 Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
-2. 所有内容修改先用 upsert_post / upsert_project / upsert_note / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示字段前后值与将写入的完整内容，并运行 validate。
+2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
 3. 把完整预览展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
 5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不直接改主题文件/工作流/.site.json。
 6. 小笺（notes）没有 tags、标题、摘要、描述或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
-7. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
-8. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;
+7. 图片只能用 upload_image 传 name 与 base64 图片数据（png/jpg/gif/webp/avif，二进制不超过 5MB，不支持 SVG）。不要替用户读取任意本地路径或抓取远程 URL；图片随 publish 在同一次提交写入。
+8. 删除内容前先展示目标并取得用户明确确认，再调用 delete_content 传 kind、slug 与 confirm=true。删除只在暂存中，最终由 publish(confirm=true) 提交；不要删除整站。Git 历史仍保留已删内容。
+9. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
+10. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;
@@ -242,8 +246,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Preview staged changes",
       description: bi(
-        "只读预览当前 MCP 会话暂存改动：逐项返回 kind / action（create / update / delete）/ slug / title / date、字段前后值、将写入的完整文本内容与（如需）AGENTS.md 指南更新；按确定性顺序排列，并与 publish 实际提交内容一致。无暂存时返回空列表。不写 GitHub。展示给用户确认后才调用 publish。",
-        "Read-only preview of staged changes in this MCP session: each entry has kind/action (create/update/delete), slug/title/date, before/after field values, the exact text content that will be written, and any AGENTS.md guide update; deterministic order and matches what publish commits. Returns an empty list when nothing is staged. Does not write GitHub. Show it to the user before asking to publish.",
+        "只读预览当前 MCP 会话暂存改动：逐项返回 kind / action（create / update / delete）/ slug / title / date、字段前后值、将写入的完整文本内容与（如需）AGENTS.md 指南更新；图片条目只返回文件名、计划站内路径、字节数与 SHA-256，不返回 base64；按确定性顺序排列，并与 publish 实际提交内容一致。无暂存时返回空列表。不写 GitHub。展示给用户确认后才调用 publish。",
+        "Read-only preview of staged changes in this MCP session: each entry has kind/action (create/update/delete), slug/title/date, before/after field values, the exact text content that will be written, and any AGENTS.md guide update; image entries return only filename, planned site path, byte size and SHA-256, never base64; deterministic order and matches what publish commits. Returns an empty list when nothing is staged. Does not write GitHub. Show it to the user before asking to publish.",
       ),
       inputSchema: { site: SITE_ARG },
       annotations: { ...READ_ONLY, title: "Preview staged changes" },
@@ -305,6 +309,53 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       handle(async () => {
         const gh = await getGitHub();
         return session.upsertNote(gh, args as UpsertNoteInput);
+      }),
+  );
+
+  server.registerTool(
+    "upload_image",
+    {
+      title: "Stage an image",
+      description: bi(
+        "把一张 base64 图片暂存到当前 MCP 会话（不写 GitHub），最终随 publish(confirm=true) 与其它改动在同一次提交写入 public/uploads/。只支持 png / jpg / gif / webp / avif，二进制 ≤5MB，拒绝 SVG；校验真实文件魔数、重名自动加 -2/-3。返回可读文件名、站内路径、字节数和 SHA-256；不读取本地路径、不代抓远程 URL。先用 preview_changes 展示，再经用户确认发布。",
+        "Stage one base64 image in this MCP session (not written to GitHub); publish(confirm=true) commits it with any other staged changes in one commit under public/uploads/. Supports only png / jpg / gif / webp / avif, <=5MB binary, rejects SVG, checks real magic bytes and deduplicates names with -2/-3. Returns a readable filename, site path, byte size and SHA-256; never reads local paths or fetches remote URLs. Show preview_changes, then publish after explicit confirmation.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        name: z.string().min(1).describe(bi("原文件名，含扩展名（如 photo.png）", "Original filename with extension (e.g. photo.png)")),
+        base64: z.string().min(1).describe(bi("图片的 base64 数据（不要带 data: URL 前缀）；由客户端读取文件内容后传入", "Base64 image data (no data: URL prefix); the client reads the file and passes this value")),
+        title: z.string().optional().describe(bi("可选的可读标题，用于生成上传文件名", "Optional readable title used for the uploaded filename")),
+        date: z.string().optional().describe(bi("可选的本地日期 YYYY-MM-DD，用于上传文件名", "Optional local date YYYY-MM-DD used for the uploaded filename")),
+      },
+      annotations: { ...STAGE_WRITE, idempotentHint: false, title: "Stage image" },
+    },
+    async (args) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.uploadImage(gh, args as UploadImageInput);
+      }),
+  );
+
+  server.registerTool(
+    "delete_content",
+    {
+      title: "Stage content deletion",
+      description: bi(
+        "暂存删除一篇文章、作品或小笺（Markdown）：只在当前 MCP 会话暂存，尚未修改 GitHub；必须先用 preview_changes 展示将删除的字段/内容并取得用户明确确认，再调用本工具传 confirm=true，最后经 publish(confirm=true) 才真正提交。不能删除整站、配置、主题源码、工作流或上传图片；Git 历史仍保留已删内容。历史回退仍只在浏览器工作台。",
+        "Stage deletion of one post, project or note (Markdown): staged only in this MCP session, not yet changed on GitHub. Show the fields/content to be deleted with preview_changes and get explicit user confirmation before calling this tool with confirm=true; it becomes final only with publish(confirm=true). Cannot delete a whole site, settings, theme source, workflows or uploaded images; Git history keeps deleted content. History rollback stays browser-only.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        kind: z.enum(["post", "project", "note"]).describe(bi("要删除的内容类型", "Content kind to delete")),
+        slug: z.string().min(1).describe(bi("目标的 slug；必须存在于当前站点内容", "Target slug; must exist in the current site content")),
+        confirm: z.literal(true).describe(bi("只有用户明确确认删除目标后才传 true；否则不要调用本工具", "Pass true only after the user explicitly confirms deleting the target; otherwise do not call this tool")),
+      },
+      annotations: { ...STAGE_WRITE, destructiveHint: true, title: "Stage content deletion" },
+    },
+    async (args) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.deleteContent(gh, args as DeleteContentInput);
       }),
   );
 
