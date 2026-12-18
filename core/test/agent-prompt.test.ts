@@ -14,6 +14,7 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("node");
     expect(prompt).toContain("login");
     expect(prompt).toContain("confirm=true");
+    expect(prompt).toContain("create_site 且 confirm=true");
     expect(prompt).toContain("不要假装已经连上");
     expect(prompt).not.toMatch(/gho_|github_pat_|token=/i);
   });
@@ -23,6 +24,7 @@ describe("agent connect prompt", () => {
     expect(prompt).toContain("Colophon MCP");
     expect(prompt).toContain("https://gakkilov3.github.io/my-site/");
     expect(prompt).toContain("confirm=true");
+    expect(prompt).toContain("create_site with confirm=true");
     expect(prompt).toContain("do not ask me");
     expect(prompt).toContain("Do not pretend to be connected");
     expect(prompt).not.toContain("请帮我连接");

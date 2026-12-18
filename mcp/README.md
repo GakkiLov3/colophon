@@ -49,7 +49,7 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 | 工具 | 是否写 GitHub | 说明 |
 |---|---|---|
 | `list_templates` | 否 | 读取主题清单（id、名称、说明、演示地址）；不暴露主题目录路径 |
-| `create_site` | 是（立即） | 用选定主题创建公开仓库、写入主题与 `AGENTS.md`、开启 Pages；调用前先向用户确认仓库名和主题 |
+| `create_site` | 是（立即） | 必须传 `confirm: true`；用选定主题创建公开仓库、写入主题与 `AGENTS.md`、开启 Pages；只在向用户确认仓库名、主题和公开可见后调用 |
 | `get_site` | 否 | 不带 `site` 时列出站点；带 `site` 时返回资料、文章、作品、小笺、设置、主题可选选项/路由与暂存摘要；`include_content=false` 只看元数据 |
 | `upsert_post` | **否，仅暂存** | 新建/更新文章；省略 `slug` 自动生成；已有 slug 只改传入字段；日期/标签/封面先过 core 校验 |
 | `update_profile` | **否，仅暂存** | 局部更新个人资料；`social` 传入时整体替换 |
@@ -63,6 +63,7 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 
 - `upsert_post` / `update_profile` / `update_options` **不会**写 GitHub；改动只存在当前 MCP server 进程内存里（`discard_changes` 或重启后清空）。草稿不持久化，避免在用户仓库里留下未发布内容。
 - `publish` 前必须把改动摘要与正文预览展示给用户，并得到明确同意；`confirm` 是必填的 `true`。若仓库在暂存后有新提交，publish 返回 `commit_conflict` 并保留暂存，由用户决定丢弃重来。
+- MCP 的 instructions、工具描述、错误 hint 与登录错误为**英文 + 中文双语**，英文用户可以让 agent 全程用英文交互；核心校验 `message` 仍以中文为主，agent 应用用户语言解释（保留 `code` / 字段 / `hint`）。
 - 写路径只允许内容目录、个人资料、`src/data/site.json` 和带 Colophon 标记的 `AGENTS.md`；不能改主题代码、`.site.json` 或工作流，也不支持删除内容。
 - 工具结果不返回仓库原始文件路径（校验问题转换成 `scope`/`slug`/`field`）；错误只输出受控的 `{error:{code,message,hint,issues?}}`。
 
@@ -71,7 +72,7 @@ node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 J
 - 复用 Web 端同一个 GitHub OAuth App 的公开 Client ID（`Ov23liRpc1itUcXFLL4M`）；Device Flow 不需要 client secret。OAuth App 需启用 Device Flow。
 - 登录成功后 token 写入 `$XDG_CONFIG_HOME/colophon-mcp/auth.json`（默认 `~/.config/colophon-mcp/auth.json`），目录权限 0700、文件权限 0600；可用 `COLOPHON_MCP_AUTH_FILE` 覆盖路径。
 - 优先级：`GITHUB_TOKEN` 环境变量 > 本地登录文件。token 只发给 `api.github.com` / GitHub OAuth 端点；不打印、不写入仓库、不出现在 MCP 工具结果里。
-- `create_site` 会创建**公开**仓库（免费 GitHub Pages 前提）并开启 Pages；工具说明与 MCP instructions 要求先向用户确认。
+- `create_site` 会创建**公开**仓库（免费 GitHub Pages 前提）并开启 Pages，`confirm: true` 是必填参数；工具说明与 MCP instructions 要求先向用户确认仓库名、主题和公开可见。`publish` 同样必须 `confirm: true`。
 
 ## `AGENTS.md` 契约
 

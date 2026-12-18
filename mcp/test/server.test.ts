@@ -76,7 +76,10 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const publish = tools.tools.find((tool) => tool.name === "publish");
     expect(publish?.annotations?.readOnlyHint).toBe(false);
     expect(publish?.inputSchema.required).toContain("confirm");
+    const createSite = tools.tools.find((tool) => tool.name === "create_site");
+    expect(createSite?.inputSchema.required).toContain("confirm");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
+    expect(client.getInstructions()).toContain("explicitly confirms");
     await close();
   });
 
@@ -223,8 +226,11 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     await connected.close();
   });
 
-  it("rejects invalid create_site input before touching GitHub", async () => {
-    const bad = await call(client, "create_site", { theme: "fuwari", repo: "../bad" });
+  it("requires confirmation and rejects invalid create_site input before touching GitHub", async () => {
+    const unconfirmed = await call(client, "create_site", { theme: "fuwari", repo: "../bad" });
+    expect(unconfirmed.isError).toBe(true);
+    expect(fake.calls).toHaveLength(0);
+    const bad = await call(client, "create_site", { theme: "fuwari", repo: "../bad", confirm: true });
     expect(bad.isError).toBe(true);
     expect(bad.body.error.code).toBe("invalid_input");
     expect(fake.calls.filter((item) => item.path.includes("/generate"))).toHaveLength(0);

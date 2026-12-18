@@ -11,22 +11,39 @@ export interface ColophonServerOptions {
   session?: AgentSession;
 }
 
+const bi = (zh: string, en: string): string => `${en}\n${zh}`;
+
 type ToolResult = {
   content: { type: "text"; text: string }[];
   isError?: boolean;
 };
 
-const AUTH_HINT = "先在终端运行 `colophon-mcp login` 完成 GitHub Device Flow 登录，或在启动 MCP 时设置环境变量 GITHUB_TOKEN。";
+const AUTH_HINT = bi(
+  "先在终端运行 `colophon-mcp login` 完成 GitHub Device Flow 登录，或在启动 MCP 时设置环境变量 GITHUB_TOKEN。",
+  "Run `colophon-mcp login` in a terminal to complete GitHub Device Flow, or set the GITHUB_TOKEN environment variable when starting MCP.",
+);
 const CORE_HINTS: Record<string, string> = {
   unauthorized: AUTH_HINT,
-  forbidden: "当前 GitHub 授权不足；确认 MCP 登录申请了 public_repo，且该仓库属于当前登录账号。",
-  commit_conflict: "仓库在暂存之后有新提交。暂存改动仍保留；调用 discard_changes 后重新用 get_site 读取内容再改。",
-  rate_limited: "GitHub 限流了，等一分钟再试。",
-  network: "连不上 GitHub，检查网络后重试。",
-  not_found: "目标仓库或内容不存在；用 get_site 查看可用站点。",
-  repo_exists: "仓库名已经被占用，换一个 repo 名称。",
-  template_unavailable: "主题 / 骨架仓暂时不可用；用 list_templates 确认主题 id。",
-  pages_unavailable: "GitHub Pages 暂时没能开启，稍后重试或到仓库 Settings → Pages 检查。",
+  forbidden: bi(
+    "当前 GitHub 授权不足；确认 MCP 登录申请了 public_repo，且该仓库属于当前登录账号。",
+    "GitHub authorization is insufficient; ensure MCP login requested public_repo and the repository belongs to the signed-in account.",
+  ),
+  commit_conflict: bi(
+    "仓库在暂存之后有新提交。暂存改动仍保留；调用 discard_changes 后重新用 get_site 读取内容再改。",
+    "The repository received new commits after staging. Your staged changes are kept; call discard_changes, then read the site again with get_site before editing.",
+  ),
+  rate_limited: bi("GitHub 限流了，等一分钟再试。", "GitHub rate-limited the request; wait a minute and retry."),
+  network: bi("连不上 GitHub，检查网络后重试。", "Could not reach GitHub; check your connection and retry."),
+  not_found: bi("目标仓库或内容不存在；用 get_site 查看可用站点。", "The repository or content was not found; use get_site to list available sites."),
+  repo_exists: bi("仓库名已经被占用，换一个 repo 名称。", "That repository name is already taken; choose another repo name."),
+  template_unavailable: bi("主题 / 骨架仓暂时不可用；用 list_templates 确认主题 id。", "The theme or skeleton repository is unavailable; check theme ids with list_templates."),
+  pages_unavailable: bi("GitHub Pages 暂时没能开启，稍后重试或到仓库 Settings → Pages 检查。", "GitHub Pages could not be enabled yet; retry later or check Settings → Pages in the repository."),
+};
+
+const AUTH_ERROR_EN: Record<string, string> = {
+  auth_required: "Not signed in to GitHub. Run `colophon-mcp login` or set GITHUB_TOKEN.",
+  auth_failed: "GitHub authentication failed. Run `colophon-mcp login` again and check your connection.",
+  auth_config: "GitHub login is not configured correctly. Check the OAuth app and Device Flow settings.",
 };
 
 function success(data: unknown): ToolResult {
@@ -62,7 +79,7 @@ function issuesFromDetails(details: unknown): ReturnType<typeof publicIssue>[] |
 function failure(error: unknown): ToolResult {
   let payload: { code: string; message: string; hint?: string; issues?: ReturnType<typeof publicIssue>[] };
   if (error instanceof AuthError) {
-    payload = { code: error.code, message: error.message, hint: AUTH_HINT };
+    payload = { code: error.code, message: bi(error.message, AUTH_ERROR_EN[error.code] ?? "GitHub authentication failed."), hint: AUTH_HINT };
   } else if (error instanceof CoreError) {
     const hint = CORE_HINTS[error.code];
     payload = {
@@ -76,7 +93,7 @@ function failure(error: unknown): ToolResult {
     };
   } else {
     // 不向客户端或日志输出堆栈、token 或第三方原始响应
-    payload = { code: "internal", message: "Colophon MCP 内部错误，请重试或查看服务日志。" };
+    payload = { code: "internal", message: bi("Colophon MCP 内部错误，请重试或查看服务日志。", "Colophon MCP internal error. Retry or check the server log.") };
   }
   return { content: [{ type: "text", text: JSON.stringify({ error: payload }, null, 2) }], isError: true };
 }
@@ -93,13 +110,27 @@ const SITE_ARG = (() =>
   z
     .string()
     .optional()
-    .describe("站点标识：仓库名（如 colophon-demo）、owner/repo 或站点 URL。当前账号只有一个站点时可省略。"))();
+    .describe(bi(
+      "站点标识：仓库名（如 colophon-demo）、owner/repo 或站点 URL。当前账号只有一个站点时可省略。",
+      "Site identifier: repository name (e.g. colophon-demo), owner/repo, or site URL. Optional when the account has only one site.",
+    )))();
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-const INSTRUCTIONS = `Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5 Agent 契约（MCP）。
+const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5 Agent contract (MCP).
+Workflow:
+1. Use list_templates / get_site to read site content, theme and settings; never ask for or output a GitHub token.
+2. Stage all content changes with upsert_post / update_profile / update_options (kept only in this MCP session, not written to GitHub yet), then run validate.
+3. Show the user the complete change summary and post/settings preview, and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
+4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
+5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json.
+6. Notes (小笺) have no tags; use real YYYY-MM-DD dates for posts, projects and notes; slugs use lowercase ASCII letters, digits and hyphens only.
+7. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
+
+---
+Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5 Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题与设置；不要索要或输出 GitHub token。
 2. 所有内容修改先用 upsert_post / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 validate 校验。
@@ -107,7 +138,7 @@ const INSTRUCTIONS = `Colophon 让每个人用自己的 GitHub 仓库拥有个�
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
 5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不改主题文件/工作流/.site.json。
 6. 小笺（notes）没有 tags；文章、作品、小笺日期用真实 YYYY-MM-DD；slug 只用英文小写、数字、连字符。
-7. 新建站点用 create_site（会创建公开仓库并开启 Pages，调用前先向用户确认仓库名、主题和公开可见）。`;
+7. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。`;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;
@@ -132,7 +163,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "list_templates",
     {
       title: "List Colophon themes",
-      description: "列出可用的 Colophon 主题（id、名称、说明、演示地址）。只读；建站前先让用户选择主题。",
+      description: bi("列出可用的 Colophon 主题（id、名称、说明、演示地址）。只读；建站前先让用户选择主题。", "List available Colophon themes (id, name, description, demo URL). Read-only; ask the user to choose one before creating a site."),
       inputSchema: {},
       annotations: { ...READ_ONLY, title: "List themes" },
     },
@@ -147,14 +178,17 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "create_site",
     {
       title: "Create a Colophon site",
-      description:
-        "用选定的主题在用户 GitHub 账号下创建公开站点仓库、写入主题与 AGENTS.md 并开启 Pages。会真实创建仓库并触发构建；调用前必须向用户确认仓库名、主题与公开可见。之后用 get_site 查看内容。",
+      description: bi(
+        "用选定的主题在用户 GitHub 账号下创建公开站点仓库、写入主题与 AGENTS.md 并开启 Pages。会真实创建仓库并触发构建；调用前必须向用户确认仓库名、主题与公开可见，并传 confirm=true。之后用 get_site 查看内容。",
+        "Create a public site repository under the user's GitHub account using the selected theme, write the theme and AGENTS.md, and enable Pages. This really creates a repository and triggers a build; confirm the repo name, theme and public visibility with the user first, then pass confirm=true. Use get_site afterwards.",
+      ),
       inputSchema: {
-        theme: z.string().min(1).describe("主题 id（来自 list_templates）"),
-        repo: z.string().min(1).max(100).describe("新 GitHub 仓库名，如 my-site；用户名.github.io 会得到根域名站点"),
-        description: z.string().max(350).optional().describe("GitHub 仓库描述（可选）"),
+        theme: z.string().min(1).describe(bi("主题 id（来自 list_templates）", "Theme id (from list_templates)")),
+        repo: z.string().min(1).max(100).describe(bi("新 GitHub 仓库名，如 my-site；用户名.github.io 会得到根域名站点", "New GitHub repository name, e.g. my-site; username.github.io gives the root site URL")),
+        description: z.string().max(350).optional().describe(bi("GitHub 仓库描述（可选）", "GitHub repository description (optional)")),
+        confirm: z.literal(true).describe(bi("只有用户明确确认仓库名、主题和公开可见后才传 true；否则不要调用本工具", "Pass true only after the user explicitly confirms repo name, theme and public visibility; otherwise do not call this tool")),
       },
-      annotations: { ...EXTERNAL_WRITE, title: "Create site" },
+      annotations: { ...EXTERNAL_WRITE, title: "Create site", destructiveHint: true },
     },
     async (args) =>
       handle(async () => {
@@ -167,11 +201,13 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "get_site",
     {
       title: "Read Colophon site",
-      description:
+      description: bi(
         "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文，include_content=false 只看元数据。",
+        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes content bodies by default; set include_content=false for metadata only.",
+      ),
       inputSchema: {
         site: SITE_ARG,
-        include_content: z.boolean().optional().describe("是否包含正文，默认 true"),
+        include_content: z.boolean().optional().describe(bi("是否包含正文，默认 true", "Include content bodies; default true")),
       },
       annotations: { ...READ_ONLY, title: "Read site" },
     },
@@ -186,17 +222,19 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "upsert_post",
     {
       title: "Stage a post",
-      description:
+      description: bi(
         "新建或更新一篇文章（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。省略 slug 会新建并自动生成；提供已存在 slug 时只更新传入字段，其余字段保留。",
+        "Create or update a Markdown post. Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Omit slug to create a new post with a generated slug; an existing slug updates only the supplied fields and keeps the rest.",
+      ),
       inputSchema: {
         site: SITE_ARG,
-        slug: z.string().optional().describe("英文小写、数字、连字符的 slug；省略时新建文章"),
-        title: z.string().optional().describe("标题（新建必填）"),
-        published: z.string().optional().describe("发布日期 YYYY-MM-DD；新建缺省为本地今天"),
-        description: z.string().optional().describe("列表摘要（建议 ≤200 字）"),
-        tags: z.array(z.string()).optional().describe("标签数组；自动 trim / 去空 / 去重（建议 ≤10 个）"),
-        cover: z.string().optional().describe("封面图：http(s) URL 或以 / 开头的站内路径"),
-        body: z.string().optional().describe("Markdown 正文；更新时可省略以保留原文"),
+        slug: z.string().optional().describe(bi("英文小写、数字、连字符的 slug；省略时新建文章", "Slug using lowercase ASCII letters, digits and hyphens; omit for a new post")),
+        title: z.string().optional().describe(bi("标题（新建必填）", "Title (required when creating)")),
+        published: z.string().optional().describe(bi("发布日期 YYYY-MM-DD；新建缺省为本地今天", "Publication date YYYY-MM-DD; defaults to local today when creating")),
+        description: z.string().optional().describe(bi("列表摘要（建议 ≤200 字）", "List summary (recommended ≤200 characters)")),
+        tags: z.array(z.string()).optional().describe(bi("标签数组；自动 trim / 去空 / 去重（建议 ≤10 个）", "Tag array; trimmed, emptied and deduplicated automatically (suggest ≤10)")),
+        cover: z.string().optional().describe(bi("封面图：http(s) URL 或以 / 开头的站内路径", "Cover image: http(s) URL or site-relative path starting with /")),
+        body: z.string().optional().describe(bi("Markdown 正文；更新时可省略以保留原文", "Markdown body; omit on update to keep the existing body")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage post" },
     },
@@ -211,19 +249,21 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "update_profile",
     {
       title: "Stage profile update",
-      description:
+      description: bi(
         "更新个人资料（姓名、简介、头像、邮箱、社交链接）。只暂存在当前 MCP 会话，不写 GitHub；只更新传入的字段，未传字段保留。social 传入时会整体替换社交数组。",
+        "Update the profile (name, tagline, avatar, email, social links). Staged only in this MCP session, not written to GitHub; only supplied fields change and omitted fields are kept. Passing social replaces the whole social array.",
+      ),
       inputSchema: {
         site: SITE_ARG,
         name: z.string().optional(),
         tagline: z.string().optional(),
-        avatar: z.string().optional().describe("头像：http(s) URL 或 / 站内路径"),
+        avatar: z.string().optional().describe(bi("头像：http(s) URL 或 / 站内路径", "Avatar: http(s) URL or / site-relative path")),
         bio: z.string().optional(),
         email: z.string().optional(),
         social: z
           .array(z.object({ name: z.string(), url: z.string() }))
           .optional()
-          .describe("社交链接数组；微信条目的 url 填微信号纯文本"),
+          .describe(bi("社交链接数组；微信条目的 url 填微信号纯文本", "Social links array; for WeChat entries put the WeChat ID text in url")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage profile" },
     },
@@ -238,11 +278,13 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "update_options",
     {
       title: "Stage site settings update",
-      description:
+      description: bi(
         "局部更新站点设置 / 主题选项 / 菜单 / 语言 / identity（写入 src/data/site.json 的逻辑规则由核心校验）。只暂存，不写 GitHub。支持点号键如 themeColorHue、features.rss；传 identity:null 或 menu:null 清空。改菜单时 menu 数组项为 {label,href}，href 必须在主题 routes 里。先用 get_site 查看可选主题选项与路由。",
+        "Partially update site settings / theme options / menu / language / identity (core validates the src/data/site.json rules). Staged only, not written to GitHub. Supports keys such as themeColorHue and features.rss; pass identity:null or menu:null to clear them. Menu entries use {label,href}, and href must be in the theme's routes. Use get_site first to inspect available theme options and routes.",
+      ),
       inputSchema: {
         site: SITE_ARG,
-        patch: z.record(z.string(), z.unknown()).describe("站点设置补丁对象，例如 {\"lang\":\"en\"} 或 {\"menu\":[{\"label\":\"文章\",\"href\":\"/posts/\"}]}"),
+        patch: z.record(z.string(), z.unknown()).describe(bi("站点设置补丁对象，例如 {\"lang\":\"en\"} 或 {\"menu\":[{\"label\":\"文章\",\"href\":\"/posts/\"}]}", "Site settings patch object, e.g. {\"lang\":\"en\"} or {\"menu\":[{\"label\":\"Posts\",\"href\":\"/posts/\"}]}")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage settings" },
     },
@@ -257,8 +299,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "validate",
     {
       title: "Validate site",
-      description:
+      description: bi(
         "校验站点内容（含当前尚未发布的暂存改动）：返回 error / warning 数量与结构化问题（scope、slug、field、code、message、hint）。只读，不写 GitHub；发布前调用。",
+        "Validate site content (including staged changes not yet published): returns error/warning counts and structured issues (scope, slug, field, code, message, hint). Read-only, does not write GitHub; call before publish.",
+      ),
       inputSchema: { site: SITE_ARG },
       annotations: { ...READ_ONLY, title: "Validate site" },
     },
@@ -273,11 +317,13 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "publish",
     {
       title: "Publish staged changes",
-      description:
+      description: bi(
         "把当前暂存改动写成一个 GitHub commit 并触发部署。仅在把改动摘要/正文预览给用户、并得到用户明确确认后才能调用；confirm 必须为 true。若不通过校验或仓库有新提交会失败并保留暂存。不要自动调用；发布后用 get_status 查看构建。",
+        "Commit staged changes as one GitHub commit and trigger deployment. Call only after showing the change summary/body preview to the user and receiving explicit confirmation; confirm must be true. Validation failures or new remote commits fail while keeping the staged changes. Never call automatically; check the build with get_status after publishing.",
+      ),
       inputSchema: {
         site: SITE_ARG,
-        confirm: z.literal(true).describe("只有用户明确确认后才传 true；否则不要调用本工具"),
+        confirm: z.literal(true).describe(bi("只有用户明确确认后才传 true；否则不要调用本工具", "Pass true only after explicit user confirmation; otherwise do not call this tool")),
       },
       annotations: { ...EXTERNAL_WRITE, title: "Publish changes", destructiveHint: true },
     },
@@ -292,11 +338,13 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "get_status",
     {
       title: "Get build and publish status",
-      description:
+      description: bi(
         "查看站点最近一次 GitHub Actions 构建的阶段状态（准备 / 渲染 / 上线）、失败阶段和 Actions 链接；可传 commit_sha 查看某次发布。不写 GitHub。",
+        "Read the latest GitHub Actions build stage status (prepare / render / deploy), failed stage and Actions link; pass commit_sha to inspect a specific publish. Does not write GitHub.",
+      ),
       inputSchema: {
         site: SITE_ARG,
-        commit_sha: z.string().optional().describe("publish 返回的 commitSha；省略则看最新一次构建"),
+        commit_sha: z.string().optional().describe(bi("publish 返回的 commitSha；省略则看最新一次构建", "commitSha returned by publish; omit for the latest build")),
       },
       annotations: { ...READ_ONLY, title: "Build status" },
     },
@@ -311,7 +359,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     "discard_changes",
     {
       title: "Discard staged changes",
-      description: "放弃当前 MCP 会话里尚未发布的暂存改动（不修改 GitHub）。用户决定不发布或要重新读取仓库时调用。",
+      description: bi("放弃当前 MCP 会话里尚未发布的暂存改动（不修改 GitHub）。用户决定不发布或要重新读取仓库时调用。", "Discard unpublished staged changes in this MCP session (does not modify GitHub). Use when the user decides not to publish or wants to re-read the repository."),
       inputSchema: { site: SITE_ARG },
       annotations: { ...STAGE_WRITE, title: "Discard staged changes", destructiveHint: false },
     },

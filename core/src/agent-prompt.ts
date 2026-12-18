@@ -31,6 +31,7 @@ function zhPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): 
     "4. 连接后如果工具返回 auth_required，或还没登录 GitHub：运行 node <server.mjs 路径> login，把显示的一次性代码和链接发给我，等我完成 GitHub 授权后再继续。不要向我索要或打印 token，也不要把 token 发到聊天或仓库里。",
     `5. ${readStep}`,
     "6. 以后每次帮我改内容，先用 upsert_post、update_profile 或 update_options 暂存并展示完整预览；只有我明确确认后，才调用 publish 且 confirm=true。发布后调用 get_status 告诉我构建结果。",
+    "7. 如果我要新建网站，先用 list_templates 和我确认主题、仓库名和网站公开可见，再调用 create_site 且 confirm=true；不要擅自创建公开仓库。",
     "",
     "如果你当前客户端不允许你添加 MCP server 或运行命令，请直接告诉我需要点什么、粘贴什么，不要假装已经连上。",
   ].join("\n");
@@ -53,6 +54,7 @@ function enPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): 
     "4. If a tool returns auth_required or GitHub is not signed in yet: run node <path-to-server.mjs> login, show me the one-time code and link, and wait until I finish GitHub authorization. Never ask me to paste a token in chat and never print or commit a token.",
     `5. ${readStep}`,
     "6. For every future content change, first stage it with upsert_post, update_profile, or update_options and show me the full preview. Only call publish with confirm=true after I explicitly confirm. Then call get_status and tell me how the build is doing.",
+    "7. If I want to create a new site, first confirm the theme, repository name and public visibility with me using list_templates, then call create_site with confirm=true; never create a public repository on your own.",
     "",
     "If your current client does not let you add an MCP server or run commands, tell me exactly what to click or paste instead. Do not pretend to be connected.",
   ].join("\n");
