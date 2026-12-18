@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（0.5.1 交付；下一步见 §3.1；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（新增 0.5.2 Low 残余清零计划；0.5.1 已交付；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -16,8 +16,9 @@
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.5.1** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) |
+| 下一版 | **0.5.2** —— 0.5.1 独立复审留下的 Low 残余清零（见 §3.1） |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
-| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.2） |
+| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.3） |
 
 ---
 
@@ -67,13 +68,31 @@
 
 ## 3. 路线图
 
-### 3.1 v0.6 / v1.0 —— 打磨与公开
+### 3.1 v0.5.2 —— Low 残余清零（下一版）
+
+> 目标：关闭 0.5.1 独立复审确认的全部 **Low 残余**，不增加新的产品能力、工具或后端，不放松 `confirm: true`、路径隔离或 token 安全边界。来源：[docs/acceptance-0.5.md](./docs/acceptance-0.5.md) §9 与 `/tmp/colophon-audit/audit-051-rereview.md`。
+>
+> 验收规则按 [AGENTS.md](./AGENTS.md) §5.1：每项写明真实生产浏览器与 Colophon MCP 的验证或显式单渠道语义例外；最终由新的独立只读 subagent 对抗式复审 PASS，CI / 部署 / 验收文档同步收口。
+
+| # | 残余（0.5.1 复审 Low） | 修复要求 | 验收 |
+|---|---|---|---|
+| L1 | `discard_changes` 在会话串行队列外预读 `hasPending`，极端并发 `upsert_post` 后可能返回误导性的 `unauthorized` | `mcp/src/server.ts` / `session.ts`：把 pending 判断与按需获取 GitHub auth 一起放进 `exclusive` 会话队列；无 pending 时不取 auth，拒绝跨站时仍保留对方暂存 | MCP 协议测试：延迟 auth / GitHub 请求下并发 `upsert_post` + `discard_changes`，结果一致、无 GitHub 写入、无误导性 `unauthorized`；真实 stdio 并发探针 + 浏览器核对测试站 HEAD 未变（纯 MCP 协议语义，按 §5.1 记录例外） |
+| L2 | 隐藏内置主题选项（如 Sphere 下的 `themeColorHue`、`banner.src`）通过白名单但未按语义类型校验 | `core/src/options.ts`：为 `HIDDEN_THEME_OPTION_KEYS` 建立 canonical schema（`themeColorHue` 数字 0–360、`postsPerPage` 整数 ≥1、`features.rss` / `features.katex` 布尔、`banner.src` 字符串且安全资源 URL、`banner.position` `top/center/bottom`）；当前主题未声明时也校验，已声明时以 manifest schema 为准；保留跨主题切换的合法隐藏值 | Core 单测：各隐藏键合法 / 越界 / 错类型 / 不安全 URL 全覆盖，切换主题保留 `false` / `0` / `""`，不破坏四主题真实设置；MCP 真实 `update_options` 拒绝非法隐藏值并保留合法隐藏值；浏览器侧核对工作台不显示未声明选项、真实站点设置仍有效（校验边界按 §5.1 说明） |
+| L3 | 验收文档时间线与发布清单：最终代码 / 文档提交的 CI run、未测客户端结论、复审报告路径需要固定可查 | 验收记录写最终代码与文档提交 SHA、对应 CI run 结论、复审报告与未测客户端结论（0.5.1 已在 `d699e34` 补录）；将这几项加入 0.5.2 发版检查，不再依赖事后补记 | 文档交叉核对：验收记录的提交 / CI / 报告路径存在且结论为 success / PASS；最终 CI 对最终提交成功；双渠道证据矩阵完整 |
+| L4 | MCP 英文 `auth_failed` hint 仍只写 `colophon-mcp login`，未覆盖单文件安装 | `mcp/src/server.ts` 的认证错误提示统一同时给出 `node <server.mjs> login` 与 `colophon-mcp login`（与 `auth_required` / CLI 对齐），保持双语且不输出 token | server 单测 / MCP 协议测试断言两种命令形式；真实 stdio 用无效凭据返回脱敏 `auth_failed`，输出无 token / 路径；浏览器侧核对提示词中的登录指引一致（纯 MCP 错误文本语义，按 §5.1 记录例外） |
+| L5 | 同站已有 pending 时，`get_site.lastRun` 可能显示暂存时的旧构建快照 | `mcp/src/session.ts`：`get_site` 的 `lastRun` 使用本次 `freshState` 的最新远端构建状态（或明确标注为暂存快照）；`get_status` 仍查实时 run，不改变暂存内容 | MCP 测试：暂存后远端出现新 run / 完成，`get_site.lastRun` 与 `get_status` 一致；真实 stdio 暂存探针 + 浏览器核对站点显示；纯 MCP 协议语义例外按 §5.1 记录 |
+| L6 | 剪贴板 fallback 焦点恢复依赖 `document.activeElement`，Safari 等不自动聚焦按钮时可能丢失触发元素 | `web/src/components/AgentConnectSection.tsx`：点击处理器显式把触发按钮传入复制 / fallback 流程，Modal 关闭后归还该按钮；不依赖异步后的 `activeElement` | 真实生产浏览器（中文 / 英文、明暗、320 / 360 / 390px）：mock 剪贴板拒绝，弹窗可手动全选复制，Escape / 关闭按钮后焦点回到触发按钮；MCP 侧验证提示词文本与版本未变（纯浏览器呈现，按 §5.1 记录例外） |
+| L7 | 证据卫生：`/tmp/colophon-051/server-pre-hardening.mjs` 命名误导；双语音工具描述的探针正则误判 `bilingualDesc:false` | 清理 / 重命名临时文件，所有探针改用最终构建并记录 SHA-256；双语探针按真实英文词与中文词判断而非“连续 20 个 ASCII 字符”；证据索引注明最终提交 / 构建 | 最终单文件 SHA-256 等于生产下载与本地构建；探针输出与证据 JSON 可复现；验收记录引用最终文件与输出 |
+
+**0.5.2 退出条件**：7 项全部关闭；Core / MCP / Web 的 typecheck、test、build 与 strict unused 检查通过；App CI 成功；独立只读 subagent 复审 PASS（0 阻断项）；按 §5.1 完成真实生产双渠道核对（或记录明确的单渠道语义例外）并更新 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 或新增 0.5.2 验收记录；无未解释的 Low 遗留。
+
+### 3.2 v0.6 / v1.0 —— 打磨与公开
 
 - **基础打磨**：错误文案全量中文化、新手引导、离线壳 / 本地优先草稿、文档、6+ 主题、升级路径。
 - **公开与稳定**：四套内置主题可访问性与本地化继续达标、再评估移动端；不增加新的平台业务或服务器依赖。
 - 目标：把 0.5 的 Agent 契约变成稳定、可公开使用的版本。
 
-### 3.2 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
+### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 用户决定：只保留这个长期方向；放在 **1.0 之后**，不进入 0.5 / 0.6 / 1.0 的范围，也不在近期实现。这里只记要点。
 
