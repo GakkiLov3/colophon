@@ -21,8 +21,8 @@ const HIDDEN_THEME_OPTION_KEYS = new Set([
 ]);
 
 /**
- * 内置主题隐藏选项的 canonical schema：当前主题没声明（如 Sphere 下的 themeColorHue）
- * 或声明了但能力未提供时，仍按这套规则校验，防止跨主题保留的隐藏值非法。
+ * 内置主题隐藏选项的 canonical schema：只校验当前主题 manifest 未声明的隐藏键
+ * （如 Sphere 下的 themeColorHue、banner.src）；manifest 已声明的键沿用其 schema / capability 规则。
  */
 function validateHiddenThemeOption(
   key: string,

@@ -121,9 +121,6 @@ describe("getSiteActivity", () => {
   });
 
   it("marks truncated when hitting maxPages with full pages", async () => {
-    const full = Array.from({ length: 100 }, (_, index) =>
-      item({ sha: `s-${index}`, login: site.owner, authorDate: recent }),
-    );
     const { gh, calls } = makeGitHub((call) => {
       const page = new URL(call.path, "https://api.github.com").searchParams.get("page");
       return {

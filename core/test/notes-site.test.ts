@@ -24,7 +24,7 @@ const oldCactusManifest: SiteManifest = {
 
 const notesSite: Site = { ...site, repo: "site", url: "https://student.github.io/site/", isUserSite: false, manifest: notesManifest };
 
-function graphqlState(notesText: string, contents: { name: string; text: string }[]) {
+function graphqlState(_notesText: string, contents: { name: string; text: string }[]) {
   return {
     data: {
       repository: {
@@ -57,9 +57,6 @@ function themeServer(options: {
       { id: "journal", name: "Journal", dir: "themes/journal" },
     ],
   };
-  const blobShaByPath = new Map(themeFiles.map((file, index) => [file.path, `tb${index}`]));
-  let commitTree: { path: string; sha: string | null }[] = [];
-
   return (call: { method: string; path: string; body: unknown }) => {
     const path = call.path;
     if (path === "/graphql") return { body: graphqlState(noteMd, options.notes ?? []) };
@@ -103,7 +100,6 @@ function themeServer(options: {
     if (path === "/repos/student/site/git/commits/p1") return { body: { sha: "p1", tree: { sha: "t0" } } };
     if (path === "/repos/student/site/git/blobs") return { body: { sha: "newblob" } };
     if (path === "/repos/student/site/git/trees") {
-      commitTree = (call.body as { tree: { path: string; sha: string | null }[] }).tree;
       return { body: { sha: "t1" } };
     }
     if (path === "/repos/student/site/git/commits") return { body: { sha: "c1" } };

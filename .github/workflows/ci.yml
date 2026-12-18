@@ -26,3 +26,6 @@ jobs:
       - run: pnpm --filter @colophon/mcp typecheck
       - run: pnpm --filter @colophon/mcp test
       - run: pnpm --filter @colophon/mcp build
+      - run: pnpm --filter @colophon/core exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - run: pnpm --filter @colophon/mcp exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - run: pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters

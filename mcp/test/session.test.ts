@@ -242,7 +242,7 @@ describe("AgentSession", () => {
   });
 
   it("rejects secret or unknown site options in update_options, validate and publish", async () => {
-    const { gh, state, calls } = createFakeGitHub();
+    const { gh, calls } = createFakeGitHub();
     const session = new AgentSession();
     await expect(
       session.updateOptions(gh, {

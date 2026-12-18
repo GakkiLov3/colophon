@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import {
   AGENTS_GUIDE_PATH,
   agentsGuideChange,
-  applyPendingChanges,
   commitAgentChanges,
   connectSite,
   CoreError,
