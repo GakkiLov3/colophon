@@ -335,6 +335,7 @@ MCP（工作区 `mcp/`，包名 `@colophon/mcp`）的工具面：`list_templates
 - 工具输出不返回仓库原始文件路径；校验问题转换为 `{scope, slug?, field?, code, message, hint?}`。错误只返回受控字段；不打印 token 或第三方原始响应。
 - 认证复用同一个 OAuth App 的公开 Client ID 的 Device Flow（`colophon-mcp login`，仅 `public_repo`，不需要 client secret），token 存本地配置文件（目录 0700 / 文件 0600；`COLOPHON_MCP_AUTH_FILE` 可覆盖）；`GITHUB_TOKEN` 作为逃生舱且优先。token 不进仓库、不打印。
 - `AGENTS.md` 由 core `renderAgentsGuide` 根据 manifest 生成，用 `<!-- colophon:agents-guide:start/end -->` 标记块维护；建站、换主题 / 更新主题文件、MCP 发布时自动补建或更新，保留标记外人工内容；标记不完整或重复时原样保留，不覆盖用户文件。
+- 主接入方式是**自然语言 prompt**，不是让用户手改 MCP JSON：`core/src/agent-prompt.ts` 生成带站点地址的提示词（概览「AI 助手」复制）；agent 自行下载单文件服务器 `web/dist/mcp/colophon-mcp.mjs`（构建时由 `mcp/scripts/build-standalone.mjs` 生成，公开地址 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，不新增后端）、添加 stdio server、引导 `login` 并先只读 `get_site`。prompt 不包含任何 token；全局/项目级配置由客户端 agent 自行处理，客户端不能自动接入时提示词要求如实回退，不假装连上。手动 JSON 配置只作兜底，放在 `mcp/README.md`。
 
 不做"AI 一键生成整站"；不在应用内接模型 / API key。
 

@@ -74,8 +74,9 @@
 | 每个用户仓库内置 `AGENTS.md` | 内容位置、字段、发布方式、常见错误怎么修；由 core 按 manifest 生成，用标记块维护并保留人工内容；建站、更新主题、MCP 发布时自动补齐 |
 | `colophon-mcp`（工作区 `mcp/`） | `list_templates` / `create_site` / `get_site` / `upsert_post` / `update_profile` / `update_options` / `validate` / `publish` / `get_status` / `discard_changes`；内容修改只暂存在 MCP 会话，`publish` 需 `confirm=true` 且只在用户确认后调用；不暴露原始文件路径，写操作集中在最后一次带 `expectedParentSha` 的提交 |
 | Device Flow | `colophon-mcp login`，复用同一个 OAuth App 公开 Client ID（仅 `public_repo`）；本地 token 文件权限 0600；`GITHUB_TOKEN` 作为逃生舱且优先 |
+| 自然语言接入（主入口） | 概览侧栏「复制 AI 提示词」把带站点地址的 prompt 复制给用户自己的 agent（Workbuddy / Cursor / Claude Code 等）；由 agent 自己下载单文件 MCP 服务器、添加 stdio server、引导 GitHub 授权并只读读取站点。用户不需要理解全局/项目级 MCP 配置；客户端不能自动接入时 prompt 要如实回退为下一步指引。单文件服务器由 Web 构建生成到 `/mcp/colophon-mcp.mjs`（不新增后端）；分发方式以后可替换，prompt 与按钮不变 |
 
-验收：在 Claude Code / Cursor 里说"帮我加一篇文章 / 改菜单"，能跑通并发布；AI 不替用户直接发布未经确认的内容；全部工具经独立对抗式审计、MCP 协议测试与真实生产环境验证后，再把证据归档到 `docs/acceptance-0.5.md`。
+验收：在 Workbuddy（优先）和 Claude Code / Cursor 里粘贴概览复制出的提示词，不手动改全局/项目 MCP 配置即可连上；说"帮我加一篇文章 / 改菜单"，能走通暂存、预览、确认后发布和查看构建状态；客户端不支持自动添加 MCP 时能按提示回退。AI 不替用户直接发布未经确认的内容；全部工具经独立对抗式审计、MCP 协议测试与真实生产环境验证后，再把证据归档到 `docs/acceptance-0.5.md`。
 
 ### 3.2 v0.6 / v1.0 —— 打磨与公开
 

@@ -2,13 +2,19 @@
 
 薄 stdio MCP 适配层：把 `@colophon/core` 的内容校验、单次提交、站点设置和构建状态暴露给用户自己带的 AI agent（Claude Code / Cursor 等）。**不自建 AI、不存用户内容、不在服务端持有 token。**
 
-## 构建与开启
+## 给用户的入口：复制提示词
+
+打开 Colophon 工作台 `/#/`（概览）右侧「AI 助手」，点 **复制 AI 提示词**，粘给 Workbuddy、Cursor 或 Claude Code 等支持 shell / MCP 的 agent。提示词包含当前站点地址与接入步骤：agent 自己下载单文件服务器、添加 stdio MCP、引导 GitHub Device Flow 授权，然后只读查看站点；用户不需要理解全局/项目级 MCP 配置。提示词不含 token。
+
+公开的单文件地址是 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，由 Web 构建生成（`web/dist/mcp/colophon-mcp.mjs`）。分发方式以后可以替换，prompt 生成器和按钮不需要变；手动配置 JSON 只作兜底。
+
+## 本地构建与手动接入（开发 / 兜底）
 
 ```bash
 cd /path/to/Colophon
 pnpm install
-pnpm --filter @colophon/mcp build
-node mcp/dist/index.js login   # GitHub Device Flow；只请求 public_repo
+pnpm --filter @colophon/mcp build   # 同时生成 dist/colophon-mcp.mjs 单文件服务器
+node mcp/dist/index.js login         # GitHub Device Flow；只请求 public_repo
 ```
 
 然后把 stdio server 加进 MCP 客户端（以通用 JSON 配置为例）：
@@ -36,7 +42,7 @@ node mcp/dist/index.js logout    # 删除本地登录文件
 node mcp/dist/index.js           # 在 stdio 启动 MCP server（stdout 只走 JSON-RPC）
 ```
 
-开发时可用 `pnpm --filter @colophon/mcp dev`（`tsx src/index.ts`）。构建产物 `dist/index.js` 打包了 `@colophon/core` 的源码；运行时只外置 SDK、`zod` 和 `yaml`。
+开发时可用 `pnpm --filter @colophon/mcp dev`（`tsx src/index.ts`）。构建产物 `dist/index.js` 打包了 `@colophon/core` 的源码；运行时只外置 SDK、`zod` 和 `yaml`。`dist/colophon-mcp.mjs` 是完全自包含的单文件版本，给用户的 agent 下载运行；`web` 的 `dev` / `build` 会先把它写到 `public/mcp/colophon-mcp.mjs`（git 忽略）。
 
 ## 工具面
 
