@@ -8,7 +8,7 @@ English | [中文](./README.zh.md)
 Colophon is a personal website publishing platform for anyone. Sign in with GitHub, pick a theme, write your content, and publish to `https://<username>.github.io`. Your content stays as Markdown in your own repository and can be taken with you at any time.
 
 - App: <https://colophonapp.pages.dev> (`/` landing page, `/app/` studio)
-- Demos: [Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- Demos (same persona, same content, different themes): [Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari (fuwari)](https://gakkilov3.github.io/colophon-fuwari/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - Releases: <https://github.com/GakkiLov3/colophon/releases> · License: MIT
 
 ## Features

@@ -45,7 +45,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站；不自研浏览器内渲染器 |
 | AI | 不自建：没有 API key、模型选择或聊天框；走 MCP + 用户自带的 agent |
 | 优先级 | 好看 > 速度；不为了少等一会儿牺牲成品站 |
-| 演示站 | `colophon-demo`（Fuwari，也是真实发布验收站）、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template`（模板）；历史上游 fork 已归档，不再作为官方链接 |
+| 演示站 | `colophon-demo`（Fuwari，也是真实发布验收站）、`colophon-fuwari`（Fuwari 独立演示站）、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template`（模板）；四个主题演示站是同一人物「林小满 / 半满」的完全一致内容，仅主题不同；历史上游快照仓已归档，不再作为官方链接 |
 
 已否决、不要再提：Gridea / Gridea Pro、Jekyll + 浏览器 Liquid 预览、自研渲染器、WebContainer、表单式建站、微信小程序、自建构建服务器、多租户托管。
 
@@ -168,7 +168,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - **安全 / 数据 / 发布**：资源 URL 仅 `/...`（拒绝 `//`、反斜杠、控制字符）与 http(s)，导航 / 联系额外允许 `mailto:`（Core `core/src/url.ts` 与主题共享层同规则）。所有 JSON 边界（`.site.json` / manifest / 选项）解析校验后抛 `CoreError` 明确错误码，不允许 raw TypeError；`updateOptions` 显式空 identity / menu 删除旧值并按目标主题 `languages` 归一化 `lang`。回退跨主题按 manifest `id` 拒绝并提示先切回主题；回退会删除当前小笺时 `removesNotes` 触发输入确认词。上传拒绝 SVG，按扩展名校验 MIME / 魔数与 5MB 上限，冲突重试不覆盖同名文件；GitHub 客户端不向第三方 origin 发送 token。换主题 / 更新主题文件前存在任何未发布小笺草稿一律阻止；发布轮询带总 deadline、连续失败容忍与告警，已成功提交不得误报发布失败。
 - **离开确认 / 更新日志 / 反馈**：六个表单（PostEditor / ProjectEditor / ProfileEditor / Notes / Site / Theme）的站内离开确认必须用应用内弹窗「取消 / 放弃并离开 / 保存并离开」，只有确认才导航；`UnsavedGuardStore.isBlocking = dirty || pending || saving`，保存中阻止再次导航 / 重复保存，页面保存与「保存并离开」共享 in-flight promise，接受远端不得当已保存离开；关闭 / 刷新保留原生 `beforeunload`。`web/public/changelog.json` 是版本记录唯一来源（中英必填、倒序），`APP_VERSION` 与最新版本同步；一次性 OAuth 标记只在 `handleCallback()` 后设置并在 ready / 租约可用 / 无冲突后消费；`lastLoginAt` 仅在成功展示时按 GitHub login 写入 `localStorage`，关闭 / 刷新不自动弹。反馈只在登录后工作台出现；预览必须与实际 POST 的 issue title/body 一致（提交时重新采样并固定 attempted issue；IME composing 时 Escape 不关弹窗）；公开上下文不含 token、邮箱、草稿 / 正文 / 存储内容；直接 `POST /repos/GakkiLov3/colophon/issues`，不去重、不自动重试、无后端、不自动关闭 issue。
 - **历史导航 / 保存锁 / 焦点**：保存并离开进行中给 `.app` 除 `.conflict-backdrop` 外的直接子元素加 `inert`，完成后移除；`.guard-saving` 用 `role=status` 并接管焦点，冲突弹窗保持可操作。未保存守卫浏览器前进 / 后退优先用 Navigation API `currentEntry.index`（同时写 `history.state.__colophonGuardIndex`）；被拦截的遍历用 `history.go` 恢复原条目，确认后沿原 delta 前进 / 后退，不用 `replaceState` 改写历史条目恢复 URL；没有 Navigation API 且条目缺 state 时原地恢复原 URL / 索引，绝不连续 `history.back()` 把用户带出应用；任何 `replaceState` 保留当前 `history.state`。保存失败 / 冲突关闭后焦点回到触发元素或 `#main-content`，冲突弹窗打开期间不抢焦点。
-- **多语言资源 / 字体 / 卫生**：主题可见与可访问文案按构建语言本地化（含 iframe `title`、GFM 任务复选框 `aria-label`）；窄屏小笺热力图初始 `scrollLeft` 对齐最近日期；KaTeX 与 Fontsource 只打包 woff2；多语言 `_astro` 按归一化后内容 SHA-256 去重到站点根并重写引用（含跨 hash 文件名），同时把 Vite 运行时资源拼接 helper 的语言 base 改回站点根 base（不碰 `url-utils` 等页面链接 helper）；checker 断言并由 `sync:kit` 同步共享层。历史快照仓 `colophon-fuwari`、`colophon-demo-legacy`、`colophon-theme-fuwari-legacy` 保持归档并关闭 Pages，不再作为官方链接；活跃演示仓 `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere` 随主题更新。旧本地分支仅在确认是 `main` 祖先（或已备份）后删除；未跟踪设计资料移出仓库前先备份。
+- **多语言资源 / 字体 / 卫生**：主题可见与可访问文案按构建语言本地化（含 iframe `title`、GFM 任务复选框 `aria-label`）；窄屏小笺热力图初始 `scrollLeft` 对齐最近日期；KaTeX 与 Fontsource 只打包 woff2；多语言 `_astro` 按归一化后内容 SHA-256 去重到站点根并重写引用（含跨 hash 文件名），同时把 Vite 运行时资源拼接 helper 的语言 base 改回站点根 base（不碰 `url-utils` 等页面链接 helper）；checker 断言并由 `sync:kit` 同步共享层。历史快照仓 `colophon-demo-legacy`、`colophon-theme-fuwari-legacy` 保持归档并关闭 Pages，不再作为官方链接；`colophon-fuwari` 已取消归档并迁移为 Colophon 的 Fuwari 主题演示站；活跃演示仓 `colophon-demo`、`colophon-fuwari`、`colophon-cactus`、`colophon-sphere` 随主题更新且共享同一份内容。旧本地分支仅在确认是 `main` 祖先（或已备份）后删除；未跟踪设计资料移出仓库前先备份。
 
 ## 12. 一句话记住
 

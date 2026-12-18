@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
-| 演示站 | `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template`（模板） |
+| 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
 | 当前版本 | **0.5.3** —— Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交；`@colophon/mcp` 16 个工具（读 / 暂存预览 / 内容编辑 / 图片上传 / 受控删除 / 主题切换 / 发布 / 状态）；提示词接入、单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与双语工具层。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md) |
 | 下一版 | **0.6.0** —— 桌面 PWA（macOS / Windows）：安装入口、离线应用壳与离线提示（§3.1）；之后是 0.6.x / 1.0 打磨与公开 |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |

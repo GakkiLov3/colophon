@@ -8,7 +8,7 @@
 Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登录，选主题、写内容、点发布，得到 `https://<用户名>.github.io`。内容以 Markdown 存在你自己的仓库里，随时可以整包带走。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台）
-- 演示站：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT
 
 ## 功能
