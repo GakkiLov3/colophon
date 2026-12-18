@@ -123,7 +123,7 @@ const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotent
 const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.5.3 Agent contract (MCP).
 Workflow:
 1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
-2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
+2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
 3. Show the user the complete preview and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
 4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
 5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json directly.
@@ -137,7 +137,7 @@ Workflow:
 Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.5.3 Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
-2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
+2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
 3. 把完整预览展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
 5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不直接改主题文件/工作流/.site.json。

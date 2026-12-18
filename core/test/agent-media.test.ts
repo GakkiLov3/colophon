@@ -85,6 +85,11 @@ describe("image payload validation and preparation", () => {
     expect(() => validateImagePayload("photo.", PNG)).toThrowError(expect.objectContaining({ code: "invalid_input" }));
     const prepared = prepareImageUpload({ name: "photo.jpg", base64: JPG, title: "photo", date: "2026-12-18" });
     expect(prepared.path).toBe("public/uploads/photo-2026-12-18.jpg");
+    for (const date of ["2026-02-30", "", " 2026-12-18 ", "2026-2-3"]) {
+      expect(() => prepareImageUpload({ name: "photo.png", base64: PNG, date })).toThrowError(
+        expect.objectContaining({ code: "invalid_input" }),
+      );
+    }
   });
 });
 

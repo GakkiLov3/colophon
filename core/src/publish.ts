@@ -1,7 +1,7 @@
 import { GitHub, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import type { Change, Site } from "./types";
-import { notesEnabled } from "./content";
+import { normalizeDate, notesEnabled } from "./content";
 
 export interface PublishResult {
   commitSha: string;
@@ -252,6 +252,19 @@ function localDateStamp(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+function resolveUploadDate(value: string | undefined): string {
+  if (value === undefined) return localDateStamp();
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value !== value.trim() ||
+    normalizeDate(value) !== value
+  ) {
+    throw new CoreError("invalid_input", "图片日期必须是真实存在的 YYYY-MM-DD。");
+  }
+  return value;
+}
+
 /** 把标题清理成可读、可做文件名 / URL 的片段；保留中文、字母、数字与安全的 . _ -，其余改成连字符 */
 export function uploadTitleSlug(value: string): string {
   const cleaned = String(value || "")
@@ -279,7 +292,7 @@ export function uploadFileName(input: {
   const baseNoExt = parts.join(".");
   const title = (input.title ?? "").trim() || baseNoExt || "image";
   const base = uploadTitleSlug(title);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : localDateStamp();
+  const date = resolveUploadDate(input.date);
   const taken = new Set<string>();
   for (const name of input.existing ?? []) taken.add(String(name));
   let candidate = `${base}-${date}.${ext}`;
@@ -409,6 +422,7 @@ export async function listUploadNames(gh: GitHub, site: Site, ref: string): Prom
 /** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
 export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOptions): Promise<string> {
   const validated = validateImagePayload(options.name, options.base64);
+  resolveUploadDate(options.date);
 
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
