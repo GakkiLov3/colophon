@@ -70,15 +70,16 @@ MCP 工具面由 0.5.1 的 10 个扩到 **16 个**：
   1. `applyThemeWithResult` 成功提交后的 `readManifest` 改为按 `commit.commitSha` 读取（防提交瞬间远端再次改名导致返回 `site` 主题元数据与本次切换不一致）；Core 单测断言 POST commit 后 GET `/contents/.site.json?ref=c1`，MCP session 回归断言 `?ref=head2` 与 `?ref=commit1`；
   2. 新增 `readManifest` 显式 `ref` 的查询编码单测（`abc/../x y` → `abc%2F..%2Fx%20y`）；
   3. 验收记录明确：生产同主题更新 MCP 返回 `files:117` 是 tree 条目数，GitHub 公开 API diff 为 0 个文件（树与父提交相同），无内容变更。
+- 最终残余复审：`/tmp/colophon-audit/audit-053c-final-review.md` 对 `fb1a4bf` 给出 **PASS**；上述 3 个 Low 全部关闭（将新测试放回父提交 `57070f5` 运行，Core 1 failed、MCP 1 failed，证明非空转），无 Medium / High 或功能性 findings。唯一剩余 Low 为证据文件索引漏列 `prod-theme-fixed*.json` 与探针脚本，由本验收文档提交补齐。
 
 ## 4. 单渠道语义例外与边界
 
 - 历史回退 `rollback` / `rollbackTo` 明确不开放 MCP，仅浏览器入口；0.5.3 不新增该工具。
 - `preview_changes`、`set_theme` 的确认门禁、暂存串行、冲突错误等 MCP 协议语义主要通过真实 MCP + 单元测试验证；浏览器侧核对结果站点外观、内容保留、工作台 Theme 当前项与远端冲突弹窗（见 §1.3）。
 - Cursor / Claude Code 未安装；WorkBuddy 版本限制与 OpenCode 原生验收记录沿用 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md)。
-- 证据文件：`/tmp/colophon-053a/prod-a.json`、`/tmp/colophon-053b/`、`/tmp/colophon-053c/prod-theme-sphere.json`、`/tmp/colophon-053c/prod-theme-fuwari.json`、`/tmp/colophon-053c/prod-browser-sphere.json`、`/tmp/colophon-053c/prod-browser-fuwari.json`、`/tmp/colophon-053c/prod-browser-conflict2.json` 及对应 PNG。
+- 证据文件：`/tmp/colophon-053a/prod-a.json`、`/tmp/colophon-053b/`、`/tmp/colophon-053c/prod-theme-sphere.json`、`/tmp/colophon-053c/prod-theme-fuwari.json`、`/tmp/colophon-053c/prod-browser-sphere.json`、`/tmp/colophon-053c/prod-browser-fuwari.json`、`/tmp/colophon-053c/prod-browser-conflict2.json`、`/tmp/colophon-053c/prod-theme-fixed.json`、`/tmp/colophon-053c/prod-theme-fixed2.json` 及对应 PNG 与探针脚本（`prod-theme.mjs`、`prod-theme-fixed.mjs`、`prod-theme-fixed2.mjs`、`prod-browser-*.js`、`browser-conflict2.js`）。
 
 ## 5. 发布记录
 
-- 代码提交：Phase A `874fd4f`；Phase B `90e4920` → `12901fb` → `2f1dbbb`；Phase C `c877d36`；残余 Low 收尾 `57070f5` 与最终 `fix(core,mcp)` 提交（post-commit manifest 固定到 `commitSha`、ref 查询编码与提交后读取测试）见 `git log` 与最终报告。
-- 生产部署：`https://colophonapp.pages.dev`（Phase C 临时部署 `https://e00fb2d5.colophonapp.pages.dev`；残余修复后 `https://fcf8f68c.colophonapp.pages.dev`；最终残余修复 `https://e68ecc93.colophonapp.pages.dev`）；生产 MCP 单文件 SHA-256 分别为 §1.3 所述 `894776...` 与最终 `d0c7d90...`。
+- 代码提交：Phase A `874fd4f`（CI 见 Phase A 记录）；Phase B `90e4920` → `12901fb` → `2f1dbbb`（App CI `50294614060` 等成功）；Phase C `c877d36`（App CI `50298938025` success）；残余 Low 收尾 `57070f5`（App CI `50302248001` success）；最终残余修复 `fb1a4bf`（App CI `50304377338` success）；文档收尾提交见 `git log`。
+- 生产部署：`https://colophonapp.pages.dev`（Phase C 临时部署 `https://e00fb2d5.colophonapp.pages.dev`；残余修复后 `https://fcf8f68c.colophonapp.pages.dev`；最终残余修复 `https://e68ecc93.colophonapp.pages.dev`）；生产 MCP 单文件 SHA-256 分别为 §1.3 所述 `894776...` 与最终 `d0c7d90...`；`docs/acceptance-0.5.3.md`、PLAN、README 与 docs 索引随文档提交定稿。
