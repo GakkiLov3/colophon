@@ -65,7 +65,7 @@ export type IssueResult =
   | { ok: false; message: string };
 import { setAnalyticsKey } from "./analytics";
 import { submitFeedbackIssue, type IssueRequest } from "./feedback-submit";
-import { clearAllCache, readCache, writeCache } from "./cache";
+import { clearAllCache, clearCache, readCache, writeCache } from "./cache";
 import {
   adoptBaseAfterOwnCommit,
   choosePendingBase,
@@ -578,17 +578,31 @@ export function useApp(): AppApi {
 
       // 先用上一次的快照渲染，网络请求在后台跑；刚完成新登录时跳过本地缓存，先验明登录身份防公用电脑串号
       const remembered = rememberedSite();
-      const cached = !freshLogin && remembered ? readCache(remembered.owner, remembered.repo) : null;
-      if (cached) {
-        hasCached = true;
-        freshStateRef.current = cached.state;
-        const restored = restorePending(cached.site, cached.state);
-        pendingRef.current = restored.pending;
-        stateRef.current = restored.state;
-        setSite(cached.site);
-        setPending(restored.pending);
-        setState(restored.state);
-        setPhase("ready");
+      let cached = !freshLogin && remembered ? readCache(remembered.owner, remembered.repo) : null;
+      if (cached && remembered) {
+        try {
+          freshStateRef.current = cached.state;
+          const restored = restorePending(cached.site, cached.state);
+          pendingRef.current = restored.pending;
+          stateRef.current = restored.state;
+          setSite(cached.site);
+          setPending(restored.pending);
+          setState(restored.state);
+          setPhase("ready");
+          hasCached = true;
+        } catch {
+          // 损坏 / 过期结构的缓存不能把启动卡在 boot：清掉本地快照与暂存，继续走网络启动。
+          clearCache(remembered.owner, remembered.repo);
+          clearPending(remembered.owner, remembered.repo);
+          localRemove(SITE_KEY);
+          freshStateRef.current = null;
+          pendingRef.current = [];
+          stateRef.current = null;
+          setSite(null);
+          setPending([]);
+          setState(null);
+          cached = null;
+        }
       }
 
       // 记得上次的站点时，一次 GraphQL 就能拿到用户、站点和全部内容；必须核对登录人与仓库归属一致
@@ -945,8 +959,8 @@ export function useApp(): AppApi {
         setError(t("lock.blockedAction"));
         return false;
       }
-      const stored = readPending(active.owner, active.repo);
-      const source = stored.length > 0 ? stored : pendingRef.current;
+      // pendingRef is the in-memory source of truth while we own the lease; storage may be stale after quota failure.
+      const source = pendingRef.current;
       const paths = new Set(changes.map((change) => change.path));
       const next = [...source.filter((item) => !paths.has(item.path)), ...changes];
       const existingBase = readPendingBase(active.owner, active.repo);
@@ -976,6 +990,11 @@ export function useApp(): AppApi {
 
   const saveProfile = useCallback((profile: Profile): boolean => {
     if (!site) return false;
+    const profileFile = String(site.manifest.content.profile ?? "src/data/profile.json").replace(/^\/+|\/+$/g, "");
+    if (stateRef.current?.broken?.some((item) => item.path === profileFile)) {
+      setError(t("editor.invalidProfile"));
+      return false;
+    }
     if (!stage(profileChange(site.manifest, profile))) return false;
     setState((prev) => (prev ? { ...prev, profile } : prev));
     return true;
@@ -1070,8 +1089,7 @@ export function useApp(): AppApi {
       return false;
     }
     const targetPath = `${dir}/${slug}.md`;
-    const stored = readPending(active.owner, active.repo);
-    const source = stored.length > 0 ? stored : pendingRef.current;
+    const source = pendingRef.current;
     const next = source.filter((change) => change.path !== targetPath);
     if (next.length === source.length) return false;
     if (next.length > 0) {

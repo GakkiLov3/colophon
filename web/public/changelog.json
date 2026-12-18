@@ -1,5 +1,68 @@
 [
   {
+    "id": "0.5.8",
+    "version": "0.5.8",
+    "publishedAt": "2026-12-18T18:10:00Z",
+    "title": {
+      "zh": "更稳的 0.5：网络、存储与并发边界全量加固",
+      "en": "A steadier 0.5: hardening network, storage and concurrent edits"
+    },
+    "highlights": {
+      "zh": [
+        "GitHub API 请求加入超时、断流与限流识别，站点列表翻页不再在 10 页处静默截断；Actions 查询只跟踪部署工作流，并容忍短暂网络失败。",
+        "切站改为先取回目标站点再切换，失败不混用两个站点的内容；切站、新建与退出登录都会经过未保存确认；重名或改名时默认链接名不再覆盖已有文章与译文。",
+        "本地存储被禁用时仍可登录提示、统计读取与编辑租约降级；文章 / 作品译文校验会切到对应语言并聚焦错误字段，MCP 拒绝非法译文语言，归档仓库写入前被拦截。"
+      ],
+      "en": [
+        "GitHub API calls now have timeouts, broken-stream and rate-limit handling; site listing no longer stops silently at 10 pages; Actions lookups track only the deploy workflow and tolerate transient failures.",
+        "Switching sites loads the destination before swapping state so two sites never mix; switching, creating and signing out all pass through the unsaved-changes guard; default slugs no longer overwrite existing posts or translations.",
+        "With browser storage blocked, sign-in errors, analytics and edit leases degrade safely; translation validation switches to the offending language and focuses the field; MCP rejects invalid locale keys and archived repositories are blocked before writes."
+      ]
+    }
+  },
+  {
+    "id": "0.5.7",
+    "version": "0.5.7",
+    "publishedAt": "2026-12-18T17:40:00Z",
+    "title": {
+      "zh": "把 MCP 与多语言放到落地页，把可访问性落到实处",
+      "en": "MCP and multilingual on the landing page, accessibility in practice"
+    },
+    "highlights": {
+      "zh": [
+        "落地页新增 AI Agent 与逐条多语言区块：16 个 MCP 工具的暂存、预览、校验与确认发布流程、可复制提示词与服务端下载，以及中英文章和关于页示例。",
+        "按 Web Interface Guidelines 修复工作台与落地页：弹窗与遮罩的焦点和 inert、键盘操作、移动导航本地化、明暗同步、图片加载策略与更清晰的错误提示。",
+        "四主题修复 WIG 审核项，包括关闭态浮层不可聚焦、触控目标、aria-live 状态、图片尺寸与 reduced-motion；四站内容保持同一份林小满中英双语资料。"
+      ],
+      "en": [
+        "The landing page gains AI Agent and multilingual sections: the 16-tool MCP stage/preview/validate/confirm workflow, a copyable prompt and server download, plus live Chinese/English post and About examples.",
+        "Web Interface Guidelines fixes across the workbench and landing page: focus and inert handling for dialogs, keyboard support, localized mobile navigation, light/dark sync, image loading strategy and clearer error messages.",
+        "The four themes resolve their WIG findings including closed overlays that are no longer focusable, touch targets, aria-live status, image dimensions and reduced motion; all demo sites share one bilingual 林小满 profile."
+      ]
+    }
+  },
+  {
+    "id": "0.5.6",
+    "version": "0.5.6",
+    "publishedAt": "2026-12-18T17:10:00Z",
+    "title": {
+      "zh": "归档回到纯粹的时间线，站点切换更清楚",
+      "en": "Archive becomes a pure timeline and site switching gets clearer"
+    },
+    "highlights": {
+      "zh": [
+        "归档页移除筛选器，回归文章与作品双时间线；标签只走各主题的标签页（Fuwari 新增独立标签页），内容卡片直接指向文章首页、作品列表与小笺。",
+        "Fuwari 顶栏「主页」改为「文章」，作品卡片沿用文章卡片的悬停箭头动画；Sphere 与 Cactus 顶栏统一为首页、文章、作品、小笺、归档、关于。",
+        "关于页支持 `about.<locale>.md` 译文并回退主语言；已归档的 GitHub 仓库不再出现在站点列表中，显式访问归归档仓库返回明确提示。"
+      ],
+      "en": [
+        "Archive drops filters and returns to a pure posts/projects timeline; tags stay on each theme's tag pages (Fuwari gains real tag pages), and content cards point directly to the posts home, projects list and notes.",
+        "Fuwari navigation replaces Home with Posts and project cards reuse the post-card hover arrow animation; Sphere and Cactus use the same order: home, posts, projects, notes, archive, about.",
+        "The About page supports `about.<locale>.md` translations with primary fallback; archived GitHub repositories disappear from the site list and explicit access reports a clear archived error."
+      ]
+    }
+  },
+  {
     "id": "0.5.5",
     "version": "0.5.5",
     "publishedAt": "2026-12-18T13:45:00Z",

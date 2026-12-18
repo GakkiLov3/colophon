@@ -41,6 +41,8 @@ const dict = {
     "That slug is already used by another entry. Please choose a different one.",
   ],
 
+  "editor.invalidProfile": ["个人资料文件不是合法 JSON，请先在仓库修复后再保存。", "profile.json is not valid JSON. Repair the file in the repository before saving."],
+
   "sites.switch": ["切换网站", "Switch site"],
   "sites.loading": ["正在读取你的网站…", "Loading your sites…"],
   "sites.empty": ["还没有其他网站。", "No other sites yet."],

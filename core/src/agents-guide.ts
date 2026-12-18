@@ -54,7 +54,7 @@ export function renderAgentsGuide(
     "- 单篇多语言：文章 / 作品 frontmatter 可写主语言 `lang`（如 `zh_CN`、`en`）；译文保存为同级 `<slug>.<locale>.md`，frontmatter 含 `translationOf: <slug>`、`lang: <locale>`、译文的 `title` / `description`，正文为译文 Markdown；封面、标签、日期、链接、时段等共享字段从主条目读取。删除主条目要同时删除其译文；列表和归档只列主条目。",
     notesLine,
     `- 个人资料：\`${profile}\` — JSON：name、tagline、avatar、bio、email、social[{name,url}]。`,
-    "- 关于页：`src/content/spec/about.md` — Markdown 正文；缺失时回退 profile.bio / tagline。",
+    "- 关于页：`src/content/spec/about.md` 为主语言 Markdown 正文；同级 `about.<locale>.md` 为译文（frontmatter 含 `lang: <locale>` 与 `translationOf: about`，正文为译文 Markdown）。主题按展示语言选择译文，缺失时回退主语言 `about.md`；两者都缺失时回退 profile.bio / tagline。",
     "- 站点设置：`src/data/site.json` — 站点语言、主题选项、identity、menu 等。",
     "",
     "## 怎么做",

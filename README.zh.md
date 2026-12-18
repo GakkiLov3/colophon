@@ -27,7 +27,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.5.5**（Agent 契约，16 个 MCP 工具；文章/作品逐条多语言、归档筛选与落地页明暗主题缩略图）；下一版 **0.6.0** 桌面 PWA。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.5.8**（Agent 契约，16 个 MCP 工具；文章/作品逐条多语言、纯归档、关于页多语言、双语示例内容、MCP / 多语言落地页区块与健壮性审计）；下一版 **0.6.0** 桌面 PWA。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

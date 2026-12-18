@@ -11,6 +11,8 @@ interface RawRun {
   html_url: string;
   head_branch: string | null;
   head_sha: string;
+  path?: string;
+  name?: string;
 }
 
 const STATUS: Record<string, RunInfo["status"]> = {
@@ -72,6 +74,15 @@ function runsEndpoint(workflowId: number | null): string {
   return workflowId === null ? "actions/runs" : `actions/workflows/${workflowId}/runs`;
 }
 
+/** 工作流目录不可用时退回全仓库 runs，但必须只接受部署 workflow，不能把 CI / lint 状态当成发布状态。 */
+function isDeployRun(raw: RawRun): boolean {
+  const filePath = (raw.path ?? "").trim();
+  const name = (raw.name ?? "").trim();
+  if (!filePath && !name) return true; // 兼容不返回路径的旧接口 / 测试桩；真实 GitHub API 两者都有
+  if (filePath) return /(?:^|\/)deploy\.ya?ml$/i.test(filePath);
+  return /deploy|github pages/i.test(name);
+}
+
 export async function getLatestRun(
   gh: GitHub,
   owner: string,
@@ -79,13 +90,14 @@ export async function getLatestRun(
   branch?: string,
 ): Promise<RunInfo | null> {
   const workflowId = await resolveDeployWorkflowId(gh, owner, repo);
-  const query = new URLSearchParams({ per_page: "1" });
+  const query = new URLSearchParams({ per_page: workflowId === null ? "20" : "1" });
   if (branch) query.set("branch", branch);
   const data = await gh.request<{ workflow_runs: RawRun[] }>(
     "GET",
     `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
   );
-  const [first] = data.workflow_runs;
+  const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  const first = workflowId === null ? runs.find(isDeployRun) : runs[0];
   return first ? mapRun(first) : null;
 }
 
@@ -112,7 +124,9 @@ export async function getRunForCommit(
       "GET",
       `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
     );
-    const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+    const runs = (Array.isArray(data.workflow_runs) ? data.workflow_runs : []).filter(
+      (run) => workflowId !== null || isDeployRun(run),
+    );
     const match = runs.find((run) => run.head_sha === commitSha);
     if (match) return mapRun(match);
     if (runs.length < perPage) break;

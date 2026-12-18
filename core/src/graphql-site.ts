@@ -1,5 +1,5 @@
 import type { GitHub } from "./github";
-import { groupPostEntries, groupProjectEntries, notesEnabled, parseNote, parsePostFile, parseProfile, parseProjectFile, sortNotes } from "./content";
+import { groupPostEntries, groupProjectEntries, jsonObjectProblem, notesEnabled, parseNote, parsePostFile, parseProfile, parseProjectFile, sortNotes } from "./content";
 import { getLatestRun } from "./runs";
 import { parseManifestText } from "./validate";
 import type { Site, SiteState } from "./types";
@@ -137,12 +137,18 @@ export async function getSiteStateGraphQL(
         .filter((note): note is NonNullable<typeof note> => note !== null)
     : [];
 
-  const options = parseOptionsObject(data.repository.options?.text);
+  const optionsRaw = data.repository.options?.text;
+  const options = parseOptionsObject(optionsRaw);
+  const optionsProblem = jsonObjectProblem(optionsRaw);
+  if (optionsProblem) broken.push({ path: "src/data/site.json", reason: `src/data/site.json ${optionsProblem}` });
+  const profileRaw = data.repository.profile?.text;
+  const profileProblem = jsonObjectProblem(profileRaw);
+  if (profileProblem) broken.push({ path: trimSlash(site.manifest.content.profile), reason: `${trimSlash(site.manifest.content.profile)} ${profileProblem}` });
 
   const headSha = data.repository.ref?.target?.oid;
   return {
     site,
-    profile: parseProfile(data.repository.profile?.text ?? "{}"),
+    profile: parseProfile(profileRaw ?? "{}"),
     posts: posts.sort((a, b) => b.published.localeCompare(a.published)),
     projects: projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
     notes: sortNotes(notes),
@@ -285,14 +291,20 @@ export async function loadSiteState(
     broken.push({ path: `${projectsDir}/${item.fileName}`, reason: item.reason });
   }
 
-  const options = parseOptionsObject(data.repository.options?.text);
+  const optionsRaw = data.repository.options?.text;
+  const options = parseOptionsObject(optionsRaw);
+  const optionsProblem = jsonObjectProblem(optionsRaw);
+  if (optionsProblem) broken.push({ path: "src/data/site.json", reason: `src/data/site.json ${optionsProblem}` });
+  const profileRaw = data.repository.profile?.text;
+  const profileProblem = jsonObjectProblem(profileRaw);
+  if (profileProblem) broken.push({ path: profileDir, reason: `${profileDir} ${profileProblem}` });
 
   const lastRun = await getLatestRun(gh, owner, repo, branch).catch(() => null);
   const headSha = data.repository.defaultBranchRef?.target?.oid;
 
   const state: SiteState = {
     site,
-    profile: parseProfile(data.repository.profile?.text ?? "{}"),
+    profile: parseProfile(profileRaw ?? "{}"),
     posts: groupedPosts.posts.sort((a, b) => b.published.localeCompare(a.published)),
     projects: groupedProjects.projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
     notes: notesEnabled(manifest)

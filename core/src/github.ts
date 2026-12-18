@@ -154,9 +154,13 @@ export function toBase64(text: string): string {
 }
 
 export function fromBase64(data: string): string {
-  const clean = data.replace(/\s+/g, "");
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  try {
+    const clean = data.replace(/\s+/g, "");
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  } catch {
+    throw new CoreError("unknown", "GitHub 返回的 base64 内容无法解码。");
+  }
 }

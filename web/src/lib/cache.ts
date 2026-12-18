@@ -18,12 +18,32 @@ function key(owner: string, repo: string): string {
   return `colophon.state.v${VERSION}.${owner}/${repo}`;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function isValidCachedSite(value: unknown): value is CachedSite {
+  if (!isObject(value) || value.version !== VERSION) return false;
+  const site = value.site;
+  const state = value.state;
+  if (!isObject(site) || !isObject(state)) return false;
+  if (typeof site.owner !== "string" || typeof site.repo !== "string") return false;
+  if (!isObject(site.manifest) || !isObject(site.manifest.content)) return false;
+  const content = site.manifest.content;
+  if (typeof content.posts !== "string" || typeof content.projects !== "string" || typeof content.profile !== "string") return false;
+  if (!isObject(state.site) || !isObject(state.site.manifest) || !isObject(state.site.manifest.content)) return false;
+  if (state.site.owner !== site.owner || state.site.repo !== site.repo) return false;
+  if (!isObject(state.profile) || !isObject(state.options)) return false;
+  if (!Array.isArray(state.posts) || !Array.isArray(state.projects) || !Array.isArray(state.notes)) return false;
+  return true;
+}
+
 export function readCache(owner: string, repo: string): CachedSite | null {
   try {
     const raw = localStorage.getItem(key(owner, repo));
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedSite;
-    if (parsed.version !== VERSION || !parsed.site || !parsed.state) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidCachedSite(parsed)) return null;
     return parsed;
   } catch {
     return null;

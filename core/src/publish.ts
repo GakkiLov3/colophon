@@ -115,7 +115,8 @@ export async function commitChangesDetailed(
     try {
       return await commitOnce(gh, target, effective, message, options?.expectedParentSha, options?.conflictMessage);
     } catch (error) {
-      const retryable = error instanceof CoreError && (error.status === 409 || error.status === 422);
+      // 只有 ref 更新（PATCH）的 409/422 才是并发冲突；blob/tree/commit 的 422 是本次请求本身有问题。
+      const retryable = error instanceof CoreError && error.code === "commit_conflict";
       if (!retryable) throw error;
       if (attempt === maxAttempts - 1) {
         const msg =
@@ -182,10 +183,20 @@ async function commitOnce(
     parents: [parentSha],
   });
 
-  await gh.request("PATCH", `${base}/git/refs/heads/${target.branch}`, {
-    sha: commit.sha,
-    force: false,
-  });
+  try {
+    await gh.request("PATCH", `${base}/git/refs/heads/${target.branch}`, {
+      sha: commit.sha,
+      force: false,
+    });
+  } catch (error) {
+    if (error instanceof CoreError && (error.status === 409 || error.status === 422)) {
+      throw new CoreError("commit_conflict", conflictMessage ?? "仓库刚被改动过，再试一次就好。", {
+        status: error.status,
+        details: error.details,
+      });
+    }
+    throw error;
+  }
 
   return { commitSha: commit.sha, previousSha: parentSha, files: changes.length };
 }

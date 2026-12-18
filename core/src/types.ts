@@ -5,6 +5,8 @@ export interface ContentTranslation {
   title: string;
   description: string;
   body: string;
+  /** 译文文件自己的未声明 frontmatter 扩展字段；不与主条目共享 */
+  extra?: Record<string, unknown>;
 }
 
 export interface Post {

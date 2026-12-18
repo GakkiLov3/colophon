@@ -1557,6 +1557,11 @@ export class AgentSession {
 
   private async updateProfileNow(gh: GitHub, input: UpdateProfileInput) {
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    const profileFile = String(site.manifest.content.profile ?? "src/data/profile.json").replace(/^\/+|\/+$/g, "");
+    if (state.broken?.some((item) => item.path === profileFile)) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw new CoreError("invalid_input", `${profileFile} 当前不是合法 JSON，请先修复后再更新个人资料，避免覆盖原有字段。`);
+    }
     const current = state.profile;
     const profile: Profile = {
       name: input.name !== undefined ? input.name : current.name,
@@ -1592,7 +1597,11 @@ export class AgentSession {
   }
 
   private async updateOptionsNow(gh: GitHub, input: UpdateOptionsInput) {
-    const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (state.broken?.some((item) => item.path === "src/data/site.json")) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON，请先修复后再更新站点设置，避免覆盖原有选项。");
+    }
     const prepared = prepareOptionsUpdate(site.manifest, pending.options, input.patch);
     const errors = prepared.issues.filter((issue) => issue.level === "error");
     if (errors.length > 0) {

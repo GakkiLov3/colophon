@@ -53,7 +53,7 @@ export function writePendingBase(owner: string, repo: string, baseSha: string | 
   }
 }
 
-export function writePending(owner: string, repo: string, changes: Change[]): void {
+export function writePending(owner: string, repo: string, changes: Change[]): boolean {
   try {
     if (changes.length === 0) {
       localStorage.removeItem(pendingKey(owner, repo));
@@ -61,8 +61,10 @@ export function writePending(owner: string, repo: string, changes: Change[]): vo
     } else {
       localStorage.setItem(pendingKey(owner, repo), JSON.stringify(changes));
     }
+    return true;
   } catch {
-    // localStorage 不可用或配额满时仍保留内存态，不中断编辑
+    // localStorage 不可用或配额满时仍保留内存态，不中断编辑；调用方不能据此把旧存储当最新状态。
+    return false;
   }
 }
 

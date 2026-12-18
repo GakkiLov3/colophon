@@ -165,7 +165,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 双语：instructions、工具描述、错误 hint、登录错误与成功响应 `next` / `message` 为英中双语；核心校验 `message` 中文为主，agent 用用户语言解释并保留 `code` / 字段 / `hint`。Colophon 错误是受控 `{error:{code,message,hint?,issues?}}`；SDK schema 校验失败（如缺 `confirm`）是协议级 `MCP error -32602`，不包含 token 或路径。
 - 认证：复用 Web 同一 OAuth App 的公开 Client ID 做 Device Flow（`node <server.mjs> login` 或 `colophon-mcp login`，仅 `public_repo`，无 client secret）；token 存本地文件（目录 0700 / 文件 0600，`COLOPHON_MCP_AUTH_FILE` 可覆盖），`GITHUB_TOKEN` 优先且不打印、不进仓库。
 - 主接入方式是工作台概览「AI 助手」复制的自然语言 prompt（`core/src/agent-prompt.ts`）：agent 自己下载单文件服务器 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`（Web 构建生成）、添加 stdio、引导 `login` 并先只读 `get_site`；prompt 不含 token，客户端不能接入时要求如实回退，不假装连上；手动 JSON 配置只作兜底（见 `mcp/README.md`）。
-- **MCP 服务端更新后同步本机 magpie 安装**：发布 / 修改 `mcp/` 或生产单文件后，更新本机 magpie Library 注册的 `colophon` 指向的 `~/.config/colophon-mcp/server.mjs`（路径以 `magpie library mcp show colophon` 为准），核对新文件 SHA-256 与生产构建一致、`--version`、`listTools()` 工具数（0.5.5 为 16），`magpie library sync` 后重启 / 重连 MCP 子进程；不改注册路径，不触碰或打印 token。
+- **MCP 服务端更新后同步本机 magpie 安装**：发布 / 修改 `mcp/` 或生产单文件后，更新本机 magpie Library 注册的 `colophon` 指向的 `~/.config/colophon-mcp/server.mjs`（路径以 `magpie library mcp show colophon` 为准），核对新文件 SHA-256 与生产构建一致、`--version`、`listTools()` 工具数（0.5.8 为 16），`magpie library sync` 后重启 / 重连 MCP 子进程；不改注册路径，不触碰或打印 token。
 - 不做“AI 一键生成整站”；不在应用内接模型 / API key。
 
 ## 11. 工作台运行、导航与发布资产约定

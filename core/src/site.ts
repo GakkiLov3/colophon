@@ -8,6 +8,7 @@ import {
   parseNote,
   parsePostFile,
   parseProfile,
+  jsonObjectProblem,
   parseProjectFile,
   serializeNote,
   serializePost,
@@ -382,6 +383,9 @@ export async function applyThemeWithResult(
   if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
 
   const state = await getSite(gh, site);
+  if (state.broken?.some((item) => item.path === OPTIONS_PATH)) {
+    throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON 对象，请先修复后再换主题或更新主题文件。");
+  }
   const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
 
   const manifestFile = files.find((file) => file.path === ".site.json");
@@ -584,6 +588,10 @@ export async function updateOptions(
     throw new CoreError("invalid_input", "站点设置格式不对。");
   }
   const current = await readFile(gh, site, OPTIONS_PATH);
+  const optionsProblem = jsonObjectProblem(current);
+  if (optionsProblem) {
+    throw new CoreError("invalid_input", `src/data/site.json ${optionsProblem} 已停止保存，避免覆盖原有站点设置；请先在仓库里修复该文件。`);
+  }
   const data = parseOptions(current);
 
   // 用同一套校验器检查传入的设置：包括主题选项范围/步长、语言和站点身份/菜单。
@@ -633,6 +641,15 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
   ]);
 
   const broken: { path: string; reason: string }[] = [];
+  const optionsProblem = jsonObjectProblem(optionsRaw);
+  if (optionsProblem) {
+    broken.push({ path: OPTIONS_PATH, reason: `src/data/site.json ${optionsProblem} 请先修复，否则无法安全保存站点设置。` });
+  }
+  const profileProblem = jsonObjectProblem(profileRaw);
+  if (profileProblem) {
+    const path = trimSlash(site.manifest.content.profile);
+    broken.push({ path, reason: `${path} ${profileProblem} 请先修复，否则无法安全保存个人资料。` });
+  }
 
   const postEntries = (
     await mapLimit(postFiles, 6, async (entry) => {
@@ -693,11 +710,15 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
   };
 }
 
+function encodeRepoPath(path: string): string {
+  return path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+}
+
 export async function readFile(gh: GitHub, site: Site, path: string, ref?: string): Promise<string | null> {
   try {
     const entry = await gh.request<ContentEntry>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
+      `/repos/${site.owner}/${site.repo}/contents/${encodeRepoPath(path)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
     );
     if (Array.isArray(entry) || entry.type !== "file" || !entry.content) return null;
     return fromBase64(entry.content);
@@ -768,7 +789,7 @@ async function listMarkdown(gh: GitHub, site: Site, dir: string, ref?: string): 
   try {
     const entries = await gh.request<ContentEntry[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeURI(dir)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
+      `/repos/${site.owner}/${site.repo}/contents/${encodeRepoPath(dir)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
     );
     if (!Array.isArray(entries)) return [];
     return entries.filter((entry) => entry.type === "file" && entry.name.endsWith(".md"));

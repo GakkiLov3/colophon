@@ -128,7 +128,7 @@ export function serializePostTranslation(post: Post, locale: string, translation
     `cover: ${scalar(post.cover)}`,
     `lang: ${scalar(locale)}`,
     `translationOf: ${scalar(post.slug)}`,
-    ...extraYamlLines(post.extra),
+    ...extraYamlLines(translation.extra),
     "---",
     "",
     translation.body.trim(),
@@ -151,7 +151,7 @@ export function serializeProjectTranslation(project: Project, locale: string, tr
   if (start) lines.push(`start: ${scalar(start)}`);
   if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
   lines.push(`lang: ${scalar(locale)}`, `translationOf: ${scalar(project.slug)}`);
-  lines.push(...extraYamlLines(project.extra));
+  lines.push(...extraYamlLines(translation.extra));
   lines.push("---", "", translation.body.trim(), "");
   return lines.join("\n");
 }
@@ -290,6 +290,18 @@ export function formatProjectPeriod(start: string | undefined, end: string | und
   if (!left) return right;
   if (!right) return left;
   return `${left} — ${right}`;
+}
+
+/** 校验 JSON 对象文本：空 / 缺失返回 null，否则返回中文错误说明（E-01：损坏的 site.json / profile.json 不再静默回退 {}）。 */
+export function jsonObjectProblem(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined || raw.trim() === "") return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return null;
+    return "必须是 JSON 对象。";
+  } catch {
+    return "不是合法 JSON。";
+  }
 }
 
 export function parseProfile(raw: string): Profile {
@@ -545,6 +557,7 @@ function groupLocalizedEntries<T extends {
   lang?: string;
   translationOf?: string;
   translations?: Record<string, ContentTranslation>;
+  extra?: Record<string, unknown>;
 }>(entries: T[]): { items: T[]; broken: { fileName: string; reason: string }[] } {
   const broken: { fileName: string; reason: string }[] = [];
   const primaries = new Map<string, T>();
@@ -574,7 +587,12 @@ function groupLocalizedEntries<T extends {
       ...primary,
       translations: {
         ...(primary.translations ?? {}),
-        [locale]: { title: entry.title, description: entry.description, body: entry.body },
+        [locale]: {
+          title: entry.title,
+          description: entry.description,
+          body: entry.body,
+          ...(entry.extra ? { extra: { ...entry.extra } } : {}),
+        },
       },
     });
   }
@@ -737,7 +755,12 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
             ...prev,
             translations: {
               ...(prev.translations ?? {}),
-              [name.locale]: { title: parsed.title, description: parsed.description, body: parsed.body },
+              [name.locale]: {
+                title: parsed.title,
+                description: parsed.description,
+                body: parsed.body,
+                ...(parsed.extra ? { extra: { ...parsed.extra } } : {}),
+              },
             },
           });
         }
@@ -776,7 +799,12 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
             ...prev,
             translations: {
               ...(prev.translations ?? {}),
-              [name.locale]: { title: parsed.title, description: parsed.description, body: parsed.body },
+              [name.locale]: {
+                title: parsed.title,
+                description: parsed.description,
+                body: parsed.body,
+                ...(parsed.extra ? { extra: { ...parsed.extra } } : {}),
+              },
             },
           });
         }

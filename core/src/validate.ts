@@ -249,11 +249,32 @@ export function validateManifest(manifest: unknown): Issue[] {
   need(isPlainRecord(m.build), ".site.json#build", "缺少 build 配置。");
   const nonEmptyString = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
   const safeRepoPath = (value: string): boolean => {
-    if (value !== value.trim() || value === "" || value.startsWith("/") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) {
+    if (
+      value !== value.trim() ||
+      value === "" ||
+      value.startsWith("/") ||
+      value.includes("\\") ||
+      value.includes("?") ||
+      value.includes("#") ||
+      /[\u0000-\u001f]/.test(value)
+    ) {
       return false;
     }
     const trimmed = value.replace(/\/+$/, "");
-    return trimmed !== "" && trimmed.split("/").every((part) => part !== "" && part !== "." && part !== ".." && !part.includes(":"));
+    return (
+      trimmed !== "" &&
+      trimmed.split("/").every((part) => {
+        if (part === "" || part === "." || part === ".." || part.includes(":")) return false;
+        try {
+          const decoded = decodeURIComponent(part);
+          if (decoded === "." || decoded === "..") return false;
+          if (/[/\\?#\u0000-\u001f]/.test(decoded)) return false;
+        } catch {
+          return false;
+        }
+        return true;
+      })
+    );
   };
   need(nonEmptyString(content?.posts), ".site.json#content.posts", "缺少文章目录。");
   need(nonEmptyString(content?.projects), ".site.json#content.projects", "缺少作品目录。");
