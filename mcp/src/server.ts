@@ -42,7 +42,7 @@ const CORE_HINTS: Record<string, string> = {
 
 const AUTH_ERROR_EN: Record<string, string> = {
   auth_required: "Not signed in to GitHub. Run `node <server.mjs> login` (or `colophon-mcp login`) or set GITHUB_TOKEN.",
-  auth_failed: "GitHub authentication failed. Run `colophon-mcp login` again and check your connection.",
+  auth_failed: "GitHub authentication failed. Run `node <server.mjs> login` (or `colophon-mcp login`) again and check your connection.",
   auth_config: "GitHub login is not configured correctly. Check the OAuth app and Device Flow settings.",
 };
 
@@ -364,11 +364,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       annotations: { ...STAGE_WRITE, title: "Discard staged changes", destructiveHint: false },
     },
     async (args) =>
-      handle(async () => {
-        if (!session.hasPending) return session.discardChanges(null, args.site);
-        const gh = await getGitHub();
-        return session.discardChanges(gh, args.site);
-      }),
+      handle(async () => session.discardChanges(getGitHub, args.site)),
   );
 
   return server;

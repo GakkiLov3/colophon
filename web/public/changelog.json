@@ -1,5 +1,24 @@
 [
   {
+    "id": "0.5.2",
+    "version": "0.5.2",
+    "publishedAt": "2026-12-18T10:40:00Z",
+    "title": {
+      "zh": "把低残余也清干净",
+      "en": "Closing the last low-edge gaps"
+    },
+    "highlights": {
+      "zh": [
+        "放弃暂存与暂存并发时按顺序执行，不会再出现误导性的未授权错误；站点读取到的最近构建状态始终来自远端最新结果。",
+        "内置主题的隐藏设置无论当前主题是否声明，都按统一的类型、范围和链接规则校验；工作台复制提示词在旧浏览器兜底复制后正确归还焦点。"
+      ],
+      "en": [
+        "Discarding staged edits is ordered safely with concurrent staging, avoiding misleading authorization errors; the site snapshot always reports the latest remote build run.",
+        "Built-in theme settings keep uniform type, range and URL validation whether or not the active theme declares them; the Studio prompt copy restores focus after legacy clipboard fallback."
+      ]
+    }
+  },
+  {
     "id": "0.5.1",
     "version": "0.5.1",
     "publishedAt": "2026-12-18T08:15:00Z",

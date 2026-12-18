@@ -350,7 +350,7 @@ export class AgentSession {
       projects,
       notes,
       options,
-      lastRun: effective.lastRun ?? null,
+      lastRun: state.lastRun ?? null,
       ...(includeContent ? {} : { contentOmitted: true }),
       pending: samePending ? this.pendingView() : [],
       ...(this.pending && !samePending ? { pendingSite: this.pendingSite() } : {}),
@@ -635,28 +635,26 @@ export class AgentSession {
   }
 
   async discardChanges(
-    gh: GitHub | null,
+    gh: GitHub | null | (() => Promise<GitHub>),
     target?: string,
   ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
-    return this.exclusive(() => this.discardChangesNow(gh, target));
-  }
-
-  private async discardChangesNow(
-    gh: GitHub | null,
-    target?: string,
-  ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
-    if (!this.pending) return { discarded: false, files: 0, summary: [] };
-    if (target && target.trim()) {
-      if (!gh) throw new CoreError("unauthorized");
-      const resolved = await this.resolveSite(gh, target);
-      if (siteKey(resolved) !== this.pending.key) {
-        throw new CoreError("invalid_input", `暂存的是 ${siteId(this.pending.site)}，不是 ${siteId(resolved)}。`);
+    return this.exclusive(async () => {
+      if (!this.pending) return { discarded: false, files: 0, summary: [] };
+      if (target && target.trim()) {
+        // 只有确实有 pending 且需要按站点核对时才获取认证；全部在串行队列内完成，
+        // 避免与排在前面的 upsert_* 竞争导致误报 unauthorized 或错误丢弃。
+        const client = typeof gh === "function" ? await gh() : gh;
+        if (!client) throw new CoreError("unauthorized");
+        const resolved = await this.resolveSite(client, target);
+        if (siteKey(resolved) !== this.pending.key) {
+          throw new CoreError("invalid_input", `暂存的是 ${siteId(this.pending.site)}，不是 ${siteId(resolved)}。`);
+        }
       }
-    }
-    const summary = pendingSummary(this.pending);
-    const files = this.pending.changes.size;
-    this.pending = null;
-    return { discarded: true, files, summary };
+      const summary = pendingSummary(this.pending);
+      const files = this.pending.changes.size;
+      this.pending = null;
+      return { discarded: true, files, summary };
+    });
   }
 
   async getStatus(gh: GitHub, target?: string, commitSha?: string) {

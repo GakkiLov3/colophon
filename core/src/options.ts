@@ -20,6 +20,56 @@ const HIDDEN_THEME_OPTION_KEYS = new Set([
   "banner.position",
 ]);
 
+/**
+ * 内置主题隐藏选项的 canonical schema：当前主题没声明（如 Sphere 下的 themeColorHue）
+ * 或声明了但能力未提供时，仍按这套规则校验，防止跨主题保留的隐藏值非法。
+ */
+function validateHiddenThemeOption(
+  key: string,
+  stored: unknown,
+  issues: Issue[],
+): void {
+  const path = `site.json#${key}`;
+  const rejectType = (message: string) => {
+    issues.push({ level: "error", path, code: "option_type", message });
+  };
+  if (key === "themeColorHue") {
+    if (typeof stored !== "number" || !Number.isFinite(stored)) {
+      rejectType("「主题色」应该是数字。");
+    } else if (stored < 0 || stored > 360) {
+      issues.push({ level: "error", path, code: "option_range", message: "「主题色」应在 0 到 360 之间。" });
+    }
+    return;
+  }
+  if (key === "postsPerPage") {
+    if (typeof stored !== "number" || !Number.isFinite(stored) || !Number.isInteger(stored)) {
+      rejectType("「每页文章数」应该是整数。");
+    } else if (stored < 1 || stored > 50) {
+      issues.push({ level: "error", path, code: "option_range", message: "「每页文章数」应在 1 到 50 之间。" });
+    }
+    return;
+  }
+  if (key === "features.rss" || key === "features.katex") {
+    if (typeof stored !== "boolean") {
+      rejectType(key === "features.rss" ? "「RSS 订阅」应该是开或关。" : "「数学公式（KaTeX）」应该是开或关。");
+    }
+    return;
+  }
+  if (key === "banner.src") {
+    if (typeof stored !== "string") {
+      rejectType("「头图」应该是图片地址。");
+    } else if (stored.trim() !== "" && !isSafeAssetUrl(stored)) {
+      rejectType("「头图」必须是 http(s) 图片地址或以 / 开头的站内路径。");
+    }
+    return;
+  }
+  if (key === "banner.position") {
+    if (typeof stored !== "string" || !["top", "center", "bottom"].includes(stored)) {
+      rejectType("「头图位置」只能是 top、center 或 bottom。");
+    }
+  }
+}
+
 const SITE_LEVEL_ALLOWED_PATHS = new Set([
   "lang",
   "shareImage",
@@ -329,6 +379,7 @@ function validateSiteSettingPaths(options: Record<string, unknown>, manifest: Si
 
 export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
   const issues: Issue[] = [];
+  const declaredKeys = new Set<string>((manifest.options ?? []).map((option) => option.key));
   for (const option of manifest.options ?? []) {
     if (!optionSupported(manifest, option)) continue;
     const stored = readOption(options, option.key);
@@ -387,6 +438,11 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
         });
       }
     }
+  }
+  for (const key of HIDDEN_THEME_OPTION_KEYS) {
+    if (declaredKeys.has(key)) continue;
+    const stored = readOption(options, key);
+    if (stored !== undefined) validateHiddenThemeOption(key, stored, issues);
   }
   validateSiteSettingPaths(options, manifest, issues);
   if (options.lang !== undefined) {

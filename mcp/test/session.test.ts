@@ -205,6 +205,14 @@ describe("AgentSession", () => {
     });
     await expect(session.updateOptions(gh, { patch: { lang: "fr" } })).rejects.toMatchObject({ code: "invalid_input" });
     await expect(session.updateOptions(gh, { patch: { themeColorHue: 400 } })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(session.updateOptions(gh, { patch: { postsPerPage: 10.5 } })).rejects.toMatchObject({
+      code: "invalid_input",
+      details: { issues: [expect.objectContaining({ path: "site.json#postsPerPage", code: "option_type" })] },
+    });
+    await expect(session.updateOptions(gh, { patch: { banner: { position: "side" } } })).rejects.toMatchObject({
+      code: "invalid_input",
+      details: { issues: [expect.objectContaining({ path: "site.json#banner.position", code: "option_type" })] },
+    });
     expect(session.hasPending).toBe(false);
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
@@ -362,6 +370,47 @@ describe("AgentSession", () => {
     expect(checked.ok).toBe(true);
     const pending = checked.pending as { slug?: string }[];
     expect(pending.map((item) => item.slug).sort()).toEqual(["concurrent-a", "concurrent-b"]);
+  });
+
+  it("queues discard behind concurrent staging and only resolves auth when pending exists", async () => {
+    const { gh, calls } = createFakeGitHub();
+    const session = new AgentSession();
+    let authRequests = 0;
+    const provider = async () => {
+      authRequests += 1;
+      return gh;
+    };
+    // No pending yet: discard is a no-op and must not trigger auth.
+    expect(await session.discardChanges(provider)).toEqual({ discarded: false, files: 0, summary: [] });
+    expect(authRequests).toBe(0);
+    const [staged, discarded] = await Promise.all([
+      session.upsertPost(gh, { slug: "discard-race", title: "Discard race", body: "Body" }),
+      session.discardChanges(provider, "my-site"),
+    ]);
+    expect(staged.status).toBe("staged");
+    expect(discarded).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "post", slug: "discard-race" }] });
+    expect(authRequests).toBe(1);
+    expect(session.hasPending).toBe(false);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
+  it("returns fresh lastRun from remote even while a pending change exists", async () => {
+    const { gh, state } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, { slug: "pending-run", title: "Pending run", body: "Body" });
+    state.runs.push({
+      id: 999,
+      status: "in_progress",
+      conclusion: null,
+      created_at: "2026-12-18T10:00:00Z",
+      updated_at: "2026-12-18T10:01:00Z",
+      html_url: "https://github.com/student/my-site/actions/runs/999",
+      head_branch: "main",
+      head_sha: state.head,
+    });
+    const snapshot = view(await session.getSite(gh, "my-site"));
+    expect(snapshot.lastRun).toMatchObject({ id: 999, status: "in_progress" });
+    expect(snapshot.pending).toEqual([{ kind: "post", action: "create", slug: "pending-run", title: "Pending run" }]);
   });
 
   it("formats issues without exposing repository paths", () => {

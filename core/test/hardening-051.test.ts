@@ -154,6 +154,58 @@ describe("site.json option hardening (0.5.1)", () => {
   });
 });
 
+describe("canonical hidden theme options (0.5.2)", () => {
+  const sphereLike: SiteManifest = {
+    ...manifest,
+    id: "sphere",
+    options: (manifest.options ?? []).filter(
+      (option) => !["themeColorHue", "postsPerPage", "features.katex"].includes(option.key),
+    ),
+  };
+
+  it("validates hidden values even when the current theme does not declare them", () => {
+    expect(
+      validateOptions(
+        { themeColorHue: 180, banner: { src: "/uploads/hero.png", position: "center" }, features: { katex: false } },
+        sphereLike,
+      ),
+    ).toEqual([]);
+    expect(validateOptions({ banner: { src: "", position: "bottom" } }, sphereLike)).toEqual([]);
+
+    const issues = validateOptions(
+      {
+        themeColorHue: 400,
+        postsPerPage: 8.5,
+        features: { rss: true, katex: "yes" },
+        banner: { src: "javascript:alert(1)", position: "side" },
+      },
+      sphereLike,
+    );
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "site.json#themeColorHue", code: "option_range" }),
+        expect.objectContaining({ path: "site.json#postsPerPage", code: "option_type" }),
+        expect.objectContaining({ path: "site.json#features.katex", code: "option_type" }),
+        expect.objectContaining({ path: "site.json#banner.src", code: "option_type" }),
+        expect.objectContaining({ path: "site.json#banner.position", code: "option_type" }),
+      ]),
+    );
+    expect(issues.filter((issue) => issue.path === "site.json#features.rss")).toEqual([]);
+  });
+
+  it("rejects wrong hidden types and out-of-range numbers", () => {
+    const issues = validateOptions(
+      { themeColorHue: "250", postsPerPage: 0, banner: { src: 42 } },
+      sphereLike,
+    );
+    const byPath = Object.fromEntries(issues.map((issue) => [issue.path, issue.code]));
+    expect(byPath["site.json#themeColorHue"]).toBe("option_type");
+    expect(byPath["site.json#postsPerPage"]).toBe("option_range");
+    expect(byPath["site.json#banner.src"]).toBe("option_type");
+    expect(validateOptions({ postsPerPage: 51 }, sphereLike)[0]).toMatchObject({ code: "option_range" });
+  });
+});
+
 describe("lossless frontmatter/profile extras (0.5.1)", () => {
   it("round-trips unknown post frontmatter like draft/pinned/custom fields while updating contract fields", () => {
     const raw = `---\ntitle: "Old"\npublished: 2026-12-01\ndescription: "Desc"\ntags: ["a"]\ncover: ""\ndraft: true\npinned: false\ncustomField:\n  nested: 1\n---\n\nOld body.\n`;

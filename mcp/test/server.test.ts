@@ -226,6 +226,79 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     await connected.close();
   });
 
+  it("queues discard_changes behind an in-flight upsert and avoids an unauthorized race", async () => {
+    const raceFake = createFakeGitHub();
+    let authCalls = 0;
+    let releaseFetch: () => void = () => {};
+    let markFetchStarted: () => void = () => {};
+    const fetchStarted = new Promise<void>((resolve) => {
+      markFetchStarted = resolve;
+    });
+    const originalRequest = raceFake.gh.request.bind(raceFake.gh);
+    let firstRequest = true;
+    (raceFake.gh as unknown as { request: typeof raceFake.gh.request }).request = (async (
+      ...args: Parameters<typeof raceFake.gh.request>
+    ) => {
+      if (firstRequest) {
+        firstRequest = false;
+        markFetchStarted();
+        await new Promise<void>((resolve) => {
+          releaseFetch = resolve;
+        });
+      }
+      return originalRequest(...args);
+    }) as typeof raceFake.gh.request;
+    const raceServer = createColophonServer({
+      config,
+      getGitHub: async () => {
+        authCalls += 1;
+        return raceFake.gh;
+      },
+    });
+    const connected = await connect(raceServer);
+    const upserting = call(connected.client, "upsert_post", {
+      site: "my-site",
+      slug: "race",
+      title: "Race",
+      body: "Body",
+    });
+    // upsert_post 正在会话队列里读取远端状态，pending 尚未建立。
+    await fetchStarted;
+    const discarding = call(connected.client, "discard_changes", { site: "my-site" });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    releaseFetch();
+    const [upserted, discarded] = await Promise.all([upserting, discarding]);
+    expect(upserted.isError).toBe(false);
+    expect(discarded.isError).toBe(false);
+    expect(discarded.body).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "post", slug: "race" }] });
+    expect(authCalls).toBe(2);
+    const validated = await call(connected.client, "validate", { site: "my-site" });
+    expect(validated.body.pending).toEqual([]);
+    expect(raceFake.state.head).toBe("head1");
+    expect(raceFake.calls.some((item) => item.method === "PATCH")).toBe(false);
+    await connected.close();
+  });
+
+  it("keeps both login command forms in bilingual auth_failed output", async () => {
+    const failedServer = createColophonServer({
+      config,
+      getGitHub: async () => {
+        throw new AuthError("auth_failed", "GitHub 登录已失效。");
+      },
+    });
+    const connected = await connect(failedServer);
+    const failed = await call(connected.client, "get_site");
+    expect(failed.isError).toBe(true);
+    expect(failed.body.error).toMatchObject({
+      code: "auth_failed",
+      message: expect.stringContaining("node <server.mjs> login"),
+      hint: expect.stringContaining("node <server.mjs> login"),
+    });
+    expect(failed.body.error.message).toContain("colophon-mcp login");
+    expect(failed.body.error.hint).toContain("colophon-mcp login");
+    await connected.close();
+  });
+
   it("requires confirmation and rejects invalid create_site input before touching GitHub", async () => {
     const unconfirmed = await call(client, "create_site", { theme: "fuwari", repo: "../bad" });
     expect(unconfirmed.isError).toBe(true);

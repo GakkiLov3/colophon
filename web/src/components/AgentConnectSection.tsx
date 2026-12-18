@@ -5,7 +5,7 @@ import { Modal } from "./Modal";
 
 type CopyState = "idle" | "copied" | "failed";
 
-async function copyText(text: string): Promise<boolean> {
+async function copyText(text: string, trigger: HTMLElement | null): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -14,9 +14,8 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     // 某些内嵌浏览器屏蔽 async clipboard；继续尝试选中复制。
   }
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const restoreFocus = () => {
-    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
   const area = document.createElement("textarea");
   try {
@@ -32,7 +31,7 @@ async function copyText(text: string): Promise<boolean> {
     return false;
   } finally {
     area.remove();
-    // 选中隐藏 textarea 会抢走按钮焦点；先还给触发按钮，失败弹窗才能把焦点送回原处。
+    // 显式使用触发按钮而不是 document.activeElement：Safari 等按下按钮时不一定先聚焦。
     restoreFocus();
   }
 }
@@ -54,8 +53,8 @@ export function AgentConnectSection({ site }: { site: Site }) {
     };
   }, []);
 
-  const copy = async () => {
-    const ok = await copyText(prompt);
+  const copy = async (trigger: HTMLButtonElement | null) => {
+    const ok = await copyText(prompt, trigger);
     setStatus(ok ? "copied" : "failed");
     if (!ok) setFallbackOpen(true);
     if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
@@ -73,7 +72,7 @@ export function AgentConnectSection({ site }: { site: Site }) {
       <button
         type="button"
         className="btn btn--secondary agent-connect__button"
-        onClick={() => void copy()}
+        onClick={(event) => void copy(event.currentTarget)}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="8" y="8" width="11" height="11" rx="2" />
