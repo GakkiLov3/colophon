@@ -7,15 +7,15 @@
 
 | 仓库 / 产出 | 最终提交 / 标识 | Actions / 状态 |
 |---|---|---|
-| 主仓 `GakkiLov3/colophon` | `ddf899c`（功能、测试与 0.5.8 版本元数据）；文档提交见本文件历史 | CI（core / mcp / web typecheck + tests + strict unused + web build）本地全通过 |
-| 主题仓 `GakkiLov3/colophon-themes` | `42224a7`（语义 / 可访问性 / 健壮性修复）；`f0e2d33`（字面量 i18n key 检查） | `pnpm sync:kit:check` 四主题 20 文件一致；`pnpm check:theme all` 四主题 PASS |
-| 独立模板仓 `GakkiLov3/colophon-theme-template` | `3e8154a` | Deploy to GitHub Pages `completed/success` |
-| `colophon-demo` | `e76bb1a` | `completed/success` |
-| `colophon-fuwari` | `7edde53` | `completed/success` |
-| `colophon-cactus` | `33e0e81` | `completed/success` |
-| `colophon-sphere` | `3fdbf7d` | `completed/success` |
-| 生产 Web | `https://9ae814c5.colophonapp.pages.dev` → `https://colophonapp.pages.dev` | 部署成功；工作台 bundle `assets/app-g2pwWSw7.js` |
-| 生产 MCP | `/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs`、`web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`~/.config/colophon-mcp/server.mjs` | SHA-256 全部 `c763999bddb75c77ebf9bc5423819d3be26f345c57c6dcb66a136b1fac1f4dac`；`--version = 0.5.8`；16 工具；`magpie library sync` 完成 |
+| 主仓 `GakkiLov3/colophon` | `ddf899c`（主体功能、测试与 0.5.8 版本元数据）；`3ad744c`（独立复审发现的 E-02 / E-03 / E-05 / E-06 修复与回归测试）；最终文档提交见本文件历史 | CI（core / mcp / web typecheck + tests + strict unused + web build）本地全通过 |
+| 主题仓 `GakkiLov3/colophon-themes` | `42224a7`（语义 / 可访问性 / 健壮性修复）；`f0e2d33`（字面量 i18n key 检查）；`648f75e`（模板 README / `scripts/colophon-base.mjs` 与独立模板仓同步） | `pnpm sync:kit:check` 四主题 20 文件一致；`pnpm check:theme all` 四主题 PASS；`check:theme template` PASS |
+| 独立模板仓 `GakkiLov3/colophon-theme-template` | `353fe24`（补齐 C6 的 `colophonMarkdownLabels` 配置） | `completed/success` |
+| `colophon-demo` | `dddb2d9`（同上） | `completed/success` |
+| `colophon-fuwari` | `188129f`（同上） | `completed/success` |
+| `colophon-cactus` | `7cdb9b2`（同上） | `completed/success` |
+| `colophon-sphere` | `d1c7b6c`（同上） | `completed/success` |
+| 生产 Web | `https://dcdceb94.colophonapp.pages.dev` → `https://colophonapp.pages.dev` | 部署成功；工作台 bundle `assets/app-hLuV53ik.js` |
+| 生产 MCP | `/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs`、`web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`~/.config/colophon-mcp/server.mjs` | SHA-256 全部 `254c7b6f477062d76d8c8fcefb815342d6c64fb08b7af64a6d0598c62b4b8080`；`--version = 0.5.8`；16 工具；`magpie library sync` 完成 |
 
 版本元数据：`mcp/package.json` / `mcp/src/config.ts` / `mcp/src/server.ts` / `mcp/test/server.test.ts` / `web/src/lib/feedback.ts` 均为 0.5.8；`web/public/changelog.json` 新增 0.5.8、0.5.7、0.5.6 三笔双语版本记录；`README.md` / `README.zh.md` / `AGENTS.md` 工具面版本号已同步。
 
@@ -23,14 +23,14 @@
 
 | 项目 | 结果 |
 |---|---|
-| Core typecheck / test | 24 files / **286 tests passed**（含 `core/test/audit-058.test.ts`、`audit-058b.test.ts`、`translations.test.ts`） |
-| MCP typecheck / test / build | 4 files / **69 tests passed**；standalone 构建成功 |
-| Web typecheck / test / build | **86 tests passed**；`pnpm --filter @colophon/web build` 成功 |
+| Core typecheck / test | 24 files / **288 tests passed**（含 `core/test/audit-058.test.ts` 新增 pages.yml / 分页过滤，`audit-058b.test.ts`、`translations.test.ts`） |
+| MCP typecheck / test / build | 4 files / **70 tests passed**（新增译文 extra 部分补丁保留）；standalone 构建成功 |
+| Web typecheck / test / build | **88 tests passed**（新增 cache 嵌套形状、配额失败内存草稿归属）；`pnpm --filter @colophon/web build` 成功 |
 | 严格 unused | Core / MCP / Web `tsc --noEmit --noUnusedLocals --noUnusedParameters` 全部通过 |
 | 主题共享层 | `pnpm sync:kit:check`：cactus / fuwari / sphere / template 各 20 文件一致 |
 | 主题 checker | `pnpm check:theme all` 四主题均 PASS：static contract + shared kit sync + i18n coverage；root `/`；subpath `/demo/`；`katex-disabled` 构建；空小笺构建 |
 | 落地页 | `copy-lint dist/index.html --kind software`：**0 FAIL** / 2 既有 WARN；原生 layout check 的 `edge-left` / `screen-short` / `screen-height` / `neighbour` 为既有基线项，已记录 5 条 Atelier 设计偏差于 `web/.taste-skill/waivers.json` |
-| 模板一致性 | 独立模板仓与 `colophon-themes/themes/template` 逐文件同步；独立仓新增 `scripts/colophon-base.mjs` 并改用通用 `.site.json` 驱动 workflow |
+| 模板一致性 | 独立模板仓与 `colophon-themes/themes/template` 逐文件一致（除 `.github`）；`README.md` 与 `scripts/colophon-base.mjs` 已双向同步；独立仓使用通用 `.site.json` 驱动 workflow |
 
 ## 3. 0.5.6 / 0.5.7 功能验收摘要（延续已有证据）
 
@@ -59,7 +59,7 @@
 
 ### 4.3 示例站与主题生产验收
 
-- 四站与模板最新 Actions 均 `completed/success`（commit 见 §1）。
+- 四站与模板最新 Actions 均 `completed/success`（`dddb2d9` / `188129f` / `7cdb9b2` / `d1c7b6c` / `353fe24`，commit 见 §1）。复审后更新的站点配置已重新构建并成功部署；`verify-056.mjs --live` 再次 **138 passed, 0 failed**。
 - 2026-12-19 生产抽检：
   - `colophon-demo`：`/projects/repairable-everyday-objects/` 的 `og:image` 为 `https://gakkilov3.github.io/colophon-demo/uploads/cover-prototype-2026-07-30.jpg`（作品封面优先，C1 修复生效）。
   - `robots.txt`：demo / fuwari / sphere / template 输出 `Disallow: /<repo>/_astro/`（带 `BASE_PATH`，D6 修复生效）；Cactus 使用 `astro-robots-txt` 生成策略（无该 `_astro` 规则，符合主题既有行为）。
@@ -69,7 +69,20 @@
 
 ## 5. 独立对抗式复审
 
-（复审 subagent 完成后在此写入结论与发现关闭确认。）
+### 5.1 首轮独立复审（`ses_d7590b0e4ffeJP6PI1v6p7mwLL`）：FAIL
+
+首轮独立只读复审确认本地门禁全绿、生产 MCP SHA 与文档一致，且 E-01 / E-04 / E-07 / E-08、C1 / C4 / C5 / C7 / C8、D1 / D3 / D4 / D6 / D8 / D9 等已被验证正确，但指出 6 项未闭环：
+
+1. **Medium E-02**：`mcp/src/session.ts#mergeTranslationPatch` 重写译文时未复制 `previous.extra`，MCP 部分补丁会丢译文专属 frontmatter 字段。→ 已复制 `extra` 并新增文章 / 作品 partial patch 回归测试（MCP 70 tests）。
+2. **Medium E-03**：`deleteNote`、`applyPublishRemote`、`restorePending` 在配额写失败后仍可能读旧 storage，覆盖内存草稿。→ 统一为持有租约时以 `pendingRef` / `pendingBaseRef` 为事实来源，takeover 显式从 storage 刷新；新增 `pendingSourceFollowsMemory` / `choosePendingSnapshot` 与回归测试（Web 88 tests）。
+3. **Low E-05**：`isDeployRun` 在 `path` 存在时忽略 `name`，且 `getRunForCommit` 用过滤后的 runs 长度提前结束分页。→ 改为路径或名称匹配、分页判断使用原始页长度；新增两条 Core 测试（Core 288 tests）。
+4. **Low C6**：五个已部署示例 / 模板站的 `astro.config.*` 仍传旧 `{ videoTitle }`，未启用 `colophonMarkdownLabels`，且模板 README / scripts 未与独立模板仓同步。→ 已重新同步五站配置、主题模板 README 与 `scripts/colophon-base.mjs`，提交 `dddb2d9` / `188129f` / `7cdb9b2` / `d1c7b6c` / `353fe24` / `648f75e`。
+5. **Low E-06**：cache 校验未覆盖 `state.broken` 与 posts / projects / notes / profile social 元素形状。→ 新增嵌套字段校验与多条缓存回归测试。
+6. **Low 文档 / 复审占位**：审计与验收文档在复审未通过前写成了已闭环且复审章节为空。→ 代码与站点修复完成后更新本文档、`docs/audit-0.5.x.md` 与最终复审结论，再由新一轮独立只读 subagent 复核。
+
+### 5.2 二次独立复审
+
+（在修复提交 `3ad744c`、站点配置提交与文档更新后，由全新只读 subagent 复核；结论返回后在此填写。）
 
 ## 6. 残余与边界
 
