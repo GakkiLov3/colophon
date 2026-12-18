@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4 / 0.5.5 已交付；新增 0.5.6 / 0.5.7 / 0.5.8 三个 0.5.x 增补：主题交互修订与归档仓库过滤、关于页多语言、设计规范审核、全量双语示例内容、落地页方案，以及全量代码审查与健壮性 / 鲁棒性迭代；仍先于 0.6.0；双渠道验收见 AGENTS §5.1）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；0.5.6 主题交互修订 / 纯归档 / 归档仓库过滤 / 关于页多语言，0.5.7 双语示例内容 / WIG 全量审核修复 / 落地页 MCP 与多语言区块，0.5.8 全量代码审查与健壮性迭代；下一版进入 0.6.0 桌面 PWA；双渠道验收见 AGENTS §5.1）
 
 ## 0. 现状
 
@@ -10,10 +10,10 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.5.5（已交付）** —— 0.5.4 落地页明暗主题缩略图、作品卡片交互（归档筛选已按 0.5.6 移除）；0.5.5 文章/作品逐条多语言（同级 `<slug>.<locale>.md` 译文、工作台语言标签与复制正文/图片、MCP `lang`/`translations` 与 AI 翻译说明、四主题按展示语言选择并回退主语言）。**0.5.6 / 0.5.7 / 0.5.8 增补已写入计划、待实施**，完成后再更新版本号与验收文档。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md) |
-| 下一版 | 先完成 **0.5.6 → 0.5.7 → 0.5.8**（§3.0.3–3.0.5，仍属 0.5.x；先用 0.5.6 / 0.5.7 收口主题、内容与设计审核，再用 0.5.8 做全量代码审查与健壮性迭代），再进入 **0.6.0** —— 桌面 PWA（macOS / Windows，§3.1） |
+| 当前版本 | **0.5.8（已交付）** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md) |
+| 下一版 | **0.6.0 —— 桌面 PWA（macOS / Windows，§3.1）**；0.5.6–0.5.8 已全部交付（见 §3.0.3–3.0.5 与验收记录） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
-| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.5）与 [docs/README.md](./docs/README.md) |
+| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.8）与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
 
@@ -36,7 +36,7 @@
 |---|---|
 | 0.1–0.3.8 | GitHub 登录、建站、资料 / 文章 / 作品编辑、图片上传、主题色、构建进度；三套主题 + 多语言外壳 + 写作体验；站点设置、GoatCounter、PWA manifest / OG；发布历史 / 回退、三阶段进度、并发保护与冲突三选一；主题契约与检查器、模板主题、双时间线 / 分享图 / SEO。 |
 | 0.4.x | 小笺（无 tags）成为四主题地板：`/notes/` 365 天热力图 + 月 / 日时间线 + 点击跳当天；工作台小笺与概览活动热力图；全仓审计加固（URL 白名单、日期 / manifest / 选项校验、上传安全、发布轮询容错、离开确认、可访问性 / 本地化 / 主题资源去重）。证据：[acceptance-0.4](./docs/acceptance-0.4.md)、[acceptance-0.4.6](./docs/acceptance-0.4.6.md)、[acceptance-0.4.7](./docs/acceptance-0.4.7.md)、[audit-0.4.x](./docs/audit-0.4.x.md)。 |
-| 0.5.x | Agent 契约：`AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`、`@colophon/mcp` 16 工具（暂存 / 预览 / 校验 / 确认发布 / 冲突保留 / 放弃、项目与小笺、图片、受控删除、换主题）、Device Flow、提示词 + 单文件服务器、英文交互、站点设置白名单与扩展字段保留。0.5.4/0.5.5 补齐作品卡片交互、落地页明暗缩略图、文章/作品逐条多语言与 AI 翻译工具说明（归档筛选已撤销，见 0.5.6）。历史回退不开放 MCP。证据：[acceptance-0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)。 |
+| 0.5.x | Agent 契约：`AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`、`@colophon/mcp` 16 工具（暂存 / 预览 / 校验 / 确认发布 / 冲突保留 / 放弃、项目与小笺、图片、受控删除、换主题）、Device Flow、提示词 + 单文件服务器、英文交互、站点设置白名单与扩展字段保留。0.5.4/0.5.5 补齐作品卡片交互、落地页明暗缩略图、文章/作品逐条多语言与 AI 翻译工具说明（归档筛选已撤销，见 0.5.6）。0.5.6 完成纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 完成落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 完成五轨全量代码审查与健壮性加固（见 [audit-0.5.x](./docs/audit-0.5.x.md)）。历史回退不开放 MCP。证据：[acceptance-0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)。 |
 
 ## 3. 路线图
 
@@ -44,7 +44,7 @@
 
 > 0.5.3 之后、0.6.0 之前完成，不扩张 0.6.0 范围。已交付 0.5.4（界面与交互，需求 1–4）与 0.5.5（单篇多语言，需求 5）；2026-12-19 用户复核后新增 **0.5.6**（主题交互修订、纯归档、关于页多语言、已归档仓库不进入站点切换）、**0.5.7**（双语示例内容、Web Interface Guidelines 全量审核、MCP / 多语言落地页更新方案）与 **0.5.8**（全量代码审查与健壮性 / 鲁棒性迭代），仍记在 0.5.x，不进入 0.6.0。
 >
-> **状态（2026-12-19）：0.5.4 / 0.5.5 已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md) 与 [acceptance-0.5.5](./docs/acceptance-0.5.5.md)。0.5.6 / 0.5.7 / 0.5.8 待实施，见下。**
+> **状态（2026-12-19）：0.5.4 / 0.5.5 / 0.5.6 / 0.5.7 / 0.5.8 均已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md)、[acceptance-0.5.5](./docs/acceptance-0.5.5.md)、[acceptance-0.5.6](./docs/acceptance-0.5.6.md)、[acceptance-0.5.7](./docs/acceptance-0.5.7.md) 与 [acceptance-0.5.8](./docs/acceptance-0.5.8.md)；审计结果见 [audit-0.5.x](./docs/audit-0.5.x.md)。下一步进入 0.6.0。**
 
 #### 3.0.1 v0.5.4 —— 落地页明暗缩略图与作品卡片交互（归档筛选已于 0.5.6 撤销）
 

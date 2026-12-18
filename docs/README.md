@@ -35,6 +35,10 @@
 | [acceptance-0.5.3.md](./acceptance-0.5.3.md) | 0.5.3：MCP 扩展 Phase A/B/C——预览、过滤与主题元数据、作品/小笺、图片/删除、主题切换及双渠道对比验收（已交付） |
 | [acceptance-0.5.4.md](./acceptance-0.5.4.md) | 0.5.4：落地页明暗主题双缩略图、四主题归档 URL 筛选与作品卡片交互（已交付） |
 | [acceptance-0.5.5.md](./acceptance-0.5.5.md) | 0.5.5：文章 / 作品逐条多语言、工作台语言编辑与 AI 翻译 MCP 能力（已交付） |
+| [acceptance-0.5.6.md](./acceptance-0.5.6.md) | 0.5.6：纯归档、导航 / hover / 内容卡片、关于页多语言、归档仓库过滤与四站双语内容（已交付） |
+| [acceptance-0.5.7.md](./acceptance-0.5.7.md) | 0.5.7：双语示例内容、Web Interface Guidelines 全量修复、Landing Page MCP / 多语言更新（已交付） |
+| [acceptance-0.5.8.md](./acceptance-0.5.8.md) | 0.5.8：五轨全量代码审查与健壮性迭代、示例站 / 模板同步、生产双渠道验收与独立复审（已交付） |
+| [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
 截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 与 [PLAN.md](../PLAN.md) 为准。
