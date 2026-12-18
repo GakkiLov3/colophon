@@ -353,6 +353,7 @@ MCP（工作区 `mcp/`，包名 `@colophon/mcp`）当前工具面（0.5.3）：`
 - 认证复用同一个 OAuth App 的公开 Client ID 的 Device Flow（`node <server.mjs> login` 或 `colophon-mcp login`，仅 `public_repo`，不需要 client secret），token 存本地配置文件（目录 0700 / 文件 0600；`COLOPHON_MCP_AUTH_FILE` 可覆盖）；`GITHUB_TOKEN` 作为逃生舱且优先。token 不进仓库、不打印。
 - `AGENTS.md` 由 core `renderAgentsGuide` 根据 manifest 生成，用 `<!-- colophon:agents-guide:start/end -->` 标记块维护；建站、换主题 / 更新主题文件、MCP 发布时自动补建或更新，保留标记外人工内容；标记不完整或重复时原样保留，不覆盖用户文件。
 - 主接入方式是**自然语言 prompt**，不是让用户手改 MCP JSON：`core/src/agent-prompt.ts` 生成带站点地址的提示词（概览「AI 助手」复制）；agent 自行下载单文件服务器 `web/dist/mcp/colophon-mcp.mjs`（构建时由 `mcp/scripts/build-standalone.mjs` 生成，公开地址 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`，不新增后端）、添加 stdio server、引导 `login` 并先只读 `get_site`。prompt 不包含任何 token；全局/项目级配置由客户端 agent 自行处理，客户端不能自动接入时提示词要求如实回退，不假装连上。手动 JSON 配置只作兜底，放在 `mcp/README.md`。
+- **MCP 服务端更新后同步本机 magpie 安装**：发布或修改 `mcp/` / 生产单文件 `colophon-mcp.mjs` 后，必须同步更新本机 magpie Library 注册的 `colophon` 指向的 `~/.config/colophon-mcp/server.mjs`（以 `magpie library mcp show colophon` 的路径为准），核对新文件 SHA-256 与生产构建一致、`--version`、`listTools()` 返回的工具数（0.5.3 为 16），并在 `magpie library sync` 后重启 / 重连 agent 的 MCP 子进程；只更新构建而不更新本地运行副本会让 agent 继续跑旧工具（例如 0.5.1 文件只有 10 个工具）。不改 magpie 注册路径，不触碰或打印 token / 凭据。
 
 后续 MCP 能力排期以 [PLAN.md](./PLAN.md) §3.2 为准；其中**历史回退（`rollback` / `rollbackTo`）暂不开放 MCP**，仍只在浏览器工作台。
 
