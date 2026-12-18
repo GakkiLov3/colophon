@@ -1980,3 +1980,10 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
 .lang-tab.active { background: var(--action, #2f6b57); color: var(--action-ink, #fff); border-color: var(--action, #2f6b57); }
 .lang-remove { border: none; border-left: 1px solid var(--line, rgba(127, 127, 127, 0.25)); background: transparent; color: inherit; padding: 4px 8px; cursor: pointer; font-size: 14px; line-height: 1; }
 .lang-remove:hover { background: rgba(180, 50, 50, 0.12); }
+
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

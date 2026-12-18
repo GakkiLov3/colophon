@@ -758,8 +758,13 @@
           if (twTitle) twTitle.setAttribute("content", META[next].title);
           var twDesc = document.querySelector('meta[name="twitter:description"]');
           if (twDesc) twDesc.setAttribute("content", META[next].desc);
-          var nav = document.querySelector("header nav");
-          if (nav) nav.setAttribute("aria-label", next === "zh" ? "主导航" : "Main navigation");
+          document.querySelectorAll("header nav").forEach(function (nav) {
+            if (nav.classList.contains("nav-mobile-panel")) {
+              nav.setAttribute("aria-label", next === "zh" ? "移动导航" : "Mobile navigation");
+            } else {
+              nav.setAttribute("aria-label", next === "zh" ? "主导航" : "Main navigation");
+            }
+          });
           var aria = next === "zh"
             ? { studio: "Colophon 工作台界面示意", editor: "所见即所得编辑器界面示意", files: "站点仓库文件示例" }
             : { studio: "Colophon studio interface preview", editor: "WYSIWYG editor interface preview", files: "Example site repository files" };

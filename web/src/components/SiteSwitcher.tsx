@@ -2,6 +2,7 @@ import type { Site, SiteSummary } from "@colophon/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { runGuardedAction } from "../lib/unsaved-guard";
 
 /**
  * 顶栏站点切换：列出同一账号下所有带 .site.json 的公开仓库，
@@ -81,11 +82,7 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
     candidate.owner.toLowerCase() === site.owner.toLowerCase() &&
     candidate.repo.toLowerCase() === site.repo.toLowerCase();
 
-  const choose = async (summary: SiteSummary) => {
-    if (sameSite(summary)) {
-      setOpen(false);
-      return;
-    }
+  const switchTo = async (summary: SiteSummary) => {
     setSwitching(summary.repo);
     setLoadError(false);
     const ok = await app.openSite(summary.owner, summary.repo);
@@ -94,13 +91,22 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
       setLoadError(true);
       return;
     }
-    setOpen(false);
     if (location.hash !== "" && location.hash !== "#/") location.hash = "#/";
   };
 
-  const startNew = async () => {
+  const choose = (summary: SiteSummary) => {
     setOpen(false);
-    await app.startSetup();
+    if (sameSite(summary)) return;
+    runGuardedAction(`switch-site:${summary.owner}/${summary.repo}`, () => {
+      void switchTo(summary);
+    });
+  };
+
+  const startNew = () => {
+    setOpen(false);
+    runGuardedAction("new-site", () => {
+      void app.startSetup();
+    });
   };
 
   const active = app.busy !== "" || switching !== null;

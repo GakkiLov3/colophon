@@ -5,6 +5,7 @@ import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
 import { UploadButton } from "../components/UploadButton";
 import { focusFirstIssue, useFocusField } from "../lib/focus-field";
+import { issueTargetsField, translationLocaleFromPath, uniqueSlug } from "../lib/editor-issues";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
@@ -44,10 +45,15 @@ export function PostEditor({ app, slug, go }: Props) {
   useFocusField();
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
-  const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
-  const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+  const hasError = (field: string) =>
+    issueTargetsField(issues.filter((issue) => issue.level === "error"), field, translationLocale);
+  const hasIssue = (field: string) => issueTargetsField(issues, field, translationLocale);
   const missing = Boolean(slug) && app.state !== null && !existing;
-  const defaultSlug = useMemo(() => makeSlug(post.published, post.title), [post.published, post.title]);
+  const baseDefaultSlug = useMemo(() => makeSlug(post.published, post.title), [post.published, post.title]);
+  const defaultSlug = useMemo(
+    () => uniqueSlug(baseDefaultSlug, (app.state?.posts ?? []).filter((item) => item.slug !== slug).map((item) => item.slug)),
+    [baseDefaultSlug, app.state?.posts, slug],
+  );
 
   const set = <K extends keyof Post>(key: K, value: Post[K]) => {
     setPost((prev) => ({ ...prev, [key]: value }));
@@ -95,9 +101,27 @@ export function PostEditor({ app, slug, go }: Props) {
       translations: nextTranslations,
     };
     const found = validatePost(candidate);
+    if ((app.state?.posts ?? []).some((item) => item.slug === candidate.slug && item.slug !== slug)) {
+      found.push({
+        level: "error",
+        path: `posts/${candidate.slug}.md#slug`,
+        code: "slug_taken",
+        message: t("editor.slugTaken"),
+      });
+    }
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) { focusFirstIssue(found); return false; }
-    if (!app.savePost(candidate)) return false;
+    if (found.some((issue) => issue.level === "error")) {
+      const first = found.find((issue) => issue.level === "error");
+      const locale = first ? translationLocaleFromPath(first.path) : null;
+      if (locale && post.translations?.[locale]) {
+        setActiveLanguage(locale);
+        requestAnimationFrame(() => focusFirstIssue(found));
+      } else {
+        focusFirstIssue(found);
+      }
+      return false;
+    }
+    if (!app.savePost(candidate, slug)) return false;
     setDirty(false);
     dismissUnsavedGuard();
     return true;

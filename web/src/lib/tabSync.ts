@@ -75,9 +75,36 @@ export function isLeaseRecord(value: unknown): value is LeaseRecord {
   );
 }
 
+// 存储被禁用或配额满时退回本标签页内存租约：不能因为写不进 localStorage 就把自己永久锁在 claiming 状态。
+const memoryLeaseRaw = new Map<string, string>();
+function leaseReadRaw(key: string): string | null {
+  if (memoryLeaseRaw.has(key)) return memoryLeaseRaw.get(key) ?? null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function leaseWriteRaw(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+    memoryLeaseRaw.delete(key);
+  } catch {
+    memoryLeaseRaw.set(key, value);
+  }
+}
+function leaseRemoveRaw(key: string): void {
+  memoryLeaseRaw.delete(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 export function readLease(owner: string, repo: string): LeaseRecord | null {
   try {
-    const raw = localStorage.getItem(leaseKey(owner, repo));
+    const raw = leaseReadRaw(leaseKey(owner, repo));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     return isLeaseRecord(parsed) ? parsed : null;
@@ -117,11 +144,7 @@ export async function claimLease(
   // 跨进程旧心跳可能在写入后极短窗口内把旧 epoch 写回；强制接管与正常抢占都复核并重写几次，
   // 确保最终落盘的租约属于本次申领（主动接管方必须赢；正常抢占遇到别人有效租约则让出）。
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      localStorage.setItem(leaseKey(owner, repo), JSON.stringify(record));
-    } catch {
-      return null;
-    }
+    leaseWriteRaw(leaseKey(owner, repo), JSON.stringify(record));
     await delay(settleMs);
     const check = readLease(owner, repo);
     if (check && check.tabId === tabId && check.epoch === epoch && check.expiresAt > now()) {
@@ -145,12 +168,9 @@ export function renewLease(
   const current = readLease(owner, repo);
   if (!current || current.tabId !== tabId || current.epoch !== epoch) return null;
   const next: LeaseRecord = { ...current, expiresAt: now + LEASE_TTL_MS };
-  try {
-    localStorage.setItem(leaseKey(owner, repo), JSON.stringify(next));
-  } catch {
-    return null;
-  }
-  return next;
+  leaseWriteRaw(leaseKey(owner, repo), JSON.stringify(next));
+  const saved = readLease(owner, repo);
+  return saved && saved.tabId === tabId && saved.epoch === epoch ? saved : null;
 }
 
 /** 释放：只删除属于自己的、同一 epoch 的租约，绝不误删接管者的租约 */
@@ -158,7 +178,7 @@ export function releaseLease(owner: string, repo: string, tabId: string, epoch: 
   try {
     const current = readLease(owner, repo);
     if (!current || current.tabId !== tabId || current.epoch !== epoch) return;
-    localStorage.removeItem(leaseKey(owner, repo));
+    leaseRemoveRaw(leaseKey(owner, repo));
   } catch {
     // ignore
   }

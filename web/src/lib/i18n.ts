@@ -24,6 +24,22 @@ const dict = {
     "Only content files in your public repo are touched. Never your code.",
   ],
   "login.exchanging": ["正在登录…", "Signing in…"],
+  "login.storageUnavailable": [
+    "浏览器阻止了本地会话存储，无法安全完成 GitHub 登录。请允许本站使用存储（或退出无痕 / 隐私拦截）后重试。",
+    "Your browser blocked session storage, so GitHub sign-in cannot be verified safely. Allow storage for this site (or leave private mode / privacy blocking) and try again.",
+  ],
+  "login.exchangeFailed": [
+    "GitHub 登录没有完成，请稍后重试。",
+    "GitHub sign-in could not be completed. Please try again.",
+  ],
+  "login.oauthFailed": [
+    "GitHub 登录未完成（可能已取消授权），请重试。",
+    "GitHub sign-in was not completed (it may have been cancelled). Please try again.",
+  ],
+  "editor.slugTaken": [
+    "这个链接名已经被另一篇内容使用，请换一个。",
+    "That slug is already used by another entry. Please choose a different one.",
+  ],
 
   "sites.switch": ["切换网站", "Switch site"],
   "sites.loading": ["正在读取你的网站…", "Loading your sites…"],

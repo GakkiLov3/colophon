@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
 import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
 import { focusFirstIssue, useFocusField } from "../lib/focus-field";
+import { issueTargetsField, projectSlugFromTitle, translationLocaleFromPath, uniqueSlug } from "../lib/editor-issues";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { dismissUnsavedGuard, useUnsavedGuard } from "../lib/useUnsavedGuard";
@@ -44,9 +45,17 @@ export function ProjectEditor({ app, slug, go }: Props) {
   useFocusField();
   useEffect(() => app.beginFormSession(), [app.beginFormSession]);
 
-  const hasError = (field: string) => issues.some((issue) => issue.level === "error" && issue.path.endsWith(`#${field}`));
-  const hasIssue = (field: string) => issues.some((issue) => issue.path.endsWith(`#${field}`));
+  const hasError = (field: string) =>
+    issueTargetsField(issues.filter((issue) => issue.level === "error"), field, translationLocale);
+  const hasIssue = (field: string) => issueTargetsField(issues, field, translationLocale);
   const missing = Boolean(slug) && app.state !== null && !existing;
+  const defaultSlug = useMemo(() => {
+    const base = projectSlugFromTitle(project.title);
+    return uniqueSlug(
+      base,
+      (app.state?.projects ?? []).filter((item) => item.slug !== slug).map((item) => item.slug),
+    );
+  }, [project.title, app.state?.projects, slug]);
 
   // 日期顺序之类的提醒在保存前就要看得见，所以直接按当前值校验 start / end 两个字段
   const dateIssues = validateProject({
@@ -105,15 +114,33 @@ export function ProjectEditor({ app, slug, go }: Props) {
     const nextTranslations = project.translations && Object.keys(project.translations).length > 0 ? project.translations : undefined;
     const candidate: Project = {
       ...project,
-      slug: (draftSlug || slug || `project-${Math.random().toString(36).slice(2, 6)}`).trim(),
+      slug: (draftSlug || slug || defaultSlug).trim(),
       order: Number(project.order) || 0,
       lang: primaryLang,
       translations: nextTranslations,
     };
     const found = validateProject(candidate);
+    if ((app.state?.projects ?? []).some((item) => item.slug === candidate.slug && item.slug !== slug)) {
+      found.push({
+        level: "error",
+        path: `projects/${candidate.slug}.md#slug`,
+        code: "slug_taken",
+        message: t("editor.slugTaken"),
+      });
+    }
     setIssues(found);
-    if (found.some((issue) => issue.level === "error")) { focusFirstIssue(found); return false; }
-    if (!app.saveProject(candidate)) return false;
+    if (found.some((issue) => issue.level === "error")) {
+      const first = found.find((issue) => issue.level === "error");
+      const locale = first ? translationLocaleFromPath(first.path) : null;
+      if (locale && project.translations?.[locale]) {
+        setActiveLanguage(locale);
+        requestAnimationFrame(() => focusFirstIssue(found));
+      } else {
+        focusFirstIssue(found);
+      }
+      return false;
+    }
+    if (!app.saveProject(candidate, slug)) return false;
     setDirty(false);
     dismissUnsavedGuard();
     return true;
@@ -178,6 +205,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
               id="slug"
               className="input mono"
               value={draftSlug}
+              placeholder={defaultSlug}
               aria-invalid={hasError("slug") || undefined}
               aria-describedby={hasIssue("slug") ? issuesId : undefined}
               onChange={(e) => {

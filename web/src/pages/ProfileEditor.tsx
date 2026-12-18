@@ -116,6 +116,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
           {profile.social.map((link, index) => (
             <div className="item" key={index}>
               <input
+                id={`social-name-${index}`}
                 className="input"
                 style={{ maxWidth: 140 }}
                 value={link.name}
@@ -129,6 +130,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
                 }}
               />
               <input
+                id={`social-url-${index}`}
                 className="input grow"
                 value={link.url}
                 placeholder={isWechatSocialName(link.name) ? t("profile.wechatId") : "https://…"}

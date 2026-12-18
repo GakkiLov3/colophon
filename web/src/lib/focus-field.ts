@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { navigateHash } from "./useUnsavedGuard";
+import { fieldIdForIssuePath } from "./editor-issues";
 
 const STORAGE_KEY = "colophon.pendingFocus";
 const EVENT_NAME = "colophon:focus-field";
@@ -121,27 +122,9 @@ export function useFocusField(): void {
 export function focusFirstIssue(issues: { level: string; path: string }[]): void {
   const first = issues.find((issue) => issue.level === "error");
   if (!first || typeof document === "undefined") return;
-  const key = first.path.includes("#") ? first.path.split("#").pop()! : first.path.split(".").pop()!;
-  const ids: Record<string, string> = {
-    title: "title",
-    slug: "slug",
-    published: "date",
-    date: "date",
-    description: "desc",
-    desc: "desc",
-    cover: "cover",
-    body: "body",
-    link: "link",
-    order: "order",
-    start: "start-month",
-    end: "end-month",
-    name: "name",
-    tagline: "tagline",
-    avatar: "avatar",
-    bio: "bio",
-    email: "email",
-  };
-  const target = document.getElementById(ids[key] ?? key);
+  const id = fieldIdForIssuePath(first.path);
+  if (!id) return;
+  const target = document.getElementById(id);
   if (!target) return;
   target.scrollIntoView({ block: "center", behavior: "auto" });
   target.focus({ preventScroll: true });

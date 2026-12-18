@@ -154,4 +154,18 @@ describe("AgentSession translation deletion boundaries", () => {
     const preview = await session.previewChanges(gh, "my-site");
     expect((preview.changes as { kind: string }[]).filter((entry) => entry.kind === "post")).toHaveLength(0);
   });
+
+  it("rejects invalid translation locale keys even when removing with null", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, { site: "my-site", slug: "hello", title: "Hello" });
+    await expect(
+      session.upsertPost(gh, { site: "my-site", slug: "hello", translations: { "../x": null } }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      session.upsertPost(gh, { site: "my-site", slug: "hello", translations: { fr: { title: "Bonjour" } } }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    const preview = await session.previewChanges(gh, "my-site");
+    expect((preview.changes as { kind: string; locale?: string }[]).some((entry) => entry.locale)).toBe(false);
+  });
 });

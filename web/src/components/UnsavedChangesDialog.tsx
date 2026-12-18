@@ -86,14 +86,18 @@ export function UnsavedChangesDialog() {
 
   if (!snapshot.pending) return null;
 
+  const finishLeave = (result: { outcome: string; to?: string; run?: () => void }) => {
+    if (result.outcome !== "navigate") return;
+    if (result.run) result.run();
+    else if (result.to) completeUnsavedNavigation(result.to);
+  };
+
   const discard = () => {
-    const result = unsavedGuard.discardAndLeave();
-    if (result.outcome === "navigate") completeUnsavedNavigation(result.to);
+    finishLeave(unsavedGuard.discardAndLeave());
   };
 
   const saveAndLeave = async () => {
-    const result = await unsavedGuard.saveAndLeave();
-    if (result.outcome === "navigate") completeUnsavedNavigation(result.to);
+    finishLeave(await unsavedGuard.saveAndLeave());
   };
 
   if (typeof document === "undefined") return null;

@@ -1,6 +1,6 @@
 import { fromBase64, GitHub } from "./github";
 import { AGENTS_GUIDE_PATH, agentsGuideChange } from "./agents-guide";
-import { normalizeLangOption, prepareOptionsUpdate, pruneMenu } from "./options";
+import { normalizeLangOption, prepareOptionsUpdate, pruneMenu, pruneOptionsForManifest } from "./options";
 import { CoreError } from "./errors";
 import {
   groupPostEntries,
@@ -109,7 +109,15 @@ export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
   const seen = new Set<string>();
   let cursor: string | null = null;
 
-  for (let page = 0; page < 10; page += 1) {
+  const MAX_PAGES = 1000;
+  let page = 0;
+  while (true) {
+    if (page >= MAX_PAGES) {
+      throw new CoreError("unknown", "仓库数量太多，一次列不完所有 Colophon 站点，请稍后重试。", {
+        details: { listed: sites.length },
+      });
+    }
+    page += 1;
     const data: SiteListResult = await gh.graphql<SiteListResult>(SITE_LIST_QUERY, { cursor });
     const viewer = data.viewer;
     if (!viewer) break;
@@ -132,8 +140,13 @@ export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
     }
 
     if (!repositories.pageInfo.hasNextPage) break;
-    cursor = repositories.pageInfo.endCursor;
-    if (!cursor) break;
+    const nextCursor = repositories.pageInfo.endCursor;
+    if (!nextCursor || nextCursor === cursor) {
+      throw new CoreError("unknown", "GitHub 返回的分页游标不完整，无法列全所有 Colophon 站点。", {
+        details: { listed: sites.length },
+      });
+    }
+    cursor = nextCursor;
   }
 
   return sites;
@@ -433,7 +446,7 @@ export async function applyThemeWithResult(
     } catch {
       defaults = {};
     }
-    const merged = normalizeLangOption(mergeOptionDefaults(defaults, state.options ?? {}), target);
+    const merged = normalizeLangOption(mergeOptionDefaults(defaults, pruneOptionsForManifest(state.options ?? {}, target)), target);
 
     // 换主题后，旧菜单里指向新主题没有的页面会被剪掉，避免死链接
     if (merged.menu !== undefined) {
@@ -444,13 +457,13 @@ export async function applyThemeWithResult(
 
     changes[optionsIndex] = { path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` };
   } else if (existing.has("src/data/site.json") && state.options?.menu !== undefined) {
-    const merged: Record<string, unknown> = normalizeLangOption({ ...state.options }, target);
+    const merged: Record<string, unknown> = normalizeLangOption(pruneOptionsForManifest(state.options, target), target);
     const kept = pruneMenu(merged.menu, target.routes);
     if (kept.length === 0) delete merged.menu;
     else merged.menu = kept;
     changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
   } else if (existing.has("src/data/site.json")) {
-    const merged = normalizeLangOption({ ...state.options }, target);
+    const merged = normalizeLangOption(pruneOptionsForManifest(state.options ?? {}, target), target);
     if (JSON.stringify(merged) !== JSON.stringify(state.options ?? {})) {
       changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
     }

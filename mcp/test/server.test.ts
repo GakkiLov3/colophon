@@ -124,6 +124,9 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const archived = await call(client, "get_site", { site: "legacy-site" });
     expect(archived.isError).toBe(true);
     expect(archived.body.error.code).toBe("repo_archived");
+    const archivedRootUrl = await call(client, "get_site", { site: "https://student.github.io/" });
+    expect(archivedRootUrl.isError).toBe(true);
+    expect(archivedRootUrl.body.error.code).toBe("repo_archived");
 
     const site = await call(client, "get_site", { site: "my-site" });
     expect(site.isError).toBe(false);

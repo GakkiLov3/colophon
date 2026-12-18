@@ -248,9 +248,25 @@ export function validateManifest(manifest: unknown): Issue[] {
   need(typeof m.name === "string" && m.name.trim() !== "", ".site.json#name", "缺少主题名称 name。");
   need(isPlainRecord(m.build), ".site.json#build", "缺少 build 配置。");
   const nonEmptyString = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+  const safeRepoPath = (value: string): boolean => {
+    if (value !== value.trim() || value === "" || value.startsWith("/") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) {
+      return false;
+    }
+    const trimmed = value.replace(/\/+$/, "");
+    return trimmed !== "" && trimmed.split("/").every((part) => part !== "" && part !== "." && part !== ".." && !part.includes(":"));
+  };
   need(nonEmptyString(content?.posts), ".site.json#content.posts", "缺少文章目录。");
   need(nonEmptyString(content?.projects), ".site.json#content.projects", "缺少作品目录。");
   need(nonEmptyString(content?.profile), ".site.json#content.profile", "缺少个人资料文件路径。");
+  if (nonEmptyString(content?.posts)) {
+    need(safeRepoPath(content.posts), ".site.json#content.posts", "content.posts 必须是不含 .. 的仓库相对目录。");
+  }
+  if (nonEmptyString(content?.projects)) {
+    need(safeRepoPath(content.projects), ".site.json#content.projects", "content.projects 必须是不含 .. 的仓库相对目录。");
+  }
+  if (nonEmptyString(content?.profile)) {
+    need(safeRepoPath(content.profile), ".site.json#content.profile", "content.profile 必须是不含 .. 的仓库相对文件路径。");
+  }
   const providesNotes =
     isPlainRecord(m.capabilities) &&
     Array.isArray(m.capabilities.provides) &&
@@ -261,6 +277,9 @@ export function validateManifest(manifest: unknown): Issue[] {
       ".site.json#content.notes",
       "content.notes 必须是非空字符串。",
     );
+    if (nonEmptyString(content.notes)) {
+      need(safeRepoPath(content.notes), ".site.json#content.notes", "content.notes 必须是不含 .. 的仓库相对目录。");
+    }
   }
   if (providesNotes) {
     need(

@@ -5,6 +5,8 @@ export interface GitHubOptions {
   baseUrl?: string;
   userAgent?: string;
   fetchImpl?: typeof fetch;
+  /** 单次 API 请求超时时间（毫秒），默认 30 秒；超时统一映射为受控 network 错误。 */
+  timeoutMs?: number;
 }
 
 export interface GitHubUser {
@@ -18,11 +20,13 @@ export class GitHub {
   readonly baseUrl: string;
   private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
 
   constructor(options: GitHubOptions) {
     this.token = options.token;
     this.baseUrl = (options.baseUrl ?? "https://api.github.com").replace(/\/+$/, "");
     this.userAgent = options.userAgent ?? "Colophon/0.1";
+    this.timeoutMs = options.timeoutMs ?? 30_000;
     // 浏览器的 window.fetch 必须以 window 为 this 调用，否则 Illegal invocation。
     // Node 的 fetch 不挑，但 bind 一下两边都安全。
     this.fetchImpl = (options.fetchImpl ?? fetch).bind(globalThis);
@@ -75,19 +79,24 @@ export class GitHub {
 
     // no-store：GitHub 的 API 响应会带 cache-control，浏览器会缓存 GET，
     // 导致发布后轮询构建时一直看到发布前的旧列表。
-    const init: RequestInit = { method, headers, cache: "no-store" };
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), this.timeoutMs);
+    const init: RequestInit = { method, headers, cache: "no-store", signal: controller.signal };
     if (body !== undefined) init.body = JSON.stringify(body);
 
     let response: Response;
+    let text: string;
     try {
       response = await this.fetchImpl(url, init);
+      if (response.status === 204) return undefined as T;
+      text = await response.text();
     } catch (error) {
       throw new CoreError("network", undefined, { details: error });
+    } finally {
+      globalThis.clearTimeout(timer);
     }
 
     if (response.status === 204) return undefined as T;
-
-    const text = await response.text();
     let data: unknown = undefined;
     if (text) {
       try {
@@ -112,8 +121,19 @@ export class GitHub {
 
 function mapError(response: Response, message: string, data: unknown): CoreError {
   const remaining = response.headers.get("x-ratelimit-remaining");
-  if (response.status === 403 && remaining === "0") {
-    return new CoreError("rate_limited", undefined, { status: 403, details: data });
+  const lowerMessage = message.toLowerCase();
+  const retryAfter = response.headers.get("retry-after");
+  const secondaryLimit =
+    response.status === 429 ||
+    retryAfter !== null ||
+    /secondary rate limit|abuse detection|rate limit exceeded/.test(lowerMessage);
+  if ((response.status === 403 && remaining === "0") || (secondaryLimit && (response.status === 403 || response.status === 429))) {
+    return new CoreError("rate_limited", undefined, { status: response.status, details: data });
+  }
+  if (response.status === 403 && /repository was archived|repository is archived|archived/.test(lowerMessage) && /repository|archived/.test(lowerMessage)) {
+    if (/archived/.test(lowerMessage)) {
+      return new CoreError("repo_archived", message, { status: 403, details: data });
+    }
   }
   switch (response.status) {
     case 401:

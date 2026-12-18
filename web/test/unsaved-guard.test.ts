@@ -164,3 +164,27 @@ test("accepting remote during save-and-leave closes guard and stays", async () =
   assert.equal(store.isDirty, false);
   assert.equal(store.requestLeave("#/site", "#/notes"), "allow");
 });
+
+test("context actions run only after discard or successful save in the guard dialog", async () => {
+  const store = dirtyStore(() => true);
+  let ran = 0;
+  assert.equal(store.requestLeave("#/posts", "action:logout", () => { ran += 1; }), "ask");
+  assert.equal(ran, 0);
+  const discard = store.discardAndLeave();
+  assert.equal(discard.outcome, "navigate");
+  if (discard.outcome === "navigate") discard.run?.();
+  assert.equal(ran, 1);
+
+  store.setActive(owner, true, "unsaved", () => true);
+  assert.equal(store.requestLeave("#/posts", "action:new-site", () => { ran += 1; }), "ask");
+  const saved = await store.saveAndLeave();
+  assert.equal(saved.outcome, "navigate");
+  if (saved.outcome === "navigate") saved.run?.();
+  assert.equal(ran, 2);
+
+  store.setActive(owner, true, "unsaved", () => false);
+  assert.equal(store.requestLeave("#/posts", "action:switch", () => { ran += 1; }), "ask");
+  assert.deepEqual(await store.saveAndLeave(), { outcome: "stay" });
+  assert.equal(ran, 2);
+  assert.equal(store.isDirty, true);
+});

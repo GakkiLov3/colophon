@@ -177,9 +177,9 @@ export interface AppApi {
   cancelSetup: () => void;
   beginFormSession: () => () => void;
   saveProfile: (profile: Profile) => boolean;
-  savePost: (post: Post) => boolean;
+  savePost: (post: Post, originalSlug?: string | null) => boolean;
   deletePost: (slug: string) => boolean;
-  saveProject: (project: Project) => boolean;
+  saveProject: (project: Project, originalSlug?: string | null) => boolean;
   deleteProject: (slug: string) => boolean;
   saveNote: (note: Note) => boolean;
   deleteNote: (slug: string) => boolean;
@@ -215,12 +215,36 @@ export interface AppApi {
 
 const SITE_KEY = "colophon.site";
 
+function localGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function localSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 存储被禁用时仍保留当前会话的内存状态
+  }
+}
+
+function localRemove(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 function rememberSite(site: Site): void {
-  localStorage.setItem(SITE_KEY, `${site.owner}/${site.repo}`);
+  localSet(SITE_KEY, `${site.owner}/${site.repo}`);
 }
 
 function rememberedSite(): { owner: string; repo: string } | null {
-  const raw = localStorage.getItem(SITE_KEY);
+  const raw = localGet(SITE_KEY);
   if (!raw) return null;
   const [owner, repo] = raw.split("/");
   return owner && repo ? { owner, repo } : null;
@@ -234,7 +258,7 @@ export function useApp(): AppApi {
   const [setup, setSetup] = useState<SetupInfo | null>(null);
   const [themes, setThemes] = useState<ThemeInfo[]>([]);
   const [pending, setPending] = useState<Change[]>([]);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusyRaw] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<PublishProgress | null>(null);
@@ -273,6 +297,14 @@ export function useApp(): AppApi {
   const siteSyncUntilRef = useRef(0);
   const syncSiteInProgressRef = useRef(false);
   const pageHiddenRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const busyRef = useRef("");
+  const peerPublishRef = useRef<PeerPublishState | null>(null);
+  peerPublishRef.current = peerPublish;
+  const setBusy = useCallback((value: string) => {
+    busyRef.current = value;
+    setBusyRaw(value);
+  }, []);
   siteRef.current = site;
   pendingRef.current = pending;
   stateRef.current = state;
@@ -377,10 +409,39 @@ export function useApp(): AppApi {
   }, [ownsActiveLease]);
 
   const loadState = useCallback(
-    async (target: Site, opts?: { clearPending?: boolean; useStorageOnly?: boolean }) => {
-      const next = await getSite(gh(), target);
-      // 加载期间站点可能已经再次切换：丢弃过期响应，不能覆盖新站点状态。
-      if (siteRef.current && !sameSite(siteRef.current, target)) return next;
+    async (
+      target: Site,
+      opts?: { clearPending?: boolean; useStorageOnly?: boolean; preloaded?: SiteState },
+    ) => {
+      if (opts?.useStorageOnly) {
+        // 放弃任何仍在飞行中的旧网络加载，避免它在接管恢复之后回写旧状态。
+        loadSeqRef.current += 1;
+        // 接管标签页时优先使用最后一次已知的远端快照，不因网络失败把他人草稿应用到旧状态上。
+        if (siteRef.current && !sameSite(siteRef.current, target)) {
+          return freshStateRef.current ?? stateRef.current!;
+        }
+        const fresh = freshStateRef.current ?? stateRef.current;
+        if (!fresh) return stateRef.current!;
+        const restored = restorePending(target, fresh);
+        pendingRef.current = restored.pending;
+        stateRef.current = restored.state;
+        setPending(restored.pending);
+        setState(restored.state);
+        remoteUpdateRef.current = null;
+        setRemoteUpdate(null);
+        return restored.state;
+      }
+      let next: SiteState;
+      if (opts?.preloaded) {
+        loadSeqRef.current += 1;
+        next = opts.preloaded;
+      } else {
+        const seq = ++loadSeqRef.current;
+        next = await getSite(gh(), target);
+        // 加载期间站点可能已经再次切换或发起了更新的一次加载：丢弃过期响应。
+        if (seq !== loadSeqRef.current) return next;
+        if (siteRef.current && !sameSite(siteRef.current, target)) return next;
+      }
       freshStateRef.current = next;
       writeCache(target, next);
       if (opts?.clearPending) {
@@ -415,6 +476,20 @@ export function useApp(): AppApi {
     [gh, restorePending, broadcast, ownsActiveLease],
   );
 
+  /** 先完整取回目标站点内容，再原子切换 site + state；失败时保留旧站点，避免把 A 站内容带进 B 站草稿。 */
+  const openConnected = useCallback(
+    async (connected: Site, opts?: { clearPending?: boolean; remember?: boolean }) => {
+      const next = await getSite(gh(), connected);
+      loadSeqRef.current += 1;
+      siteRef.current = connected;
+      if (opts?.remember !== false) rememberSite(connected);
+      setSite(connected);
+      await loadState(connected, { preloaded: next, ...(opts?.clearPending ? { clearPending: true } : {}) });
+      return next;
+    },
+    [gh, loadState],
+  );
+
   const locate = useCallback(async (client: GitHub, login: string) => {
     // 先回到上次用的站点：项目站的地址不是 <login>.github.io，只靠探测根仓库会找不到
     const remembered = rememberedSite();
@@ -422,13 +497,12 @@ export function useApp(): AppApi {
     if (remembered && remembered.owner.toLowerCase() === login.toLowerCase()) {
       try {
         const connected = await connectSite(client, remembered.owner, remembered.repo);
-        setSite(connected);
-        await loadState(connected);
+        await openConnected(connected, { remember: false });
         setPhase("ready");
         return;
       } catch (error) {
         if (isPermanentSiteError(error)) {
-          localStorage.removeItem(SITE_KEY);
+          localRemove(SITE_KEY);
           rememberedArchived = errorCode(error) === "repo_archived";
         } else throw error;
       }
@@ -440,9 +514,7 @@ export function useApp(): AppApi {
         const available = await listUserSites(client);
         if (available.length > 0) {
           const connected = await connectSite(client, available[0]!.owner, available[0]!.repo);
-          rememberSite(connected);
-          setSite(connected);
-          await loadState(connected);
+          await openConnected(connected);
           setPhase("ready");
           return;
         }
@@ -457,34 +529,38 @@ export function useApp(): AppApi {
     if (exists) {
       try {
         const connected = await connectSite(client, login, rootRepo);
-        rememberSite(connected);
-        setSite(connected);
-        await loadState(connected);
+        await openConnected(connected);
         setPhase("ready");
         return;
       } catch (e) {
-        if (!(e instanceof CoreError) || e.code !== "not_colophon_site") throw e;
-        setSetup({ login, userSiteExists: true, userSiteIsColophon: false });
-        setPhase("setup");
-        return;
+        if (e instanceof CoreError && e.code === "not_colophon_site") {
+          setSetup({ login, userSiteExists: true, userSiteIsColophon: false });
+          setPhase("setup");
+          return;
+        }
+        // 根仓库已归档或 .site.json 无效：不能死磕它，继续探测默认项目站并允许进入建站 / 连接已有站点。
+        if (!(e instanceof CoreError) || !["repo_archived", "invalid_manifest"].includes(e.code)) throw e;
       }
     }
 
-    // 根地址不是 Colophon 站时，再看看默认的项目站名字
+    // 根地址不是 Colophon 站时，再看看默认的项目站名字；只吞掉“确实没有”，网络/限流错误要继续抛出。
     try {
       const suggested = await connectSite(client, login, SUGGESTED_REPO);
-      rememberSite(suggested);
-      setSite(suggested);
-      await loadState(suggested);
+      await openConnected(suggested);
       setPhase("ready");
       return;
-    } catch {
-      // 没有就是没有，继续走建站
+    } catch (e) {
+      if (
+        !(e instanceof CoreError) ||
+        !["not_found", "not_colophon_site", "repo_archived", "invalid_manifest"].includes(e.code)
+      ) {
+        throw e;
+      }
     }
 
     setSetup({ login, userSiteExists: false, userSiteIsColophon: false });
     setPhase("setup");
-  }, [loadState]);
+  }, [loadState, openConnected]);
 
   const boot = useCallback(async () => {
     setBusy("boot");
@@ -521,7 +597,7 @@ export function useApp(): AppApi {
           const loaded = await loadSiteState(client, remembered.owner, remembered.repo);
           if (loaded) {
             if (loaded.user.login.toLowerCase() !== loaded.site.owner.toLowerCase()) {
-              localStorage.removeItem(SITE_KEY);
+              localRemove(SITE_KEY);
               clearAllPending();
               clearAllCache();
               pendingBaseRef.current = null;
@@ -554,7 +630,7 @@ export function useApp(): AppApi {
 
       const wrongOwner = remembered && remembered.owner.toLowerCase() !== me.login.toLowerCase();
       if (wrongOwner) {
-        localStorage.removeItem(SITE_KEY);
+        localRemove(SITE_KEY);
         clearAllPending();
         clearAllCache();
         pendingBaseRef.current = null;
@@ -601,13 +677,15 @@ export function useApp(): AppApi {
     }
   }, [themes.length, gh]);
 
-  const login = useCallback(() => startLogin(), []);
+  const login = useCallback(() => {
+    if (!startLogin()) setError(t("login.storageUnavailable"));
+  }, []);
 
   const logout = useCallback(() => {
     releaseOwnedLease();
     cancelPendingConflict();
     clearToken();
-    localStorage.removeItem(SITE_KEY);
+    localRemove(SITE_KEY);
     clearAllPending();
     clearAllCache();
     clearAllActivityCaches();
@@ -651,11 +729,9 @@ export function useApp(): AppApi {
         themeId: themeId || DEFAULT_THEME,
         repoName,
       });
-      rememberSite(created);
+      await openConnected(created, { clearPending: true });
       cancelPendingConflict();
       siteSyncUntilRef.current = 0;
-      setSite(created);
-      await loadState(created, { clearPending: true });
       setSetup(null);
       setPhase("ready");
       broadcast({ type: "site", tabId, site: { owner: created.owner, repo: created.repo } });
@@ -666,7 +742,7 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [gh, loadState, fail, cancelPendingConflict, broadcast, tabId]);
+  }, [gh, openConnected, fail, cancelPendingConflict, broadcast, tabId]);
 
   const connect = useCallback(async (repoName: string) => {
     if (!user) return;
@@ -674,11 +750,9 @@ export function useApp(): AppApi {
     setError(null);
     try {
       const connected = await connectSite(gh(), user.login, repoName);
-      rememberSite(connected);
+      await openConnected(connected);
       cancelPendingConflict();
       siteSyncUntilRef.current = 0;
-      setSite(connected);
-      await loadState(connected);
       setSetup(null);
       setPhase("ready");
       broadcast({ type: "site", tabId, site: { owner: connected.owner, repo: connected.repo } });
@@ -687,7 +761,7 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [gh, user, loadState, fail, cancelPendingConflict, broadcast, tabId]);
+  }, [gh, user, openConnected, fail, cancelPendingConflict, broadcast, tabId]);
 
   const checkRepo = useCallback(async (repoName: string) => {
     if (!user) return false;
@@ -713,11 +787,10 @@ export function useApp(): AppApi {
       setError(null);
       try {
         const connected = await connectSite(gh(), owner, repo);
-        rememberSite(connected);
+        // 只有目标站点内容也取回来了才切换当前站点；失败时旧站点和旧内容保持原样。
+        await openConnected(connected);
         cancelPendingConflict();
         siteSyncUntilRef.current = 0;
-        setSite(connected);
-        await loadState(connected);
         setSetup(null);
         setPhase("ready");
         broadcast({ type: "site", tabId, site: { owner: connected.owner, repo: connected.repo } });
@@ -729,7 +802,7 @@ export function useApp(): AppApi {
         setBusy("");
       }
     },
-    [gh, loadState, fail, cancelPendingConflict, broadcast, tabId],
+    [gh, openConnected, fail, cancelPendingConflict, broadcast, tabId],
   );
 
   const startSetup = useCallback(async () => {
@@ -908,19 +981,28 @@ export function useApp(): AppApi {
     return true;
   }, [site, stage]);
 
-  const savePost = useCallback((post: Post): boolean => {
+  const savePost = useCallback((post: Post, originalSlug?: string | null): boolean => {
     if (!site) return false;
-    const previous = stateRef.current?.posts.find((item) => item.slug === post.slug);
+    const oldSlug = originalSlug ?? null;
+    const currentPosts = stateRef.current?.posts ?? [];
+    const previous = oldSlug ? currentPosts.find((item) => item.slug === oldSlug) : undefined;
+    // 不允许新建时撞上已有条目，也不允许改名覆盖另一篇文章。
+    if (currentPosts.some((item) => item.slug === post.slug && item.slug !== oldSlug)) return false;
+    const renaming = Boolean(oldSlug && oldSlug !== post.slug);
     const changes = postChanges(site.manifest, post);
-    for (const locale of Object.keys(previous?.translations ?? {})) {
-      if (!post.translations?.[locale]) {
-        changes.push({ path: postTranslationPath(site.manifest, post.slug, locale), content: null });
+    if (renaming && oldSlug) {
+      changes.push(...removePostChanges(site.manifest, previous ?? { slug: oldSlug }));
+    } else {
+      for (const locale of Object.keys(previous?.translations ?? {})) {
+        if (!post.translations?.[locale]) {
+          changes.push({ path: postTranslationPath(site.manifest, post.slug, locale), content: null });
+        }
       }
     }
     if (!stageMany(changes)) return false;
     setState((prev) => {
       if (!prev) return prev;
-      const posts = prev.posts.filter((item) => item.slug !== post.slug);
+      const posts = prev.posts.filter((item) => item.slug !== post.slug && item.slug !== oldSlug);
       return { ...prev, posts: [...posts, post].sort((a, b) => b.published.localeCompare(a.published)) };
     });
     return true;
@@ -934,19 +1016,27 @@ export function useApp(): AppApi {
     return true;
   }, [site, stageMany]);
 
-  const saveProject = useCallback((project: Project): boolean => {
+  const saveProject = useCallback((project: Project, originalSlug?: string | null): boolean => {
     if (!site) return false;
-    const previous = stateRef.current?.projects.find((item) => item.slug === project.slug);
+    const oldSlug = originalSlug ?? null;
+    const currentProjects = stateRef.current?.projects ?? [];
+    const previous = oldSlug ? currentProjects.find((item) => item.slug === oldSlug) : undefined;
+    if (currentProjects.some((item) => item.slug === project.slug && item.slug !== oldSlug)) return false;
+    const renaming = Boolean(oldSlug && oldSlug !== project.slug);
     const changes = projectChanges(site.manifest, project);
-    for (const locale of Object.keys(previous?.translations ?? {})) {
-      if (!project.translations?.[locale]) {
-        changes.push({ path: projectTranslationPath(site.manifest, project.slug, locale), content: null });
+    if (renaming && oldSlug) {
+      changes.push(...removeProjectChanges(site.manifest, previous ?? { slug: oldSlug }));
+    } else {
+      for (const locale of Object.keys(previous?.translations ?? {})) {
+        if (!project.translations?.[locale]) {
+          changes.push({ path: projectTranslationPath(site.manifest, project.slug, locale), content: null });
+        }
       }
     }
     if (!stageMany(changes)) return false;
     setState((prev) => {
       if (!prev) return prev;
-      const projects = prev.projects.filter((item) => item.slug !== project.slug);
+      const projects = prev.projects.filter((item) => item.slug !== project.slug && item.slug !== oldSlug);
       return {
         ...prev,
         projects: [...projects, project].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)),
@@ -1234,7 +1324,7 @@ export function useApp(): AppApi {
   );
 
   const uploadImage = useCallback(async (file: File, context?: UploadContext): Promise<string | null> => {
-    if (!site) return null;
+    if (!site || busyRef.current !== "") return null;
     if (!ownsActiveLease(site)) return null;
     setBusy("upload");
     setError(null);
@@ -1260,7 +1350,7 @@ export function useApp(): AppApi {
     } finally {
       setBusy("");
     }
-  }, [site, gh, loadState, fail, ownsActiveLease, adoptOwnCommit]);
+  }, [site, gh, loadState, fail, ownsActiveLease, adoptOwnCommit, setBusy]);
 
   const updateOptions = useCallback(
     async (options: Record<string, unknown>): Promise<UpdateOutcome> => {
@@ -1356,6 +1446,26 @@ export function useApp(): AppApi {
             return;
           }
           if (!ownsActiveLease(target)) {
+            // 提交已经成功写进仓库；即使期间被另一标签页接管，也要从共享 pending 移除已提交的相同改动，
+            // 否则下一个发布者会把已提交内容当成草稿再冲突一次（不碰他人新改的路径 / 内容）。
+            const stored = readPending(target.owner, target.repo);
+            const remaining = remainingPendingAfterPublish(stored, submitted);
+            if (JSON.stringify(remaining) !== JSON.stringify(stored)) {
+              const previousBase = readPendingBase(target.owner, target.repo) ?? pendingBaseRef.current;
+              const nextBase = nextPendingBaseAfterPublish(
+                remaining.length,
+                previousBase,
+                expected ?? null,
+                result.commitSha,
+              );
+              writePending(target.owner, target.repo, remaining);
+              writePendingBase(target.owner, target.repo, nextBase);
+              if (pendingRef.current.length !== stored.length || pendingRef.current.some((item, index) => item !== stored[index])) {
+                pendingRef.current = remaining;
+                pendingBaseRef.current = nextBase;
+                if (sameSite(siteRef.current, target)) setPending(remaining);
+              }
+            }
             announceProgress(null, target);
             return;
           }
@@ -1492,6 +1602,7 @@ export function useApp(): AppApi {
       setBusy("rollback");
       setError(null);
       const target = site;
+      const pendingBeforeRollback = JSON.stringify(readPending(target.owner, target.repo));
       announceProgress({ stage: "queued", run: null }, target);
       try {
         let result: Awaited<ReturnType<typeof rollbackTo>>;
@@ -1507,8 +1618,14 @@ export function useApp(): AppApi {
           previousSha: result.previousSha,
           commitSha: result.commitSha,
         };
-        // 回退提交期间若租约被接管，不能清掉接管者刚保存的草稿或覆盖其页面状态。
+        // 回退提交期间若租约被接管，不能覆盖接管者页面状态；但如果共享草稿仍是回退前的旧快照
+        //（新标签页没来得及改），清掉它们，否则接管者下次发布会基于旧草稿冲突或重放。
         if (!ownsActiveLease(target)) {
+          const stored = readPending(target.owner, target.repo);
+          if (JSON.stringify(stored) === pendingBeforeRollback) {
+            clearPending(target.owner, target.repo);
+            writePendingBase(target.owner, target.repo, null);
+          }
           announceProgress(null, target);
           return partial;
         }
@@ -1712,6 +1829,7 @@ export function useApp(): AppApi {
   const takeOverEditing = useCallback(async () => {
     const target = siteRef.current;
     if (!target || phaseRef.current !== "ready") return;
+    if (peerPublishRef.current?.active) return;
     const lease = await claimLease(target.owner, target.repo, tabIdRef.current, { force: true });
     if (!sameSite(siteRef.current, target) || phaseRef.current !== "ready") {
       if (lease) releaseLease(target.owner, target.repo, tabIdRef.current, lease.epoch);
@@ -1765,25 +1883,22 @@ export function useApp(): AppApi {
         const client = ghRef.current;
         if (!client) return;
         const connected = await connectSite(client, ref.owner, ref.repo);
+        // 先读完目标站点内容再切换；失败时本标签页仍留在旧站点，不出现两个站点的混合状态。
+        await openConnected(connected, { remember: false });
         cancelPendingConflict();
         siteSyncUntilRef.current = Date.now() + 700;
         setPeerPublish(null);
-        // 先清掉本页内存里的旧站点草稿（storage 里旧站点草稿仍保留），接管同步期间不会误显示/误沿用
-        pendingRef.current = [];
-        pendingBaseRef.current = null;
-        setPending([]);
-        setSite(connected);
         // 跟随切站后旧站点的编辑页/资料页不能继续挂载着旧表单，回到新站点概览
         resetHashRoute();
-        await loadState(connected);
         setNotice(t("sync.siteFollowed", { repo: connected.repo }));
       } catch (error) {
         console.warn("[colophon] failed to follow site change", error);
+        fail(error);
       } finally {
         syncSiteInProgressRef.current = false;
       }
     },
-    [cancelPendingConflict, loadState],
+    [cancelPendingConflict, openConnected, fail],
   );
 
   // 站点 / 登录阶段变化时申领编辑租约，离开时释放

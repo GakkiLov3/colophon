@@ -17,12 +17,20 @@ function normalizeCode(code: string): string {
 }
 
 export function getAnalyticsKey(): string {
-  return sessionStorage.getItem(KEY) ?? "";
+  try {
+    return sessionStorage.getItem(KEY) ?? "";
+  } catch {
+    return "";
+  }
 }
 
 export function setAnalyticsKey(value: string): void {
-  if (value.trim() === "") sessionStorage.removeItem(KEY);
-  else sessionStorage.setItem(KEY, value.trim());
+  try {
+    if (value.trim() === "") sessionStorage.removeItem(KEY);
+    else sessionStorage.setItem(KEY, value.trim());
+  } catch {
+    // 隐私模式或存储被禁用：统计 key 只影响当前页面的 GoatCounter 读取，不阻断保存设置
+  }
 }
 
 export function hasAnalyticsKey(): boolean {

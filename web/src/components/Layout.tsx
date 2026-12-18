@@ -7,6 +7,7 @@ import { FeedbackButton } from "./FeedbackButton";
 import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
+import { runGuardedAction } from "../lib/unsaved-guard";
 
 interface Props {
   app: AppApi;
@@ -310,7 +311,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           {locale === "zh" ? "EN" : "中文"}
         </button>
         <span className="who">{app.user?.login}</span>
-        <button className="btn btn--secondary btn--sm" onClick={app.logout}>
+        <button className="btn btn--secondary btn--sm" onClick={() => runGuardedAction("logout", app.logout)}>
           {t("nav.logout")}
         </button>
       </header>
@@ -473,7 +474,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
                   </div>
                 )}
                 <div className="lock-actions">
-                  <button type="button" className="btn btn--primary" onClick={() => void takeOverEditing()}>
+                  <button type="button" className="btn btn--primary" disabled={Boolean(peerPublish?.active)} onClick={() => void takeOverEditing()}>
                     {t("lock.takeOver")}
                   </button>
                 </div>

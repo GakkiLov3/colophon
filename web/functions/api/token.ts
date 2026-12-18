@@ -34,23 +34,42 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     return json({ error: "missing_code" }, 400);
   }
 
-  const upstream = await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST",
-    headers: { Accept: "application/json" },
-    body: new URLSearchParams({
-      client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
-      code,
-    }),
-  });
-
-  const data = (await upstream.json()) as {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  let data: {
     access_token?: string;
     token_type?: string;
     scope?: string;
     error?: string;
     error_description?: string;
   };
+  try {
+    const upstream = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: new URLSearchParams({
+        client_id: env.GITHUB_CLIENT_ID,
+        client_secret: env.GITHUB_CLIENT_SECRET,
+        code,
+      }),
+      signal: controller.signal,
+    });
+    let parsed: unknown;
+    try {
+      parsed = await upstream.json();
+    } catch {
+      return json({ error: "exchange_failed" }, 502);
+    }
+    if (!parsed || typeof parsed !== "object") return json({ error: "exchange_failed" }, 502);
+    data = parsed as typeof data;
+    if (!upstream.ok && !data.access_token) {
+      return json({ error: "exchange_failed" }, upstream.status >= 500 ? 502 : 400);
+    }
+  } catch {
+    return json({ error: "exchange_failed" }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!data.access_token) {
     return json(

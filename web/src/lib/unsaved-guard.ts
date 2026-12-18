@@ -5,6 +5,8 @@ export interface PendingLeave {
   id: number;
   from: string;
   to: string;
+  /** 非路由导航的确认动作（切站 / 新建 / 退出登录）；存在时结果由 run 执行 */
+  run?: () => void;
 }
 
 export interface UnsavedGuardSnapshot {
@@ -20,7 +22,7 @@ interface ActiveGuard {
 }
 
 export type SaveLeaveResult =
-  | { outcome: "navigate"; to: string }
+  | { outcome: "navigate"; to: string; run?: () => void }
   | { outcome: "stay" }
   | { outcome: "busy" };
 
@@ -104,10 +106,10 @@ export class UnsavedGuardStore {
     this.active = { ...this.active, dirty: false };
   }
 
-  requestLeave(from: string, to: string): LeaveDecision {
+  requestLeave(from: string, to: string, run?: () => void): LeaveDecision {
     if (!this.isBlocking) return "allow";
     if (!this.active.dirty || from === to || this.pending) return "ignore";
-    this.pending = { id: this.nextId++, from, to };
+    this.pending = run ? { id: this.nextId++, from, to, run } : { id: this.nextId++, from, to };
     this.saving = false;
     this.emit();
     return "ask";
@@ -120,14 +122,14 @@ export class UnsavedGuardStore {
     return true;
   }
 
-  discardAndLeave(): { outcome: "navigate"; to: string } | { outcome: "stay" } {
+  discardAndLeave(): { outcome: "navigate"; to: string; run?: () => void } | { outcome: "stay" } {
     const pending = this.pending;
     if (!pending || this.saving) return { outcome: "stay" };
     this.pending = null;
     this.saving = false;
     this.active = { owner: null, dirty: false, message: "", save: null };
     this.emit();
-    return { outcome: "navigate", to: pending.to };
+    return pending.run ? { outcome: "navigate", to: pending.to, run: pending.run } : { outcome: "navigate", to: pending.to };
   }
 
   async saveAndLeave(): Promise<SaveLeaveResult> {
@@ -157,8 +159,15 @@ export class UnsavedGuardStore {
     this.saving = false;
     this.active = { owner: null, dirty: false, message: "", save: null };
     this.emit();
-    return { outcome: "navigate", to: pending.to };
+    return pending.run ? { outcome: "navigate", to: pending.to, run: pending.run } : { outcome: "navigate", to: pending.to };
   }
 }
 
 export const unsavedGuard = new UnsavedGuardStore();
+
+/** 需要离开当前表单的上下文操作（切换站点 / 新建站点 / 退出登录）：有未保存内容时走同一确认框。 */
+export function runGuardedAction(key: string, action: () => void): void {
+  const from = typeof location !== "undefined" ? location.hash || "#/" : "#/";
+  const decision = unsavedGuard.requestLeave(from, `action:${key}`, action);
+  if (decision === "allow") action();
+}

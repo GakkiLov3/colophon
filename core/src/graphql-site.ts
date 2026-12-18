@@ -199,9 +199,6 @@ export async function loadSiteState(
   owner: string,
   repo: string,
 ): Promise<LoadedSite | null> {
-  // Actions 查询和内容查询互不依赖，并发跑
-  const lastRunPromise = getLatestRun(gh, owner, repo).catch(() => null);
-
   let data: LoadResult;
   try {
     data = await gh.graphql<LoadResult>(LOAD_QUERY, { owner, repo });
@@ -290,7 +287,7 @@ export async function loadSiteState(
 
   const options = parseOptionsObject(data.repository.options?.text);
 
-  const lastRun = await lastRunPromise;
+  const lastRun = await getLatestRun(gh, owner, repo, branch).catch(() => null);
   const headSha = data.repository.defaultBranchRef?.target?.oid;
 
   const state: SiteState = {

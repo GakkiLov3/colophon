@@ -164,6 +164,7 @@ export function Site({ app }: { app: AppApi }) {
       <h1>{t("site.title")}</h1>
       <p className="lede">{t("site.lede")}</p>
 
+      <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
       <section className="card stack">
         <h2 style={{ margin: 0 }}>{t("theme.identity")}</h2>
         <div className="row" style={{ alignItems: "flex-start" }}>
@@ -581,6 +582,7 @@ export function Site({ app }: { app: AppApi }) {
         </button>
         <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
       </div>
+      </fieldset>
     </>
   );
 }

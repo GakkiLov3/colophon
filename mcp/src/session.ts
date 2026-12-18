@@ -16,6 +16,7 @@ import {
   getSite,
   getThemeManifest,
   getThemeRegistry,
+  isContentLangCode,
   isValidSlug,
   listSites,
   listUploadNames,
@@ -103,7 +104,10 @@ function mergeTranslationPatch(
   const removed: string[] = [];
   if (input !== undefined) {
     for (const [rawLocale, patch] of Object.entries(input)) {
-      const locale = normalizeContentLang(rawLocale) || rawLocale.trim();
+      const locale = normalizeContentLang(rawLocale);
+      if (!isContentLangCode(locale)) {
+        throw new CoreError("invalid_input", `不支持的译文语言：${rawLocale}。`, { details: { locale: rawLocale } });
+      }
       if (patch === null) {
         if (translations[locale]) {
           delete translations[locale];
@@ -741,6 +745,37 @@ function errorForIssues(issues: Issue[]): CoreError {
   return new CoreError("invalid_input", first?.message ?? "内容校验没有通过。", { details: { issues } });
 }
 
+function parseSiteTargetRepo(target: string): { owner?: string; repo: string } | null {
+  const raw = target.trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      const host = url.hostname.toLowerCase();
+      const segments = url.pathname.split("/").filter(Boolean);
+      if (host === "github.com" || host === "www.github.com") {
+        if (segments.length >= 2) return { owner: segments[0], repo: segments[1]! };
+        return null;
+      }
+      const ghMatch = /^([a-z0-9-]+)\.github\.io$/i.exec(host);
+      if (ghMatch) {
+        const owner = ghMatch[1]!;
+        if (segments.length >= 1) return { owner, repo: segments[0]! };
+        return { owner, repo: `${owner}.github.io` };
+      }
+      if (segments.length === 1) return { repo: segments[0]! };
+      if (segments.length >= 2) return { owner: segments[0], repo: segments[1]! };
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const cleaned = raw.replace(/\/+$/, "");
+  const [maybeOwner, maybeRepo] = cleaned.includes("/") ? cleaned.split("/", 2) : [undefined, cleaned];
+  if (!maybeRepo || !/^[A-Za-z0-9_.-]+$/.test(maybeRepo) || (maybeOwner && !/^[A-Za-z0-9_.-]+$/.test(maybeOwner))) return null;
+  return { ...(maybeOwner ? { owner: maybeOwner } : {}), repo: maybeRepo };
+}
+
 function effectiveIssues(pending: PendingSession): Issue[] {
   return validateSiteState({ ...pending.effective, options: pending.options });
 }
@@ -785,17 +820,18 @@ export class AgentSession {
   /** 解析 site 参数；唯一站点可省略，多个站点时必须指定。 */
   async resolveSite(gh: GitHub, target?: string): Promise<Site> {
     const sites = await listSites(gh);
-    if (sites.length === 0) {
-      throw new CoreError("not_found", "你还没有 Colophon 站点，请先用 create_site 创建一个。");
-    }
-    if (!target || !target.trim()) {
+    const needle = target?.trim() ?? "";
+    if (!needle) {
+      if (sites.length === 0) {
+        throw new CoreError("not_found", "你还没有 Colophon 站点，请先用 create_site 创建一个。");
+      }
       if (sites.length === 1) return connectSite(gh, sites[0]!.owner, sites[0]!.repo);
       throw new CoreError(
         "invalid_input",
         `你有多个站点，请用 site 指定一个：${sites.map((site) => site.repo).join("、")}。`,
       );
     }
-    const needle = target.trim();
+
     let urlNeedle: string | null = null;
     if (/^https?:\/\//i.test(needle)) {
       try {
@@ -815,34 +851,41 @@ export class AgentSession {
         (urlNeedle !== null && siteUrl === urlNeedle)
       );
     });
-    if (!found) {
-      // 已归档仓库已从 sites 列表排除；显式传入时给出准确的 repo_archived，而不是含糊的 not_found。
-      const repoOnly = needle.replace(/^https?:\/\/[^/]+\//i, "").replace(/\/+$/, "");
-      const [maybeOwner, maybeRepo] = repoOnly.includes("/") ? repoOnly.split("/", 2) : [undefined, repoOnly];
-      if (maybeRepo && /^[A-Za-z0-9_.-]+$/.test(maybeRepo)) {
+    if (found) return connectSite(gh, found.owner, found.repo);
+
+    // 已归档仓库被 sites 列表排除；显式传入仓库名 / URL 时，即使账号当前没有活跃站点，也要给出准确的 repo_archived。
+    const parsedTarget = parseSiteTargetRepo(needle);
+    if (parsedTarget) {
+      let owner = parsedTarget.owner ?? sites[0]?.owner;
+      if (!owner) {
         try {
-          const login = sites[0]!.owner;
-          if (!maybeOwner || maybeOwner.toLowerCase() === login.toLowerCase()) {
-            const info = await getRepo(gh, login, maybeRepo);
-            if (info?.archived) {
-              throw new CoreError(
-                "repo_archived",
-                `${login}/${maybeRepo} 已经归档，请先在 GitHub 取消归档。`,
-                { details: { owner: login, repo: maybeRepo } },
-              );
-            }
+          owner = (await gh.user()).login;
+        } catch {
+          owner = undefined;
+        }
+      }
+      if (owner) {
+        try {
+          const info = await getRepo(gh, owner, parsedTarget.repo);
+          if (info?.archived) {
+            throw new CoreError(
+              "repo_archived",
+              `${owner}/${parsedTarget.repo} 已经归档，请先在 GitHub 取消归档。`,
+              { details: { owner, repo: parsedTarget.repo } },
+            );
           }
         } catch (error) {
           if (error instanceof CoreError && error.code === "repo_archived") throw error;
           // 其他错误忽略，仍按 not_found 返回可用站点。
         }
       }
-      throw new CoreError(
-        "not_found",
-        `找不到站点「${needle}」。可用站点：${sites.map((site) => site.repo).join("、")}。`,
-      );
     }
-    return connectSite(gh, found.owner, found.repo);
+    throw new CoreError(
+      "not_found",
+      sites.length === 0
+        ? `找不到站点「${needle}」。`
+        : `找不到站点「${needle}」。可用站点：${sites.map((site) => site.repo).join("、")}。`,
+    );
   }
 
   private async freshState(gh: GitHub, site: Site): Promise<{ state: SiteState; headSha: string }> {
@@ -1138,7 +1181,13 @@ export class AgentSession {
         body: "",
       };
     const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
-    const mergedTranslations = mergeTranslationPatch(base, input.translations);
+    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
+    try {
+      mergedTranslations = mergeTranslationPatch(base, input.translations);
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
     const post: Post = {
       slug,
       title: input.title !== undefined ? input.title : base.title,
@@ -1249,7 +1298,13 @@ export class AgentSession {
       end = trimmed ? trimmed : undefined;
     }
     const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
-    const mergedTranslations = mergeTranslationPatch(base, input.translations);
+    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
+    try {
+      mergedTranslations = mergeTranslationPatch(base, input.translations);
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
     const project: Project = {
       slug,
       title: input.title !== undefined ? input.title : base.title,

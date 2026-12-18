@@ -297,6 +297,21 @@ function collectLeafPaths(value: unknown, prefix: string, out: string[]): void {
   }
 }
 
+/** 换主题时只保留目标主题仍认识的选项（以及站点级 / 隐藏内置键），避免旧主题的自定义键卡死校验。 */
+export function pruneOptionsForManifest(options: Record<string, unknown>, manifest: SiteManifest): Record<string, unknown> {
+  const allowed = new Set<string>([...SITE_LEVEL_ALLOWED_PATHS, ...HIDDEN_THEME_OPTION_KEYS]);
+  for (const option of manifest.options ?? []) allowed.add(option.key);
+  const leaves: string[] = [];
+  collectLeafPaths(options, "", leaves);
+  let next: Record<string, unknown> = {};
+  for (const leaf of leaves) {
+    if (!allowed.has(leaf)) continue;
+    if (leaf.split(".").some((part) => FORBIDDEN_PATH_PARTS.has(part) || SECRET_FIELD.test(part))) continue;
+    next = writeOption(next, leaf, readOption(options, leaf));
+  }
+  return next;
+}
+
 /** 校验 site.json 的站点级结构、白名单与敏感字段，防止把未知设置或凭据写进公开仓库。 */
 function validateSiteSettingPaths(options: Record<string, unknown>, manifest: SiteManifest, issues: Issue[]): void {
   const allowed = new Set<string>([...SITE_LEVEL_ALLOWED_PATHS, ...HIDDEN_THEME_OPTION_KEYS]);

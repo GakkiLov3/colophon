@@ -43,17 +43,47 @@ function mapRun(raw: RawRun): RunInfo {
   };
 }
 
+const deployWorkflowCache = new Map<string, number>();
+
+async function resolveDeployWorkflowId(gh: GitHub, owner: string, repo: string): Promise<number | null> {
+  const key = `${owner}/${repo}`.toLowerCase();
+  const cached = deployWorkflowCache.get(key);
+  if (cached !== undefined) return cached;
+  try {
+    const data = await gh.request<{ workflows?: { id: number; name?: string; path?: string }[] }>(
+      "GET",
+      `/repos/${owner}/${repo}/actions/workflows?per_page=100`,
+    );
+    const workflows = Array.isArray(data.workflows) ? data.workflows : [];
+    const deploy =
+      workflows.find((workflow) => /(?:^|\/)deploy\.ya?ml$/i.test(workflow.path ?? "")) ??
+      workflows.find((workflow) => /deploy|github pages/i.test(`${workflow.name ?? ""} ${workflow.path ?? ""}`));
+    if (deploy && typeof deploy.id === "number") {
+      deployWorkflowCache.set(key, deploy.id);
+      return deploy.id;
+    }
+  } catch {
+    // 目录不可读 / 测试 stub 没有该端点时退回不区分 workflow 的旧行为；真正限流或网络错误会在下面的 runs 请求中暴露。
+  }
+  return null;
+}
+
+function runsEndpoint(workflowId: number | null): string {
+  return workflowId === null ? "actions/runs" : `actions/workflows/${workflowId}/runs`;
+}
+
 export async function getLatestRun(
   gh: GitHub,
   owner: string,
   repo: string,
   branch?: string,
 ): Promise<RunInfo | null> {
+  const workflowId = await resolveDeployWorkflowId(gh, owner, repo);
   const query = new URLSearchParams({ per_page: "1" });
   if (branch) query.set("branch", branch);
   const data = await gh.request<{ workflow_runs: RawRun[] }>(
     "GET",
-    `/repos/${owner}/${repo}/actions/runs?${query.toString()}`,
+    `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
   );
   const [first] = data.workflow_runs;
   return first ? mapRun(first) : null;
@@ -74,12 +104,20 @@ export async function getRunForCommit(
   repo: string,
   commitSha: string,
 ): Promise<RunInfo | null> {
-  const data = await gh.request<{ workflow_runs: RawRun[] }>(
-    "GET",
-    `/repos/${owner}/${repo}/actions/runs?per_page=20`,
-  );
-  const match = data.workflow_runs.find((run) => run.head_sha === commitSha);
-  return match ? mapRun(match) : null;
+  const workflowId = await resolveDeployWorkflowId(gh, owner, repo);
+  const perPage = 50;
+  for (let page = 1; page <= 10; page += 1) {
+    const query = new URLSearchParams({ per_page: String(perPage), page: String(page) });
+    const data = await gh.request<{ workflow_runs: RawRun[] }>(
+      "GET",
+      `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
+    );
+    const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+    const match = runs.find((run) => run.head_sha === commitSha);
+    if (match) return mapRun(match);
+    if (runs.length < perPage) break;
+  }
+  return null;
 }
 
 export interface WaitForCommitRunOptions {
@@ -96,6 +134,8 @@ export interface WaitForRunResult {
   timedOut: boolean;
 }
 
+const MAX_CONSECUTIVE_RUN_ERRORS = 3;
+
 /** 等这个 commit 对应的构建结束（先从列表里等它出现，再等它跑完） */
 export async function waitForCommitRun(
   gh: GitHub,
@@ -104,10 +144,18 @@ export async function waitForCommitRun(
   const interval = options.intervalMs ?? 2000;
   const deadline = Date.now() + (options.timeoutMs ?? 300_000);
 
-  let run = await getRunForCommit(gh, options.owner, options.repo, options.commitSha);
+  let run: RunInfo | null = null;
+  let failures = 0;
   while (!run && Date.now() < deadline) {
+    try {
+      run = await getRunForCommit(gh, options.owner, options.repo, options.commitSha);
+      failures = 0;
+    } catch (error) {
+      failures += 1;
+      if (failures >= MAX_CONSECUTIVE_RUN_ERRORS) throw error;
+    }
+    if (run) break;
     await sleep(interval);
-    run = await getRunForCommit(gh, options.owner, options.repo, options.commitSha);
   }
   if (!run) {
     throw new CoreError("unknown", "提交成功，但没等到构建开始，去 Actions 页面看一下。", {
@@ -116,10 +164,18 @@ export async function waitForCommitRun(
   }
   options.onUpdate?.(run);
 
+  failures = 0;
   while (run.status !== "completed" && Date.now() < deadline) {
     await sleep(interval);
-    run = await getRun(gh, options.owner, options.repo, run.id);
-    options.onUpdate?.(run);
+    try {
+      run = await getRun(gh, options.owner, options.repo, run.id);
+      failures = 0;
+      options.onUpdate?.(run);
+    } catch (error) {
+      failures += 1;
+      if (failures >= MAX_CONSECUTIVE_RUN_ERRORS) throw error;
+      // 连续失败未达阈值：保留上一次已知状态继续等，不把瞬时网络波动误报成构建失败。
+    }
   }
 
   return { run, timedOut: run.status !== "completed" };

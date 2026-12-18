@@ -88,6 +88,7 @@ export function Theme({ app }: { app: AppApi }) {
       <h1>{t("theme.title")}</h1>
       <p className="lede">{t("theme.lede")}</p>
 
+      <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
       <div className="theme-grid">
         {app.themes.map((theme) => {
           const current = theme.id === (manifest?.id ?? "");
@@ -183,6 +184,7 @@ export function Theme({ app }: { app: AppApi }) {
           </div>
         </section>
       )}
+      </fieldset>
     </>
   );
 }

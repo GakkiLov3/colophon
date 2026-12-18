@@ -94,6 +94,20 @@ export async function commitChangesDetailed(
   message: string,
   options?: CommitOptions,
 ): Promise<CommitResult> {
+  // 写入前重新确认仓库未归档：会话中可能持有旧 site 对象，归档后不能先发 blob/tree 再被 403 拒绝。
+  let archived = false;
+  try {
+    const repoInfo = await gh.request<{ archived?: boolean }>("GET", `/repos/${target.owner}/${target.repo}`);
+    archived = Boolean(repoInfo?.archived);
+  } catch (error) {
+    // 测试桩或仅有写权限的委托令牌可能不暴露仓库元数据端点；此时继续原有流程。
+    if (!(error instanceof CoreError && (error.code === "not_found" || error.code === "forbidden"))) throw error;
+  }
+  if (archived) {
+    throw new CoreError("repo_archived", `${target.owner}/${target.repo} 已经归档，请先在 GitHub 取消归档。`, {
+      details: { owner: target.owner, repo: target.repo },
+    });
+  }
   const effective = dedupe(changes);
   const maxAttempts = options?.expectedParentSha ? 1 : 2;
 

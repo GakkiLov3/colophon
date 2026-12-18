@@ -35,10 +35,11 @@ export function normalizeContentLang(value: string): string {
 }
 
 export function isContentLangCode(value: string): boolean {
-  return normalizeContentLang(value) === value;
+  const normalized = normalizeContentLang(value);
+  return normalized !== "" && normalized === value;
 }
 
-const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
 export function splitFrontmatter(raw: string): RawDoc {
   const match = raw.match(FRONTMATTER);

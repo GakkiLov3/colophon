@@ -77,7 +77,7 @@ describe("loadSiteState", () => {
   it("reads postsBlog when legacy manifest has trailing slash on src/content/blog/", async () => {
     const legacyManifest = {
       ...manifest,
-      content: { posts: "/src/content/blog/", projects: "src/content/projects/", profile: "src/data/profile.json" },
+      content: { posts: "src/content/blog/", projects: "src/content/projects/", profile: "src/data/profile.json" },
     };
     const { gh } = makeGitHub((call) => {
       if (call.path === "/graphql") {

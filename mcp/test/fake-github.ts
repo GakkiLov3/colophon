@@ -219,6 +219,21 @@ export function createFakeGitHub() {
       return respond(200, { type: "file", content: toBase64(JSON.stringify(selected)) });
     }
 
+    if (path === "/user") {
+      return respond(200, { login: "student", name: "Student", avatar_url: "" });
+    }
+
+    if (path === "/repos/student/student.github.io") {
+      return respond(200, {
+        name: "student.github.io",
+        default_branch: "main",
+        private: false,
+        archived: true,
+        html_url: "https://github.com/student/student.github.io",
+        owner: { login: "student" },
+      });
+    }
+
     if (path === "/repos/student/legacy-site") {
       return respond(200, {
         name: "legacy-site",
