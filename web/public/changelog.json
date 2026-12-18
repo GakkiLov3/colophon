@@ -1,5 +1,47 @@
 [
   {
+    "id": "0.5.1",
+    "version": "0.5.1",
+    "publishedAt": "2026-12-18T08:15:00Z",
+    "title": {
+      "zh": "让 AI 真正接入，也把验收做扎实",
+      "en": "Agent access, verified end to end"
+    },
+    "highlights": {
+      "zh": [
+        "工作台概览新增「AI 助手」：复制带当前站点信息的提示词，让用户自己的 agent 下载并接入 Colophon MCP，不用手改全局或项目级配置。",
+        "MCP 支持暂存、校验、确认后发布、查看构建状态与放弃改动；新建站点同样必须确认；工具说明、提示词与错误提示支持英文用户。",
+        "自家站点随机或轮换用真实生产浏览器 / MCP 更新；新功能必须同时通过真实浏览器与 MCP 两个渠道验收。"
+      ],
+      "en": [
+        "The Studio overview now has AI agent: copy a prompt with your site details, and your own agent downloads and connects Colophon MCP without editing global or project configuration.",
+        "MCP stages and validates changes, publishes after confirmation, reports build status and discards staged edits; creating a site also requires confirmation. Prompts, tool guidance and hints work for English users.",
+        "Our own sites are updated through a random rotation of the real browser and MCP; new features must pass acceptance in both channels."
+      ]
+    }
+  },
+  {
+    "id": "0.5.0",
+    "version": "0.5.0",
+    "publishedAt": "2026-12-18T07:30:00Z",
+    "title": {
+      "zh": "把网站交给你的 AI 维护",
+      "en": "Let your own AI maintain your site"
+    },
+    "highlights": {
+      "zh": [
+        "Colophon Agent 契约：每个站点自动生成并维护 AGENTS.md；受控提交只改内容、资料、站点设置与指南，不碰主题代码、工作流，也不删除内容。",
+        "新增 @colophon/mcp 与 10 个工具；改动先暂存在 MCP 会话，确认后才提交发布并查看构建进度。",
+        "GitHub Device Flow 登录，凭据只存本地 0600 文件；可在 OpenCode 中粘贴提示词完成真实接入与发布。"
+      ],
+      "en": [
+        "Colophon Agent contract: each site automatically generates and maintains AGENTS.md; guarded commits only touch content, profile, site settings and the guide, never theme code, workflows or deletions.",
+        "Added @colophon/mcp with 10 tools; edits stay staged in the MCP session until the user confirms publish, then build progress is available.",
+        "GitHub Device Flow sign-in stores credentials only in a local 0600 file; users can connect and publish for real by pasting a prompt into OpenCode."
+      ]
+    }
+  },
+  {
     "id": "0.4.7",
     "version": "0.4.7",
     "publishedAt": "2026-12-17T02:30:00Z",
