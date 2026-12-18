@@ -1,5 +1,7 @@
 # Colophon 所见即所得编辑器试验验收记录（分支 `feat/wysiwyg-editor`）
 
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+
 > 本文件记录把正文编辑器从 CodeMirror 源码编辑替换为 **Milkdown / ProseMirror 直接所见即所得** 的试验实现与验收证据。
 > 分支基于 main `8fb01f0`；在不污染 main 的前提下完成开发、对抗式验收、生产环境真实浏览器测试后，再通过 PR 合并到 `main`。
 
@@ -127,6 +129,6 @@ PR #2 合并后 Copilot 提出 7 条 inline 评论，逐条查证**全部属实*
 | 4 | 折叠光标清除颜色未处理 stored marks | 属实。`clearMark` 对空选区过滤 `storedMarks`/当前 marks 并 `setStoredMarks`；光标处继续输入不再带颜色 |
 | 5 | 组合 `color + font-size` span 关闭时只弹出一层 | 属实。闭合时找到整个 group 起点并一次弹出所有同组 wrapper，`</span>` 后普通文字不再被染进外层 color span |
 | 6 | `safeLinkHref`/`safeImageSrc` 在 parse/serialize 时丢弃 `#section`、`./file.pdf`、`./diagram.png` 等相对 URL | 属实。拆分为安全渲染函数与 Markdown 序列化函数：相对路径/锚点/合法 http(s)/mailto 原样往返，危险协议（`javascript:`/`data:`/`//`/反斜杠/`https:evil`）仍被拒绝 |
-| 7 | Studio 把 `/uploads/...` 当工作台域名相对地址导致图片损坏 | 属实。新增 `imageContextCtx`（`siteUrl` + `repo rawBase`）与 `resolveEditorImageSrc`：`/uploads/...` 解析到 raw.githubusercontent 的 repo public 文件、站内 `/...` 解析到学生站点 URL、外链不变；`data-markdown-src` 与 Markdown 输出保留原 `/uploads/...` 路径。生产实测 `naturalWidth=640` |
+| 7 | Studio 把 `/uploads/...` 当工作台域名相对地址导致图片损坏 | 属实。新增 `imageContextCtx`（`siteUrl` + `repo rawBase`）与 `resolveEditorImageSrc`：`/uploads/...` 解析到 raw.githubusercontent 的 repo public 文件、站内 `/...` 解析到用户站点 URL、外链不变；`data-markdown-src` 与 Markdown 输出保留原 `/uploads/...` 路径。生产实测 `naturalWidth=640` |
 
 验证：web 测试 **14/14**（新增相对 URL/锚点往返、图片解析等用例）、core **154/154**、typecheck、build、frozen install 全部通过；生产部署分支构建实测图片显示、颜色替换（红→蓝）、标题同步（点击 正文/H2 下拉同步）、IME 回车拦截；独立 subagent 首轮发现标题下拉滞后（finding 2 修正不完整）→ `32e515b` 修复后复验 **PASS**（初始 H1=1 / P→0 / H2→2 / P→0 / H1→1 与方向键移动全部正确，无回归）。

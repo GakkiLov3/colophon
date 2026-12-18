@@ -1,0 +1,40 @@
+# Colophon 文档索引
+
+当前产品定位与必须遵守的工程约束只在根文件和这里列出的活跃文档里维护；历史验收与审计按当时版本保留，用来追溯证据，不作为新的规范来源。
+
+## 活跃文档
+
+| 文档 | 内容 |
+|---|---|
+| [README.md](../README.md) / [README.zh.md](../README.zh.md) | 项目介绍、快速开始、仓库结构与当前版本 |
+| [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律、主题契约与工作台运行约定 |
+| [PLAN.md](../PLAN.md) | 当前版本、路线图、未决问题、风险、验收标准与常用命令 |
+| [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
+| [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
+
+## 设计与历史记录
+
+| 文档 | 记录 |
+|---|---|
+| [design-atelier.md](./design-atelier.md) | Atelier 落地页与工作台视觉重设计、无障碍/响应式审查记录 |
+| [acceptance-wysiwyg.md](./acceptance-wysiwyg.md) | Milkdown / ProseMirror 所见即所得编辑器试验验收 |
+
+## 版本验收记录
+
+| 文档 | 版本 |
+|---|---|
+| [acceptance-0.3.5.md](./acceptance-0.3.5.md) | 0.3.5：主题契约、四套主题与生产验收 |
+| [acceptance-0.3.6-0.3.7.md](./acceptance-0.3.6-0.3.7.md) | 0.3.6–0.3.7：小笺、归档/作品、多语言、SEO 等 |
+| [acceptance-0.3.8.md](./acceptance-0.3.8.md) | 0.3.8：多标签页租约与多设备并发保护 |
+| [acceptance-0.4.md](./acceptance-0.4.md) | 0.4：小笺、主题活动热力图与工作台活动热力图（末尾 §12 修订） |
+| [acceptance-0.4.6.md](./acceptance-0.4.6.md) | 0.4.6：应用内离开确认、更新日志、反馈 |
+| [acceptance-0.4.7.md](./acceptance-0.4.7.md) | 0.4.7：非阻断残余总收口、独立审计与主题资源去重 |
+| [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
+
+截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 与 [PLAN.md](../PLAN.md) 为准。
+
+## 维护规则
+
+- 新版本发布：验收证据写入 `docs/acceptance-<version>.md`，在 `PLAN.md` §2 压成一条已交付能力并更新文档索引。
+- 只把**必须遵守**的约束写进 `AGENTS.md`，下一步计划写进 `PLAN.md`，踩坑经验写进 `LESSONS.md`；同一件事只在一处展开。
+- 面向用户的文字统一按「给所有人用的个人网站发布平台」表述：不限定身份、职业、内容类型；技术历史记录保留事实，但不再使用单一受众画像。

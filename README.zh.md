@@ -3,10 +3,10 @@
 # Colophon
 
 > **Put your name on your own work.**
-> 给不会命令行的学生，一分钟拥有一个真正属于自己、署着自己名字的网站。
+> 给所有想拥有个人网站的人，一分钟拥有一个真正属于自己、署着自己名字的网站。
 
-Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一套主题，写点东西，点发布，
-就得到 `https://<用户名>.github.io` 的个人网站。内容存成 Markdown，放在学生自己的仓库里。
+Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 账号登录，选一套主题，写下自己的内容，点发布，
+就得到 `https://<用户名>.github.io` 的个人网站。内容存成 Markdown，放在你自己的仓库里。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 是落地页，`/app/` 是工作台）
 - 演示站：<https://gakkilov3.github.io/colophon-demo/>
@@ -20,12 +20,12 @@ Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一
 
 | | |
 |---|---|
-| 给谁用 | 非计算机专业的学生。假定**完全不会命令行**，假定已有 GitHub 账号 |
-| 用来做什么 | 作品集、随笔、简历页。内容自由，不规定栏目 |
+| 给谁用 | 所有想拥有个人网站、但不想碰命令行的人。已有 GitHub 账号即可，不要求会编程，不限定职业与内容类型 |
+| 用来做什么 | 个人介绍、作品集、文章 / 随笔、小笺。内容自由，不规定栏目 |
 | 多久见效 | 登录到上线约 3 分钟；改一篇文章到线上约 1 分钟 |
-| 谁拥有 | 学生。仓库是他的，内容纯 Markdown，随时整包带走 |
+| 谁拥有 | 你。仓库是你的，内容纯 Markdown，随时整包带走 |
 
-**它不是**：博客平台、课程系统、CMS，也不自研静态站生成器。完整的"不做什么"在 [AGENTS.md](./AGENTS.md#4-明确不做)。
+**它不是**：博客平台、CMS，也不自研静态站生成器。完整的"不做什么"在 [AGENTS.md](./AGENTS.md#4-明确不做)。
 
 ---
 
@@ -34,9 +34,9 @@ Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一
 ```text
 浏览器（工作台）  ──┐
                     ├──►  core/  纯 TS：内容模型、校验、一次提交、构建状态
-学生的 agent / MCP ─┘        │
+你的 agent / MCP   ─┘        │
                              ▼  GitHub REST API
-                  学生的仓库（他自己拥有）
+                  你的仓库（自己拥有）
                   ├── src/content/posts/*.md
                   ├── src/content/notes/*.md
                   ├── src/content/projects/*.md
@@ -50,20 +50,17 @@ Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一
 
 三个关键取舍：
 
-1. **构建交给 GitHub Actions**：我们不做构建服务器——渲染学生内容是攻击面，而且我们一停，所有站就停。
-2. **内容就是 Markdown**，存在学生自己的仓库里。换工具、换主题、毕业以后，都能整包带走。
-3. **AI 不强绑**：不内置模型，只提供内容契约与 MCP，学生用自己的 agent。
+1. **构建交给 GitHub Actions**：我们不做构建服务器——渲染用户内容是攻击面，而且我们一停，所有站就停。
+2. **内容就是 Markdown**，存在你自己的仓库里。换工具、换主题、多年以后，都能整包带走。
+3. **AI 不强绑**：不内置模型，只提供内容契约与 MCP，用户用自己的 agent。
 
 ---
 
 ## 现在到哪了
 
-0.4 已交付：小笺（`notes`）落地 Fuwari / Cactus / Sphere / template 四套主题（GitHub / flomo 风格活动热力图 + 点击跳到当天，套用主题主色或单色、共享 checker 契约、不支持标签）、工作台小笺编辑与每日活动热力图；0.3.8 的并发保护与回退继续生效。上述全仓 6 路审计后的 0.4.x 加固（0.4.1 安全与数据完整性、0.4.2 主题、0.4.3 Web 可访问性、0.4.4 精简与文档）记录见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md)。0.4.6 增加应用内离开确认与「保存并离开」、登录后最近更新 / 随时可开的更新日志、工作台自然语言反馈（预览后直接开 issue），记录见 [docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md)。0.4.7 收口剩余非阻断项：保存中背景锁键盘、前进/后退历史栈、主题本地化与多语言资源/字体去重、落地页演示链接、死文案/样式与仓库卫生，记录见 [docs/acceptance-0.4.7.md](./docs/acceptance-0.4.7.md)。下一版是 0.5 Agent 契约。
-验收证据见 [docs/acceptance-0.4.md](./docs/acceptance-0.4.md)、[docs/acceptance-0.4.6.md](./docs/acceptance-0.4.6.md)、[docs/acceptance-0.4.7.md](./docs/acceptance-0.4.7.md)。
+当前版本是 **0.4.7**：Fuwari / Cactus / Sphere / template 四套内置主题共享契约驱动的 kit；小笺以 Markdown 发布，带最近 365 天活动热力图与点击当天的时间线；工作台提供所见即所得编辑、主题选项、发布历史/回退、并发保护、应用内离开确认、更新日志与反馈；0.4.x 审计与残余修复已全部收口。
 
-版本范围、验收标准与未决问题见 [PLAN.md](./PLAN.md)。
-
----
+下一版是 **0.5 —— Agent 契约**（内容契约 → MCP → 用户仓库内置 `AGENTS.md` → 生产验证）。范围与验收标准见 [PLAN.md](./PLAN.md)；各版本验收与审计索引见 [docs/README.md](./docs/README.md)。
 
 ## 文档地图
 
@@ -74,6 +71,8 @@ Colophon 是一个建站工具：学生用自己的 GitHub 账号登录，选一
 | [AGENTS.md](./AGENTS.md) | 工程规范与已锁定的决定 | 动手改代码前 |
 | [PLAN.md](./PLAN.md) | 接下来做什么、做到什么算完 | 排期、发版 |
 | [LESSONS.md](./LESSONS.md) | 看起来该对、实际不对的事 | 接主题、写编辑器、验收 |
+| [docs/README.md](./docs/README.md) | 设计记录、审计与各版本验收索引 | 查证据或历史 |
+| [core/README.md](./core/README.md) | Core 模块、单测与真实冒烟 | 改内容/发布引擎 |
 
 ---
 
@@ -86,7 +85,7 @@ web/     落地页（静态）+ 工作台（Vite + React）；functions/api/toke
 
 另外两个独立仓库（不在本仓库里）：
 
-- `colophon-template` —— 学生仓库的骨架，只有一份通用 workflow
+- `colophon-template` —— 用户仓库的骨架，只有一份通用 workflow
 - `colophon-themes` —— 所有主题，一套主题一个目录
 
 ---

@@ -42,23 +42,26 @@ pnpm smoke -- --owner <用户名> --repo <仓库名>
 ```
 
 `--publish` 会：改 profile 的 tagline → 发布（一个 commit）→ 等构建结束 → 再发布一次还原。
-**会产生两个真实 commit，只在演示仓上跑，不要指向学生的正式站。**
+**会产生两个真实 commit，只在演示仓上跑，不要指向正式站。**
 
 ## 目录
 
 | 文件 | 职责 |
 |---|---|
-| `src/github.ts` | REST 客户端：错误码、限流、base64 |
+| `src/index.ts` / `src/types.ts` / `src/errors.ts` | 公共出口、内容与站点类型、`CoreError` 错误码 |
+| `src/github.ts` | REST 客户端：同源限制、错误码、限流、base64 |
 | `src/graphql-site.ts` | 一次 GraphQL 读全站 |
-| `src/site.ts` | 建站、连接已有站、换主题、合并站点设置 |
-| `src/content.ts` | 解析 / 序列化 / 路径 / 变更对象 |
-| `src/history.ts` | 发布历史、回退计划、内容根 |
+| `src/site.ts` | 建站、连接已有站、换主题、合并站点设置与选项 |
+| `src/content.ts` | 解析 / 序列化 / 路径 / 变更对象（含小笺） |
+| `src/history.ts` | 发布历史、回退计划、跨主题保护 |
 | `src/table.ts` | Markdown 表格解析与序列化 |
 | `src/options.ts` | 主题选项与站点设置的合并 / 校验 |
-| `src/url.ts` | Core URL 白名单（资源 / 导航链接）|
-| `src/activity.ts` | 站点 owner 最近一年活动提交（分页、去重、截断）|
-| `src/validate.ts` | 中文校验提示 |
-| `src/publish.ts` | 单次 commit + 冲突重试 |
+| `src/url.ts` | 资源 / 导航 URL 白名单 |
+| `src/activity.ts` | 站点 owner 最近一年提交（分页、去重、截断） |
+| `src/validate.ts` | 内容校验与中文提示 |
+| `src/selfcheck.ts` | 发布前非阻断提示（标题、描述、图片 alt / 分享图） |
+| `src/preview.ts` | 阅读预览与主题共享 Markdown 扩展的纯逻辑语义 |
+| `src/publish.ts` / `src/concurrency.ts` | 单次 commit、上传冲突重试、并发租约辅助 |
 | `src/runs.ts` | 按 commit 找构建、轮询、阶段映射 |
 | `src/themes.ts` | 读 `colophon-themes` 的注册表与主题文件树 |
 

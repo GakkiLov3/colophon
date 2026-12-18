@@ -1,5 +1,7 @@
 # Colophon 0.4.7 验收记录：剩余非阻断问题收口
 
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+
 > 日期：2026-12-17。范围：把 0.4.5 / 0.4.6 交付后登记的剩余非阻断问题打包进一个小版本修完，仍按「实现 → 自动检查 → 独立 subagent 对抗式验收 → 真实生产环境本机 ego-browser 验证 → 最终报告」执行。
 
 ## 1. 结论与提交
@@ -129,5 +131,5 @@
 - 直接由外部脚本设置 `location.hash`/浏览器前进后退时，有 Navigation API 的浏览器由真实条目索引拦截并用 `history.go(-delta)` 恢复原条目；没有 Navigation API 且条目缺 `history.state` 的旧浏览器降级为原地 `replaceState` 恢复原 URL/索引——不会再连续 `history.back()` 把用户带离应用，但可能覆盖当前条目并截断其前向条目（独立复审记录的 Low 边界）。
 - `focus-field` 自检在 `navigateHash` 前先把 pending 写到 `sessionStorage`；若未保存确认被取消，该 pending 保留到 8 秒过期；只有 8 秒内导航到同一目标才可能用旧 pending 聚焦（独立复审 Low）。
 - 审计 F3 仍为 Low：新增测试是纯 helper 单测，真实 hashchange/历史/inert/焦点时序由本地与生产 `ego-browser` 探针及独立审计覆盖，尚无自动化浏览器 DOM 集成测试（0.4.7 延续既有极简测试栈的选择）。
-- 反馈公开 issue 的边界、最近更新的单浏览器时间戳、学生站主题更新顺序等沿用 `docs/acceptance-0.4.6.md` 与 `docs/audit-0.4.x.md` 的约定；不在本版本改动。
+- 反馈公开 issue 的边界、最近更新的单浏览器时间戳、用户站主题更新顺序等沿用 `docs/acceptance-0.4.6.md` 与 `docs/audit-0.4.x.md` 的约定；不在本版本改动。
 - 独立审计结果与非阻断观察见 §3。

@@ -1,7 +1,9 @@
 # Colophon 0.3.8 验收记录
 
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+
 > 这个文件保留 v0.3.8 **并发保护**（同浏览器多标签页协调 + 多设备乐观并发）的可复现证据：命令、测试数、代码提交、生产部署、真实浏览器交互记录与每个子阶段的对抗式验收结论。
-> 计划见 [PLAN.md](../PLAN.md) §3.4，架构约束见 [AGENTS.md](../AGENTS.md)。
+> 计划与当前路线图见 [PLAN.md](../PLAN.md)，架构约束见 [AGENTS.md](../AGENTS.md)。
 
 ## 0. 交付物
 

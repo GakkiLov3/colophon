@@ -12,25 +12,27 @@
 | 改主题、接新主题 | §8（主题契约） |
 | 改落地页、截图、明暗、双语 | §9 |
 | 接 AI / MCP | §10 |
+| 改保存/历史/反馈/发布资产 | §11 |
 | 排期、验收、发版 | [PLAN.md](./PLAN.md) |
 
 写文档的规矩：**同一件事只写一处**。约束进本文，计划进 PLAN，经验进 LESSONS。不要往本文加临时状态、交付证据、`/tmp` 截图路径或内部 ID。
+> 定位与称呼：Colophon 是**给所有人的个人网站发布平台**；活跃文档与面向用户的文案使用中性称呼（用户 / 你），不把受众写死为某类身份、职业或机构。
 
 ---
 
 ## 1. 产品是什么
 
-学生用自己的 GitHub 账号登录，选一套模板，填自己的内容，点发布，得到 `https://<username>.github.io` 的个人网站。内容存成 Markdown，放在学生自己的仓库里。
+Colophon 是一个给所有人的个人网站发布平台：任何人用自己的 GitHub 账号登录，选一套主题，写下自己的内容，点发布，得到可公开访问的个人网站。内容以 Markdown 存入用户自己的 GitHub 仓库，可以随时整包带走。
 
-- 给谁：非计算机专业本科生，**完全不会命令行**，已有 GitHub 账号
-- 设备：笔记本（macOS / Windows），不做手机端
-- 内容：作品集 + 文章为主，不规定栏目
-- 生命周期：学期结束后继续用，毕业后投简历也用它
-- 老师：每周只有零散时间，靠 AI 写代码，能改模板但不愿从零设计
+- 给谁：所有想拥有个人网站、但不想碰命令行与构建配置的人；只要已有 GitHub 账号即可，不要求会编程，也不限定身份、职业或内容类型
+- 设备：桌面浏览器（macOS / Windows），不做手机端
+- 内容：个人介绍、作品集、文章 / 随笔、小笺等自由组织，不规定栏目
+- 生命周期：长期使用；换工作、换工具、换主题或停止使用后，内容仍可迁移
+- 主题维护者：可能只有零散时间，靠 AI 写代码，能改主题但不愿从零设计
 
-最重要的一句需求：**每个学生都能有一个可以发给别人看的网站。**
+最重要的一句需求：**任何想在网上介绍自己的人，都能有一个可以发给别人看、真正属于自己的网站。**
 
-它不是静态站生成器、不是博客平台、不是课程系统、不是 CMS。它是一个漏斗：把"我有 GitHub 账号"到"我的网站上线"之间的 20 步压成 3 次点击。
+它不是静态站生成器、不是博客平台、不是 CMS。它对所有人做的是一个漏斗：把"我有 GitHub 账号"到"我的网站上线"之间的 20 步压成 3 次点击。
 
 ---
 
@@ -39,21 +41,21 @@
 | 层 | 决定 | 一句话理由 |
 |---|---|---|
 | 名字 | Colophon | 一本书最后一页的署名，正是个人网站「关于」页的本质 |
-| 内容 | Markdown + frontmatter | 唯一不会白费的投资，毕业后能整包迁走 |
+| 内容 | Markdown + frontmatter | 唯一不会白费的投资；换工具、换主题、多年后都能整包迁走 |
 | 生成器 | Astro | 只有 Astro 的主题够好看；不自己写生成器 |
 | 主题 | fork 现成 Astro 主题，统一内容目录 | 只挑选和搬文件，不做设计 |
 | 主题清单 | 每套主题自带 `.site.json` | 加新主题时应用一行代码都不用改 |
 | 外壳 | 浏览器 + PWA | 桌面 App 要签名、公证、双平台测试，是最大的劝退点 |
-| 托管 | GitHub Actions → Pages | 免费、公开仓库即可、学生零配置 |
-| 登录 | GitHub OAuth App + 一个 serverless 回调 | 不用 PAT，学生看不到 token |
+| 托管 | GitHub Actions → Pages | 免费、公开仓库即可、用户零配置 |
+| 登录 | GitHub OAuth App + 一个 serverless 回调 | 不用 PAT，用户看不到 token |
 | 入口 | 根地址是落地页，应用在 `/app/` | 陌生人打开根地址要知道这是什么 |
 | 组织内容 | 只用标签，不做分类 | 一篇一个分类对个人站是多余负担 |
-| 统计 | 学生自接 GoatCounter | 不代持数据；我们只给脚本和指引 |
+| 统计 | 用户自接 GoatCounter | 不代持数据；我们只给脚本和指引 |
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站 | 即时主题预览只有自研渲染器或 WebContainer 能做，都已否决 |
-| AI | 不自建，走 MCP + 学生自带的 agent | 不承担模型成本，不押注模型，不写提示词 |
-| 优先级 | 好看 > 速度 | 老师原话："好看比时间重要一点" |
-| Demo 站 | `GakkiLov3/colophon-demo` | 唯一的 Colophon 演示站：前期用作测试站，后期转为展示 Colophon 所搭建的站点效果的 Demo 站；其中的作品与文章后续用 AI 模拟生成 |
-| 主题演示站 | `colophon-cactus`、`colophon-sphere`（Fuwari 用唯一的 `colophon-demo`） | 使用当前 0.4 主题与 starter 内容刷新并在线验证，随主题契约一起检查；`colophon-fuwari` 仅保留为已归档的历史快照，不再链接 |
+| AI | 不自建，走 MCP + 用户自带的 agent | 不承担模型成本，不押注模型，不写提示词 |
+| 优先级 | 好看 > 速度 | 审美优先于省几秒；不为了少等一会儿牺牲成品站 |
+| Demo 站 | `GakkiLov3/colophon-demo` | Fuwari 官方演示站，也可用于真实发布验收；作品与文章为示例内容 |
+| 主题演示站 | `colophon-cactus`、`colophon-sphere`、`colophon-theme-template`（Fuwari 用 `colophon-demo`） | 每套主题的在线样例与契约检查对象；历史上游 fork 已归档，不再作为官方链接 |
 
 被否决过的选项（不要再提）：
 
@@ -63,7 +65,7 @@
 | Jekyll + 浏览器 Liquid 预览 | Jekyll 主题被判定为丑，它唯一的优势（gem 一行切换）归零 |
 | 自研渲染器 | 约 1500 行 + 1 天/套，与"薄"冲突 |
 | WebContainer | 5–10MB 下载、3–10 秒冷启动、COOP/COEP，工程最重 |
-| 表单式建站 | 老师必须为每套模板设计一份表单，他明确不想做 |
+| 表单式建站 | 每套模板都要维护额外的表单与字段映射，与应用只读契约、保留主题设计的路线冲突 |
 | 微信小程序 / 自建构建服务器 / 多租户托管 | 不能托管网站 / RCE 面且我们一停全停 / 一人一站 |
 
 ---
@@ -73,9 +75,9 @@
 ```text
 浏览器（工作台）──┐
                   ├──► core/  纯 TS：内容、校验、提交、构建状态
-学生 agent / MCP ─┘        │
+用户 agent / MCP ─┘        │
                            ▼ GitHub REST API
-                 学生仓库（他自己拥有）
+                 用户仓库（自己拥有）
                  ├── src/content/posts/*.md
                  ├── src/content/projects/*.md
                  ├── src/content/notes/*.md
@@ -93,11 +95,11 @@
 
 - `core/` 不 import DOM、React、环境变量；浏览器和 Node 都能跑。
 - `web/` 只做"取数据 → 渲染 → 调 core"，不直接写 GitHub API。
-- 服务端只有一个 Pages Function：OAuth token 交换。无数据库、无会话、不存 token、**不存任何学生的访客数据**。
+- 服务端只有一个 Pages Function：OAuth token 交换。无数据库、无会话、不存 token、**不存任何用户的访客数据**。
 - `core/` 的函数签名 ≈ 未来 MCP 的 tool schema；新能力先写进 core，两个入口自动都有。
 - **回退是新增一次 commit**，只碰内容区（posts / projects / profile / site.json）。不 `reset --hard`、不 force push、不改写历史。跨主题回退必须先切回那套主题。
-- 主题会被**复制**进学生仓库，不是引用；老站点靠「更新主题文件」升级。
-- 统计读取从学生浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。
+- 主题会被**复制**进用户仓库，不是引用；老站点靠「更新主题文件」升级。
+- 统计读取从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。
 
 一次发布：
 
@@ -113,15 +115,15 @@ scope 只有 `public_repo`；模板走"从骨架仓生成"，所以不需要 `wo
 
 ## 4. 明确不做
 
-- 班级 / 课程看板、评分、学生进度
+- 组织管理后台、评分与进度系统
 - 表单式建模（每套模板配一份表单）
 - 自定义域名向导
 - 自研静态站生成器
-- 构建时 WebP / 构建后改写学生 Markdown 里的图片地址（要省流量就在**上传时**转，那是另一件事）
+- 构建时 WebP / 构建后改写用户 Markdown 里的图片地址（要省流量就在**上传时**转，那是另一件事）
 - 自建评论系统、自建统计 / 分析
 - 微信小程序、多租户托管、移动端适配
 - 应用内 LLM / API key / 模型选择 / 聊天框
-- 替学生写内容并直接发布（AI 生成的东西必须学生看过、自己按发布）
+- 替用户写内容并直接发布（AI 生成的内容必须用户看过、自己按发布）
 - CSP（会牵动 GitHub 头像等外链，等有真实需求再说）
 
 ---
@@ -132,7 +134,7 @@ scope 只有 `public_repo`；模板走"从骨架仓生成"，所以不需要 `wo
 - 网络：中国大陆。失败回退顺序：直连 → `http://127.0.0.1:7897` 代理 → 国内镜像。同一处失败两次就停下来问。
 - 语言：文档与注释中文；代码标识符与 commit message 英文。
 - 提交：小步提交，一条 commit 一件事。
-- 安全：没有确认，不删改学生数据、不强制推送、不重写历史、不 `git clean -fd`。
+- 安全：没有确认，不删改用户数据、不强制推送、不重写历史、不 `git clean -fd`。
 - 密钥：token / secret 不进仓库；`site.json` 可以放 GoatCounter 的公开 code，**绝不能**放只读 API key。
 - 验收：本地测试 / 构建通过不算完；主题或发布链路的改动必须在**真站**上验一遍（见 [PLAN.md](./PLAN.md) §6）。
 
@@ -144,7 +146,7 @@ scope 只有 `public_repo`；模板走"从骨架仓生成"，所以不需要 `wo
 2. 编辑时看不到主题皮肤，只看到正文排版。
 3. 每接一套主题要做一次"统一内容目录"的改造（约半天/套，是搬文件不是设计）。
 4. Pages 有约 10 分钟的 CDN 缓存，改完可能刷不出来，这不是失败。
-5. 删掉的内容还在 git 历史里；文档要提醒学生不要放手机号、住址。
+5. 删掉的内容还在 git 历史里；文档要提醒用户不要公开手机号、住址等个人信息。
 6. 免费 Pages 要求仓库公开；建站时强制公开并解释一句。
 
 ---
@@ -156,6 +158,7 @@ pnpm install
 pnpm --filter @colophon/core test
 pnpm --filter @colophon/core typecheck
 pnpm --filter @colophon/web typecheck
+pnpm --filter @colophon/web test
 (cd core && pnpm smoke)             # 真实 GitHub 冒烟（只读）
 (cd core && pnpm smoke -- --publish)
 pnpm --filter @colophon/web build
@@ -184,7 +187,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 | `src/data/profile.json` | `name`、`tagline`、`avatar`、`bio`、`email`、`social[{name,url}]`。首页、关于回退、页脚、RSS、JSON-LD 都读它，禁止写死上游姓名 |
 | `src/data/site.json` | 站点设置与主题选项。主题必须自带默认值，读取嵌套键时仍要防缺省 |
 
-工作台只序列化上述 6 个内容位置里声明的契约字段，扩展字段（`draft`、`pinned`、`repoUrl` 等）必须可选且有默认值，且不能因为 `validate()` 只发 warning 的输入（如标题超 120 字）而拒绝构建。换主题时 `applyTheme` 只补缺省、保留学生已有值（含 `false` / `0` / `""` / 数组），并保护 `site.json` 与 `src/content/spec/*`。工作台存在任何未发布小笺草稿（新增 / 编辑 / 待删除）时，换主题或「更新主题文件」一律先拦截并提示先发布或放弃（换主题会清空待发布草稿）；已发布的小笺文件绝不删除。
+工作台只序列化上述 6 个内容位置里声明的契约字段，扩展字段（`draft`、`pinned`、`repoUrl` 等）必须可选且有默认值，且不能因为 `validate()` 只发 warning 的输入（如标题超 120 字）而拒绝构建。换主题时 `applyTheme` 只补缺省、保留用户已有值（含 `false` / `0` / `""` / 数组），并保护 `site.json` 与 `src/content/spec/*`。工作台存在任何未发布小笺草稿（新增 / 编辑 / 待删除）时，换主题或「更新主题文件」一律先拦截并提示先发布或放弃（换主题会清空待发布草稿）；已发布的小笺文件绝不删除。
 
 ### 8.2 必需路由
 
@@ -212,12 +215,12 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 |---|---|---|
 | `themeColorHue` | 主题选项 | 0–360 色相生效；工作台为彩虹渐变卡片 + 数值气泡 + 恢复默认 |
 | `postsPerPage` | 主题选项 | 静态分页；`Number.isFinite(n) && n >= 1 ? Math.floor(n) : default`；仅 1 页时隐藏分页器 |
-| `features.rss` / `features.katex` | 主题选项 | 控制 RSS 与公式；三套主题都声明 `katex` 能力与 `features.katex` |
+| `features.rss` / `features.katex` | 主题选项 | 控制 RSS 与公式；所有内置主题都声明 `katex` 能力与 `features.katex` |
 | `banner.src` / `banner.position` | 主题选项 | Fuwari 的整站头图（`type: "image"` 路径/上传 + `select`：top / center / bottom）；空值恢复无头图；不声明该选项的主题不显示，换主题保留隐藏值 |
 | `features.robots` | 站点级 | `false` 时 `robots.txt` + 页面 `noindex` |
 | `lang` | 站点级 | 默认语言：驱动 `<html lang>`、`og:locale`、日期与界面文案；取值受 `.site.json#languages` 限制，每种声明语言都要构建外壳（§8.5） |
 | `shareImage` | 站点级 | 站点级分享图（路径或 `https://` 外链）；文章无 `cover` 时所有主题的 `og:image` 回退到它，再回退主题默认分享图 |
-| `analytics.id` / `showOnSite` | 站点级 | 仅当 id 匹配 `/^[a-z0-9-]+$/i` 时注入学生自己的 GoatCounter；**禁止**任何 Colophon 服务端计数或 API key |
+| `analytics.id` / `showOnSite` | 站点级 | 仅当 id 匹配 `/^[a-z0-9-]+$/i` 时注入用户自己的 GoatCounter；**禁止**任何 Colophon 服务端计数或 API key |
 | `identity.logo/favicon/footer` | 站点级 | 支持站内路径与 `https://` 外链 |
 | `menu[]` | 站点级 | 非空时覆盖主题默认导航；路径受路由清单约束 |
 | `verification.google/bing` | 站点级 | 非空时输出对应 meta |
@@ -241,7 +244,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 每张公开 HTML 页面（含 `/404`，不含旧路径跳转页）的 `<head>` 必须输出：
 
 - 绝对 `canonical`（含 `BASE_PATH`）
-- 单条 JSON-LD：文章页 `BlogPosting`，其余 `WebSite`；序列化后转义 `<`、`>`、`&`、`\u2028`、`\u2029`（三套主题统一读 `_shared/head.ts`）
+- 单条 JSON-LD：文章页 `BlogPosting`，其余 `WebSite`；序列化后转义 `<`、`>`、`&`、`\u2028`、`\u2029`（四套内置主题与模板统一读 `_shared/head.ts`）
 - `og:type/title/description/url/site_name/locale/image` 与 `twitter:card/title/description/image`；分享图优先级：文章 `cover` → 站点级 `site.json#shareImage` → 主题自带且真实存在的默认分享图；URL 按 `BASE_URL` 拼绝对地址
 - 分页列表页在 `<head>` 输出 `rel="prev"` / `rel="next"`（有上一页 / 下一页时，地址带 `BASE_PATH` 与语言前缀）
 - `theme-color`（建议明暗成对）
@@ -261,18 +264,18 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 - 默认语言页面在首屏前选语言：`localStorage["colophon-lang"]`（手动选择优先）→ `navigator.languages` 精确匹配 → 主语言回退 → 默认语言；非默认语言页面不跳转。切换语言只改 URL 前缀，**不得重复拼接 base**（`/repo/en/repo/...` 是 bug）。
 - 页脚语言切换器列出全部声明语言、当前语言弱化或不可点、切换时写入 `colophon-lang`；链接必须带站点根 base（如 `/repo/zh_TW/about/`）。每个页面输出全部语言的 `<link rel="alternate" hreflang>`。
 - 404 页面**不做**语言重定向（任意不存在的路径不能再被加前缀，否则无限循环）。
-- 构建必须同时支持根路径与子路径（`BASE_PATH=/` 与 `/repo/`）；只有学生写的根相对内容链接（`/uploads/...`、`/posts/...`）才补语言前缀，已经带站点根 base 的链接原样保留。
-- 切换 `lang` 只改外壳，不改学生正文。
+- 构建必须同时支持根路径与子路径（`BASE_PATH=/` 与 `/repo/`）；只有用户写的根相对内容链接（`/uploads/...`、`/posts/...`）才补语言前缀，已经带站点根 base 的链接原样保留。
+- 切换 `lang` 只改外壳，不改用户正文。
 - `<html lang>` 把 `_` 转成 `-`；`og:locale` 把 `en` 映射为 `en_US`。
 - 正文与头像 / 封面等非首屏 `<img>` 带 `loading="lazy"` 与 `decoding="async"`。
 - `public/` 下的本地图片构建时读取真实宽高并输出 `width` / `height`（`decodeURIComponent` 处理中文 / 空格，`realpath` 校验不越界）；远程或读不到尺寸的只加 lazy，**不得**伪造固定宽高。
-- **禁止**构建期改写学生 Markdown 的图片 `src` 或转 WebP。
+- **禁止**构建期改写用户 Markdown 的图片 `src` 或转 WebP。
 - 共享 `src/_colophon/` 与 `colophon-themes/_shared/` 逐字节一致（CI/检查器断言）。
 
 ### 8.6 通用 Markdown 与社交
 
 - 所有主题必须通过 `_shared/markdown.ts` + `_shared/markdown.css` 渲染：Admonitions（`:::note/tip/important/warning/caution` 与 `> [!NOTE]`）、GitHub 卡片 `::github{repo="..."}`、Spoiler `:spoiler[...]`、`::video{src="..."}`（YouTube / Bilibili 响应式 16:9，`loading="lazy"`，无法识别降级链接卡片）。原始 `<iframe>` 继续兼容。工作台阅读预览渲染同一套通用子集；Expressive Code 的行号 / 折叠 / 语言徽标等视觉增强属于发布站主题自由。
-- 代码块必须高亮并提供复制按钮（共享 `_shared/` 复制按钮脚本/样式，三套主题与模板一致）；KaTeX 受 `features.katex` 控制。
+- 代码块必须高亮并提供复制按钮（共享 `_shared/` 复制按钮脚本/样式，四套内置主题与模板一致）；KaTeX 受 `features.katex` 控制。
 - 社交链接用 `_shared/social.ts` 统一识别与内联 SVG；`profile.social` 非空时首页 / 关于 / 页脚至少一处可见；微信条目不生成 `<a>`，显示图标 + 微信号纯文本（`validate` 不要求微信条目是 http(s)）；未知平台回退通用链接图标。
 - 内容入口：Fuwari 侧栏在 Categories 原位置提供「内容」卡片（文章 N / 作品 N / 小笺 N，链到 `/archive/#posts`、`/archive/#projects` 与 `/notes/`），Cactus / Sphere / template 在页脚提供等价入口与 SSR 计数（`data-count="posts|projects|notes"`）；Tags 卡片保持独立。
 
@@ -291,28 +294,6 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 4. 在 `https://colophonapp.pages.dev/app/` 用该主题新建测试站并发布一次，逐条 `curl` 验收 `/`、`/posts/hello-world/`、`/about/`、`/archive/`、`/tags/`、`/projects/`、`/notes/`、`/404`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml` 与 `og:image`；确认热力图日期格可点击跳转、无标签页
 
 ---
-
-### 8.9 0.4.x 审计加固约定
-
-- URL 白名单唯一规则：资源仅 `/...`（拒绝 `//`、`/\`、反斜杠、控制字符）与合法 http(s)；导航/联系链接额外允许合法 `mailto:`。Core `core/src/url.ts` 与主题共享层执行同一规则。
-- 所有 JSON 边界（`.site.json` / 主题 manifest / 选项）必须解析校验后抛 `CoreError` 的明确错误码，不允许 raw TypeError；`updateOptions` 显式空 identity/menu 删除旧值并按目标主题 `languages` 归一化 `lang`。
-- 回退跨主题必须按 manifest `id` 拒绝并提示先切回主题；回退会删除当前小笺时 `removesNotes` 必须触发输入确认词。
-- 上传拒绝 SVG；按扩展名校验 MIME/魔数与 5MB 二进制上限；上传失败冲突重试不得覆盖同名文件。GitHub 客户端不得向第三方 origin 发送 token。
-- 换主题/更新主题文件前存在任何未发布小笺草稿一律阻止；发布轮询必须带总 deadline、连续失败容忍与告警，已成功提交不得误报发布失败。
-- 每套主题的小笺 `/notes/` 为地板能力（热力图 + 点击当天），共享 `_shared` kit 同步字节一致；主题和 Web 工作台的无障碍/本地化规则继续按本文件 §8–§9 与 Web Interface Guidelines 执行。
-
-### 8.10 0.4.6 离开确认、更新日志与反馈约定
-
-- 站内离开确认（六表单）必须用应用内弹窗「取消 / 放弃并离开 / 保存并离开」；只有用户确认才导航。`UnsavedGuardStore.isBlocking = dirty || pending || saving`；保存进行中阻止再次导航/重复保存，页面保存与「保存并离开」共享 in-flight promise；远端冲突选接受远端不得当作已保存离开。关闭/刷新标签页保留原生 `beforeunload`。
-- `web/public/changelog.json` 是新版本记录的唯一来源（中英必填，倒序）；`APP_VERSION` 与最新版本同步。一次性 OAuth 标记只在 `handleCallback()` 后设置并在 ready/租约可用/无冲突后消费；首次登录/无新条目显示最新一条，无新条目文案说明；`lastLoginAt` 仅在成功展示时按 GitHub login 写入 `localStorage`，失败/取消/冲突/登录切换不写。关闭/刷新标签页不自动弹。
-- 反馈只在登录后的工作台出现；页面内预览必须与实际 POST 的 issue title/body 一致（提交时重新采样上下文并固定 attempted issue；IME composing 时 Escape 不关闭弹窗）；公开上下文只含约定的最小字段，绝不包含 token、邮箱、草稿/正文/存储内容；直接 `POST /repos/GakkiLov3/colophon/issues`，不做标题去重/自动重试；无后端、无数据库、不自动创建关闭 issue。
-
-### 8.11 0.4.7 残余收口约定
-
-- 保存并离开进行中，给 `.app` 除 `.conflict-backdrop` 外的直接子元素加 `inert`，完成后移除；`.guard-saving` 用 `role=status` 并接管焦点，冲突解决弹窗保持可操作。
-- 未保存守卫的浏览器前进/后退优先用 Navigation API `currentEntry.index`（同时写入 `history.state.__colophonGuardIndex`）；被拦截的遍历用 `history.go` 恢复原条目，确认后沿原 delta 前进/后退，不用 `replaceState` 改写历史条目来恢复 URL。旧浏览器没有 Navigation API 且条目缺 state 时退回原地恢复原 URL/索引，绝不连续 `history.back()` 把用户带出应用。任何 `replaceState` 必须保留当前 `history.state`。保存失败/冲突后焦点回到保存前触发元素或 `#main-content`，冲突弹窗打开期间不抢焦点。
-- 候选/回退主题修复：Cactus/Sphere/共享 markdown 的可见/可访问文案按构建语言本地化（含 iframe `title`、GFM 任务复选框 `aria-label`）；窄屏小笺热力图初始 `scrollLeft` 对齐最近日期；KaTeX 与 Fontsource 只打包 woff2；多语言 `_astro` 按归一化后内容 SHA-256 去重到站点根并重写引用（含跨 hash 文件名），同时把 Vite 运行时资源拼接 helper 的语言 base 改回站点根 base（不碰 `url-utils` 等页面链接 helper）；由主题 checker 断言并由 `sync:kit` 同步共享层。
-- 历史快照仓（`colophon-fuwari`、`colophon-demo-legacy`、`colophon-theme-fuwari-legacy`）保持归档并关闭 Pages，不再作为官方演示链接；活跃演示仓 `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere` 随主题更新。旧本地分支仅在确认是 `main` 祖先（或已备份）后删除；未跟踪设计资料移出仓库前先备份。
 
 ## 9. 落地页与截图
 
@@ -339,22 +320,51 @@ npx wrangler pages deploy dist --project-name colophonapp
 
 ## 10. AI 策略
 
-**不自建 AI。** 没有 API key、模型选择、聊天框、token 账单。AI 由学生自带的 agent（Claude Code / Cursor / ChatGPT / 自己的脚本）提供，我们只给契约与 MCP。
+**不自建 AI。** 没有 API key、模型选择、聊天框、token 账单。AI 由用户自带的 agent（Claude Code / Cursor / ChatGPT / 自己的脚本）提供，我们只给契约与 MCP。
 
 三层供给：
 
-1. 每个学生仓库里的 `AGENTS.md`：内容在哪、frontmatter 有哪些字段、怎么发布、常见错误怎么修。**这一层就是 80% 的价值。**
+1. 每个用户仓库里的 `AGENTS.md`：内容在哪、frontmatter 有哪些字段、怎么发布、常见错误怎么修。**这一层就是 80% 的价值。**
 2. `.site.json`：机器可读的站点清单。
 3. `colophon-mcp`（0.5）：薄适配层，stdio。
 
-MCP 的工具面（粗粒度）：`list_templates`、`create_site`、`get_site`、`upsert_post` / `update_profile`、`validate`、`publish` / `get_status`。**不暴露原始文件路径**；价值在校验与反馈，不在写文件。认证复用同一个 OAuth App 的 Device Flow，支持 `GITHUB_TOKEN` 作为逃生舱。不做"AI 一键生成整站"，不替学生发布未经他确认的内容。
+MCP 的工具面（粗粒度）：`list_templates`、`create_site`、`get_site`、`upsert_post` / `update_profile`、`validate`、`publish` / `get_status`。**不暴露原始文件路径**；价值在校验与反馈，不在写文件。认证复用同一个 OAuth App 的 Device Flow，支持 `GITHUB_TOKEN` 作为逃生舱。不做"AI 一键生成整站"，不替用户发布未经他确认的内容。
 
 ---
 
-## 11. 一句话记住
+## 11. 工作台运行、导航与发布资产约定
+
+### 11.1 安全、数据完整性与发布可靠性
+
+- URL 白名单唯一规则：资源仅 `/...`（拒绝 `//`、`/\`、反斜杠、控制字符）与合法 http(s)；导航/联系链接额外允许合法 `mailto:`。Core `core/src/url.ts` 与主题共享层执行同一规则。
+- 所有 JSON 边界（`.site.json` / 主题 manifest / 选项）必须解析校验后抛 `CoreError` 的明确错误码，不允许 raw TypeError；`updateOptions` 显式空 identity/menu 删除旧值并按目标主题 `languages` 归一化 `lang`。
+- 回退跨主题必须按 manifest `id` 拒绝并提示先切回主题；回退会删除当前小笺时 `removesNotes` 必须触发输入确认词。
+- 上传拒绝 SVG；按扩展名校验 MIME/魔数与 5MB 二进制上限；上传失败冲突重试不得覆盖同名文件。GitHub 客户端不得向第三方 origin 发送 token。
+- 换主题或「更新主题文件」前存在任何未发布小笺草稿一律阻止；发布轮询必须带总 deadline、连续失败容忍与告警，已成功提交不得误报发布失败。
+- 每套主题的 `/notes/` 为地板能力（热力图 + 点击当天）；共享 `_shared` kit 同步字节一致。工作台与主题的无障碍、本地化规则继续按 §8–§9 与 Web Interface Guidelines 执行。
+
+### 11.2 未保存确认、更新日志与反馈
+
+- 站内离开确认（六个表单）必须用应用内弹窗「取消 / 放弃并离开 / 保存并离开」；只有用户确认才导航。`UnsavedGuardStore.isBlocking = dirty || pending || saving`；保存进行中阻止再次导航/重复保存，页面保存与「保存并离开」共享 in-flight promise；远端冲突选接受远端不得当作已保存离开。关闭/刷新标签页保留原生 `beforeunload`。
+- `web/public/changelog.json` 是新版本记录的唯一来源（中英必填，倒序）；`APP_VERSION` 与最新版本同步。一次性 OAuth 标记只在 `handleCallback()` 后设置并在 ready/租约可用/无冲突后消费；首次登录/无新条目显示最新一条，无新条目文案说明；`lastLoginAt` 仅在成功展示时按 GitHub login 写入 `localStorage`，失败/取消/冲突/登录切换不写。关闭/刷新标签页不自动弹。
+- 反馈只在登录后的工作台出现；页面内预览必须与实际 POST 的 issue title/body 一致（提交时重新采样上下文并固定 attempted issue；IME composing 时 Escape 不关闭弹窗）；公开上下文只含约定的最小字段，绝不包含 token、邮箱、草稿/正文/存储内容；直接 `POST /repos/GakkiLov3/colophon/issues`，不做标题去重/自动重试；无后端、无数据库、不自动创建关闭 issue。
+
+### 11.3 历史导航、保存锁与焦点
+
+- 保存并离开进行中，给 `.app` 除 `.conflict-backdrop` 外的直接子元素加 `inert`，完成后移除；`.guard-saving` 用 `role=status` 并接管焦点，冲突解决弹窗保持可操作。
+- 未保存守卫的浏览器前进/后退优先用 Navigation API `currentEntry.index`（同时写入 `history.state.__colophonGuardIndex`）；被拦截的遍历用 `history.go` 恢复原条目，确认后沿原 delta 前进/后退，不用 `replaceState` 改写历史条目来恢复 URL。旧浏览器没有 Navigation API 且条目缺 state 时退回原地恢复原 URL/索引，绝不连续 `history.back()` 把用户带出应用。任何 `replaceState` 必须保留当前 `history.state`。保存失败/冲突后焦点回到保存前触发元素或 `#main-content`，冲突弹窗打开期间不抢焦点。
+
+### 11.4 多语言资源、字体与仓库卫生
+
+- 主题的可见/可访问文案按构建语言本地化（含 iframe `title`、GFM 任务复选框 `aria-label`）；窄屏小笺热力图初始 `scrollLeft` 对齐最近日期；KaTeX 与 Fontsource 只打包 woff2；多语言 `_astro` 按归一化后内容 SHA-256 去重到站点根并重写引用（含跨 hash 文件名），同时把 Vite 运行时资源拼接 helper 的语言 base 改回站点根 base（不碰 `url-utils` 等页面链接 helper）；由主题 checker 断言并由 `sync:kit` 同步共享层。
+- 历史快照仓（`colophon-fuwari`、`colophon-demo-legacy`、`colophon-theme-fuwari-legacy`）保持归档并关闭 Pages，不再作为官方演示链接；活跃演示仓 `colophon-demo`（Fuwari）、`colophon-cactus`、`colophon-sphere` 等随主题更新。旧本地分支仅在确认是 `main` 祖先（或已备份）后删除；未跟踪设计资料移出仓库前先备份。
+
+---
+
+## 12. 一句话记住
 
 > 引擎是别人的，构建是 GitHub 干的，托管是 Pages 给的。
-> AI 是学生自己带的，我们只给一份契约和一个 MCP。
+> AI 是用户自己带的，我们只给一份契约和一个 MCP。
 > **我们只做那 20 步里最劝退的部分，以及模板的审美。**
 
 如果这个项目写了超过 5000 行代码，说明方向错了。

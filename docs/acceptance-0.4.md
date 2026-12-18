@@ -1,5 +1,7 @@
 # Colophon 0.4 验收记录
 
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+
 > **2026-12-17 修订（当前契约以 §12 为准）**：小笺不再支持 tags（Core/Web/四主题/checker 全部移除标签字段、标签输入与 `/notes/tag/` 路由，旧文件残留 tags 忽略）；四套主题的 `/notes/` 从月历改为 GitHub / flomo 风格最近一年活动热力图（53×7、0–4 级、主题主色 / 单色、有内容的日期格点击跳到当天时间线条目）；新增构建时区 UTC+1 窗口与旧站升级清理退役标签页。**本文 §0–§11 保留 0.4 首版验收的历史记录（其中 199 tests / 38 tests 等为当次运行快照；当前数字与 0.4.x 修补见 `docs/audit-0.4.x.md`），涉及“日历 / 标签筛选 / `/notes/tag/<slug>/` / 12 条路由”的描述均已被 §12 取代**；修订后的实现、自动化结果、真实生产证据与截图见 §12。
 
 验收日期：2026-12-16（Asia/Shanghai）；修订验收：2026-12-17。真实生产环境：`https://colophonapp.pages.dev/app/` + GitHub Pages 测试站；浏览器：`ego-browser 0.6.5.30`（Chromium 158），通过 `task.newPage()` 操作真实页面。验收时使用本机 `gh auth token` 仅注入浏览器 `sessionStorage["colophon.token"]`（或用于只读 API 核验），未写入仓库、日志或本文档。
@@ -387,7 +389,7 @@ Actions run 49836356542  completed success
 2. **换主题守卫更严格**：由于当前换主题/更新主题实现会清空全部待发布草稿，工作台在**任何**换主题或“更新主题文件”前检测到未发布小笺草稿就阻止，并提示先发布或放弃；已发布小笺文件永不删除。生产已按此规则验证。
 3. **共享实现唯一来源**：排序/分组/日历/标签 slug/URL/标题降级/基础样式/核心 i18n 在 `_shared/`，`pnpm sync:kit` 同步到四主题 `src/_colophon/` 逐字节一致；主题只做版式与配色。
 4. **独立模板仓与演示站**：`colophon-theme-template` 已同步 `0a19f9c` 并由 Actions 部署；`colophon-demo` 是主演示与旧站升级验证对象，已升级并补一条小笺示例；`colophon-fuwari` / `colophon-cactus` / `colophon-sphere` 按既有约定保留为上游演示快照，不当作本地主题源码镜像重写。
-5. **无服务端状态**：活动数据直接从浏览器调用 GitHub REST API（只读提交元数据），不新增服务端存储/代理/数据库；小笺仍是学生仓库里的 Markdown，无自动行级合并。
+5. **无服务端状态**：活动数据直接从浏览器调用 GitHub REST API（只读提交元数据），不新增服务端存储/代理/数据库；小笺仍是用户仓库里的 Markdown，无自动行级合并。
 
 ---
 
