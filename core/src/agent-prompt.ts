@@ -1,0 +1,67 @@
+/** Colophon MCP 单文件入口的默认公开地址（随 Web 一起部署到 Pages）。 */
+export const MCP_STANDALONE_URL = "https://colophonapp.pages.dev/mcp/colophon-mcp.mjs";
+
+export interface AgentPromptSite {
+  owner: string;
+  repo: string;
+  url: string;
+}
+
+export interface AgentConnectPromptOptions {
+  site?: AgentPromptSite | null;
+  locale?: "zh" | "en";
+  /** 分发地址；改了 MCP 的部署方式时只改这里（或调用方传入）。 */
+  serverUrl?: string;
+}
+
+function zhPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): string {
+  const target = site
+    ? `请帮我连接 Colophon MCP，管理我的 Colophon 网站：${site.url}（仓库：${site.owner}/${site.repo}）。`
+    : "请帮我连接 Colophon MCP，管理我的 Colophon 个人网站。连接后先列出我账号下的 Colophon 站点；如果我还没有站点，先问我要不要新建，不要擅自建站。";
+  const readStep = site
+    ? `连上后先只读调用 get_site({ site: "${site.repo}" })，告诉我站点当前的主题、文章与作品数量、最近构建状态和是否有待发布改动；先不要修改任何内容。`
+    : "连上后先只读调用 get_site({}) 列出我的站点；如果有站点，再读取它并告诉我当前状态，先不要修改任何内容。";
+  return [
+    target,
+    "",
+    "请按下面的步骤接入，不要让我手动研究 MCP 配置：",
+    `1. 先检查你当前是否已经有 Colophon MCP 工具（例如 get_site、upsert_post、update_options）。如果已经有，直接跳到第 4 步。`,
+    `2. 如果没有，请下载 Colophon MCP 单文件服务器：${serverUrl} 。把它保存到你的用户配置目录，例如 ~/.config/colophon-mcp/server.mjs（Windows 用对应用户目录；目录不存在就创建）。不要 clone 仓库，也不需要我手动安装依赖。`,
+    "3. 按你所在客户端支持的方式，把它接入为 stdio MCP server：command 为 node，参数是下载后的 server.mjs 路径。只要在这个会话里能用就行；全局 MCP 还是项目级 MCP 由你自己选最自然的方式，不用问我。如果需要重载或新开对话才能出现工具，请告诉我。",
+    "4. 连接后如果工具返回 auth_required，或还没登录 GitHub：运行 node <server.mjs 路径> login，把显示的一次性代码和链接发给我，等我完成 GitHub 授权后再继续。不要向我索要或打印 token，也不要把 token 发到聊天或仓库里。",
+    `5. ${readStep}`,
+    "6. 以后每次帮我改内容，先用 upsert_post、update_profile 或 update_options 暂存并展示完整预览；只有我明确确认后，才调用 publish 且 confirm=true。发布后调用 get_status 告诉我构建结果。",
+    "",
+    "如果你当前客户端不允许你添加 MCP server 或运行命令，请直接告诉我需要点什么、粘贴什么，不要假装已经连上。",
+  ].join("\n");
+}
+
+function enPrompt(site: AgentPromptSite | null | undefined, serverUrl: string): string {
+  const target = site
+    ? `Please connect Colophon MCP to manage my Colophon site: ${site.url} (repository: ${site.owner}/${site.repo}).`
+    : "Please connect Colophon MCP to manage my Colophon personal website. After connecting, first list my Colophon sites. If I have no site yet, ask whether I want to create one; do not create one on your own.";
+  const readStep = site
+    ? `After connecting, first call get_site({ site: "${site.repo}" }) read-only and tell me the current theme, post and project counts, latest build status, and whether there are staged changes. Do not modify anything yet.`
+    : "After connecting, first call get_site({}) read-only to list my sites. If I have one, read it and summarize its current state. Do not modify anything yet.";
+  return [
+    target,
+    "",
+    "Please set this up for me; I do not want to study MCP configuration manually:",
+    "1. First check whether Colophon MCP tools (for example get_site, upsert_post, update_options) are already available to you. If they are, skip to step 4.",
+    `2. Otherwise download the single-file Colophon MCP server from ${serverUrl} and save it under your user config directory, for example ~/.config/colophon-mcp/server.mjs on macOS/Linux, or the equivalent on Windows. Create the directory if needed. Do not clone the repository and do not ask me to install dependencies manually.`,
+    "3. Add it as a stdio MCP server using whatever mechanism your client supports: command is node and the argument is the downloaded server.mjs path. It only needs to work in this session. Choose global or project scope yourself; do not ask me. If the client needs a reload or a new conversation before the tools appear, tell me exactly what to do.",
+    "4. If a tool returns auth_required or GitHub is not signed in yet: run node <path-to-server.mjs> login, show me the one-time code and link, and wait until I finish GitHub authorization. Never ask me to paste a token in chat and never print or commit a token.",
+    `5. ${readStep}`,
+    "6. For every future content change, first stage it with upsert_post, update_profile, or update_options and show me the full preview. Only call publish with confirm=true after I explicitly confirm. Then call get_status and tell me how the build is doing.",
+    "",
+    "If your current client does not let you add an MCP server or run commands, tell me exactly what to click or paste instead. Do not pretend to be connected.",
+  ].join("\n");
+}
+
+/** 生成给用户直接粘给 AI 客户端的 Colophon MCP 接入提示词；不包含任何凭据。 */
+export function buildAgentConnectPrompt(options: AgentConnectPromptOptions = {}): string {
+  const locale = options.locale ?? "zh";
+  const site = options.site ?? null;
+  const serverUrl = options.serverUrl?.trim() || MCP_STANDALONE_URL;
+  return locale === "en" ? enPrompt(site, serverUrl) : zhPrompt(site, serverUrl);
+}
