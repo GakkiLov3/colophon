@@ -51,6 +51,9 @@ export async function getThemeManifest(
   dir: string,
   branch = "main",
 ): Promise<SiteManifest> {
+  if (typeof dir !== "string") {
+    throw new CoreError("template_unavailable", "主题目录不合法。");
+  }
   const cleanDir = dir.replace(/^\/+|\/+$/g, "");
   if (!cleanDir || cleanDir.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\"))) {
     throw new CoreError("template_unavailable", "主题目录不合法。");
@@ -69,7 +72,13 @@ export async function getThemeManifest(
     throw error;
   }
   if (!entry?.content) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
-  return parseManifestText(fromBase64(entry.content));
+  let raw: string;
+  try {
+    raw = fromBase64(entry.content);
+  } catch {
+    throw new CoreError("invalid_manifest", "目标主题的 .site.json 编码不合法。");
+  }
+  return parseManifestText(raw);
 }
 
 /** 读取一套主题的全部文件（路径已去掉主题目录前缀） */

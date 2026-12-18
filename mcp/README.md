@@ -1,4 +1,4 @@
-# `@colophon/mcp` — Colophon Agent 契约（0.5.2）
+# `@colophon/mcp` — Colophon Agent 契约（0.5.3 Phase A）
 
 薄 stdio MCP 适配层：把 `@colophon/core` 的内容校验、单次提交、站点设置和构建状态暴露给用户自己带的 AI agent（OpenCode / WorkBuddy / Cursor / Claude Code 等）。**不自建 AI、不存用户内容、不在服务端持有 token。**
 

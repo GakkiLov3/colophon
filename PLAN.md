@@ -4,7 +4,7 @@
 > 已交付的细节在 git 历史、commit 和 Actions 里，不在这里；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。缺陷不再单独登记。
 > 发版后：把已完成的小节压成 §2 的一行能力，删掉过程证据。
 
-修订：2026-12-18（0.5.2 Low 残余清零已交付；下一版 0.5.3 MCP 能力扩展；双渠道验收规则见 AGENTS §5.1）
+修订：2026-12-18（0.5.2 Low 残余清零已交付；0.5.3 MCP 能力扩展进行中：Phase A 已实现，B/C 待做；双渠道验收规则见 AGENTS §5.1）
 
 ---
 
@@ -16,7 +16,7 @@
 | 仓库 | <https://github.com/GakkiLov3/colophon>（MIT） |
 | 演示站 | `gakkilov3.github.io/colophon-demo/` |
 | 当前版本 | **0.5.2** —— Agent 契约：Core 校验 / 受管 `AGENTS.md` / 单次受控提交、10 个 MCP 工具、提示词接入与单文件服务器、Device Flow、`confirm: true` 门禁、站点设置白名单与扩展字段保留、双语工具层；0.5.2 清零复审 Low 残余；验收见 [docs/acceptance-0.5.md](./docs/acceptance-0.5.md) 与 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md) |
-| 下一版 | **0.5.3** —— MCP 内容、媒体与站点能力扩展（见 §3.2；不含历史回退） |
+| 下一版 | **0.5.3**（进行中）—— MCP 内容、媒体与站点能力扩展：Phase A 已实现，B/C 待做（见 §3.2；不含历史回退） |
 | 之后 | **0.6 / 1.0** 打磨与公开 |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，见 §3.4） |
 
@@ -73,7 +73,7 @@
 
 0.5.1 复审留下的 L1–L7 全部关闭，独立只读 subagent 复审 PASS；验收证据见 [docs/acceptance-0.5.2.md](./docs/acceptance-0.5.2.md)。
 
-### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（规划）
+### 3.2 v0.5.3 —— MCP 内容、媒体与站点能力扩展（进行中：Phase A 已实现，B/C 待做）
 
 > 目标：把 MCP 从“文章 / 资料 / 站点设置”补成个人站的完整维护入口。所有能力先实现为 Core 共享校验 / 操作，再由 MCP 做薄适配；工作台与 MCP 共用同一套规则。仍然无 Colophon 后端、无服务端暂存或数据库、不暴露仓库原始路径或 token、不放松 `publish(confirm: true)`。
 >
@@ -89,7 +89,7 @@
 | `get_site` 单条读取与过滤（扩展现有只读工具） | 增加可选 `kind`（`post` / `project` / `note`）、`slug`、`kinds` 过滤；指定 `kind + slug` 时只返回该条（默认含正文，`include_content=false` 时只返回元数据），省略时保持现有全部返回结构；返回匹配总数 | 不存在 / 不匹配返回受控 `not_found` / `invalid_input`，不泄露原始文件路径；不改变现有 `get_site({site})` 调用兼容性。测试单条、过滤、空结果、与 pending 合并后的视图；真实大站点按条读取；浏览器侧核对条目可见性 |
 | `list_templates` 补元数据 | 在现有 id / name / description / descriptionEn / demo / thumb 外，增加 `languages`、`routes`、`supportsNotes`、`capabilities` 与选项摘要（key / type / 默认值 / 能力要求，不输出主题目录路径） | 只读；字段来自主题 manifest 解析结果而非目录枚举；用于建站 / 换主题前让 agent 说明主题支持的语言、小笺与功能。测试不泄露 `dir` 等内部字段，四套内置主题与模板信息完整；真实 stdio 调用；浏览器侧核对主题选择文案 |
 | `upsert_project`（暂存写入） | 新建 / 更新作品：`slug`（省略新建时自动生成）、`title`、`description`、`cover`、`link`、`order`、`start` / `end`（`YYYY-MM` 或 `end: "present"`）；已有 slug 只更新传入字段，保留未知扩展字段 | 复用 Core `parseProject` / `validateProject` / `projectChange` 与 `commitAgentChanges`；校验安全 URL、日期 / 时间段与 slug；不写外部链接抓取、不直接删除作品。测试字段校验、局部更新、扩展字段保留、pending 摘要；真实 MCP 暂存 → validate → 确认发布 → 页面出现；浏览器核对 `/projects/` 与 MCP 结果一致 |
-| `upsert_note`（暂存写入） | 新建 / 更新小笺：`date`（`YYYY-MM-DD`）、`body` Markdown；新建省略 `slug` 时用 Core `makeNoteSlug` 生成且与现有 slug 避冲突；已有 slug 更新时保留未传字段，明确拒绝 `tags` / 标题 / 摘要 / 封面字段 | 先检查当前主题 `notesEnabled` / `supportsNotes`，不支持的主题返回受控 `unsupported_capability`；一句话规则仍为无 tags；复用 `parseNote` / `validateNote` / `noteChange`。测试日期合法性与严格日历校验、空正文、slug 冲突、主题不支持、扩展字段保留；真实 MCP 发布后 `/notes/` 热力图与当天时间线可见；浏览器核对工作台与站点 |
+| `upsert_note`（暂存写入） | 新建 / 更新小笺：`date`（`YYYY-MM-DD`）、`body` Markdown；新建省略 `slug` 时用 Core `makeNoteSlug` 生成且与现有 slug 避冲突；已有 slug 更新时保留未传字段，明确拒绝 `tags` / 标题 / 摘要 / 描述 / 封面字段 | 先检查当前主题 `notesEnabled` / `supportsNotes`，不支持的主题返回受控 `unsupported_capability`；一句话规则仍为无 tags；复用 `parseNote` / `validateNote` / `noteChange`。测试日期合法性与严格日历校验、空正文、slug 冲突、主题不支持、扩展字段保留；真实 MCP 发布后 `/notes/` 热力图与当天时间线可见；浏览器核对工作台与站点 |
 
 #### B. 媒体与删除（单独确认，中等风险）
 

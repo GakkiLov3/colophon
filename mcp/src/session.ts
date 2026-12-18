@@ -44,8 +44,8 @@ import {
   type Site,
   type SiteState,
 } from "@colophon/core";
-import type { McpConfig as LocalMcpConfig } from "./config";
 import { AGENT_OPTIONS_PATH } from "@colophon/core";
+import type { McpConfig as LocalMcpConfig } from "./config";
 
 const bi = (zh: string, en: string): string => `${zh}\n${en}`;
 
@@ -109,7 +109,7 @@ function rejectForbiddenNoteFields(input: unknown, fallbackSlug?: string): void 
     level: "error",
     path: `notes/${slug}.md#${field}`,
     code: "field_unsupported",
-    message: `小笺不支持 ${field} 字段；只保留 date 与 Markdown 正文，没有标签、标题、摘要或封面。`,
+    message: `小笺不支持 ${field} 字段；只保留 date 与 Markdown 正文，没有标签、标题、摘要、描述或封面。`,
   }));
   throw errorForIssues(issues);
 }
@@ -158,10 +158,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function previewFields(before: unknown, after: unknown, keys: string[]): PreviewField[] {
+function previewFields(before: unknown, after: unknown, keys: string[], deleted = false): PreviewField[] {
   const beforeRecord = isRecord(before) ? before : null;
   const afterRecord = isRecord(after) ? after : null;
-  if (!afterRecord) return [];
+  if (!afterRecord) {
+    if (!deleted || !beforeRecord) return [];
+    return keys.map((key) => ({
+      field: key,
+      before: beforeRecord[key] !== undefined ? beforeRecord[key] : null,
+      after: null,
+    }));
+  }
   const fields: PreviewField[] = [];
   for (const key of keys) {
     const beforeValue = beforeRecord && beforeRecord[key] !== undefined ? beforeRecord[key] : null;
@@ -227,7 +234,16 @@ function buildPreviewEntries(
       const slug = path.slice(postsPrefix.length, -3);
       const before = basePosts.get(slug) ?? null;
       if (change.content === null) {
-        if (before) entries.push({ kind: "post", action: "delete", slug, title: before.title, content: null });
+        if (before) {
+          entries.push({
+            kind: "post",
+            action: "delete",
+            slug,
+            title: before.title,
+            fields: previewFields(before, null, ["title", "published", "description", "tags", "cover", "body", "extra"], true),
+            content: null,
+          });
+        }
       } else {
         const after = parsePost(slug, change.content);
         entries.push({
@@ -245,7 +261,21 @@ function buildPreviewEntries(
       const slug = path.slice(projectsPrefix.length, -3);
       const before = baseProjects.get(slug) ?? null;
       if (change.content === null) {
-        if (before) entries.push({ kind: "project", action: "delete", slug, title: before.title, content: null });
+        if (before) {
+          entries.push({
+            kind: "project",
+            action: "delete",
+            slug,
+            title: before.title,
+            fields: previewFields(
+              before,
+              null,
+              ["title", "cover", "link", "description", "order", "start", "end", "body", "extra"],
+              true,
+            ),
+            content: null,
+          });
+        }
       } else {
         const after = parseProject(slug, change.content);
         entries.push({
@@ -273,7 +303,16 @@ function buildPreviewEntries(
       const slug = path.slice(notesPrefix.length, -3);
       const before = baseNotes.get(slug) ?? null;
       if (change.content === null) {
-        if (before) entries.push({ kind: "note", action: "delete", slug, date: before.date, content: null });
+        if (before) {
+          entries.push({
+            kind: "note",
+            action: "delete",
+            slug,
+            date: before.date,
+            fields: previewFields(before, null, ["date", "body"], true),
+            content: null,
+          });
+        }
       } else {
         const after = parseNote(slug, change.content);
         entries.push({
@@ -354,7 +393,7 @@ export type PendingSummary =
   | { kind: "image"; action: "create"; name: string; path: string }
   | { kind: "profile"; action: "update" }
   | { kind: "site"; action: "update"; keys: string[] }
-  | { kind: "agentGuide"; action: "update" };
+  | { kind: "agentGuide"; action: "create" | "update" };
 
 export interface PreviewField {
   field: string;
@@ -624,11 +663,11 @@ export class AgentSession {
     includeContent = true,
     filters: GetSiteFilters = {},
   ) {
+    const normalizedFilters = normalizeGetSiteFilters(filters);
     if (!target || !target.trim()) {
       const sites = await this.listSites(gh);
       return { sites, pending: this.pendingView(), ...(this.pendingSite() ? { pendingSite: this.pendingSite() } : {}) };
     }
-    const normalizedFilters = normalizeGetSiteFilters(filters);
     const site = await this.resolveSite(gh, target);
     const { state, headSha } = await this.freshState(gh, site);
     const samePending = Boolean(this.pending && this.pending.key === siteKey(site));
@@ -883,7 +922,7 @@ export class AgentSession {
     const guide = agentsGuideChange(pending.site, existingGuide);
     const changes = buildPreviewEntries(pending, existingGuide, guide);
     const summary = pendingSummary(pending);
-    if (guide) summary.push({ kind: "agentGuide", action: "update" });
+    if (guide) summary.push({ kind: "agentGuide", action: existingGuide === null ? "create" : "update" });
     return {
       site: siteId(pending.site),
       url: pending.site.url,
@@ -1101,7 +1140,9 @@ export class AgentSession {
   }
 
   private async publishNow(gh: GitHub, target?: string) {
-    if (!this.pending) throw new CoreError("invalid_input", "没有待发布的改动。先用 upsert_post、update_profile 或 update_options 暂存。");
+    if (!this.pending) {
+      throw new CoreError("invalid_input", "没有待发布的改动。先用 upsert_post、upsert_project、upsert_note、update_profile 或 update_options 暂存。");
+    }
     const pending = this.pending;
     if (target && target.trim()) {
       const resolved = await this.resolveSite(gh, target);
@@ -1119,7 +1160,7 @@ export class AgentSession {
     if (guide && !pending.changes.has(guide.path)) changes.push(guide);
     const summary: PendingSummary[] = [
       ...pendingSummary(pending),
-      ...(guide ? [{ kind: "agentGuide" as const, action: "update" as const }] : []),
+      ...(guide ? [{ kind: "agentGuide" as const, action: existingGuide === null ? ("create" as const) : ("update" as const) }] : []),
     ];
     const result = await commitAgentChanges(gh, pending.site, changes, {
       expectedParentSha: pending.baseSha,

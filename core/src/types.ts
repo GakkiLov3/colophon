@@ -31,7 +31,7 @@ export interface Project {
   extra?: Record<string, unknown>;
 }
 
-/** 小笺：短内容，按 date 归入最近一年的活动热力图；无标题 / 摘要 / 封面 / 标签 */
+/** 小笺：短内容，按 date 归入最近一年的活动热力图；无标题 / 摘要 / 描述 / 封面 / 标签 */
 export interface Note {
   slug: string;
   /** YYYY-MM-DD，热力图与时间线归属唯一依据 */

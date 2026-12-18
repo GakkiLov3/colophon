@@ -62,7 +62,7 @@ export function renderAgentsGuide(
     "- 没有 MCP 时可以直接编辑上述内容文件并一次提交；不要逐文件提交触发多次构建。",
     "- 修改前先读现有内容：更新文章 / 作品 / 小笺 / 资料时保留用户已有字段、未知的 frontmatter 扩展字段和无关文件。",
     "- 作品时间段 `start` / `end` 用 `YYYY-MM`，进行中的项目用 `end: present`；不确定就留空。",
-    "- 小笺只接受 `date`（真实 `YYYY-MM-DD`）和 Markdown 正文，没有 tags / 标题 / 摘要 / 封面；向 `upsert_note` 传这些字段会被拒绝，主题未启用 notes 能力时不要写小笺。",
+    "- 小笺只接受 `date`（真实 `YYYY-MM-DD`）和 Markdown 正文，没有 tags / 标题 / 摘要 / 描述 / 封面；向 `upsert_note` 传这些字段会被拒绝，主题未启用 notes 能力时不要写小笺。",
     "- 不修改 `.site.json`、`src/_colophon/**`、主题代码和 `.github/workflows/**`；换主题、改站点设置走 Colophon 工作台或 MCP。",
     "- 新建文章需要 title、published（真实日期 YYYY-MM-DD）和正文；slug 缺省时可生成 `post-YYYYMMDD-xxxx`。",
     "- 封面、头像、链接允许 `https://` / `http://` 或以 `/` 开头的站内路径；拒绝 `javascript:`、`data:`、`//`。微信社交条目的 url 是微信号纯文本。",

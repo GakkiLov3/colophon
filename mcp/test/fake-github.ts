@@ -47,6 +47,21 @@ const testSphereManifest = {
   ],
 };
 
+const testCactusManifest = {
+  ...testNotesManifest,
+  id: "cactus",
+  name: "Astro Cactus",
+  options: [
+    { key: "postsPerPage", label: "每页文章", type: "number" as const, default: 8, min: 1, max: 50 },
+    { key: "features.katex", label: "数学公式", type: "boolean" as const, default: true, requires: "katex" },
+  ],
+  capabilities: { catalog: 1, provides: ["notes", "katex", "search"] },
+  routes: [
+    { path: "/", label: "首页", labelEn: "Home" },
+    { path: "/notes/", label: "小笺", labelEn: "Notes" },
+  ],
+};
+
 export interface FakeState {
   head: string;
   files: Map<string, string>;
@@ -147,15 +162,21 @@ export function createFakeGitHub() {
             themes: [
               { id: "fuwari", name: "Fuwari", description: "温柔", demo: "https://example.com/demo/", dir: "themes/fuwari" },
               { id: "sphere", name: "Sphere", description: "极简", dir: "themes/sphere" },
+              { id: "cactus", name: "Astro Cactus", description: "仙人掌", dir: "themes/cactus" },
             ],
           }),
         ),
       });
     }
 
-    const themeManifestMatch = path.match(/^\/repos\/GakkiLov3\/colophon-themes\/contents\/themes\/(fuwari|sphere)\/\.site\.json$/);
+    const themeManifestMatch = path.match(/^\/repos\/GakkiLov3\/colophon-themes\/contents\/themes\/(fuwari|sphere|cactus)\/\.site\.json$/);
     if (themeManifestMatch) {
-      const selected = themeManifestMatch[1] === "fuwari" ? testManifest : testSphereManifest;
+      const selected =
+        themeManifestMatch[1] === "fuwari"
+          ? testManifest
+          : themeManifestMatch[1] === "sphere"
+            ? testSphereManifest
+            : testCactusManifest;
       return respond(200, { type: "file", content: toBase64(JSON.stringify(selected)) });
     }
 

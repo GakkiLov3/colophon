@@ -85,13 +85,17 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(createSite?.inputSchema.required).toContain("confirm");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
+    expect(client.getServerVersion()?.version).toBe("0.5.3");
+    const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
+    expect(upsertNoteTool?.description).toContain("描述");
+    expect(upsertNoteTool?.description).toContain("description");
     await close();
   });
 
   it("runs read -> stage -> validate -> publish -> status through MCP tool calls", async () => {
     const templates = await call(client, "list_templates");
     expect(templates.isError).toBe(false);
-    expect(templates.body.themes.map((theme: { id: string }) => theme.id)).toEqual(["fuwari", "sphere"]);
+    expect(templates.body.themes.map((theme: { id: string }) => theme.id)).toEqual(["fuwari", "sphere", "cactus"]);
     expect(templates.text).not.toContain('"dir"');
 
     const sites = await call(client, "get_site");
@@ -220,6 +224,14 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(fuwari).toMatchObject({ languages: ["zh_CN", "en"], supportsNotes: false });
     expect(fuwari.options).toContainEqual({ key: "themeColorHue", type: "number", default: 250 });
     expect(templates.body.themes.find((theme: { id: string }) => theme.id === "sphere").supportsNotes).toBe(true);
+    const cactus = templates.body.themes.find((theme: { id: string }) => theme.id === "cactus");
+    expect(cactus).toMatchObject({ supportsNotes: true, capabilities: { provides: ["notes", "katex", "search"] } });
+    expect(cactus.options).toContainEqual({
+      key: "features.katex",
+      type: "boolean",
+      default: true,
+      requires: "katex",
+    });
     expect(templates.text).not.toContain('"dir"');
 
     const single = await call(client, "get_site", { site: "my-site", kind: "post", slug: "hello" });
@@ -236,6 +248,14 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const badFilter = await call(client, "get_site", { site: "my-site", slug: "hello" });
     expect(badFilter.isError).toBe(true);
     expect(badFilter.body.error.code).toBe("invalid_input");
+    for (const args of [{ slug: "hello" }, { kind: "post", kinds: ["post"] }, { kinds: [] }]) {
+      const invalid = await call(client, "get_site", args);
+      expect(invalid.isError).toBe(true);
+      expect(invalid.body.error.code).toBe("invalid_input");
+    }
+    const noSite = await call(client, "get_site");
+    expect(noSite.isError).toBe(false);
+    expect(noSite.body.sites[0].repo).toBe("my-site");
 
     const project = await call(client, "upsert_project", {
       site: "my-site",
@@ -256,6 +276,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const preview = await call(client, "preview_changes", { site: "my-site" });
     expect(preview.isError).toBe(false);
     expect(preview.body.changes.map((entry: { kind: string }) => entry.kind)).toEqual(["project", "agentGuide"]);
+    expect(preview.body.pending).toContainEqual({ kind: "agentGuide", action: "create" });
     expect(preview.body.changes[0]).toMatchObject({
       kind: "project",
       action: "create",
@@ -271,18 +292,28 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     const discarded = await call(client, "discard_changes", { site: "my-site" });
     expect(discarded.body).toMatchObject({ discarded: true, files: 1 });
 
-    const badNote = await call(client, "upsert_note", {
-      site: "my-site",
-      slug: "bad-note",
-      date: "2026-12-18",
-      body: "Note body",
-      tags: ["no"],
-    });
-    expect(badNote.isError).toBe(true);
-    expect(badNote.body.error.code).toBe("invalid_input");
-    expect(badNote.body.error.issues).toEqual([
-      expect.objectContaining({ scope: "note", slug: "bad-note", field: "tags", code: "field_unsupported" }),
-    ]);
+    const forbiddenCases: [string, unknown][] = [
+      ["tags", ["no"]],
+      ["tags", null],
+      ["title", "Title"],
+      ["summary", "Summary"],
+      ["description", "Description"],
+      ["cover", "/uploads/cover.png"],
+    ];
+    for (const [field, value] of forbiddenCases) {
+      const badNote = await call(client, "upsert_note", {
+        site: "my-site",
+        slug: "bad-note",
+        date: "2026-12-18",
+        body: "Note body",
+        [field]: value,
+      });
+      expect(badNote.isError).toBe(true);
+      expect(badNote.body.error.code).toBe("invalid_input");
+      expect(badNote.body.error.issues).toEqual([
+        expect.objectContaining({ scope: "note", slug: "bad-note", field, code: "field_unsupported" }),
+      ]);
+    }
     const unsupported = await call(client, "upsert_note", {
       site: "my-site",
       slug: "note",

@@ -250,7 +250,11 @@ export function validateManifest(manifest: unknown): Issue[] {
     );
   }
   if (m.options !== undefined) {
-    need(Array.isArray(m.options), ".site.json#options", "options 必须是数组。");
+    need(
+      Array.isArray(m.options) && m.options.every((option) => isPlainRecord(option)),
+      ".site.json#options",
+      "options 必须只包含对象。",
+    );
   }
   if (m.routes !== undefined) {
     need(Array.isArray(m.routes), ".site.json#routes", "routes 必须是数组。");

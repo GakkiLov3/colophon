@@ -127,7 +127,7 @@ Workflow:
 3. Show the user the complete preview and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
 4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
 5. If the user does not confirm or asks to cancel, call discard_changes; never force push, and never edit theme files, workflows or .site.json directly.
-6. Notes (小笺) have no tags, title, summary or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
+6. Notes (小笺) have no tags, title, summary, description or cover; upsert_note accepts only date and Markdown body. Dates and slugs must be real and safe; slugs use lowercase ASCII letters, digits and hyphens only.
 7. Use create_site to create a new site (creates a public repository and enables Pages; confirm the repo name, theme and public visibility with the user first, then pass confirm=true).
 8. History rollback/rollbackTo is intentionally not exposed through MCP; use the browser Studio. Never delete a whole site or edit theme source/workflows through MCP.
 
@@ -139,7 +139,7 @@ Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本
 3. 把完整预览展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
 5. 用户没有确认或要求取消时，调用 discard_changes；不要 force push，不直接改主题文件/工作流/.site.json。
-6. 小笺（notes）没有 tags、标题、摘要或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
+6. 小笺（notes）没有 tags、标题、摘要、描述或封面；upsert_note 只接受 date 与 Markdown 正文。日期和 slug 必须真实安全；slug 只用英文小写、数字、连字符。
 7. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
 8. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。`;
 
@@ -285,8 +285,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Stage a note",
       description: bi(
-        "新建或更新一条小笺（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。小笺只支持 date（YYYY-MM-DD）与 Markdown 正文，不支持 tags / 标题 / 摘要 / 封面；传入这些字段会被拒绝。主题必须声明并启用 notes 能力，否则返回 unsupported_capability。省略 slug 会新建并用核心规则生成；已有 slug 只更新传入字段。",
-        "Create or update a note (Markdown). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Notes support only date (YYYY-MM-DD) and Markdown body; tags, title, summary and cover are unsupported and rejected. The current theme must enable the notes capability or unsupported_capability is returned. Omit slug to create one using core slug rules; an existing slug updates only supplied fields.",
+        "新建或更新一条小笺（Markdown）。只暂存在当前 MCP 会话，不写 GitHub；把预览给用户并经 validate / 用户确认后再 publish。小笺只支持 date（YYYY-MM-DD）与 Markdown 正文，不支持 tags / 标题 / 摘要 / 描述 / 封面；传入这些字段会被拒绝。主题必须声明并启用 notes 能力，否则返回 unsupported_capability。省略 slug 会新建并用核心规则生成；已有 slug 只更新传入字段。",
+        "Create or update a note (Markdown). Staged only in this MCP session, not written to GitHub; show the preview to the user, validate, and publish only after confirmation. Notes support only date (YYYY-MM-DD) and Markdown body; tags, title, summary, description and cover are unsupported and rejected. The current theme must enable the notes capability or unsupported_capability is returned. Omit slug to create one using core slug rules; an existing slug updates only supplied fields.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -296,7 +296,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         tags: z.unknown().optional().describe(bi("不支持：小笺没有 tags；传入会被拒绝", "Not supported: notes have no tags; passing this is rejected")),
         title: z.unknown().optional().describe(bi("不支持：小笺没有标题；传入会被拒绝", "Not supported: notes have no title; passing this is rejected")),
         summary: z.unknown().optional().describe(bi("不支持：小笺没有摘要；传入会被拒绝", "Not supported: notes have no summary; passing this is rejected")),
-        description: z.unknown().optional().describe(bi("不支持：小笺没有摘要；传入会被拒绝", "Not supported: notes have no description; passing this is rejected")),
+        description: z.unknown().optional().describe(bi("不支持：小笺没有描述；传入会被拒绝", "Not supported: notes have no description; passing this is rejected")),
         cover: z.unknown().optional().describe(bi("不支持：小笺没有封面；传入会被拒绝", "Not supported: notes have no cover; passing this is rejected")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage note" },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AgentSession, publicIssue } from "../src/session";
+import { AgentSession, publicIssue, type PendingSession } from "../src/session";
 import { createFakeGitHub, testNotesManifest } from "./fake-github";
 
 type SiteView = {
@@ -31,7 +31,7 @@ describe("AgentSession", () => {
     const { gh } = createFakeGitHub();
     const session = new AgentSession();
     const themes = await session.listTemplates(gh, config);
-    expect(themes.themes.map((theme) => theme.id)).toEqual(["fuwari", "sphere"]);
+    expect(themes.themes.map((theme) => theme.id)).toEqual(["fuwari", "sphere", "cactus"]);
     expect(JSON.stringify(themes)).not.toContain('"dir"');
     const fuwari = themes.themes.find((theme) => theme.id === "fuwari");
     expect(fuwari).toMatchObject({
@@ -46,6 +46,19 @@ describe("AgentSession", () => {
       capabilities: { catalog: 1, provides: ["notes"] },
     });
     expect(sphere?.routes?.some((route) => route.path === "/notes/")).toBe(true);
+    const cactus = themes.themes.find((theme) => theme.id === "cactus");
+    expect(cactus).toMatchObject({
+      languages: ["zh_CN", "en"],
+      supportsNotes: true,
+      capabilities: { catalog: 1, provides: ["notes", "katex", "search"] },
+    });
+    expect(cactus?.options).toContainEqual({
+      key: "features.katex",
+      type: "boolean",
+      default: true,
+      requires: "katex",
+    });
+    expect(cactus?.routes?.map((route) => route.path)).toContain("/notes/");
     const sites = await session.getSite(gh);
     expect(sites).toMatchObject({ sites: [{ repo: "my-site", url: "https://student.github.io/my-site/" }] });
   });
@@ -95,7 +108,7 @@ describe("AgentSession", () => {
     expect(published.status).toBe("committed");
     expect(published.summary).toEqual([
       { kind: "post", action: "create", slug: "new-post", title: "New Post" },
-      { kind: "agentGuide", action: "update" },
+      { kind: "agentGuide", action: "create" },
     ]);
     expect(published.files).toBe(2);
     expect(state.files.has("src/content/posts/new-post.md")).toBe(true);
@@ -469,6 +482,95 @@ describe("AgentSession", () => {
     await expect(session.getSite(gh, "my-site", true, { kind: "note", slug: "missing" })).rejects.toMatchObject({
       code: "not_found",
     });
+    const listing = new AgentSession();
+    await expect(listing.getSite(gh)).resolves.toMatchObject({ sites: [{ repo: "my-site" }] });
+    await expect(listing.getSite(gh, undefined, true, { slug: "hello" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      listing.getSite(gh, "   ", true, { kind: "post", kinds: ["post"] }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(listing.getSite(gh, undefined, true, { kinds: [] })).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("filters the pending merged view by kind, kinds and single slug with totals", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    const session = new AgentSession();
+    await session.upsertProject(gh, { site: "my-site", slug: "pending-project", title: "Pending project", order: 1 });
+    const fixedNow = new Date(Date.UTC(2026, 11, 18, 12, 0));
+    const note = await session.upsertNote(
+      gh,
+      { site: "my-site", slug: "pending-note", date: "2026-12-18", body: "Pending note body." },
+      fixedNow,
+    );
+
+    const projects = (await session.getSite(gh, "my-site", true, { kind: "project" })) as {
+      posts: unknown[];
+      projects: { slug: string; title: string }[];
+      notes: unknown[];
+      total: number;
+    };
+    expect(projects).toMatchObject({ posts: [], notes: [], total: 1 });
+    expect(projects.projects[0]).toMatchObject({ slug: "pending-project", title: "Pending project" });
+
+    const twoKinds = (await session.getSite(gh, "my-site", false, { kinds: ["project", "note"] })) as {
+      posts: unknown[];
+      projects: unknown[];
+      notes: { slug: string; body?: string }[];
+      total: number;
+    };
+    expect(twoKinds).toMatchObject({ posts: [], total: 2 });
+    expect(twoKinds.projects).toHaveLength(1);
+    expect(twoKinds.notes).toEqual([{ slug: "pending-note", date: "2026-12-18" }]);
+
+    const single = (await session.getSite(gh, "my-site", true, { kind: "note", slug: "pending-note" })) as {
+      posts: unknown[];
+      projects: unknown[];
+      notes: { slug: string; body: string }[];
+      total: number;
+    };
+    expect(single.total).toBe(1);
+    expect(single.notes[0]).toEqual({
+      slug: note.note.slug,
+      date: "2026-12-18",
+      body: "Pending note body.",
+    });
+    const none = (await session.getSite(gh, "my-site", true, { kind: "post" })) as {
+      posts: { slug: string }[];
+      projects: unknown[];
+      notes: unknown[];
+      total: number;
+    };
+    expect(none).toMatchObject({ projects: [], notes: [], total: 1 });
+    expect(none.posts).toEqual([expect.objectContaining({ slug: "hello" })]);
+  });
+
+  it("clears project start and end with empty strings while preserving other fields", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(
+      "src/content/projects/period.md",
+      `---\ntitle: "Period project"\ncover: "/uploads/cover.png"\nlink: "https://example.com"\ndescription: "Keeps description"\norder: 3\nstart: 2025-01\nend: present\ncustomField: keep\n---\n\nBody stays.\n`,
+    );
+    const session = new AgentSession();
+    const cleared = await session.upsertProject(gh, { site: "my-site", slug: "period", start: "", end: "" });
+    expect(cleared.project).toMatchObject({
+      slug: "period",
+      title: "Period project",
+      cover: "/uploads/cover.png",
+      link: "https://example.com",
+      description: "Keeps description",
+      order: 3,
+      body: "Body stays.",
+      extra: { customField: "keep" },
+    });
+    expect(cleared.project).not.toHaveProperty("start");
+    expect(cleared.project).not.toHaveProperty("end");
+    const preview = await session.previewChanges(gh, "my-site");
+    const entry = preview.changes.find((item) => item.kind === "project" && item.slug === "period");
+    expect(entry?.content).not.toMatch(/^(start|end):/m);
+    await session.publish(gh, "my-site");
+    const stored = state.files.get("src/content/projects/period.md") ?? "";
+    expect(stored).not.toMatch(/^(start|end):/m);
+    expect(stored).toContain("customField: keep");
   });
 
   it("stages and publishes a new project with generated slug and validates fields", async () => {
@@ -626,6 +728,38 @@ describe("AgentSession", () => {
     expect(after).toContain("Updated note body.");
   });
 
+  it("generates -2/-3 collision slugs for new notes and preserves body on date-only update", async () => {
+    const { gh, state } = createFakeGitHub();
+    state.files.set(".site.json", JSON.stringify(testNotesManifest));
+    const base = `---\ndate: 2026-12-18\n---\n\nExisting note.\n`;
+    state.files.set("src/content/notes/20261218-1030.md", base);
+    state.files.set("src/content/notes/20261218-1030-2.md", base);
+    const session = new AgentSession();
+    const fixedNow = new Date(Date.UTC(2026, 11, 18, 10, 30));
+    const created = await session.upsertNote(gh, { site: "my-site", date: "2026-12-18", body: "New colliding note." }, fixedNow);
+    expect(created.note).toEqual({ slug: "20261218-1030-3", date: "2026-12-18", body: "New colliding note." });
+    await session.publish(gh, "my-site");
+    expect(state.files.has("src/content/notes/20261218-1030-3.md")).toBe(true);
+
+    const updated = await session.upsertNote(gh, {
+      site: "my-site",
+      slug: "20261218-1030-3",
+      date: "2026-12-19",
+    });
+    expect(updated.note).toEqual({
+      slug: "20261218-1030-3",
+      date: "2026-12-19",
+      body: "New colliding note.",
+    });
+    expect(updated.pending).toEqual([
+      { kind: "note", action: "update", slug: "20261218-1030-3", date: "2026-12-19" },
+    ]);
+    await session.publish(gh, "my-site");
+    const stored = state.files.get("src/content/notes/20261218-1030-3.md") ?? "";
+    expect(stored).toContain("date: 2026-12-19");
+    expect(stored).toContain("New colliding note.");
+  });
+
   it("returns deterministic preview_changes matching what publish writes", async () => {
     const { gh, state, calls } = createFakeGitHub();
     state.files.set(".site.json", JSON.stringify(testNotesManifest));
@@ -678,6 +812,7 @@ describe("AgentSession", () => {
     const guide = preview.changes.find((entry) => entry.kind === "agentGuide");
     expect(guide).toMatchObject({ action: "create" });
     expect(guide?.content).toContain("<!-- colophon:agents-guide:start -->");
+    expect(preview.pending).toContainEqual({ kind: "agentGuide", action: "create" });
     expect(JSON.stringify(preview)).not.toContain('"dir"');
 
     const again = await session.previewChanges(gh, "my-site");
@@ -700,6 +835,97 @@ describe("AgentSession", () => {
         expect(state.files.get("AGENTS.md")).toBe(entry.content);
       }
     }
+  });
+
+  it("updates an existing custom AGENTS guide and previews the exact preserved file", async () => {
+    const { gh, state } = createFakeGitHub();
+    const custom = [
+      "# My project handbook",
+      "",
+      "Keep this intro.",
+      "",
+      "<!-- colophon:agents-guide:start -->",
+      "outdated guide block",
+      "<!-- colophon:agents-guide:end -->",
+      "",
+      "Keep this footer.",
+      "",
+    ].join("\n");
+    state.files.set("AGENTS.md", custom);
+    const session = new AgentSession();
+    await session.upsertPost(gh, { site: "my-site", slug: "guide-update", title: "Guide update", body: "Body." });
+    const preview = await session.previewChanges(gh, "my-site");
+    const guide = preview.changes.find((entry) => entry.kind === "agentGuide");
+    expect(guide).toMatchObject({ kind: "agentGuide", action: "update" });
+    expect(preview.pending).toContainEqual({ kind: "agentGuide", action: "update" });
+    expect(guide?.fields).toEqual([
+      {
+        field: "AGENTS.md",
+        before: custom,
+        after: guide?.content,
+      },
+    ]);
+    expect(guide?.content).toContain("Keep this intro.");
+    expect(guide?.content).toContain("Keep this footer.");
+    expect(guide?.content).toContain("upsert_project");
+    expect(guide?.content).not.toContain("outdated guide block");
+    const published = await session.publish(gh, "my-site");
+    expect(published.summary).toContainEqual({ kind: "agentGuide", action: "update" });
+    expect(state.files.get("AGENTS.md")).toBe(guide?.content);
+    expect(state.files.get("AGENTS.md")).toContain("Keep this footer.");
+  });
+
+  it("previews mixed create/delete changes with before/after fields and deterministic order", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, { site: "my-site", slug: "hello", title: "Hello edited" });
+    await session.upsertPost(gh, {
+      site: "my-site",
+      slug: "new-post",
+      title: "New post",
+      published: "2026-12-18",
+      body: "New body",
+    });
+    const internal = session as unknown as { pending: PendingSession | null };
+    const pending = internal.pending;
+    expect(pending).not.toBeNull();
+    if (!pending) return;
+    const deletePath = "src/content/posts/hello.md";
+    pending.changes.set(deletePath, { path: deletePath, content: null });
+    pending.effective = {
+      ...pending.effective,
+      posts: pending.effective.posts.filter((post) => post.slug !== "hello"),
+    };
+    const preview = await session.previewChanges(gh, "my-site");
+    expect(preview.changes.map((entry) => `${entry.kind}:${entry.slug ?? ""}:${entry.action}`)).toEqual([
+      "post:hello:delete",
+      "post:new-post:create",
+      "agentGuide::create",
+    ]);
+    const deleted = preview.changes.find((entry) => entry.kind === "post" && entry.slug === "hello");
+    expect(deleted).toMatchObject({
+      kind: "post",
+      action: "delete",
+      slug: "hello",
+      title: "Hello",
+      content: null,
+    });
+    expect(deleted?.fields).toEqual(
+      expect.arrayContaining([
+        { field: "title", before: "Hello", after: null },
+        { field: "body", before: "Hello body.", after: null },
+        { field: "tags", before: ["start"], after: null },
+      ]),
+    );
+    expect(preview.pending).toContainEqual({
+      kind: "post",
+      action: "delete",
+      slug: "hello",
+      title: "Hello",
+    });
+    expect(preview.changes.find((entry) => entry.kind === "post" && entry.slug === "new-post")?.fields).toEqual(
+      expect.arrayContaining([{ field: "title", before: null, after: "New post" }]),
+    );
   });
 
   it("formats issues without exposing repository paths", () => {

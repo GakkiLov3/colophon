@@ -195,7 +195,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 |---|---|
 | `src/content/posts/*.md` | `title`、`published`、`description`、`tags`、`cover`。只允许扁平 `*.md`，禁止 `<slug>/index.md`。schema 要接受空字符串、未加引号的 `YYYY-MM-DD`、`tags` trim 去空 |
 | `src/content/projects/*.md` | `title`、`cover`、`link`、`description`、`order`；可选 `start` / `end`（`YYYY-MM`，`end: present` 表示至今）。只允许扁平 `*.md`。**不要**要求 `published`、`tags`、`repoUrl` |
-| `src/content/notes/*.md` | 小笺：`date`（`YYYY-MM-DD`，接受引号 / 未引号 / YAML Date）、正文 Markdown。只允许扁平 `*.md`；无标题 / 摘要 / 封面 / `tags` 字段（旧文件残留 tags 字段自然忽略）。slug 由工作台生成 `YYYYMMDD-HHmm`（冲突 `-2`），编辑不改文件名；排序 `date` 倒序，同日 slug 倒序 |
+| `src/content/notes/*.md` | 小笺：`date`（`YYYY-MM-DD`，接受引号 / 未引号 / YAML Date）、正文 Markdown。只允许扁平 `*.md`；无标题 / 摘要 / 描述 / 封面 / `tags` 字段（旧文件残留 tags 字段自然忽略）。slug 由工作台生成 `YYYYMMDD-HHmm`（冲突 `-2`），编辑不改文件名；排序 `date` 倒序，同日 slug 倒序 |
 | `src/content/spec/about.md` | 关于页正文；允许空 frontmatter；缺失时回退 `profile.bio \|\| profile.tagline`，不允许构建报错 |
 | `src/data/profile.json` | `name`、`tagline`、`avatar`、`bio`、`email`、`social[{name,url}]`。首页、关于回退、页脚、RSS、JSON-LD 都读它，禁止写死上游姓名 |
 | `src/data/site.json` | 站点设置与主题选项。主题必须自带默认值，读取嵌套键时仍要防缺省 |
