@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getLocale, t } from "../lib/i18n";
-import { themePreviewSrc } from "../lib/theme-thumb";
+import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
 import type { AppApi } from "../lib/useApp";
 
@@ -158,14 +158,14 @@ export function Setup({ app }: { app: AppApi }) {
                     <img
                       src={themePreviewSrc(theme)}
                       alt={`${theme.name} ${t("theme.preview")}`}
-                      width={1720}
-                      height={1334}
+                      width={THEME_THUMB_WIDTH}
+                      height={THEME_THUMB_HEIGHT}
                       loading="lazy"
                       decoding="async"
                       onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                     />
                   ) : (
-                    <div style={{ aspectRatio: "4/3", background: "var(--surface)" }} />
+                    <div style={{ aspectRatio: "16/10", background: "var(--surface)" }} />
                   )}
                   <div className="body">
                     <div className="name">{theme.name}</div>

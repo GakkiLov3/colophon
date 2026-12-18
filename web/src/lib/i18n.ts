@@ -121,6 +121,10 @@ const dict = {
   "posts.empty": ["还没有文章。", "No posts yet."],
   "posts.untitled": ["未命名", "Untitled"],
   "posts.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
+  "posts.confirmDeleteWithTranslations": [
+    "删除《{title}》？这会同时删除它的 {count} 个译文版本，发布后才会真正消失。",
+    "Delete “{title}”? This also removes its {count} translation(s); it disappears after you publish.",
+  ],
 
   "editor.new": ["新文章", "New post"],
   "editor.edit": ["编辑文章", "Edit post"],
@@ -313,6 +317,10 @@ const dict = {
   ],
   "projects.body": ["详情（Markdown，可选）", "Details (Markdown, optional)"],
   "projects.confirmDelete": ["删除《{title}》？发布后才会真正消失。", "Delete “{title}”? It disappears after you publish."],
+  "projects.confirmDeleteWithTranslations": [
+    "删除《{title}》？这会同时删除它的 {count} 个译文版本，发布后才会真正消失。",
+    "Delete “{title}”? This also removes its {count} translation(s); it disappears after you publish.",
+  ],
 
   "site.title": ["站点", "Site"],
   "site.lede": [

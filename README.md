@@ -27,7 +27,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.5.3** (Agent contract, 16 MCP tools). Next: **0.6.0** desktop PWA. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.5.5** (Agent contract, 16 MCP tools; per-entry post/project translations, archive filters, adaptive landing thumbnails). Next: **0.6.0** desktop PWA. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 

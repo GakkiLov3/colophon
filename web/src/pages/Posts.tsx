@@ -37,7 +37,11 @@ export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
                 className="btn btn-sm btn-ghost btn-danger"
                 aria-label={`${t("common.delete")} ${post.title || post.slug}`}
                 onClick={() => {
-                  if (confirm(t("posts.confirmDelete", { title: post.title || post.slug }))) {
+                  const translationCount = Object.keys(post.translations ?? {}).length;
+                  const message = translationCount > 0
+                    ? t("posts.confirmDeleteWithTranslations", { title: post.title || post.slug, count: translationCount })
+                    : t("posts.confirmDelete", { title: post.title || post.slug });
+                  if (confirm(message)) {
                     app.deletePost(post.slug);
                   }
                 }}

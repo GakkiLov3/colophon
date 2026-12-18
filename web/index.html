@@ -507,15 +507,15 @@
           </div>
           <div class="theme-grid">
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-fuwari/" target="_blank" rel="noopener noreferrer">
-              <div class="shot"><img class="shot-light" src="/landing/theme-fuwari-light.png" alt="Fuwari 主题：左侧个人资料卡片，右侧文章列表" width="1440" height="900" decoding="async" /><img class="shot-dark" src="/landing/theme-fuwari-dark.png" alt="" aria-hidden="true" width="1440" height="900" decoding="async" /></div>
+              <div class="shot"><img class="shot-light" src="/landing/theme-fuwari-light.png" alt="Fuwari 主题：左侧个人资料卡片，右侧文章列表" width="1440" height="900" loading="lazy" decoding="async" /><img class="shot-dark" src="/landing/theme-fuwari-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" /></div>
               <div class="theme-meta"><b>Fuwari</b><span><span data-l="zh">侧栏卡片</span><span data-l="en">Sidebar cards</span></span></div>
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-sphere/" target="_blank" rel="noopener noreferrer">
-              <div class="shot"><img class="shot-light" src="/landing/theme-sphere-light.png" alt="Astro Sphere 主题：大标题首页与单页叙事布局" width="1440" height="900" decoding="async" /><img class="shot-dark" src="/landing/theme-sphere-dark.png" alt="" aria-hidden="true" width="1440" height="900" decoding="async" /></div>
+              <div class="shot"><img class="shot-light" src="/landing/theme-sphere-light.png" alt="Astro Sphere 主题：大标题首页与单页叙事布局" width="1440" height="900" loading="lazy" decoding="async" /><img class="shot-dark" src="/landing/theme-sphere-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" /></div>
               <div class="theme-meta"><b>Astro Sphere</b><span><span data-l="zh">大标题首页</span><span data-l="en">Big-type home</span></span></div>
             </a>
             <a class="theme-card" href="https://gakkilov3.github.io/colophon-cactus/" target="_blank" rel="noopener noreferrer">
-              <div class="shot"><img class="shot-light" src="/landing/theme-cactus-light.png" alt="Astro Cactus 主题：极简单栏排版" width="1440" height="900" decoding="async" /><img class="shot-dark" src="/landing/theme-cactus-dark.png" alt="" aria-hidden="true" width="1440" height="900" decoding="async" /></div>
+              <div class="shot"><img class="shot-light" src="/landing/theme-cactus-light.png" alt="Astro Cactus 主题：极简单栏排版" width="1440" height="900" loading="lazy" decoding="async" /><img class="shot-dark" src="/landing/theme-cactus-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" /></div>
               <div class="theme-meta"><b>Astro Cactus</b><span><span data-l="zh">极简单栏</span><span data-l="en">Minimal one column</span></span></div>
             </a>
           </div>
@@ -872,6 +872,17 @@
           if (stored === "light" || stored === "dark") return;
           applyTheme(event.matches ? "dark" : "light");
         });
+      })();
+    </script>
+    <script>
+      (function () {
+        function loadHiddenThemeShots() {
+          document.querySelectorAll(".theme-card .shot-dark").forEach(function (img) {
+            if (img.loading !== "eager") img.loading = "eager";
+          });
+        }
+        if (document.readyState === "complete") setTimeout(loadHiddenThemeShots, 0);
+        else window.addEventListener("load", function () { setTimeout(loadHiddenThemeShots, 0); }, { once: true });
       })();
     </script>
   </body>

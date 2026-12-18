@@ -112,3 +112,46 @@ describe("AgentSession translations", () => {
     expect(state.files.get("src/content/projects/lamp.en.md")).toContain("## Process");
   });
 });
+
+describe("AgentSession translation deletion boundaries", () => {
+  it("does not stage or preview deletion for translations added only in the session", async () => {
+    const { gh, state } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, { site: "my-site", slug: "hello", title: "Hello" });
+    await session.publish(gh, "my-site");
+
+    await session.upsertPost(gh, {
+      site: "my-site",
+      slug: "hello",
+      translations: { en: { title: "Hello EN", description: "EN", body: "EN body" } },
+    });
+    const deleted = await session.deleteContent(gh, { site: "my-site", kind: "post", slug: "hello" });
+    expect(deleted.status).toBe("staged");
+
+    const preview = await session.previewChanges(gh, "my-site");
+    const deletes = (preview.changes as { kind: string; action: string; slug?: string; locale?: string }[]).filter(
+      (entry) => entry.kind === "post" && entry.action === "delete" && entry.slug === "hello",
+    );
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]?.locale).toBeUndefined();
+
+    await session.publish(gh, "my-site");
+    expect(state.files.has("src/content/posts/hello.md")).toBe(false);
+    expect(state.files.has("src/content/posts/hello.en.md")).toBe(false);
+  });
+
+  it("removes staged translation files when deleting an unpublished draft", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, {
+      site: "my-site",
+      slug: "draft-post",
+      title: "Draft",
+      translations: { en: { title: "Draft EN", description: "EN", body: "EN body" } },
+    });
+    const deleted = await session.deleteContent(gh, { site: "my-site", kind: "post", slug: "draft-post" });
+    expect(deleted.status).toBe("unstaged");
+    const preview = await session.previewChanges(gh, "my-site");
+    expect((preview.changes as { kind: string }[]).filter((entry) => entry.kind === "post")).toHaveLength(0);
+  });
+});

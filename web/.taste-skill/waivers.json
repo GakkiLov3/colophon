@@ -1,27 +1,27 @@
 [
   {
-    "check": "edge-left",
-    "target": "section.screen div.frame",
-    "reason": "1200px 居中双栏的右栏起点，外沿与左栏对齐；不是偏离 kit 的 12 栏内网"
+    "check": "screen-short",
+    "target": "#how section.screen",
+    "reason": "Atelier 落地页按 1440×900 一屏一段排布，但 #how 三步说明内容较短，下一段轻微露出属设计选择（见 docs/design-atelier.md）"
+  },
+  {
+    "check": "screen-height",
+    "target": "#themes section.screen",
+    "reason": "三张主题卡加标题说明的实际高度不足一整屏，保持自然内容高度而非强行拉满（见 docs/design-atelier.md）"
+  },
+  {
+    "check": "neighbour",
+    "target": "#files section.screen",
+    "reason": "自定义落地页相邻 section 自然衔接，非标准 kit 的强制整屏吸附；文章展示不遮挡内容（见 docs/design-atelier.md）"
   },
   {
     "check": "edge-left",
-    "target": "#how p.lede",
-    "reason": "两栏版式的右栏起点，与左栏外沿一致，属设计而非偏移"
+    "target": "#themes p",
+    "reason": "主题区说明放在标题右侧同一行，按 1200px 版心右沿对齐，不是偏离 12 栏内网"
   },
   {
     "check": "edge-left",
-    "target": "#how h3",
-    "reason": "三步为等宽三栏，第二三栏按等分宽度起始"
-  },
-  {
-    "check": "edge-left",
-    "target": "#themes p.lede",
-    "reason": "主题区说明放在标题右侧同一行，右栏与版心右沿对齐"
-  },
-  {
-    "check": "sparse",
-    "target": "#how",
-    "reason": "三步是有意的留白段落，一屏只放三句话，密度低是设计选择"
+    "target": "#files div.file-card",
+    "reason": "文件结构示意卡位于右栏起点，与左栏标题外沿组成 1200px 居中双栏，不是随机偏移"
   }
 ]

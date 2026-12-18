@@ -1405,12 +1405,22 @@ export class AgentSession {
           : kind === "project"
             ? pending.baseline.projects
             : pending.baseline.notes;
+      const baselineEntry =
+        kind === "note" ? undefined : (baselineList.find((item) => item.slug === slug) as Post | Project | undefined);
       const existedInBaseline = baselineList.some((item) => item.slug === slug);
-      const translationLocales = kind === "note" ? [] : Object.keys((target as Post | Project).translations ?? {});
-      const changes = deleteAgentChanges(site.manifest, kind, slug, translationLocales);
+      const targetLocales = kind === "note" ? [] : Object.keys((target as Post | Project).translations ?? {});
+      const baselineLocales = kind === "note" ? [] : Object.keys(baselineEntry?.translations ?? {});
+      const changes = deleteAgentChanges(site.manifest, kind, slug, baselineLocales);
+      const translationPathOf = (locale: string): string =>
+        kind === "post"
+          ? postTranslationPath(site.manifest, slug, locale)
+          : projectTranslationPath(site.manifest, slug, locale);
       if (!existedInBaseline) {
-        // 刚暂存、尚未发布的新内容：直接撤销草稿，不生成远端删除
+        // 刚暂存、尚未发布的新内容：直接撤销草稿（含译文），不生成远端删除
         for (const change of changes) pending.changes.delete(change.path);
+        if (kind !== "note") {
+          for (const locale of targetLocales) pending.changes.delete(translationPathOf(locale));
+        }
         pending.effective = {
           ...state,
           ...(kind === "post"
@@ -1430,6 +1440,12 @@ export class AgentSession {
             `Removed the unpublished ${kind} draft; no repository deletion is pending.`,
           ),
         };
+      }
+      if (kind !== "note") {
+        // 仅当前会话新增的译文并未写入远端，直接丢弃其暂存文件，不生成远端删除
+        for (const locale of targetLocales) {
+          if (!baselineLocales.includes(locale)) pending.changes.delete(translationPathOf(locale));
+        }
       }
       for (const change of changes) pending.changes.set(change.path, change);
       pending.effective = {
