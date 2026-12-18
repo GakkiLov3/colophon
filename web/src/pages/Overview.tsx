@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { dashboardUrl, fetchStats, getAnalyticsKey, type SiteStats } from "../lib/analytics";
 import { getLocale, t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
+import { AgentConnectSection } from "../components/AgentConnectSection";
 import { RunSteps } from "../components/RunSteps";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
@@ -203,6 +204,8 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
             />
           )}
         </section>
+
+        <AgentConnectSection site={site} />
 
         <section data-section="visits">
           <p className="label">{t("analytics.title")}</p>

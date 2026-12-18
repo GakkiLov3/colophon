@@ -1445,3 +1445,79 @@ html[data-theme="dark"] .note-card {
 }
 
 .auth-tools { position: fixed; top: 14px; right: 20px; display: flex; align-items: center; gap: 8px; z-index: 20; }
+
+/* 概览侧栏：复制给 AI 客户端的接入提示词 */
+.agent-connect__hint {
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+
+.agent-connect__button {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+}
+
+.agent-connect__button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.agent-connect__status {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+  line-height: 1.5;
+}
+
+.modal--agent {
+  width: min(640px, 100%);
+  padding: 24px;
+  gap: 14px;
+}
+
+.agent-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 16px;
+}
+
+.agent-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.agent-head .modal-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.agent-fallback-desc {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.agent-fallback-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-fallback-field label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.agent-fallback-field textarea {
+  min-height: 240px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .modal--agent {
+    padding: 18px;
+  }
+}
