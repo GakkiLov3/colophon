@@ -73,6 +73,7 @@ Colophon 是一个给所有人的个人网站发布平台：用自己的 GitHub 
 | [LESSONS.md](./LESSONS.md) | 看起来该对、实际不对的事 | 接主题、写编辑器、验收 |
 | [docs/README.md](./docs/README.md) | 设计记录、审计与各版本验收索引 | 查证据或历史 |
 | [core/README.md](./core/README.md) | Core 模块、单测与真实冒烟 | 改内容/发布引擎 |
+| [mcp/README.md](./mcp/README.md) | `@colophon/mcp` 的构建、工具面、登录与安全约定 | 使用或开发 0.5 Agent 契约 |
 
 ---
 

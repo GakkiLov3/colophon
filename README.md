@@ -73,6 +73,7 @@ Next is **0.5 — Agent contract** (content contract → MCP → per-repo `AGENT
 | [LESSONS.md](./LESSONS.md) | Things that looked right but weren't | Themes, editor, verification |
 | [docs/README.md](./docs/README.md) | Index of design notes, audits, and release acceptance records | Looking for evidence or history |
 | [core/README.md](./core/README.md) | Core module map, tests, and smoke tests | Working on the content/publish engine |
+| [mcp/README.md](./mcp/README.md) | Building `@colophon/mcp`, its tools, login, and security rules | Using or building the 0.5 agent contract (Chinese) |
 
 The maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are currently written in Chinese.
 
