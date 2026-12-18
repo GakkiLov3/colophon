@@ -672,10 +672,11 @@ export async function readFile(gh: GitHub, site: Site, path: string, ref?: strin
   }
 }
 
-export async function readManifest(gh: GitHub, owner: string, repo: string): Promise<SiteManifest> {
+export async function readManifest(gh: GitHub, owner: string, repo: string, ref?: string): Promise<SiteManifest> {
   let raw: string | null = null;
+  const query = ref ? `?ref=${encodeURIComponent(ref)}` : "";
   try {
-    const entry = await gh.request<ContentEntry>("GET", `/repos/${owner}/${repo}/contents/.site.json`);
+    const entry = await gh.request<ContentEntry>("GET", `/repos/${owner}/${repo}/contents/.site.json${query}`);
     if (entry && !Array.isArray(entry) && entry.content) raw = fromBase64(entry.content);
   } catch (error) {
     if (!(error instanceof CoreError) || error.code !== "not_found") throw error;

@@ -77,12 +77,12 @@ function issuesFromDetails(details: unknown): ReturnType<typeof publicIssue>[] |
   return issues.length > 0 ? issues.map(publicIssue) : undefined;
 }
 
-function failure(error: unknown): ToolResult {
+function failure(error: unknown, toolHint?: string): ToolResult {
   let payload: { code: string; message: string; hint?: string; issues?: ReturnType<typeof publicIssue>[] };
   if (error instanceof AuthError) {
     payload = { code: error.code, message: bi(error.message, AUTH_ERROR_EN[error.code] ?? "GitHub authentication failed."), hint: AUTH_HINT };
   } else if (error instanceof CoreError) {
-    const hint = CORE_HINTS[error.code];
+    const hint = error.code === "commit_conflict" && toolHint ? toolHint : CORE_HINTS[error.code];
     payload = {
       code: error.code,
       message: error.message,
@@ -99,11 +99,11 @@ function failure(error: unknown): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify({ error: payload }, null, 2) }], isError: true };
 }
 
-async function handle(fn: () => Promise<unknown>): Promise<ToolResult> {
+async function handle(fn: () => Promise<unknown>, toolHint?: string): Promise<ToolResult> {
   try {
     return success(await fn());
   } catch (error) {
-    return failure(error);
+    return failure(error, toolHint);
   }
 }
 
@@ -454,10 +454,16 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       annotations: { ...EXTERNAL_WRITE, title: "Switch theme", destructiveHint: true },
     },
     async (args) =>
-      handle(async () => {
-        const gh = await getGitHub();
-        return session.setTheme(gh, config, args as SetThemeInput);
-      }),
+      handle(
+        async () => {
+          const gh = await getGitHub();
+          return session.setTheme(gh, config, args as SetThemeInput);
+        },
+        bi(
+          "仓库在换主题前有新提交，主题没有切换，也不会覆盖新提交。请重新用 get_site 读取主题与内容后再试。",
+          "The repository received new commits before the theme switch. The theme was not changed and the new commits were not overwritten. Re-read the site with get_site and try again.",
+        ),
+      ),
   );
 
   server.registerTool(

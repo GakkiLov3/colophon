@@ -32,6 +32,7 @@ import {
   profilePath,
   projectChange,
   readFile,
+  readManifest,
   runStage,
   sortNotes,
   summarizeRunStages,
@@ -907,9 +908,13 @@ export class AgentSession {
     if (!themeId) throw new CoreError("invalid_input", "请选择要切换的主题 id（来自 list_templates）。");
     const site = await this.resolveSite(gh, input.site);
     const headSha = await getBranchHead(gh, site);
+    // 读取与 headSha 同一提交的 manifest：避免 resolveSite 早先读到的主题
+    // 与随后读取的 HEAD 竞态，导致 previousTheme 过期或误删新主题文件。
+    const manifest = await readManifest(gh, site.owner, site.repo, headSha);
+    const freshSite = { ...site, manifest };
     const applied = await applyThemeWithResult(
       gh,
-      site,
+      freshSite,
       { themes: config.themes, themeId },
       {
         expectedParentSha: headSha,
@@ -921,7 +926,7 @@ export class AgentSession {
       status: "switched" as const,
       site: siteId(nextSite),
       url: nextSite.url,
-      previousTheme: { id: site.manifest.id ?? null, name: site.manifest.name },
+      previousTheme: { id: freshSite.manifest.id ?? null, name: freshSite.manifest.name },
       theme: {
         id: nextSite.manifest.id ?? null,
         name: nextSite.manifest.name,

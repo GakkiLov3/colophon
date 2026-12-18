@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentSession, publicIssue, type PendingSession } from "../src/session";
-import { createFakeGitHub, testManifest, testNotesManifest } from "./fake-github";
+import { createFakeGitHub, testCactusManifest, testManifest, testNotesManifest } from "./fake-github";
 
 type SiteView = {
   site: {
@@ -1335,6 +1335,38 @@ describe("AgentSession", () => {
     expect(conflictFake.state.files.get(".site.json")).toBe(JSON.stringify(testManifest));
     expect(conflictFake.calls.some((call) => call.method === "PATCH")).toBe(false);
     expect(conflictFake.state.head).toBe("remote-moved");
+  });
+
+  it("pins set_theme manifest to the fresh HEAD after a concurrent remote theme switch", async () => {
+    const fake = createFakeGitHub();
+    const originalRequest = fake.gh.request.bind(fake.gh);
+    let raced = false;
+    (fake.gh as unknown as { request: typeof fake.gh.request }).request = (async (
+      ...args: Parameters<typeof fake.gh.request>
+    ) => {
+      if (args[0] === "GET" && args[1] === "/repos/student/my-site/git/commits/head2") {
+        return { sha: "head2", tree: { sha: "tree0" } } as never;
+      }
+      const result = await originalRequest(...args);
+      if (!raced && args[0] === "GET" && args[1] === "/repos/student/my-site/contents/.site.json") {
+        raced = true;
+        fake.state.head = "head2";
+        fake.state.files.set(".site.json", JSON.stringify(testCactusManifest));
+        fake.state.files.set("src/components/cactus/Badge.astro", "<span>cactus</span>\n");
+      }
+      return result;
+    }) as typeof fake.gh.request;
+    const session = new AgentSession();
+    const switched = await session.setTheme(fake.gh, config, { site: "my-site", theme: "fuwari" });
+    expect(raced).toBe(true);
+    expect(switched.previousTheme).toEqual({ id: "cactus", name: "Astro Cactus" });
+    expect(switched.theme.id).toBe("fuwari");
+    expect(switched.previousSha).toBe("head2");
+    expect(switched.pending).toEqual([]);
+    expect(JSON.parse(fake.state.files.get(".site.json")!) as { id?: string }).toMatchObject({ id: "fuwari" });
+    expect(fake.state.files.has("src/components/fuwari/Badge.astro")).toBe(true);
+    expect(fake.state.files.has("src/components/cactus/Badge.astro")).toBe(false);
+    expect(fake.calls.some((call) => call.method === "GET" && call.path === "/repos/student/my-site/contents/.site.json")).toBe(true);
   });
 
   it("formats issues without exposing repository paths", () => {

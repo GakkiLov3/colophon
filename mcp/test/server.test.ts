@@ -437,6 +437,32 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     await close();
   });
 
+  it("returns a theme-specific commit conflict hint without claiming staged changes", async () => {
+    const initialManifest = fake.state.files.get(".site.json");
+    const originalRequest = fake.gh.request.bind(fake.gh);
+    let headReads = 0;
+    (fake.gh as unknown as { request: typeof fake.gh.request }).request = (async (
+      ...args: Parameters<typeof fake.gh.request>
+    ) => {
+      const result = await originalRequest(...args);
+      if (args[0] === "GET" && args[1] === "/repos/student/my-site/git/ref/heads/main") {
+        headReads += 1;
+        if (headReads === 1) fake.state.head = "remote-moved";
+      }
+      return result;
+    }) as typeof fake.gh.request;
+    const conflict = await call(client, "set_theme", { site: "my-site", theme: "sphere", confirm: true });
+    expect(conflict.isError).toBe(true);
+    expect(conflict.body.error.code).toBe("commit_conflict");
+    expect(conflict.body.error.hint).toContain("主题没有切换");
+    expect(conflict.body.error.hint).toContain("theme was not changed");
+    expect(conflict.body.error.hint).not.toContain("discard_changes");
+    expect(fake.state.files.get(".site.json")).toBe(initialManifest);
+    expect(fake.state.head).toBe("remote-moved");
+    expect(fake.calls.some((call) => call.method === "PATCH")).toBe(false);
+    await close();
+  });
+
   it("reports auth_required with login instructions instead of throwing", async () => {
     const unauthServer = createColophonServer({
       config,

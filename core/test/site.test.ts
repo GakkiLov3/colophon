@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64, toBase64 } from "../src/github";
-import { applyTheme, createSite, listSites, migrateContentChanges, siteUrl } from "../src/site";
+import { applyTheme, applyThemeWithResult, createSite, listSites, migrateContentChanges, siteUrl } from "../src/site";
 import { getThemeFiles } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
 
@@ -279,6 +279,50 @@ describe("applyTheme", () => {
       details: { expectedParentSha: "old-base", localPaths: expect.arrayContaining([".site.json", "src/data/site.json"]) },
     });
     expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("applyThemeWithResult returns the site and commit details for switch and update messages", async () => {
+    const fuwariSite = {
+      owner: "student",
+      repo: "student.github.io",
+      branch: "main",
+      manifest: {
+        id: "fuwari",
+        name: "Fuwari",
+        build: { packageManager: "pnpm" as const, node: "22", command: "pnpm build", output: "dist" },
+        content: { posts: "src/content/posts", projects: "src/content/projects", profile: "src/data/profile.json" },
+        postFields: ["title", "published", "description", "tags", "cover"],
+      },
+      url: "https://student.github.io/",
+      isUserSite: true,
+    };
+    const first = makeGitHub(server());
+    const switched = await applyThemeWithResult(
+      first.gh,
+      fuwariSite,
+      { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+      { expectedParentSha: "p1" },
+    );
+    expect(switched.site.manifest.name).toBe("Astro Sphere");
+    expect(switched.commit).toMatchObject({ commitSha: "c1", previousSha: "p1" });
+    expect(switched.commit.files).toBeGreaterThan(0);
+    const switchCommit = first.calls.find(
+      (call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/commits",
+    );
+    expect((switchCommit?.body as { message?: string }).message).toBe("colophon: switch theme to sphere");
+
+    const second = makeGitHub(server());
+    const updated = await applyThemeWithResult(
+      second.gh,
+      { ...fuwariSite, manifest: { ...fuwariSite.manifest, id: "sphere", name: "Astro Sphere" } },
+      { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
+      { expectedParentSha: "p1" },
+    );
+    expect(updated.commit).toMatchObject({ commitSha: "c1", previousSha: "p1" });
+    const updateCommit = second.calls.find(
+      (call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/commits",
+    );
+    expect((updateCommit?.body as { message?: string }).message).toBe("colophon: update theme sphere");
   });
 
   it("keeps the student's site options over the new theme's defaults", async () => {

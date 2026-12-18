@@ -47,7 +47,7 @@ const testSphereManifest = {
   ],
 };
 
-const testCactusManifest = {
+export const testCactusManifest = {
   ...testNotesManifest,
   id: "cactus",
   name: "Astro Cactus",
