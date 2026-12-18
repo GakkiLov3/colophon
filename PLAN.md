@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4 / 0.5.5 已交付；新增 0.5.6 / 0.5.7 两个 0.5.x 增补：主题交互修订、关于页多语言、设计规范审核、全量双语示例内容与落地页方案；仍先于 0.6.0；双渠道验收见 AGENTS §5.1）
+修订：2026-12-19（0.5.4 / 0.5.5 已交付；新增 0.5.6 / 0.5.7 / 0.5.8 三个 0.5.x 增补：主题交互修订与归档仓库过滤、关于页多语言、设计规范审核、全量双语示例内容、落地页方案，以及全量代码审查与健壮性 / 鲁棒性迭代；仍先于 0.6.0；双渠道验收见 AGENTS §5.1）
 
 ## 0. 现状
 
@@ -10,8 +10,8 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.5.5（已交付）** —— 0.5.4 落地页明暗主题缩略图、作品卡片交互（归档筛选已按 0.5.6 移除）；0.5.5 文章/作品逐条多语言（同级 `<slug>.<locale>.md` 译文、工作台语言标签与复制正文/图片、MCP `lang`/`translations` 与 AI 翻译说明、四主题按展示语言选择并回退主语言）。**0.5.6 / 0.5.7 增补已写入计划、待实施**，完成后再更新版本号与验收文档。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md) |
-| 下一版 | 先完成 **0.5.6 → 0.5.7**（§3.0.3–3.0.4，仍属 0.5.x），再进入 **0.6.0** —— 桌面 PWA（macOS / Windows，§3.1） |
+| 当前版本 | **0.5.5（已交付）** —— 0.5.4 落地页明暗主题缩略图、作品卡片交互（归档筛选已按 0.5.6 移除）；0.5.5 文章/作品逐条多语言（同级 `<slug>.<locale>.md` 译文、工作台语言标签与复制正文/图片、MCP `lang`/`translations` 与 AI 翻译说明、四主题按展示语言选择并回退主语言）。**0.5.6 / 0.5.7 / 0.5.8 增补已写入计划、待实施**，完成后再更新版本号与验收文档。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md) |
+| 下一版 | 先完成 **0.5.6 → 0.5.7 → 0.5.8**（§3.0.3–3.0.5，仍属 0.5.x；先用 0.5.6 / 0.5.7 收口主题、内容与设计审核，再用 0.5.8 做全量代码审查与健壮性迭代），再进入 **0.6.0** —— 桌面 PWA（macOS / Windows，§3.1） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.5）与 [docs/README.md](./docs/README.md) |
 
@@ -42,9 +42,9 @@
 
 ### 3.0 v0.5.x —— 0.6.0 前的体验补齐（先于 0.6.0）
 
-> 0.5.3 之后、0.6.0 之前完成，不扩张 0.6.0 范围。已交付 0.5.4（界面与交互，需求 1–4）与 0.5.5（单篇多语言，需求 5）；2026-12-19 用户复核后新增 **0.5.6**（主题交互修订、纯归档、关于页多语言）与 **0.5.7**（双语示例内容、Web Interface Guidelines 全量审核、MCP / 多语言落地页更新方案），仍记在 0.5.x，不进入 0.6.0。
+> 0.5.3 之后、0.6.0 之前完成，不扩张 0.6.0 范围。已交付 0.5.4（界面与交互，需求 1–4）与 0.5.5（单篇多语言，需求 5）；2026-12-19 用户复核后新增 **0.5.6**（主题交互修订、纯归档、关于页多语言、已归档仓库不进入站点切换）、**0.5.7**（双语示例内容、Web Interface Guidelines 全量审核、MCP / 多语言落地页更新方案）与 **0.5.8**（全量代码审查与健壮性 / 鲁棒性迭代），仍记在 0.5.x，不进入 0.6.0。
 >
-> **状态（2026-12-19）：0.5.4 / 0.5.5 已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md) 与 [acceptance-0.5.5](./docs/acceptance-0.5.5.md)。0.5.6 / 0.5.7 待实施，见下。**
+> **状态（2026-12-19）：0.5.4 / 0.5.5 已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md) 与 [acceptance-0.5.5](./docs/acceptance-0.5.5.md)。0.5.6 / 0.5.7 / 0.5.8 待实施，见下。**
 
 #### 3.0.1 v0.5.4 —— 落地页明暗缩略图与作品卡片交互（归档筛选已于 0.5.6 撤销）
 
@@ -90,6 +90,12 @@
 - **关于页逐条多语言**：
   - 主文件 `src/content/spec/about.md`；译文 `src/content/spec/about.<locale>.md`（frontmatter `lang: <locale>`、`translationOf: about`，正文为译文 Markdown）；四主题 spec schema 接受可选 `lang` / `translationOf`。
   - 四主题关于页统一用 `findLocalizedEntry(await getCollection("spec"), "about", buildLang)` 选择当前语言并渲染（如 `about.en.md`），无译文回退 `about.md`，缺失 about 时仍回退 `profile.bio || profile.tagline`；checker 注入 `about.en.md`，验证 `/en/` 显示英文译文、其他语言显示主文件、不泄漏英文正文到非英文页；THEMES.md / AGENTS.md 更新关于页契约。
+- **已归档仓库不进入站点切换列表（2026-12-19 用户反馈）**：
+  - 事实核对：当前账号 7 个带 `.site.json` 的公开仓库中，`colophon-demo-legacy` 与 `colophon-theme-fuwari-legacy` 已归档（`archived=true`、`has_pages=false`），应从列表排除；`colophon-fuwari` 在 0.5.3 重建演示站时已取消归档（`archived=false`、在线），是正式 Fuwari 主题示例站，必须保留。`colophon-051-test` / `colophon-04-test` 已删除（API 404）。
+  - 根因：`core/src/site.ts#listSites()` 的 GraphQL `SITE_LIST_QUERY` 只读取仓库 `name / description / updatedAt / HEAD:.site.json`，没有读取 `isArchived`；归档仓库仍保留 `.site.json`，因此被 Web `SiteSwitcher` 和 MCP `get_site` 无参数列表当作正常站点返回。
+  - 修复：`SITE_LIST_QUERY` 增加 `isArchived` 并跳过已归档节点（不进入结果、不占用 `seen` 去重键，仅保留公开、`OWNER`、`HEAD:.site.json`、分页 / 去重规则）；`SiteSummary` 不返回 archived 字段，不向 UI 暴露 legacy 仓库名。
+  - 边界保护：浏览器记住的 `colophon.site` 或直接传入的仓库若后来被归档，`connectSite()` 通过 `getRepo` 的 `archived` 信息抛受控错误 `repo_archived`（Web 中英文提示“该站点仓库已归档，请先在 GitHub 取消归档”），Web 启动定位时清除失效记忆并回到正常选择 / 建站流程；MCP 同样返回受控错误，不静默读写、不产生任何 GitHub 写请求或待发布改动。不删除、不改写归档仓库内容。
+  - 测试与验收：`core/test/site.test.ts` 覆盖 archived 排除、分页混合、活跃站点顺序；`mcp/test/fake-github.ts` 与 MCP 列表测试覆盖 archived 不返回；更新 `AGENTS.md` §10 与 `mcp/README.md`。真实生产工作台「切换网站」与 MCP 生产 `get_site`（无 site）均只列 5 个活跃站点（`colophon-demo`、`colophon-fuwari`、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template`），不含两个 legacy 仓库；已归档仓库直接连接 / 被记住场景返回受控提示。
 - **验收与退出条件**：`pnpm sync:kit:check`（四主题 20 文件一致）与 `pnpm check:theme all`（四主题 root / `/demo/` / 空态 / 多语言 PASS）；同步四主题示例站并确认生产页面：归档页无筛选 UI、无 `data-archive-filter`；内容卡片三个入口指向正确且带 base；Fuwari 顶栏「文章」、Sphere / Cactus 顶栏顺序正确；Fuwari 作品标题 hover 箭头由隐藏左移变为显现平移动画；关于页 `/en/about/` 显示英文、`/about/` 显示中文；真实生产浏览器 / MCP 双渠道证据写入验收文档；subagent 对抗式复审 PASS。
 
 #### 3.0.4 v0.5.7 —— 双语示例内容、Web Interface Guidelines 全量审核与 Landing Page 更新方案
@@ -137,7 +143,55 @@
      - **主题契约区块更新**：四主题 + 模板一览增加「地板能力」徽标（小笺热力图、作品详情多图正文、逐条多语言含关于页、纯归档、Colophon 页脚署名），明暗双缩略图继续跟随落地页明暗；每张主题卡固定链接对应主题示例站。
      - **真实内容与链接**：四个示例站统一指向同一林小满「半满」中英双语站点（`colophon-fuwari` / `colophon-sphere` / `colophon-cactus` 固定主题 + `colophon-demo` 真实验收站），landing 文案可引用真实文章 / 作品 / 用户自行接 GoatCounter、可迁移仓库的事实；不放虚构用户 logo 或数据。
      - **交互与可访问性**：单屏一段的节奏、1440/768/390 明暗无位移；新增代码 / prompt 复制按钮键盘可达与 `aria-live` 反馈；按 §3.0.4 审核先修正 landing 现有 Medium / Low 项（本地化 aria、alt、主题按钮语义、navigator.languages、图片加载策略、触摸目标、数字与标题大小写、Twitter meta）。
-   - 实施与验收：方案先行写入 PLAN；实际改版另开 0.5.7 任务提交，需更新 `web/index.html`（含文案 / 数据 / 区块）、`copy-lint` 0 FAIL、layout check 清理或更新 waivers、`pnpm build`、生产部署并浏览器核对双渠道；不在本步直接改版。
+   - 实施与验收：方案先行写入 PLAN；实际改版另开任务提交，需更新 `web/index.html`（含文案 / 数据 / 区块）、`copy-lint` 0 FAIL、layout check 清理或更新 waivers、`pnpm build`、生产部署并浏览器核对双渠道；不在本步直接改版。
+
+#### 3.0.5 v0.5.8 —— 全量代码审查与健壮性 / 鲁棒性迭代
+
+> **触发（2026-12-19 用户要求）**：针对所有 Colophon 相关需求做全量代码审查，并针对审查发现持续迭代修复；本轮额外把**健壮性与鲁棒性**作为独立审查维度与准入门槛，形成正式审计文档与验收记录。排在 0.5.6 / 0.5.7 之后、0.6.0 之前，仍属 0.5.x。
+
+**审查范围（全部 Colophon 相关仓库与契约）**
+
+1. **主仓 `Colophon`**：`core/`（content / types / site / options / validate / agent / publish / github / graphql-site / runs / history / url 等）、`mcp/`（session / server / 工具 schema / auth / preview / 并发与 confirm 门禁）、`web/`（工作台编辑器 / 列表 / 主题 / 站点 / 小笺 / 历史 / 设置、`useApp`、pending 与冲突、tab 同步、未保存守卫、发布轮询、WYSIWYG / Markdown 编辑器、i18n、`index.html` 落地页、样式与 PWA 资产）、Pages Function OAuth 回调、构建脚本、`.github/workflows` / CI、测试与文档。
+2. **主题仓 `colophon-themes`**：`_shared/` 共享层（`localized-content`、`markdown`、`notes`、`i18n`、`images`、`ColophonCredit`、`build-multilingual`、`Head` 等）、Fuwari / Cactus / Sphere / Template 四套主题、`scripts/check-theme.mjs` / `sync-kit.mjs`、`themes.json`、CI、`THEMES.md` / README。
+3. **独立模板仓 `colophon-theme-template`**：与 `colophon-themes/themes/template` 逐文件一致（除 `.github`），独立构建与 checker 一致。
+4. **示例站与产出站**：`colophon-demo`、`colophon-fuwari`、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template` 的仓库内容 / `.site.json` / workflow / `scripts/colophon-base.mjs` / `AGENTS.md`，以及线上页面、RSS、robots、sitemap、图片、跳转和缓存后的真实表现。
+5. **跨仓库契约与文档真实性**：`AGENTS.md`、`THEMES.md`、`PLAN.md`、README（中英）、`mcp/README.md`、changelog / 版本号、验收与审计文档；核对工具 schema / 描述 / 指南文本是否与实际行为一致，旧站点升级 / 换主题 / 回退路径是否兼容。
+
+**审查维度（健壮性与鲁棒性为一等维度）**
+
+- **功能与契约正确性**：逐条对照 0.1–0.5.x 需求与主题地板能力——路由、内容字段与序列化、文章/作品逐条多语言与关于页译文、作品详情正文与多图、小笺热力图与隔离、纯归档、导航与内容卡片、落地页明暗缩略图与主题卡固定链接、工作台编辑/保存锁/冲突/删除、MCP 16 工具与 `confirm:true` 门禁、OAuth 仅 `public_repo`。
+- **网络与 GitHub API 失败模式**：401 / 403 / 404 / 409 / 422 / 429 / 5xx、secondary rate limit、超时与 `AbortSignal`、断网/重连、部分成功响应、GraphQL 部分错误与空 `viewer`、分页边界（多页、空页、重复 cursor/循环、>100 仓与 >1000 仓截断、archived / fork / private 过滤、去重）、REST 兼容回退、Actions 轮询 deadline / 连续失败 / 取消、Pages 缓存（`max-age=600`）与重试幂等性。
+- **并发、状态机与数据完整性**：多标签页广播/租约、刷新后 pending 恢复、远端 HEAD 漂移与冲突保留（包含图片 base64 与译文文件）、重复提交 / 双击、重试不重复 commit、删除主条目连带译文、归档仓库无写请求、保存中导航 / 卸载 / 关闭、冲突弹窗焦点与 inert、失败后不丢草稿。
+- **输入边界与坏数据**：frontmatter YAML（引号、冒号、CRLF、BOM、emoji、控制字符、缺字段、重复键）、日期 / slug / 路径合法性、路径穿越与 symlink、大小写/Unicode 碰撞、tag NFC/NFD 与 slug 编码、超长 title/description/tags/正文、空文件/缺失文件/孤儿译文/无效 locale/重复译文、上传 5MB 边界与真实魔数、损坏 base64、主题 manifest/选项 JSON 异常、旧版本持久化 pending 结构。
+- **浏览器与存储健壮性**：localStorage/sessionStorage 不可用、配额超限、写入失败、缓存损坏、旧 schema 迁移、OAuth 一次性回调重放与重复消费、token 仅 `sessionStorage`、token 失效 / 401 / 403 处理、离线 / 在线切换、未保存守卫（含浏览器前进/后退与 Navigation API 降级）、弹窗焦点陷阱与 Esc / 外部点击。
+- **安全与隐私**：Markdown/HTML 渲染与 XSS、URL 白名单（`/`、`http(s)`、`mailto:`）、危险协议与协议相对 URL、外链 `rel`、iframe/video 降级、上传拒 SVG 与 MIME/魔数、删除受控 WeakSet 凭证、预览与实际提交一致性、GitHub 客户端不向第三方发 token、日志/错误不泄密、OAuth state/redirect 校验与开放重定向、依赖与供应链、GitHub Actions 权限最小化、`postMessage`/广播来源校验。
+- **构建 / 部署与降级**：主题注册表 / 主题仓不可用、GitHub Actions 安装失败/超时/取消、多语言 `_astro` 去重与引用重写、子路径 `BASE_PATH` 与 base 不重复、各语言 shell 的 `hreflang/canonical/sitemap/RSS`、KaTeX/字体/图片懒加载与宽高、空站点（无文章/作品/小笺/关于缺失）构建与空态、缺失图片/资源 404 降级、无 JS 基线、reduced motion / 触控目标 / 暗色模式。
+- **测试与可诊断性**：边界与失败路径的测试覆盖、fault-injection / fake GitHub 可靠性、是否依赖随机时间或外部网络、错误是否可操作且本地化、日志/诊断是否足够定位但不过度暴露。
+
+**执行方式与迭代闭环**
+
+1. **基线门禁**：Core / MCP / Web typecheck、测试、严格 unused、Web build；`pnpm sync:kit:check`、`pnpm check:theme all`；`copy-lint`、layout check；模板与主题模板一致性检查；记录基线结果。
+2. **并行独立只读审查 + 红队探针**（subagent，只读或 `/tmp` 副本复现，不改运行中的仓库）：
+   - A 轨：Core / 数据模型 / 安全 / 并发 / GitHub API / MCP 协议与门禁。
+   - B 轨：Web 工作台 / 落地页 / OAuth / 存储 / 可访问性与本地化 / 健壮性。
+   - C 轨：`_shared` + 四主题 + 独立模板 + checker / CI / 主题契约。
+   - D 轨：五个示例 / 模板仓库（工作流、脚本、AGENTS、旧站升级兼容）与生产站点。
+   - E 轨：红队与鲁棒性故障注入（异常响应、断网、超时、损坏数据、超大/Unicode/边界输入、并发竞争、恢复与重试）。
+3. **审计文档与分级**：发现写入 `docs/audit-0.5.x.md`，每条包含 ID、轨道、严重级别（High / Medium / Low）、文件:行号、证据/复现、影响与修复建议；产出轨迹与未覆盖项如实记录。High / Medium 全部修复；Low 必须修复或有明确理由并经用户确认，不留“未解释残余”。
+4. **迭代修复**：按「安全与数据完整性 → 健壮性/失败恢复 → 功能契约 → 体验/可访问性 → 清理与文档」排序，小步提交；每条修复补回归测试（优先补充对应 fake / fault-injection 测试）。每轮修复后重跑全套门禁并部署到真实生产，受影响的旧站 / 示例站同步验证。
+5. **独立复审**：修复完成后用全新只读 subagent 复核原发现是否关闭、是否引入回归，并针对相同维度补抽查；首轮 FAIL 必须修复后复审，直至 PASS 且无未解释 High / Medium / Low。
+6. **真实生产验收（双渠道，按 AGENTS §5.1）**：
+   - 浏览器（ego-browser / CUA）：生产 `https://colophonapp.pages.dev/` 落地页与 `/app/` 工作台，覆盖登录、站点列表、读写、冲突 / 失败恢复、离线 / 缓存、多语言、删除边界、Esc / 焦点、明暗与响应式。
+   - MCP：更新后的生产单文件 server（`~/.config/colophon-mcp/server.mjs`、`https://colophonapp.pages.dev/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs` 三者 SHA-256 一致，`--version` 与工具数正确）对真实示例站做只读 / 暂存 / 校验 / 发布 / 删除 / 错误分支的正反向验证；确认 `magpie library sync`。
+   - 生产站点：`colophon-demo`、`colophon-fuwari`、`colophon-cactus`、`colophon-sphere`、`colophon-theme-template` 的 Actions、页面、资源与多语言路由；由于 Pages 约 10 分钟缓存，验证新部署时等待缓存过期或用缓存禁用探针，并在正常访问下复查最终状态。
+7. **文档与交付**：更新 `PLAN.md` / `AGENTS.md`（如契约变更）/ README / `docs/README.md` / `docs/audit-0.5.x.md` / `docs/acceptance-0.5.8.md`；若发布新版本，同步 `APP_VERSION`、`changelog.json`、MCP 版本号、相关测试期望与文档中的工具面 / 版本号（不为了审计擅自增加工具面或服务器依赖）。
+
+**验收与退出条件**
+
+- 审计覆盖全部范围与维度，审计文档逐条列出发现、修复提交、回归测试与关闭状态；**无未解释 High / Medium / Low**，独立对抗式复审 **PASS**。
+- Core / MCP / Web typecheck、全部测试、严格 unused、Web build 通过；`pnpm sync:kit:check`、`pnpm check:theme all` 四主题 root / `/demo/` / 空态 / 多语言 PASS；主题模板与独立模板仓一致；`copy-lint` 0 FAIL，layout check 无非豁免新增偏差；CI 全绿。
+- Web Interface Guidelines 审核项（0.5.7 记录）已修复项复测通过，未修复项有明确取舍记录；真实生产浏览器与 MCP 双渠道证据齐全；真实站点全部可访问、无回归。
+- 一条可复现的健壮性验收集（异常输入 / 网络失败 / 存储异常 / 并发冲突 / 边界数据）作为长期回归测试保留。
 
 ### 3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，下一版先做）
 
