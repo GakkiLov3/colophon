@@ -9,6 +9,7 @@ import {
   verifyGitHubToken,
   writeStoredToken,
 } from "./auth";
+import { SERVER_VERSION } from "./config";
 import { createColophonServer } from "./server";
 
 export interface CliDeps {
@@ -20,7 +21,7 @@ export interface CliDeps {
   now?: () => number;
 }
 
-const USAGE = `Colophon MCP ${"0.5.0"}
+const USAGE = `Colophon MCP ${SERVER_VERSION}
 
 用法：
   colophon-mcp                 在 stdio 上启动 MCP server（给 Claude Code / Cursor 等客户端）
@@ -49,7 +50,7 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
     return 0;
   }
   if (command === "--version" || command === "-v") {
-    out("0.5.0");
+    out(SERVER_VERSION);
     return 0;
   }
   if (command && !["serve", "login", "logout", "status"].includes(command)) {

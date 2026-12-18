@@ -103,10 +103,16 @@ export function applyOptionPatch(
         merged = { ...merged, identity: value };
         continue;
       }
-      const cleaned: Record<string, string> = {};
+      const cleaned: Record<string, unknown> = {};
       for (const field of ["logo", "favicon", "footer"] as const) {
         const raw = value[field];
-        if (typeof raw === "string" && raw.trim() !== "") cleaned[field] = raw.trim();
+        if (raw === undefined || raw === null) continue;
+        if (typeof raw === "string") {
+          if (raw.trim() !== "") cleaned[field] = raw.trim();
+        } else {
+          // 非字符串保留给 validateIdentityAndMenu 报错，不能静默忽略
+          cleaned[field] = raw;
+        }
       }
       if (Object.keys(cleaned).length === 0) {
         const next = { ...merged };

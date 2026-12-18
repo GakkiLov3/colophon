@@ -99,6 +99,7 @@ describe("prepareOptionsUpdate", () => {
 
   it("surfaces invalid identity, menu, language and option values as errors", () => {
     expect(prepareOptionsUpdate(notesManifest, {}, { identity: "nope" }).issues[0]).toMatchObject({ level: "error", code: "identity_invalid" });
+    expect(prepareOptionsUpdate(notesManifest, {}, { identity: { logo: 42 } }).issues[0]).toMatchObject({ level: "error", code: "identity_invalid" });
     expect(prepareOptionsUpdate(notesManifest, {}, { menu: "nope" }).issues[0]).toMatchObject({ level: "error", code: "menu_invalid" });
     const routed = { ...notesManifest, routes: [{ path: "/", label: "首页" }, { path: "/posts/", label: "文章" }] };
     expect(prepareOptionsUpdate(routed, {}, { menu: [{ label: "首页", href: "https://evil.example" }] }).issues[0]).toMatchObject({ level: "error", code: "menu_target" });

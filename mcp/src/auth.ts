@@ -275,7 +275,7 @@ export async function verifyGitHubToken(
   }
   if (!response.ok) {
     throw new AuthError(
-      response.status === 401 ? "auth_failed" : "auth_failed",
+      "auth_failed",
       response.status === 401 ? "GitHub 登录无效或已过期，请重新登录。" : `GitHub 登录验证失败（HTTP ${response.status}）。`,
     );
   }
