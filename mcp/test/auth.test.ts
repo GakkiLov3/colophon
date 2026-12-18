@@ -14,6 +14,7 @@ import {
   writeStoredToken,
 } from "../src/auth";
 import { runCli } from "../src/cli";
+import { SERVER_VERSION } from "../src/config";
 
 const tempDirs: string[] = [];
 async function tempFile(): Promise<string> {
@@ -248,7 +249,7 @@ describe("CLI", () => {
   it("prints help/version and rejects unknown commands without touching stdout protocol", async () => {
     const out: string[] = [];
     expect(await runCli(["--version"], { stdout: (line) => out.push(line) })).toBe(0);
-    expect(out).toEqual(["0.5.0"]);
+    expect(out).toEqual([SERVER_VERSION]);
     const err: string[] = [];
     expect(await runCli(["nope"], { stdout: () => undefined, stderr: (line) => err.push(line) })).toBe(2);
     expect(err.join("\n")).toContain("未知命令");
