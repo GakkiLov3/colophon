@@ -1,5 +1,6 @@
 import { fromBase64, GitHub } from "./github";
-import { normalizeLangOption, pruneMenu, validateIdentityAndMenu, validateLangOption, validateOptions, writeOption } from "./options";
+import { AGENTS_GUIDE_PATH, agentsGuideChange } from "./agents-guide";
+import { normalizeLangOption, prepareOptionsUpdate, pruneMenu } from "./options";
 import { CoreError } from "./errors";
 import {
   parseNote,
@@ -147,6 +148,15 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
 
   const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
   if (files.length === 0) throw new CoreError("template_unavailable", `主题 ${theme.id} 是空的。`);
+  const manifestFile = files.find((file) => file.path === ".site.json");
+  if (!manifestFile) throw new CoreError("template_unavailable", `主题 ${theme.id} 缺少 .site.json。`);
+  let themeManifest: SiteManifest;
+  try {
+    themeManifest = parseManifestValue(JSON.parse(fromBase64(manifestFile.content.base64)) as unknown);
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "invalid_manifest") throw error;
+    throw new CoreError("invalid_manifest", "主题的 .site.json 不是合法 JSON。");
+  }
 
   try {
     await gh.request("POST", `/repos/${options.skeleton.owner}/${options.skeleton.repo}/generate`, {
@@ -165,11 +175,18 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   }
 
   const repo = await waitForRepo(gh, user.login, options.repoName);
+  const target = toSite(user.login, options.repoName, repo.default_branch, themeManifest);
+  const existingGuide = await readFile(gh, target, AGENTS_GUIDE_PATH, repo.default_branch);
+  const guide = agentsGuideChange(target, existingGuide);
+  const changes: FileChange[] = files
+    .filter((file) => file.path !== AGENTS_GUIDE_PATH)
+    .map((file) => ({ path: file.path, content: file.content }));
+  if (guide) changes.push(guide);
 
   await commitChanges(
     gh,
     { owner: user.login, repo: options.repoName, branch: repo.default_branch },
-    files,
+    changes,
     `colophon: apply theme ${theme.id}`,
   );
 
@@ -380,7 +397,13 @@ export async function applyTheme(
   const isExistingSpec = (path: string) => path.startsWith("src/content/spec/") && existing.has(path);
 
   const changes: FileChange[] = files
-    .filter((file) => !isContent(file.path) && !isProtectedNotes(file.path) && !isExistingSpec(file.path))
+    .filter(
+      (file) =>
+        file.path !== AGENTS_GUIDE_PATH &&
+        !isContent(file.path) &&
+        !isProtectedNotes(file.path) &&
+        !isExistingSpec(file.path),
+    )
     .map((file) => ({ path: file.path, content: file.content }));
 
   // 主题自带的 src/data/site.json 是"新主题的默认值"；学生已经设置过的值必须留下，
@@ -425,6 +448,7 @@ export async function applyTheme(
     isProtectedNotes(path) ||
     path.startsWith("src/content/spec/") ||
     path === "src/data/site.json" ||
+    path === AGENTS_GUIDE_PATH ||
     path === ".site.json";
 
   const staleDeletes = new Set<string>();
@@ -449,6 +473,10 @@ export async function applyTheme(
 
   const migrated = await migrateContentChanges(gh, site, state, target.content, existingBlobs);
   changes.push(...migrated);
+
+  const existingGuide = await readFile(gh, site, AGENTS_GUIDE_PATH, site.branch);
+  const guide = agentsGuideChange({ ...site, manifest: target }, existingGuide);
+  if (guide) changes.push(guide);
 
   const sameTheme = site.manifest.id !== undefined && site.manifest.id === theme.id;
   await commitChanges(
@@ -501,63 +529,6 @@ function parseOptions(raw: string | null): Record<string, unknown> {
   }
 }
 
-function applyOptionPatch(
-  base: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  let merged = base;
-  for (const [key, value] of Object.entries(patch)) {
-    if (key === "identity") {
-      if (value === undefined || value === null) {
-        const next = { ...merged };
-        delete next.identity;
-        merged = next;
-        continue;
-      }
-      if (!isPlainObject(value)) continue;
-      const cleaned: Record<string, string> = {};
-      for (const field of ["logo", "favicon", "footer"] as const) {
-        const raw = value[field];
-        if (typeof raw === "string" && raw.trim() !== "") cleaned[field] = raw.trim();
-      }
-      if (Object.keys(cleaned).length === 0) {
-        const next = { ...merged };
-        delete next.identity;
-        merged = next;
-      } else {
-        merged = { ...merged, identity: cleaned };
-      }
-      continue;
-    }
-    if (key === "menu") {
-      if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
-        const next = { ...merged };
-        delete next.menu;
-        merged = next;
-        continue;
-      }
-      if (Array.isArray(value)) {
-        merged = {
-          ...merged,
-          menu: value.map((item) =>
-            isPlainObject(item)
-              ? {
-                  ...item,
-                  ...(typeof item.label === "string" ? { label: item.label.trim() } : {}),
-                  ...(typeof item.href === "string" ? { href: item.href.trim() } : {}),
-                }
-              : item,
-          ),
-        };
-      }
-      continue;
-    }
-    if (value === undefined) continue;
-    merged = writeOption(merged, key, value);
-  }
-  return merged;
-}
-
 /** 站点选项（主题色等）写进主题约定的 src/data/site.json */
 export async function updateOptions(
   gh: GitHub,
@@ -572,21 +543,13 @@ export async function updateOptions(
   const data = parseOptions(current);
 
   // 用同一套校验器检查传入的设置：包括主题选项范围/步长、语言和站点身份/菜单。
-  const validationInput = applyOptionPatch({}, options);
-  const issues = [
-    ...validateOptions(validationInput, site.manifest),
-    ...validateIdentityAndMenu(validationInput, site.manifest),
-  ];
-  if (options.lang !== undefined) {
-    const langIssue = validateLangOption(options.lang, site.manifest);
-    if (langIssue) issues.push(langIssue);
-  }
-  const firstError = issues.find((issue) => issue.level === "error");
+  const prepared = prepareOptionsUpdate(site.manifest, data, options);
+  const firstError = prepared.issues.find((issue) => issue.level === "error");
   if (firstError) {
-    throw new CoreError("invalid_input", firstError.message, { details: { issues } });
+    throw new CoreError("invalid_input", firstError.message, { details: { issues: prepared.issues } });
   }
 
-  const merged = normalizeLangOption(applyOptionPatch(data, options), site.manifest);
+  const merged = prepared.options;
   return commitChangesDetailed(
     gh,
     { owner: site.owner, repo: site.repo, branch: site.branch },

@@ -1,3 +1,4 @@
+import { CoreError } from "./errors";
 import type { Issue, SiteManifest, SiteOption } from "./types";
 import { isSafeAssetUrl, isSafeLinkUrl } from "./url";
 
@@ -75,6 +76,103 @@ export function effectiveOptions(manifest: SiteManifest, options: Record<string,
     result[option.key] = optionValue(option, options);
   }
   return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 把局部选项补丁叠到现有选项上：identity / menu 支持 null 清空，
+ * 非法类型保留下来交给 validateOptions / validateIdentityAndMenu 报错。
+ */
+export function applyOptionPatch(
+  base: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  let merged = base;
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === "identity") {
+      if (value === undefined || value === null) {
+        const next = { ...merged };
+        delete next.identity;
+        merged = next;
+        continue;
+      }
+      if (!isPlainObject(value)) {
+        merged = { ...merged, identity: value };
+        continue;
+      }
+      const cleaned: Record<string, string> = {};
+      for (const field of ["logo", "favicon", "footer"] as const) {
+        const raw = value[field];
+        if (typeof raw === "string" && raw.trim() !== "") cleaned[field] = raw.trim();
+      }
+      if (Object.keys(cleaned).length === 0) {
+        const next = { ...merged };
+        delete next.identity;
+        merged = next;
+      } else {
+        merged = { ...merged, identity: cleaned };
+      }
+      continue;
+    }
+    if (key === "menu") {
+      if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+        const next = { ...merged };
+        delete next.menu;
+        merged = next;
+        continue;
+      }
+      if (Array.isArray(value)) {
+        merged = {
+          ...merged,
+          menu: value.map((item) =>
+            isPlainObject(item)
+              ? {
+                  ...item,
+                  ...(typeof item.label === "string" ? { label: item.label.trim() } : {}),
+                  ...(typeof item.href === "string" ? { href: item.href.trim() } : {}),
+                }
+              : item,
+          ),
+        };
+      } else {
+        merged = { ...merged, menu: value };
+      }
+      continue;
+    }
+    if (value === undefined) continue;
+    merged = writeOption(merged, key, value);
+  }
+  return merged;
+}
+
+export interface PreparedOptionsUpdate {
+  options: Record<string, unknown>;
+  issues: Issue[];
+}
+
+/** 校验并合并站点/主题选项补丁，供工作台与 MCP 共用。 */
+export function prepareOptionsUpdate(
+  manifest: SiteManifest,
+  current: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): PreparedOptionsUpdate {
+  if (!isPlainObject(patch)) throw new CoreError("invalid_input", "站点设置格式不对。");
+  const validationInput = applyOptionPatch({}, patch);
+  const issues = [
+    ...validateOptions(validationInput, manifest),
+    ...validateIdentityAndMenu(validationInput, manifest),
+  ];
+  if (patch.lang !== undefined) {
+    const langIssue = validateLangOption(patch.lang, manifest);
+    if (langIssue) issues.push(langIssue);
+  }
+  return {
+    options: normalizeLangOption(applyOptionPatch(current, patch), manifest),
+    issues,
+  };
 }
 
 export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {

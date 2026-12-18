@@ -88,7 +88,13 @@ describe("createSite", () => {
 
     const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
     const paths = (tree?.body as { tree: { path: string }[] }).tree.map((entry) => entry.path);
-    expect(paths.sort()).toEqual([".site.json", "astro.config.mjs"]);
+    expect(paths.sort()).toEqual([".site.json", "AGENTS.md", "astro.config.mjs"]);
+    const blobs = calls
+      .filter((call) => call.path === "/repos/student/student.github.io/git/blobs")
+      .map((call) => fromBase64((call.body as { content: string }).content));
+    const guide = blobs.find((text) => text.includes("<!-- colophon:agents-guide:start -->") && text.includes("Colophon 站点 — Agent 指南"));
+    expect(guide).toContain("src/content/posts/*.md");
+    expect(guide).toContain("https://student.github.io/");
 
     expect(calls.some((call) => call.path === "/repos/student/student.github.io/pages")).toBe(true);
   });

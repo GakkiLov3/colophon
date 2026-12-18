@@ -17,3 +17,5 @@ export * from "./graphql-site";
 export * from "./activity";
 
 export * from "./url";
+export * from "./agents-guide";
+export * from "./agent";
