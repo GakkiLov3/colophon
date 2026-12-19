@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）**）
 
 ## 0. 现状
 
@@ -11,7 +11,7 @@
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
 | 当前版本 | **0.6.0（已交付）** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试；**0.6.0 桌面 PWA：manifest / maskable 图标、/app/ 壳 Service Worker、安装入口与 Safari 引导、离线提示与能力守卫、用户确认更新与旧缓存清理**。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)、[0.6.0](./docs/acceptance-0.6.0.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md) |
-| 下一版 | 待定（0.6.0 桌面 PWA 已交付；长期候选见 §3.3） |
+| 下一版 | **0.6.1 —— Firefly 旗舰主题**（0.6.1–0.6.8 逐主题接入，0.6.9 主题能力清单与公开打磨，见 §3.2） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.0）与 [docs/README.md](./docs/README.md) |
 
@@ -375,10 +375,124 @@
 | 更新提示打断写作 | waiting worker 不自动 skipWaiting；先走未保存守卫确认；只有用户点击刷新才 reload；离线不显示可立即更新 |
 | Windows / Safari 环境缺失导致假通过 | 按实际环境如实记录测试矩阵；不可测边界写明，不用模拟结果冒充真机通过；Safari 引导文案与实机菜单核对 |
 | 预缓存体积膨胀影响启动 | 只收 app 入口及动态依赖；设 ≤ 6 MB 目标并在构建日志列出明细；排除 landing / MCP / 用户图片；安装异步不阻塞首屏 |
-### 3.2 之后的 0.6.x / 1.0 —— 打磨与公开
+### 3.2 v0.6.x —— 逐主题接入、主题能力矩阵与公开前打磨
 
-- 基础打磨：错误文案全量中文化、新手引导、本地优先草稿增强、文档、6+ 主题、升级路径（离线壳由 §3.1 完成）。
-- 公开与稳定：内置主题可访问性与本地化继续达标、再评估移动端；不增加新的平台业务或服务器依赖。把 Agent 契约与桌面 PWA 变成稳定、可公开使用的版本。
+> **2026-12-19 路线确认**：前面讨论过的新主题不搁置，全部各做一个 `0.6.x` 版本，按顺序 **Firefly → Gyoza → Whono → Constructa → Starfolio → Misthaven → Zaggonaut → Multiterm** 逐个开发、验收、发布；每版只推进一个主题，独立交付，不把多个主题塞进同一版。八个主题版本之后用 **0.6.9** 收口主题能力清单（Landing / App 主题功能列表）、公开前打磨与文档，再进入 1.0。
+>
+> **Fuwari 去留**：0.6.1 先以新主题 `firefly` 落地，不原地把已交付的 `fuwari` 换掉；等 Firefly 通过全部地板检查、示例站验收与对抗式复审后，再决定 Fuwari 保留为“轻量经典款”（推荐，默认方案）还是正式退役。若退役，必须单独写迁移说明并处理 `themes.json`、主题卡固定链接与 `colophon-fuwari` 示例站；不静默顶替已有用户站点。最终可选主题数为 **11 套**（保留 Fuwari）或 **10 套**（退役 Fuwari），均满足 6+ 主题目标。
+
+#### 3.2.1 全站能力边界：平台能力、主题地板能力与主题额外能力
+
+**A. 平台级能力（与主题无关，Colophon 统一提供）**
+
+- GitHub OAuth（仅 `public_repo`）登录、建站、站点切换与连接已有站点；归档仓库自动排除。
+- 统一内容模型：`posts`（文章）、`projects`（作品，正文 = 完整 Markdown）、`notes`（小笺）、`spec/about.md` + `about.<locale>.md`、`src/data/profile.json`、`src/data/site.json`；文章 / 作品 / 关于页同级译文文件。
+- 工作台与 MCP 共用 Core 校验：单次提交发布、GitHub Actions 构建、进度 / 历史、回退与冲突处理、图片上传与安全校验、主题切换 / 更新主题文件。
+- 站点级设置：`lang`、`shareImage`、`identity`、`menu`、`features.robots`、`analytics`（GoatCounter 直连）、`verification`；主题设置白名单与未知键 / 凭据拒绝。
+- 16 个 MCP 工具、Device Flow、预览 / `validate` / `confirm: true` 门禁、受管 `AGENTS.md` 与双语错误；历史回退仍只在浏览器。
+- 工作台中英双语、桌面 PWA（安装、离线壳、本地草稿、用户确认更新）、本地草稿与待发布暂存；不新增服务端 / 数据库 / 后台同步。
+
+> 这些能力不属于某一个主题；新增主题不需要重写平台层。若某个主题需要新的平台级能力（例如音乐资产/歌单管理），先单独评审数据模型、权限与工作台入口，不默认扩 Core。
+
+**B. 主题地板能力（所有可上架主题 + `themes/template`，checker 强制）**
+
+| 能力域 | 地板要求（必须全部满足） |
+|---|---|
+| 路线与页面 | 12 条必需路由 + `/404`：`/`、`/posts/<slug>/`、`/projects/`、`/projects/<slug>/`、`/about/`、`/archive/`、`/tags/`、`/notes/`、`/rss.xml`、`/robots.txt`、`/sitemap-index.xml`、`/404`，加文章 / 标签等既有契约路由 |
+| 内容契约 | 使用 Colophon 内容目录与扁平 Markdown 文件；文章 `title/published/description/tags/cover`；作品 `title/cover/link/description/order/start/end`（`order` 升序、`start/end` 为 `YYYY-MM` / `present`）；作品正文完整 Markdown；`about.md` 可空 frontmatter；小笺只有 `date` + Markdown。不要求用户改写成主题私有数据文件（`cv.json`、`resume.tsx`、`configuration.toml` 等必须改造为 Colophon 内容模型或生成适配层） |
+| 作品详情 | `/projects/<slug>/` 渲染作品 Markdown（标题 / 封面 / 简介 / 时段 / 外链 / 返回列表），列表卡片链接到详情；正文使用共享 Markdown 能力，支持多图与文字穿插 |
+| 小笺地板 | `/notes/` 365 天热力图（53×7、365 格、0–4 级、本地化月份）+ 月→日时间线 + 点击跳当天 + 本地化空状态；无 `/notes/tag/`、无标签 UI；不进归档 / RSS / 标签 / 搜索 |
+| 归档与标签 | `/archive/` 只有文章 + 作品双时间线、`data-timeline="posts\|projects"`、`#posts` / `#projects` 锚点与排序 / 时段；**纯归档，不做任何筛选器、`?tag=` / `?category=` 过滤或空态**；标签只走 `/tags/` 与 `/tags/<slug>/` |
+| 多语言内容 | 主题语言外壳（至少完整覆盖 `zh_CN` / `en`）；逐条文章 / 作品译文 `<slug>.<locale>.md`（`translationOf` / `lang`），共享字段以主条目为准，缺失回退主语言；关于页 `about.<locale>.md` 支持；译文不生成独立路由、不重复出现在列表 / 归档 / 标签 / RSS / sitemap；根路径与 `/demo/` 子路径均可构建 |
+| 共享 Markdown / 社交 | `_shared/markdown.ts` 管线：Admonitions、GitHub 卡片、Spoiler、`::video`（YouTube / Bilibili 懒加载与降级）、KaTeX 开关、代码高亮 + 复制按钮、GFM 任务框、图片懒加载 / 真实尺寸；`_shared/social.ts` 图标规范 |
+| SEO / Head / 分享 | 每页 canonical、单条 JSON-LD（文章 `BlogPosting`，其余 `WebSite`）、`og:*` / `twitter:*`、分享图优先级（文章/作品封面 → `site.json#shareImage` → 默认分享图）、`theme-color`、站长验证码；RSS / robots / sitemap 完整 |
+| 内容卡片 | `[data-content-card]`：文章 → 首页、作品 → `/projects/`、小笺 → `/notes/`，带 SSR 计数与 base / 语言前缀 |
+| 品牌署名 | 每页（含 404、空小笺、作品详情、各语言壳）显示 `Powered by Colophon`，链接到 `https://colophonapp.pages.dev/`，统一来自 `_shared/ColophonCredit.astro` |
+| 外壳与无障碍基线 | 每页恰好 1 个 `<h1>`；界面 / 日期 / 空状态 / 404 / iframe `title` / 表单控件 aria 本地化；语言切换器与 `hreflang`；URL 白名单、`target="_blank"` + `rel="noopener noreferrer"`；明暗主题、键盘焦点、减少动效偏好；共享 `_colophon/` 与 `_shared/` 逐字节一致（`sync:kit:check`） |
+
+**不是地板的通用项**：搜索、目录（TOC）、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列、置顶、评论 / 留言、音乐播放器、画廊 / 灯箱、动效 / 转场、额外配色选择器、Atom、`llms.txt` 等均属于 **主题额外能力**；任何主题都可以没有它们，也可以自愿提供。当前「分页」在三套现有主题和模板里都提供，但 checker 不把它作为强制地板。
+
+**C. 主题额外能力（天花板，非地板；按主题真实提供）**
+
+| 类别 | 能力示例 | 规则 |
+|---|---|---|
+| 阅读体验 | 搜索（Pagefind / 客户端）、目录、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列 / 合集、置顶、代码组、Mermaid / PlantUML、MDX | 只有主题真实渲染且可见才在 `.site.json#capabilities.provides` 声明；不得虚假声明 |
+| 视觉与交互 | Banner / 壁纸模式、主题色 / 配色切换、字体选项、Swup / 页面转场、滚动 / 进入动效、Live2D / 装饰效果、画廊 / 灯箱、沉浸阅读 | 额外设置必须来自 `.site.json#options` 白名单（`look/content/features` 组且 `requires` 能力已提供）；不得要求改主题源码才能用 |
+| 内容运营与外链 | 评论（Giscus / Waline / Artalk 等）、留言板、友链、动态 / 说说、画廊相册、赞助、番剧 / 游戏 / 书单 / 影视追踪、GitHub 卡片数据增强 | 外部服务必须可选且默认关闭或明确用户配置；不能强制依赖第三方 API、不能要求 Colophon 服务器 / 数据库、不能保存 token 或凭据 |
+| 作品展示增强 | 项目状态 / 标签 / 搜索筛选（仅作品列表；归档仍须纯三无时间线）、项目多链接与图标、封面版式、案例章节布局、作品统计 | 只增强展示，不能改变 Colophon 作品 frontmatter 与 `order` / 时段语义 |
+| 其他 | Atom、`llms.txt`、分享 / 二维码、字数 / 统计小组件、主题切换面板、开发向终端配色等 | 作为主题差异点展示，不进入地板检查 |
+
+- **字数统计 / 站点统计**：明确不作为地板，也不要求每主题都有；Firefly 等原生提供，后续主题支持就登记为额外能力，用户可在主题功能列表里看到。
+- **分类（categories）/ 系列 / 加密文章 / 密码阅读**：不属于 Colophon 内容模型（只使用标签）；改造时映射为标签 / 普通文章或移除，不新增分类或密码字段到 Core。
+- **外部服务边界**：评论、音乐 Meting、番剧 / 游戏追踪等可以在主题额外能力中保留，但默认关闭或仅本地数据模式；不新增服务端代理、不在构建时强依赖第三方 API 成功。
+
+#### 3.2.2 已有与计划主题横向对比（共 11 套 + 模板）
+
+> 下表中「新主题」的上游能力来自 2026-12-19 对原生主页、README 与仓库源码的初步盘点，**最终能力以各版改造验收后 `.site.json#capabilities.provides` 与主题功能清单为准**；标记含义：✅ 原生已有 / 已改造支持，◐ 部分具备或需适配 / 待核查，— 上游无此能力（改造需新增或明确不提供），⚙ 外部服务默认关闭 / 可选。
+
+| 主题（版本 / 状态） | 原生主页 / 上游 | 上游基底与原生亮点（额外能力） | 主要改造重点 / 地板缺口 |
+|---|---|---|---|
+| **Fuwari**（已交付，`fuwari`） | Colophon 示例：<https://gakkilov3.github.io/colophon-fuwari/>；上游 <https://github.com/saicaca/fuwari> | Astro 5 + Svelte；原生搜索、目录、阅读时间、分页、Banner、主题色、KaTeX、Swup；已有示例站与固定主题卡链接 | 0.6.0 基线已完成：全部地板、作品详情、多语言内容、许可卡片移除、页脚署名、双语示例内容；**0.6.1 后决定去留** |
+| **Astro Cactus**（已交付，`cactus`） | <https://gakkilov3.github.io/colophon-cactus/>；上游 Astro Cactus | Astro；搜索、分页、目录、阅读时间、KaTeX、主题色；手作极简气质 | 已完成全部地板、作品详情、多语言内容、导航顺序与示例站；可作为轻量极简基线 |
+| **Astro Sphere**（已交付，`sphere`） | <https://gakkilov3.github.io/colophon-sphere/>；上游 Astro Sphere | Astro；搜索、分页、阅读时间、KaTeX、作品详情、单色极简；无主题色 / Banner | 已完成全部地板、作品详情、多语言内容、导航顺序与示例站；可作为冷静作品集基线 |
+| **Firefly**（**0.6.1** 计划，新 id `firefly`） | <https://firefly.cuteleaf.cn>；<https://github.com/CuteLeaf/Firefly>（MIT，基于 Fuwari，6.17 / Astro 7 / Node ≥22.23.4 / pnpm 12，69 prod + 14 dev 依赖，394 文件约 44.6k 行） | 原生 `/projects/` 列表 + `/projects/[slug]` 作品详情、字数统计 / 站点统计、阅读时间、Pagefind、TOC、Banner / 壁纸模式、主题色、Swup、Mermaid / PlantUML / MDX、音乐播放器（本地或 Meting）、评论 / 动态 / 画廊 / 友链 / 留言板 / 追番 / Live2D | **旗舰重构**：作品 schema 从 `image/published/link[]/status/order 降序` 映射为 Colophon `cover/link/start/end/order 升序`；移除归档 `?tag/?category/?uncategorized` 筛选改为纯归档；补 notes 热力图、about 译文、作品/文章译文、内容卡片、页脚署名与共享 Markdown；精简默认配置与构建脚本（关闭 Meting / 外部追踪 / Live2D 等，音乐默认本地可选；自托管字体 / 体积 / 构建时长评估）；完整多语言壳 |
+| **Gyoza**（**0.6.2** 计划，`gyoza`） | <https://gyoza.lxchapu.com>；<https://github.com/lxchapu/astro-gyoza>（MIT，Astro 4.6 + React 18 + Framer Motion + Pagefind） | 可爱插画 / 手作风；原生文章、标签、分类、归档、友链、Pagefind、RSS / sitemap / SEO / OG、Waline 评论 ⚙、深色模式、Framer Motion；`projects/` 仅有 yaml 数据（无详情路由） | 升级到可维护 Astro 基线或确认兼容；把 projects 改为 Colophon Markdown + 详情页；归档去分类 / 纯归档；补 notes、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown / 设计令牌 / checker；评论默认关闭 |
+| **Whono**（**0.6.3** 计划，`whono`） | <https://astro.whono.me>；<https://github.com/cxro/astro-whono>（MIT，Node ≥22.23.4） | 中文极简双栏写作；`essay / bits / memo / about` 内容集合、目录式归档、RSS、Callout / Figure / Gallery / 公式、开发期本地 Admin Console（非用户运行时必需） | 把 `essay/bits/memo` 映射到 Colophon 文章 / 小笺；新增作品列表 + 作品详情 + 作品正文；纯归档 / 标签契约；补 notes 热力图、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown 与 checker；清理构建期字体 / 本地后台对主题运行时的依赖 |
+| **Constructa**（**0.6.4** 计划，`constructa`） | <https://mirahikari.github.io/astro-constructivist/>；<https://github.com/MiraHikari/astro-constructivist>（MIT，Astro，无 React 岛） | 构成主义 / 粗体海报风作品集；单文件 `cv.json`（profile / projects / 文案 / 导航 / SEO / 六套配色 + 深色）；项目 case files、contact-sheet 画廊 / 灯箱、Cmd+K 搜索、章节转场、可打印 | **改造量最高**：`cv.json` → Colophon `profile.json` / `projects/*.md` / 站点设置；补文章系统、标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown；保留构成主义视觉与动效但控制器需接 `.site.json` options |
+| **Starfolio**（**0.6.5** 计划，`starfolio`） | <https://astro-portfolio-template.stackrater.io>；<https://github.com/webrating/starfolio>（MIT，Astro 6 + React + Tailwind 4 + shadcn/ui + MDX） | 现代开发者作品集 / 简历型；单文件 `resume.tsx`（bio / 工作经历 / 项目 / 技能 / 黑客松 / 社交）；明暗主题、SEO / OG / sitemap / robots、React 交互岛 | 把 `resume.tsx` 数据拆为 Colophon `profile` + `projects` Markdown；补文章 / 标签 / 纯归档 / 作品详情正文 / 小笺 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown；评估保留 shadcn 交互岛的体积与无障碍 |
+| **Misthaven**（**0.6.6** 计划，`misthaven`） | <https://misthaven.cnbarrier.com>；<https://github.com/CnBarrier404/astro-theme-misthaven>（MIT） | 安静极简博客；原生文章专栏、目录、阅读时间、搜索、分类 / 标签、年份归档、RSS / sitemap / 分享图、明暗 / 跟随系统、键盘焦点 / 触控 / reduced-motion、Artalk 评论 ⚙ | 分类映射为标签（不新增分类模型）；归档纯化；新增作品列表 / 作品详情 Markdown、小笺热力图、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown 与 checker；评论默认关闭 |
+| **Zaggonaut**（**0.6.7** 计划，`zaggonaut`） | <https://zaggonaut.dev>；<https://github.com/RATIU5/zaggonaut>（MIT，Astro 7） | 复古黑白 / 高对比个人站；原生文章 `content/blogs` + 作品 `content/projects` Markdown、明暗 / 自定义色、响应式、可访问性、SEO、100 Lighthouse；`content/configuration.toml` 配置 | 把 `configuration.toml` 配置迁到 `site.json` / `.site.json` 并保留 Colophon 站点设置；补标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown / KaTeX 与 checker；统一作品 frontmatter 映射与详情布局 |
+| **Multiterm**（**0.6.8** 计划，`multiterm`） | <https://multiterm.stelclementine.com>；<https://github.com/stelcodes/multiterm-astro>（MIT，单文件 `src/site.config.ts`） | 终端极客气质的程序员博客；59 套 Shiki 配色 + 明暗 / 自动、Giscus 评论 ⚙、Admonitions、自动侧栏 TOC、KaTeX、MDX、阅读时间、RSS / sitemap、代码风格排版 | 新增作品列表 / 作品详情 Markdown、小笺热力图、about 译文、逐条译文、标签 / 纯归档、多语言壳、内容卡片、页脚、共享 Markdown / checker；`site.config.ts` 主题配色 / 选项映射 `.site.json`；Giscus 默认关闭；单篇文章站升级为完整个人站 |
+| **Template**（开发模板，不进入 `themes.json`） | 独立仓 `GakkiLov3/colophon-theme-template` | 最小可运行地板样例 | 每次共享 kit / 新主题模式变化同步更新，保持与 `themes/template` 一致并通过 `check:theme template` |
+
+#### 3.2.3 额外能力横向矩阵（初步盘点，最终以验收后能力清单为准）
+
+| 主题 | 搜索 | 目录 | 阅读时间 | 字数 / 站点统计 | 音乐播放器 | 评论 / 留言 / 友链 | 作品展示 | 画廊 / 灯箱 | 动效 / 转场 | 多语言 UI 壳 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Fuwari | ✅ | ✅ | ✅ | — | — | — | ✅ 详情 | — | ✅ Swup | ✅ zh_CN/zh_TW/en/ko |
+| Cactus | ✅ | ✅ | ✅ | — | — | — | ✅ 详情 | — | ◐ | ✅ zh_CN/en |
+| Sphere | ✅ | — | ✅ | — | — | — | ✅ 详情 | — | ◐ | ✅ zh_CN/en |
+| Firefly | ✅ | ✅ | ✅ | ✅ | ✅ 本地 / Meting⚙ | ✅ 评论 / 留言板 / 友链 / 动态⚙ | ✅ 原生详情 + 状态/搜索 | ✅ | ✅ Swup + 效果 | ✅ 7 语言（需接 Colophon 壳） |
+| Gyoza | ✅ Pagefind | ◐ 待核 | ◐ 待核 | — | — | ✅ Waline⚙ + 友链 | ◐ 仅 yaml，需详情 | — | ✅ Swup / Framer Motion | — 需新增 zh_CN/en 壳 |
+| Whono | — 需核 / 新增 | ◐ 待核 | — | — | — | — | — 需新增 | ✅ Figure/Gallery | — | — 需新增 |
+| Constructa | ✅ Cmd+K | — | — | — | — | — | ✅ case files（cv.json） | ✅ contact sheet / 灯箱 | ✅ 章节转场 | — 需新增 Colophon 多语言 |
+| Starfolio | — 需新增 | — | — | — | — | — | ✅ 作品卡片（resume.tsx） | — | ◐ React 交互 | — 需新增 |
+| Misthaven | ✅ | ✅ | ✅ | — | — | ✅ Artalk⚙ | — 需新增 | — | ◐ | — 需新增 zh_CN/en 壳 |
+| Zaggonaut | — 需新增 | — | — | — | — | — | ✅ 原生 projects | — | — | — 需新增 zh_CN/en 壳 |
+| Multiterm | — 需新增 | ✅ | ✅ | — | — | ✅ Giscus⚙ | — 需新增 | — | ◐ | — 需新增 zh_CN/en 壳 |
+
+> 字数统计 / 站点统计明确不是地板；Firefly 原生支持，后续主题若支持则在 `.site.json#capabilities.provides` 与主题能力目录登记并显示在 Landing / App 主题功能列表中。
+
+#### 3.2.4 逐版计划与验收模板
+
+| 版本 | 主题 / 目标 | 关键交付与专项风险 |
+|---|---|---|
+| **0.6.1** | Firefly（`firefly`，旗舰） | 完成 Firefly 精简改造与全部地板；新增 `colophon-firefly` 示例站与双语内容；作品 schema 映射、纯归档、音乐本地可选 / Meting 关闭、构建时长与依赖体积实测；验收后记录 Fuwari 去留决定（默认保留） |
+| **0.6.2** | Gyoza（`gyoza`） | 可爱手作风；projects yaml → Markdown 详情；Astro 4.6 兼容 / 升级评估；评论默认关闭；完整地板与检查 |
+| **0.6.3** | Whono（`whono`） | 中文极简双栏；essay/bits/memo → posts/notes；补作品详情与多语言；开发后台不是用户依赖 |
+| **0.6.4** | Constructa（`constructa`） | 构成主义作品集；`cv.json` → profile/projects 内容文件；补文章 / 小笺 / 标签 / 归档等完整个人站地板；改造量最高，先做可行性 spike |
+| **0.6.5** | Starfolio（`starfolio`） | 现代作品集 / 简历；`resume.tsx` → profile/projects；补文章 / 标签 / 归档 / 小笺等地板与无障碍；评估 React 岛体积 |
+| **0.6.6** | Misthaven（`misthaven`） | 安静极简博客；分类→标签、补作品详情 / 小笺 / 多语言；Artalk 可选关闭；快速交付款 |
+| **0.6.7** | Zaggonaut（`zaggonaut`） | 复古黑白；`configuration.toml` 映射站点设置；原生 blogs/projects 接 Colophon 内容与多语言地板 |
+| **0.6.8** | Multiterm（`multiterm`） | 终端 59 配色；补作品 / 小笺 / 多语言 / 标签 / 归档；Giscus 默认关闭；快速交付款 |
+| **0.6.9** | 主题能力清单与公开前打磨 | 见 §3.2.5；不新增主题 |
+
+**每个主题版本（0.6.1–0.6.8）统一定义为 done 的条件**：
+
+1. **主题改造**：从 `themes/template` 的共享层与结构出发；完成 §3.2.1 B 全部地板；上游额外能力按 §3.2.2 取舍，外部服务默认关闭或明确可选；`.site.json`（`id/name/build/languages/capabilities/options/routes/demo`）合法且设置项可在工作台使用；不修改 Core 内容模型（如确需新平台能力，先回到 PLAN 单独评估）。
+2. **静态与构建检查**：`pnpm sync:kit:check`（所有主题共享层一致）与 `pnpm check:theme <id>`（根路径 `/`、子路径 `/demo/`、KaTeX 关闭、空小笺）PASS；`themes/template` 同步并 `check:theme template` PASS；严格 unused / typecheck / tests / build 回归；copy-lint 0 FAIL（既有 WARN 记录）；layout 无新增非豁免偏差。
+3. **示例站**：新建或更新独立示例站 `colophon-<id>`，使用与其他示例站一致的林小满双语内容（17 文章 + 译文、5 作品 + 译文、35 小笺、about 双语），通过检查并线上确认 `/`、`/en/`、`/archive/`、`/projects/`、作品详情、`/notes/`、`/about/`、`/rss.xml`、`/sitemap-index.xml`、`/404` 与页脚 `Powered by Colophon`；更新 `themes.json#demo`、主题 `.site.json#demo`、Landing 主题卡固定链接（指向该主题示例站）、首页 / 工作台双缩略图（1440×900 明暗）与工作台 Theme 页展示。
+4. **真实生产双渠道（AGENTS §5.1）**：主题页面 / 交互 / 明暗 / 响应式 / 可访问性在真实生产浏览器（ego-browser / CUA Driver）验证；主题列表 / 切换 / 更新主题文件与示例站结果通过生产 MCP 做只读 / 受控回归；纯主题呈现按 §5.1 记录单渠道语义例外并做替代验证；历史回退等未开放 MCP 能力注明浏览器渠道。
+5. **独立对抗式复审**：使用只读 subagent 对抗式复审（检查实现、文档、验收证据与生产产物），关闭全部 High / Medium 与功能性 Low，残余须明确解释并写入验收文档。
+6. **发布同步**：更新版本元数据（`APP_VERSION` / MCP 版本 / changelog / README / PLAN / AGENTS / `docs/acceptance-0.6.x.md` / `docs/README.md`）；最终提交推送后按 AGENTS §5 创建或更新对应 tag 与 GitHub Release（中英文摘要 + 验收链接 + 已知边界），核对 `gh release view` 与 `git ls-remote --tags`。
+
+#### 3.2.5 v0.6.9 —— 主题能力清单展示与公开前打磨
+
+- **主题能力目录单一来源**：在 `colophon-themes` 定义统一的能力目录（能力 key、中文 / 英文名称、说明、是否地板 / 额外；主题 `.site.json#capabilities.provides` 只能引用已登记 key，checker 校验；不把额外能力误标为地板）。
+- **主题功能列表 / 对比**：Core 暴露主题能力元数据（来自 `.site.json` / 主题清单）；Landing Page 主题卡显示亮点标签与明暗缩略图，可展开查看功能列表；Colophon App Page（工作台 Theme / Setup 主题选择）展示每套主题的地板能力 + 额外能力（如字数统计、音乐、画廊、搜索、评论等，外部服务标注「可选 / 默认关闭」），并提示「主题决定外观与附加功能，内容与链接换主题不丢」；提供中英双语文案与无障碍键盘操作。
+- **用户参考文档**：README / README.zh / `docs/` 增加「主题能力总表」与「地板 vs 额外能力」说明，供用户选主题；`colophon-themes/THEMES.md` 与模板保持同步。
+- **公开前基础打磨**：错误文案全量中文化检查、新手引导（首次建站 / 写作 / 发布 / 安装 PWA）、本地优先草稿增强、升级路径（旧站“更新主题文件”说明与失败恢复）、文档与无障碍 / 本地化巡检；不新增服务器、数据库或平台业务。
+- **退出条件**：能力目录与 checker 同步；Landing / App 主题功能列表在真实生产浏览器与 MCP 回归通过；0.6.x 全部主题矩阵无虚假声明；`docs/acceptance-0.6.9.md`、版本 / changelog / Release 完成；对抗式复审 PASS 后进入 1.0 公开准备。
 
 ### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
