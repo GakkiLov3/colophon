@@ -127,4 +127,4 @@
 
 #### 7.3.3 结论
 
-Theme 页「先选择、显式保存、可搜索主题选择器、设置紧随当前主题」UX 修订已完成并通过本地门禁、真实生产浏览器流程（选择不部署 → 显式保存单次部署 → 双 modal / 锁定守卫 → 切 Firefly 与恢复 Fuwari → 修复主题文件更新）及生产 MCP 全量只读回归；生产验收发现的 rate-limit 与主题脚本遗漏已一并修复并记录。不改变已发布的 `v0.6.10` tag / 版本号，作为 0.6.10 后续维护提交交付。独立只读 subagent 闭环复审结论：**PASS**（2 High / 3 Medium / 功能性与文档类 Low 全部关闭，无新增阻塞项）。
+Theme 页「先选择、显式保存、可搜索主题选择器、设置紧随当前主题」UX 修订已完成并通过本地门禁、真实生产浏览器流程（选择不部署 → 显式保存单次部署 → 双 modal / 锁定守卫 → 切 Firefly 与恢复 Fuwari → 修复主题文件更新）及生产 MCP 全量只读回归；生产验收发现的 rate-limit 与主题脚本遗漏已一并修复并记录。不改变已发布的 `v0.6.10` tag / 版本号，作为 0.6.10 后续维护提交交付。独立只读 subagent 闭环复审结论：**PASS**（2 High / 3 Medium / 功能性与文档类 Low 全部关闭，无新增阻塞项）。维护提交 `0004024ac29861d513576a9476e7230243eb7ccd`（`feat(web): refine theme selection UX and harden theme file writes`），App CI run `50494832870` success；关联 `colophon-themes` 提交 `2aa8b19`（Theme CI `50493553557` success）；`colophon-demo` 最终更新主题文件提交 `36a9f8f`（Actions `50493628181` success）。
