@@ -53,3 +53,29 @@
    - 同步旧共享文件与元数据：`fuwari` / `cactus` / `sphere` / `gyoza` 的 `src/_colophon/markdown.ts` 等主题文件更新至当前主题仓；修复 `colophon-gyoza` README/LICENSE 错配、Constructa/Starfolio/Misthaven/Zaggonaut/Multiterm README、Whono 缺 README、Starfolio `.site.json` 描述；清理 Fuwari `preinstall` 与双 Fuwari demo 差异；检查 `.gitignore` 重复项；保留所有 `public/uploads` 与用户内容。
    - GitHub 元数据：12 个示例站统一 `homepageUrl` / description / topics；修正两个已归档 legacy 仓的失效 homepage 说明。
 5. **发布后验收**：生产浏览器（ego-browser）与生产 MCP 双渠道验证落地页/工作台/12 示例站构建与关键路径；证据回写本文件 §4。
+
+## 4. 远端执行与真站验收结果（2026-12-19）
+
+### 4.1 应用发布与生产验证
+- 应用提交推送至 `origin/main`（`4a1506b` 及本验收文档提交）；App CI `App CI` 成功（`https://github.com/GakkiLov3/colophon/actions/runs/50505698522`）。
+- Cloudflare Pages 部署预览：`https://82de8959.colophonapp.pages.dev`；生产：`https://colophonapp.pages.dev`。
+- 生产端点核对：`/changelog.json` 首条 `0.6.11`；`/manifest.webmanifest` 返回 `id=/app/`、`start_url=/app/`、`scope=/app/`；`/mcp/colophon-mcp.mjs` 包含 `0.6.11` 且与本地 standalone SHA-256 一致（`6aeda1080b11…`）；首页返回 `X-Content-Type-Options: nosniff` / `Referrer-Policy` / `X-Frame-Options: DENY`；`/app/sw.js` 返回 `Cache-Control: no-cache, no-store, must-revalidate`。
+- 真实生产浏览器（ego-browser，新开 about:blank 后访问生产）：落地页标题 `Colophon · 把你想说的，写成自己的网站`，11 张主题卡，仅 1 张 hero 图 eager（当前浅色），可见浅/深 hero 均已加载；`/app/` 正常挂载并显示 GitHub 登录首屏（`rootChildren=2`）。浏览器旧 profile 缓存中的 manifest 仍可能返回旧 `scope=/`，网络/CDN 端点已是 `/app/`。
+
+### 4.2 MCP 本机同步
+- `pnpm mcp:sync-local` 成功安装 `~/.config/colophon-mcp/server.mjs`（676864 bytes，SHA-256 `6aeda1080b11abd1…`），`--version` 输出 `0.6.11`，`listTools()` 返回 16 个工具；已执行 `magpie library sync`（提示重启/重连 MCP 客户端生效）。
+
+### 4.3 主题仓与模板仓
+- `colophon-themes` 推送至 `d72d581`；Themes Contract CI 成功（run `50506517471`），12 个矩阵 job 全通过（Sphere 改用 pnpm 并批准 esbuild/sharp 构建脚本）。
+- `colophon-template` 推送至 `b872cb1`：deploy workflow 大小写不敏感用户站判定、`scripts/colophon-base.mjs` 存在性检查与扩展后的重写器（OUT_DIR / .site.json、单双引号、带引号 CSS、xml/js/json、缺目录诊断）；部署工作流运行成功。
+- `colophon-theme-template` 同步 `themes/template` 全部文件并增加 CI；最终提交 `6e8e79f`（Deploy 成功，模板 CI 新提交见 GitHub Actions）。
+
+### 4.4 12 个示例站同步与部署
+- 已清理上游残留并同步主题与骨架文件（保留 `src/content/**`、`src/data/{profile,site}.json`、`public/uploads/**`、`.site.json` 内容与用户内容；新增/修正 AGENTS.md、README、LICENSE/OFL 与元数据），全部推送并部署成功：
+  - `colophon-demo` `7b7415d` run `50506111750`；`colophon-fuwari` `67615be` run `50506115350`；`colophon-firefly` `3d57723` run `50505835709`；`colophon-gyoza` `00b64fe` run `50505843471`；
+  - `colophon-whono` `ff0e97a` run `50505860544`；`colophon-cactus` `fb70b56` run `50505826066`；`colophon-sphere` `298cf65` run `50506521036`；`colophon-starfolio` `19289a8` run `50505857204`；
+  - `colophon-constructa` `8c81814` run `50505828641`；`colophon-misthaven` `16c657c` run `50505847027`；`colophon-zaggonaut` `eb02a75` run `50505864010`；`colophon-multiterm` `b9a326a` run `50505850819`。
+- GitHub 元数据：12 个示例站与 `colophon` / `colophon-themes` / 两个模板仓已更新 description / homepage / topics；两个已归档 legacy 仓保持 archived（GitHub 对 archived 仓返回 403 read-only，无法修改 homepage，文档中已标注不再作为官方链接）。
+
+### 4.5 发布物
+- `colophon` 创建 `v0.6.11` tag 与 GitHub Release，`colophon-themes` / `colophon-template` / `colophon-theme-template` 同步创建对应 `v0.6.11` tag 与 Release；不移动 `v0.6.10` 或任何历史 tag。最终 tag 指向经过本地门禁、CI 与生产验证的提交，核对命令：`gh release view v0.6.11`、`git ls-remote --tags`。
