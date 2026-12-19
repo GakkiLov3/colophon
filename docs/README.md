@@ -41,6 +41,7 @@
 | [acceptance-0.6.0.md](./acceptance-0.6.0.md) | 0.6.0：桌面 PWA——安装入口与独立窗口、Service Worker 壳缓存、离线提示与能力守卫、用户确认更新、生产双渠道验收与独立复审（已交付） |
 | [acceptance-0.6.1.md](./acceptance-0.6.1.md) | 0.6.1：Firefly 功能旗舰主题与共享搜索 / 分享 / GitHub 卡片地板；五套示例站与模板同步；生产双渠道验收与独立复审（已交付） |
 | [acceptance-0.6.2.md](./acceptance-0.6.2.md) | 0.6.2：Gyoza 轻盈手作风主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；六套示例站；生产双渠道验收与独立复审（已交付） |
+| [acceptance-0.6.3.md](./acceptance-0.6.3.md) | 0.6.3：Whono 中文极简双栏写作主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；七套示例站；生产双渠道验收与独立复审（已交付） |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

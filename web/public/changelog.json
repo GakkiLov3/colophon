@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.3",
+    "version": "0.6.3",
+    "publishedAt": "2026-12-19T06:10:00Z",
+    "title": {
+      "zh": "Whono 加入：中文极简双栏写作主题",
+      "en": "Whono joins: minimal two-column Chinese writing"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Whono 主题：衬线排印、斜体侧栏手记、圆点导航、奶油白 / 炭黑双色、三态外观切换与文章 / 作品沉浸阅读模式（浮动退出按钮 + Escape）；共享 Admonitions、`:::info` 手写注释与 `:::details`/`:::spoiler`、`==高亮==`、图注、正文图库与原生 woff2 字体子集；Fuwari、Firefly、Gyoza 继续并行提供。",
+        "完整接入 Colophon 共享地板：搜索、分享与本地二维码、GitHub 卡片构建期增强、小笺 365 天热力图、逐条译文与双语外壳、作品 Markdown 详情与本地化时段；移除上游本地 Admin Console、Svelte / CodeMirror 后台与构建期脚本。",
+        "新增 colophon-whono 示例站；七套示例站继续保持同一人物、同一份内容；落地页主题墙更新为六套主题（3 + 3 居中）。"
+      ],
+      "en": [
+        "New Whono theme: serif typography, italic sidebar note, dot navigation, cream / charcoal palette, three-state appearance switch and immersive reading mode on posts and projects (floating exit button + Escape); shared Admonitions, a handwritten `:::info` callout, `:::details`/`:::spoiler`, `==highlight==`, figures, in-article galleries and native woff2 font subsets are kept; Fuwari, Firefly and Gyoza remain available alongside it.",
+        "Full Colophon floors: search, share with a local QR code, best-effort build-time GitHub cards, the 365-day notes heatmap, per-entry translations with bilingual shells, Markdown project details and localized periods; the upstream local Admin Console, Svelte / CodeMirror backend and build scripts are removed.",
+        "New colophon-whono demo; all seven demos keep the same persona and content, and the landing theme wall now shows six themes in a centred 3 + 3 grid."
+      ]
+    }
+  },
+  {
     "id": "0.6.2",
     "version": "0.6.2",
     "publishedAt": "2026-12-19T05:30:00Z",
