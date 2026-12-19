@@ -4,6 +4,7 @@ import { goToField } from "../lib/focus-field";
 import { SiteSwitcher } from "./SiteSwitcher";
 import { UpdatesButton } from "./UpdatesButton";
 import { FeedbackButton } from "./FeedbackButton";
+import { HelpButton } from "./HelpButton";
 import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
@@ -17,6 +18,8 @@ interface Props {
   route: string;
   locale: Locale;
   onLocale: (next: Locale) => void;
+  onStartTour: (trigger: HTMLElement | null) => void;
+  tourBlockedReason: string | null;
   children: ReactNode;
 }
 
@@ -56,7 +59,7 @@ function ModeIcon({ mode }: { mode: Mode }) {
   );
 }
 
-export function Layout({ app, route, locale, onLocale, children }: Props) {
+export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedReason, children }: Props) {
   const root = route.split("/")[0] ?? "";
   const tab =
     root === "" ? "overview"
@@ -323,6 +326,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         <span className="spacer" />
         <UpdatesButton />
         {!app.needsLogin && <FeedbackButton app={app} />}
+        <HelpButton onStart={onStartTour} blockedReason={tourBlockedReason} />
         <button
           className="icon-btn"
           onClick={cycleMode}
@@ -367,7 +371,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           <a href="#/profile" aria-current={tab === "profile" ? "page" : undefined}>
             {t("nav.profile")}
           </a>
-          <a href="#/posts" aria-current={tab === "posts" ? "page" : undefined}>
+          <a href="#/posts" data-tour="nav-posts" aria-current={tab === "posts" ? "page" : undefined}>
             {t("nav.posts")}
             <span className="count">{state?.posts.length ?? 0}</span>
           </a>
@@ -478,6 +482,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
                   <button
                     ref={publishTrigger}
                     className="btn btn--primary"
+                    data-tour="publish-button"
                     onClick={onPublishClick}
                     disabled={busy !== "" || !app.remoteReady}
                     title={app.remoteBlockedReason ?? undefined}

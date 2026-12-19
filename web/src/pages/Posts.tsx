@@ -13,7 +13,7 @@ export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
         <h1 className="grow" style={{ margin: 0 }}>
           {t("posts.title")}
         </h1>
-        <a className="btn btn-primary btn-sm" href="#/posts/new">
+        <a className="btn btn-primary btn-sm" href="#/posts/new" data-tour="new-post">
           {t("posts.new")}
         </a>
       </div>

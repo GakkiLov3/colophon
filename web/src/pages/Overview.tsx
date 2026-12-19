@@ -45,7 +45,18 @@ function formatRunTime(iso: string): { short: string; full: string } {
   };
 }
 
-export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) {
+export function Overview({
+  app,
+  onStartTour,
+  tourBlockedReason = null,
+  tourSeen = false,
+}: {
+  app: AppApi;
+  go?: (path: string) => void;
+  onStartTour?: (trigger: HTMLElement | null) => void;
+  tourBlockedReason?: string | null;
+  tourSeen?: boolean;
+}) {
   const { site, state } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
@@ -141,7 +152,7 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
     <div className="studio">
       <div>
         <p className="eyebrow">{t("overview.eyebrow")}</p>
-        <h1>{profile?.name || site.url.replace("https://", "")}</h1>
+        <h1 data-tour="overview-heading">{profile?.name || site.url.replace("https://", "")}</h1>
         <p className="lede">{profile?.tagline || t("overview.tip")}</p>
         <section className="onboarding-card" aria-labelledby="onboarding-title">
           <h2 id="onboarding-title">{t("onboarding.title")}</h2>
@@ -151,6 +162,17 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
             <li>{t("onboarding.step3")}</li>
             <li>{t("onboarding.step4")}</li>
           </ol>
+          {onStartTour && (
+            <button
+              type="button"
+              className="btn btn--primary btn--sm onboarding-tour-btn"
+              disabled={tourBlockedReason !== null}
+              title={tourBlockedReason ?? t("tour.helpTitle")}
+              onClick={(event) => onStartTour(event.currentTarget)}
+            >
+              {tourSeen ? t("tour.restart") : t("tour.start")}
+            </button>
+          )}
         </section>
 
         <figure className="browser">

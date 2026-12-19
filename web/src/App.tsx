@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, t, type Locale } from "./lib/i18n";
 import { AuthTools } from "./components/AuthTools";
 import { AppApi, useApp } from "./lib/useApp";
 import { navigateHash } from "./lib/useUnsavedGuard";
+import { runGuardedAction } from "./lib/unsaved-guard";
 import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
 import { PostEditor } from "./pages/PostEditor";
@@ -19,8 +20,18 @@ import { History } from "./pages/History";
 import { Theme } from "./pages/Theme";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { UpdatesDialog } from "./components/UpdatesDialog";
+import { TourOverlay } from "./components/TourOverlay";
 import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type ChangelogEntry } from "./lib/changelog";
 import { consumeLoginUpdatesMarker } from "./lib/session";
+import {
+  INITIAL_TOUR_STATE,
+  readTourOutcome,
+  tourBlockedMessageKey,
+  tourReducer,
+  tourStartGate,
+  writeTourOutcome,
+  type TourOutcome,
+} from "./lib/tour";
 
 function useRoute(): string {
   const read = () => location.hash.replace(/^#\/?/, "").replace(/\/+$/, "");
@@ -59,6 +70,10 @@ export function App() {
   const route = useRoute();
   const [locale, setLocaleState] = useState<Locale>(getLocale());
   const [recentUpdates, setRecentUpdates] = useState<RecentUpdatesState | null>(null);
+  const [tour, dispatchTour] = useReducer(tourReducer, INITIAL_TOUR_STATE);
+  const tourTriggerRef = useRef<HTMLElement | null>(null);
+  const tourScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
+  const tourScopeRef = useRef(tourScope);
   const [autoAttempt, setAutoAttempt] = useState(0);
   const autoContextRef = useRef<{ login: string; previous: string | null } | null>(null);
   const updatesChecked = useRef(false);
@@ -75,6 +90,16 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
   }, [locale]);
+
+  // 切站 / 退出登录 / 离开工作台时安全收起教程，不把半途状态写给新站点
+  useEffect(() => {
+    if (tourScopeRef.current === tourScope) return;
+    tourScopeRef.current = tourScope;
+    if (tour.status === "active") dispatchTour({ type: "reset" });
+  }, [tourScope, tour.status]);
+  useEffect(() => {
+    if (app.phase !== "ready" && tour.status === "active") dispatchTour({ type: "reset" });
+  }, [app.phase, tour.status]);
 
   useEffect(() => {
     const first = route.split("/")[0];
@@ -161,6 +186,55 @@ export function App() {
     app.login();
   }, [app.phase, app.login]);
 
+  const tourGate = tourStartGate({
+    phase: app.phase,
+    hasSite: Boolean(app.site),
+    tabLockStatus: app.tabLock.status,
+    busy: app.busy,
+    hasConflict: Boolean(app.conflict),
+    hasRemoteUpdate: Boolean(app.remoteUpdate),
+  });
+  const tourBlockedReason = tourGate.ok ? null : t(tourBlockedMessageKey(tourGate.reason));
+  const tourSeen = app.site ? readTourOutcome(app.site.owner, app.site.repo) !== null : false;
+  const tourPaused = Boolean(app.conflict) || app.tabLock.status !== "active" || Boolean(app.remoteUpdate);
+
+  const startTour = useCallback((trigger: HTMLElement | null) => {
+    const gate = tourStartGate({
+      phase: app.phase,
+      hasSite: Boolean(app.site),
+      tabLockStatus: app.tabLock.status,
+      busy: app.busy,
+      hasConflict: Boolean(app.conflict),
+      hasRemoteUpdate: Boolean(app.remoteUpdate),
+    });
+    if (!gate.ok) return;
+    const origin = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    // 有未保存表单时走现有确认框；确认放弃 / 保存并离开后再启动教程。
+    runGuardedAction("tour", () => {
+      tourTriggerRef.current = origin;
+      if (!/^#\/?$/.test(window.location.hash)) navigateHash("#/");
+      dispatchTour({ type: "start" });
+    });
+  }, [app.phase, app.site, app.tabLock.status, app.busy, app.conflict, app.remoteUpdate]);
+
+  const finishTour = useCallback((outcome: TourOutcome, options?: { restoreFocus?: boolean }) => {
+    const site = app.site;
+    if (site) writeTourOutcome(site.owner, site.repo, outcome);
+    dispatchTour({ type: outcome === "completed" ? "complete" : "skip" });
+    if (options?.restoreFocus !== false) {
+      requestAnimationFrame(() => {
+        const trigger = tourTriggerRef.current;
+        if (trigger && trigger.isConnected) trigger.focus();
+        else document.getElementById("main-content")?.focus();
+        tourTriggerRef.current = null;
+      });
+    } else {
+      tourTriggerRef.current = null;
+    }
+  }, [app.site]);
+
+  const handleTourNavigate = useCallback((hash: string) => navigateHash(hash), []);
+
   if (app.phase === "boot") {
     return <BootSkeleton />;
   }
@@ -185,8 +259,21 @@ export function App() {
 
   return (
     <>
-      <Layout app={app} route={route} locale={locale} onLocale={changeLocale}>
-        <Router app={app} route={route} />
+      <Layout
+        app={app}
+        route={route}
+        locale={locale}
+        onLocale={changeLocale}
+        onStartTour={startTour}
+        tourBlockedReason={tourBlockedReason}
+      >
+        <Router
+          app={app}
+          route={route}
+          onStartTour={startTour}
+          tourBlockedReason={tourBlockedReason}
+          tourSeen={tourSeen}
+        />
       </Layout>
       <UnsavedChangesDialog />
       <UpdatesDialog
@@ -199,11 +286,28 @@ export function App() {
         onRetry={retryRecentUpdates}
         onClose={dismissRecentUpdates}
       />
+      <TourOverlay
+        app={app}
+        route={route}
+        state={tour}
+        paused={tourPaused}
+        dispatch={dispatchTour}
+        onNavigate={handleTourNavigate}
+        onFinish={finishTour}
+      />
     </>
   );
 }
 
-function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string }) {
+interface RouterProps {
+  app: ReturnType<typeof useApp>;
+  route: string;
+  onStartTour: (trigger: HTMLElement | null) => void;
+  tourBlockedReason: string | null;
+  tourSeen: boolean;
+}
+
+function Router({ app, route, onStartTour, tourBlockedReason, tourSeen }: RouterProps) {
   const [first, second] = route.split("/");
   const siteScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
 
@@ -243,5 +347,5 @@ function Router({ app, route }: { app: ReturnType<typeof useApp>; route: string 
     );
   }
 
-  return <Overview app={app} go={go} />;
+  return <Overview app={app} go={go} onStartTour={onStartTour} tourBlockedReason={tourBlockedReason} tourSeen={tourSeen} />;
 }

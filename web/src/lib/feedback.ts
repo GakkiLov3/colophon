@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.6.13";
+export const APP_VERSION = "0.7.0";
 export const FEEDBACK_MIN_CHARS = 4;
 export const FEEDBACK_MAX_CHARS = 4000;
 export const FEEDBACK_MARKER = "<!-- colophon-feedback v1 -->";

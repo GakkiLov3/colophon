@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.7.0",
+    "version": "0.7.0",
+    "publishedAt": "2026-12-20T02:40:00Z",
+    "title": {
+      "zh": "全局新手教程：从工作台到第一篇待发布文章",
+      "en": "Global getting-started tour: from the studio to a first pending post"
+    },
+    "highlights": {
+      "zh": [
+        "顶栏新增「帮助」入口，Overview 引导卡可直接开始或重看教程；六步引导从概览走到「发布」按钮：概览欢迎 → 文章入口 → 写新文章 → 编辑区说明（可一键进入标题输入）→ 保存到待发布 → 高亮发布按钮。",
+        "半透明灰色遮罩 + 四块 blocker 挖空目标，支持高亮、指针与点击涟漪；点击高亮目标或使用上一步 / 下一步 / 跳过推进，目标缺失约 1.8 秒给出重试 / 跳过兜底，发布步骤可回到保存步骤。",
+        "不自动发布，不自动增删改内容；未保存表单、冲突 / 锁屏 / 远端更新、系统弹窗、刷新与路由变化均安全暂停或退出；支持中英、明暗、reduced-motion、键盘 / 焦点与 1440 / 1024 / 768 / 390 布局，进度只存本机 localStorage（存储异常静默降级）。"
+      ],
+      "en": [
+        "A new Help entry in the topbar and a Start/Replay button on the Overview guide card open a six-step tour: welcome → Posts → New post → editor overview (with a jump-to-title button) → Save to pending → highlighted Publish button.",
+        "A translucent gray mask uses four blockers around the target hole with a highlight ring, pointer and click ripple. Advance by clicking the highlighted target or with Back / Next / Skip; missing targets fall back after about 1.8s with Retry / Skip, and the publish step can return to the save step.",
+        "The tour never auto-publishes or creates/modifies/deletes content. Dirty forms, conflict / lock / remote-update states, system dialogs, refreshes and route changes pause or exit safely. Chinese/English, light/dark, reduced motion, keyboard/focus and 1440 / 1024 / 768 / 390 layouts are covered; progress lives only in localStorage and storage failures degrade silently."
+      ]
+    }
+  },
+  {
     "id": "0.6.13",
     "version": "0.6.13",
     "publishedAt": "2026-12-20T01:36:00Z",

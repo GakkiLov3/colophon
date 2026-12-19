@@ -160,7 +160,7 @@ export function PostEditor({ app, slug, go }: Props) {
       </div>
       <p className="lede">{t("overview.tip")}</p>
 
-      <section className="card stack" id="language-fields" role="tabpanel" aria-label={t("editor.language")}>
+      <section className="card stack" id="language-fields" data-tour="editor-form" role="tabpanel" aria-label={t("editor.language")}>
         <ContentLanguageBar
           primaryLang={primaryLang}
           translations={translations}
@@ -282,7 +282,7 @@ export function PostEditor({ app, slug, go }: Props) {
       )}
 
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn btn-primary" onClick={save}>
+        <button type="button" className="btn btn-primary" data-tour="post-save" onClick={save}>
           {t("editor.save")}
         </button>
       </div>

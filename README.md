@@ -29,7 +29,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.6.13** (Workspace UI polish release with 16 MCP tools, 11 themes and an installable desktop PWA). Field titles and hints now stack cleanly across Site and Theme settings, and all workspace select controls use custom chevrons with right-side breathing room and clear disabled states — no theme-action copy changes. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.7.0** (Global getting-started tour release with 16 MCP tools, 11 themes and an installable desktop PWA). Click **Help** in the studio topbar or **Start the tour** on the Overview guide card for a six-step walkthrough from the studio to the highlighted Publish button: the tour highlights real controls, advances only on navigation, real saves or explicit steps, never publishes on its own, and leaves pending drafts untouched. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 
