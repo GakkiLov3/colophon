@@ -45,6 +45,9 @@ export function Theme({ app }: { app: AppApi }) {
   const [savedAt, setSavedAt] = useState(false);
   const [switched, setSwitched] = useState<"switch" | "update" | "">("");
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const loadedSiteRef = useRef("");
+  dirtyRef.current = dirty;
   const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -73,12 +76,17 @@ export function Theme({ app }: { app: AppApi }) {
 
   useEffect(() => {
     if (!manifest) return;
+    const siteChanged = loadedSiteRef.current !== siteKey;
+    loadedSiteRef.current = siteKey;
+    // 同一站点远端刷新时，不要用新状态覆盖尚未保存的本地表单；站点切换始终重新载入。
+    if (!siteChanged && dirtyRef.current) return;
     setValues(effectiveOptions(manifest, saved) as Record<string, Value>);
     setSavedAt(false);
+    dirtyRef.current = false;
     setDirty(false);
     // 上传图片后会 reload 站点状态；存储值没变时不要冲掉刚填进表单的本地改动
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest, savedKey]);
+  }, [manifest, savedKey, siteKey]);
 
   useEffect(() => {
     if (pendingThemeId && manifest?.id === pendingThemeId) setPendingThemeId(null);

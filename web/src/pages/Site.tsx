@@ -52,6 +52,10 @@ export function Site({ app }: { app: AppApi }) {
   const [keySaved, setKeySaved] = useState(false);
   const [savedAt, setSavedAt] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const siteKeyRef = useRef("");
+  dirtyRef.current = dirty;
+  const siteKey = app.site ? `${app.site.owner}/${app.site.repo}` : "";
 
   useUnsavedGuard(dirty, persist);
   useFocusField();
@@ -66,6 +70,9 @@ export function Site({ app }: { app: AppApi }) {
   }, []);
 
   useEffect(() => {
+    const siteChanged = siteKeyRef.current !== siteKey;
+    siteKeyRef.current = siteKey;
+    if (!siteChanged && dirtyRef.current) return;
     const identityRaw = (saved.identity ?? {}) as Record<string, unknown>;
     setIdentity({
       logo: typeof identityRaw.logo === "string" ? identityRaw.logo : "",
@@ -97,8 +104,9 @@ export function Site({ app }: { app: AppApi }) {
 
     setLang(typeof saved.lang === "string" && languages.includes(saved.lang) ? saved.lang : languages[0] ?? "zh_CN");
     setSavedAt(false);
+    dirtyRef.current = false;
     setDirty(false);
-  }, [savedKey, languages]);
+  }, [savedKey, languages, siteKey]);
 
   const inFlightSave = useRef<Promise<boolean> | null>(null);
 
@@ -293,7 +301,7 @@ export function Site({ app }: { app: AppApi }) {
             </span>
             <div className="share-card" role="group" aria-labelledby="share-preview-label">
               {previewImage ? (
-                <img className="share-card__image" src={previewImage} alt={t("site.shareImage")} loading="lazy" decoding="async" />
+                <img className="share-card__image" src={previewImage} alt={t("site.shareImage")} width={1200} height={630} loading="lazy" decoding="async" />
               ) : (
                 <div className="share-card__placeholder" aria-hidden="true">
                   <svg

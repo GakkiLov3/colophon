@@ -627,11 +627,11 @@
                   </div>
                   <div class="lh-browser-body">
                     <img class="lh-shot is-on" data-shot="fuwari" data-mode="light" src="/landing/theme-fuwari-light.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" fetchpriority="high" decoding="async" />
-                    <img class="lh-shot is-on" data-shot="fuwari" data-mode="dark" src="/landing/theme-fuwari-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" decoding="async" />
-                    <img class="lh-shot" data-shot="sphere" data-mode="light" src="/landing/theme-sphere-light.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" decoding="async" />
-                    <img class="lh-shot" data-shot="sphere" data-mode="dark" src="/landing/theme-sphere-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" decoding="async" />
-                    <img class="lh-shot" data-shot="cactus" data-mode="light" src="/landing/theme-cactus-light.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" decoding="async" />
-                    <img class="lh-shot" data-shot="cactus" data-mode="dark" src="/landing/theme-cactus-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="eager" decoding="async" />
+                    <img class="lh-shot is-on" data-shot="fuwari" data-mode="dark" src="/landing/theme-fuwari-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" />
+                    <img class="lh-shot" data-shot="sphere" data-mode="light" src="/landing/theme-sphere-light.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" />
+                    <img class="lh-shot" data-shot="sphere" data-mode="dark" src="/landing/theme-sphere-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" />
+                    <img class="lh-shot" data-shot="cactus" data-mode="light" src="/landing/theme-cactus-light.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" />
+                    <img class="lh-shot" data-shot="cactus" data-mode="dark" src="/landing/theme-cactus-dark.png" alt="" aria-hidden="true" width="1440" height="900" loading="lazy" decoding="async" />
                   </div>
                 </div>
                 <div class="lh-chip lh-chip-post"><span><b><span data-l="zh">同一篇文章</span><span data-l="en">Same article</span></b><span data-l="zh">半满，和一点留白</span><span data-l="en">Half Full, and a Little Blank Space</span></span></div>
@@ -1516,17 +1516,6 @@
           if (stored === "light" || stored === "dark") return;
           applyTheme(event.matches ? "dark" : "light");
         });
-      })();
-    </script>
-    <script>
-      (function () {
-        function loadHiddenThemeShots() {
-          document.querySelectorAll(".theme-card .shot-dark, .caps-shot .shot-dark").forEach(function (img) {
-            if (img.loading !== "eager") img.loading = "eager";
-          });
-        }
-        if (document.readyState === "complete") setTimeout(loadHiddenThemeShots, 0);
-        else window.addEventListener("load", function () { setTimeout(loadHiddenThemeShots, 0); }, { once: true });
       })();
     </script>
   </body>

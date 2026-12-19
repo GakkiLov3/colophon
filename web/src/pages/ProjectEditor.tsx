@@ -337,8 +337,8 @@ export function ProjectEditor({ app, slug, go }: Props) {
         </div>
 
         <div className="field">
-          <label>{t("projects.body")}</label>
-          <div id="body" tabIndex={-1} className="focus-anchor">
+          <label id="project-body-label">{t("projects.body")}</label>
+          <div id="body" tabIndex={-1} className="focus-anchor" role="group" aria-labelledby="project-body-label">
             <MarkdownField
               key={`body-${translationLocale || "primary"}`}
               value={translation ? translation.body : project.body}

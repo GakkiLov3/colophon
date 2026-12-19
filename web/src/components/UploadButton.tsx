@@ -36,10 +36,13 @@ export function UploadButton({ onUpload, onDone, context, unavailableReason }: P
           const file = event.target.files?.[0];
           if (!file) return;
           setBusy(true);
-          const path = context ? await onUpload(file, context) : await onUpload(file);
-          setBusy(false);
-          if (path) onDone(path);
-          event.target.value = "";
+          try {
+            const path = context ? await onUpload(file, context) : await onUpload(file);
+            if (path) onDone(path);
+          } finally {
+            setBusy(false);
+            event.target.value = "";
+          }
         }}
       />
     </label>

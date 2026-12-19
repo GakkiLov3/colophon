@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.11",
+    "version": "0.6.11",
+    "publishedAt": "2026-12-19T23:30:00Z",
+    "title": {
+      "zh": "对抗性审查修复：数据一致性、主题安全与工作台健壮性",
+      "en": "Adversarial audit fixes: data integrity, theme security and workspace robustness"
+    },
+    "highlights": {
+      "zh": [
+        "核心与发布链路：大文件读取改为 Git Blob 并显式标记不可读、读取或提交冲突时 fail-closed、PATCH 响应丢失时按 commit 对账，发布不再用陈旧 diff 重放删除；agent 写入口复用完整校验，回退以当前 HEAD 的 manifest 判断跨主题保护。",
+        "主题与共享层：清理 Cactus Webmentions 残留、移除 Whono 原始 HTML 渲染、修复 Firefly 标题/目录注入，补齐所有主题的 /notes/ 搜索入口、标签 slug 合并、UTC 日期、分页限制与上游/OFL 许可；Sphere 升级 Astro 5 内容层。",
+        "工作台与仓库：修复并发 busy 竞态与远端刷新覆盖未保存表单，补 ErrorBoundary、PWA scope /app/ 与离线图标、token 端点校验与安全头、焦点可见性与表单语义；同步 CI 文档、版本与发布记录。"
+      ],
+      "en": [
+        "Core and publishing: large files are read via Git Blobs and unreadable content is marked broken; reads and commit conflicts fail closed; ambiguous ref updates are reconciled against the commit so stale diffs are never replayed. Agent writes reuse full validation and rollback checks protect cross-theme changes using the manifest at the current HEAD.",
+        "Themes and shared layer: Cactus Webmentions are removed, Whono raw HTML rendering is disabled, Firefly title/TOC injection is fixed; all themes gain /notes/ search entry points, tag-slug merging, UTC dates, pagination clamps and upstream/OFL licenses; Sphere migrates to Astro 5 content collections.",
+        "Workspace and release engineering: fixes busy-state races and remote refresh overwriting unsaved edits; adds an ErrorBoundary, PWA scope /app/ and offline icon, token endpoint checks and security headers, focus visibility and form semantics; aligns CI docs, versions and release records."
+      ]
+    }
+  },
+  {
     "id": "0.6.10",
     "version": "0.6.10",
     "publishedAt": "2026-12-19T18:30:00Z",

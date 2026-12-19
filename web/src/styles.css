@@ -342,6 +342,7 @@ img { max-width: 100%; }
 .skip-link:focus,
 .skip-link:focus-visible { top: 10px; outline: 2px solid var(--ok); outline-offset: 2px; }
 .main:focus { outline: none; }
+.main:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
 .upload-btn { position: relative; }
 .upload-btn:focus-within { outline: 2px solid var(--ok); outline-offset: 2px; }
 
@@ -1450,6 +1451,7 @@ img { max-width: 100%; }
   color: var(--ink);
 }
 .rollback-success:focus, .rollback-warn:focus, .modal:focus { outline: none; }
+.modal:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .rollback-success:focus-visible, .rollback-warn:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .btn-danger-solid {
   background: var(--danger);

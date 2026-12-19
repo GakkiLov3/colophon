@@ -98,7 +98,7 @@ export async function handleCallback(): Promise<string | null> {
   }
   if (!code) return null;
   if (!expected || params.get("state") !== expected) {
-    throw new Error("state mismatch");
+    throw new Error("登录状态校验失败，请重新登录。 / Sign-in state check failed. Please sign in again.");
   }
   const token = await exchangeCode(code);
   if (!sessionSet(TOKEN_KEY, token)) {

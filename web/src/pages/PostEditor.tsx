@@ -250,8 +250,8 @@ export function PostEditor({ app, slug, go }: Props) {
         </div>
 
         <div className="field">
-          <label>{t("editor.body")}</label>
-          <div id="body" tabIndex={-1} className="focus-anchor">
+          <label id="post-body-label">{t("editor.body")}</label>
+          <div id="body" tabIndex={-1} className="focus-anchor" role="group" aria-labelledby="post-body-label">
             <MarkdownField
               key={`body-${translationLocale || "primary"}`}
               value={translation ? translation.body : post.body}

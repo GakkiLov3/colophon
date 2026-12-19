@@ -271,8 +271,8 @@ export function Notes({ app, slug, go }: Props) {
         </div>
 
         <div className="field">
-          <label>{t("notes.bodyLabel")}</label>
-          <div id="note-body" tabIndex={-1} className="focus-anchor">
+          <label id="note-body-label">{t("notes.bodyLabel")}</label>
+          <div id="note-body" tabIndex={-1} className="focus-anchor" role="group" aria-labelledby="note-body-label">
             <MarkdownField
               key={editorKey}
               value={draft.body}

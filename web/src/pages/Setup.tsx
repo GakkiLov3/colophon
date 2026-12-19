@@ -10,8 +10,7 @@ export function Setup({ app }: { app: AppApi }) {
   const login = app.setup?.login ?? app.user?.login ?? "";
   const rootRepo = userSiteRepo(login);
 
-  const [rootBlocked, setRootBlocked] = useState(false);
-  const rootAvailable = !app.setup?.userSiteExists && !rootBlocked;
+  const rootAvailable = !app.setup?.userSiteExists;
   const [mode, setMode] = useState<"root" | "sub">(rootAvailable ? "root" : "sub");
   const [name, setName] = useState(SUGGESTED_REPO);
   const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
@@ -58,7 +57,7 @@ export function Setup({ app }: { app: AppApi }) {
       clearTimeout(timer);
       setChecking(false);
     };
-  }, [app, cleanName, mode, validName, remoteReady]);
+  }, [app.checkRepo, cleanName, mode, validName, remoteReady]);
 
   const previewUrl = useMemo(() => {
     if (mode === "root") return `https://${rootRepo.toLowerCase()}/`;
@@ -216,13 +215,7 @@ export function Setup({ app }: { app: AppApi }) {
             className="btn btn-primary btn-lg"
             disabled={!canCreate}
             title={remoteBlockedReason}
-            onClick={async () => {
-              const ok = await app.create(mode === "root" ? rootRepo : cleanName, themeId);
-              if (!ok && mode === "root") {
-                setRootBlocked(true);
-                setMode("sub");
-              }
-            }}
+            onClick={() => void app.create(mode === "root" ? rootRepo : cleanName, themeId)}
           >
             {app.busy === "create" ? t("setup.creating") : t("setup.create")}
           </button>

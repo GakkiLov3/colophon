@@ -12,7 +12,10 @@ interface Env {
 
 const NO_STORE = {
   "Cache-Control": "no-store",
+  "Pragma": "no-cache",
   "Content-Type": "application/json; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "Vary": "Origin",
 };
 
 function json(body: unknown, status = 200): Response {
@@ -23,6 +26,11 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   // 只接受同源请求：这个端点只服务于我们自己的页面。
   const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
   if (!sameOrigin) return json({ error: "origin_not_allowed" }, 403);
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    return json({ error: "invalid_content_type" }, 415);
+  }
 
   let code: unknown;
   try {
@@ -72,10 +80,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
 
   if (!data.access_token) {
-    return json(
-      { error: data.error ?? "exchange_failed", description: data.error_description },
-      400,
-    );
+    return json({ error: "exchange_failed" }, 400);
   }
 
   return json({

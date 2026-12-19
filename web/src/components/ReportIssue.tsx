@@ -67,9 +67,14 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
 
   const send = async () => {
     setSending(true);
-    const outcome = await app.createIssue(title, body, run.sha ?? String(run.id));
-    setSending(false);
-    setResult(outcome);
+    try {
+      const outcome = await app.createIssue(title, body, run.sha ?? String(run.id));
+      setResult(outcome);
+    } catch (error) {
+      setResult({ ok: false, message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setSending(false);
+    }
   };
 
   if (!app.remoteReady) return null;
@@ -94,7 +99,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("run.reportTitle")}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-issue-title">
       <div
         className="modal"
         style={{ maxWidth: 640 }}
@@ -105,7 +110,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
           if (!target.closest("button, a, input, select, textarea, [contenteditable='true']")) event.preventDefault();
         }}
       >
-        <h2 style={{ marginTop: 0 }}>{t("run.reportTitle")}</h2>
+        <h2 id="report-issue-title" style={{ marginTop: 0 }}>{t("run.reportTitle")}</h2>
         <p className="hint">{t("run.reportNote")}</p>
 
         <pre className="report-preview" aria-label={t("run.reportPreview")}>{`${title}\n\n${body}`}</pre>

@@ -815,6 +815,7 @@ export function useApp(): AppApi {
   }, [site, loadState, fail]);
 
   const create = useCallback(async (repoName: string, themeId: string): Promise<boolean> => {
+    if (busyRef.current !== "") return false;
     if (!requireOnline("createSite")) return false;
     setBusy("create");
     setError(null);
@@ -841,7 +842,7 @@ export function useApp(): AppApi {
   }, [gh, openConnected, fail, cancelPendingConflict, broadcast, tabId]);
 
   const connect = useCallback(async (repoName: string) => {
-    if (!user) return;
+    if (!user || busyRef.current !== "") return;
     if (!requireOnline("switchSite")) return;
     setBusy("connect");
     setError(null);
@@ -881,6 +882,7 @@ export function useApp(): AppApi {
       ) {
         return true;
       }
+      if (busyRef.current !== "") return false;
       if (!requireOnline("switchSite")) return false;
       setBusy("switch");
       setError(null);
@@ -1468,7 +1470,7 @@ export function useApp(): AppApi {
 
   const updateOptions = useCallback(
     async (options: Record<string, unknown>): Promise<UpdateOutcome> => {
-      if (!site) return "failed";
+      if (!site || busyRef.current !== "") return "failed";
       if (!requireOnline("saveOptions")) return "failed";
       const target = site;
       if (!ownsActiveLease(target)) return "failed";
@@ -1528,7 +1530,7 @@ export function useApp(): AppApi {
   );
 
   const publishNow = useCallback(async () => {
-    if (!site || pending.length === 0) return;
+    if (!site || pending.length === 0 || busyRef.current !== "") return;
     if (!requireOnline("publish")) return;
     const target = site;
     if (!ownsActiveLease(target)) return;
@@ -1984,7 +1986,7 @@ export function useApp(): AppApi {
 
   const refreshFromRemote = useCallback(async () => {
     const target = siteRef.current;
-    if (!target) return;
+    if (!target || busyRef.current !== "") return;
     if (!requireOnline("refresh")) return;
     setBusy("refresh");
     try {

@@ -153,7 +153,7 @@ test("manifest and maskable icon are complete and _headers disables sw caching",
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "public/manifest.webmanifest"), "utf8"));
   assert.equal(manifest.id, "/app/");
   assert.equal(manifest.start_url, "/app/");
-  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.scope, "/app/");
   assert.equal(manifest.display, "standalone");
   const icons = new Map(manifest.icons.map((icon: { src: string; sizes: string; purpose: string }) => [icon.purpose, icon]));
   assert.ok(icons.has("any"));
