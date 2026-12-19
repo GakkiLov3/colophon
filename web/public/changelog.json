@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.7",
+    "version": "0.6.7",
+    "publishedAt": "2026-12-19T10:30:00Z",
+    "title": {
+      "zh": "Zaggonaut 加入：复古高对比个人站主题",
+      "en": "Zaggonaut joins: a retro high-contrast personal site theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Zaggonaut 主题：复古黑白高对比、细横纹纸面、粗描边与偏移硬阴影、像素感等宽大标题、切角几何与滚动 marquee；themeColorHue 默认 152 祖母绿，亮暗模式均有可读对比度。",
+        "完整接入 Colophon 共享地板：顶栏 SearchBox + /search/ 搜索、文章 / 作品分享与本地二维码、GitHub 卡片 best-effort、完整 Markdown 文章与作品、小笺 365 天热力图、纯归档、标签、逐条译文与双语外壳、内容卡片与 Powered by Colophon；上游 configuration.toml 设置迁到 Colophon 站点数据。",
+        "新增 colophon-zaggonaut 示例站；十一套示例站同一人物、同一份内容；落地页主题墙更新为十套主题并加入 Zaggonaut 明暗截图。"
+      ],
+      "en": [
+        "New Zaggonaut theme: retro high-contrast black and white, lined paper backdrop, thick outlines with offset hard shadows, pixel-flavored mono display type, clipped geometry and a scrolling marquee; themeColorHue defaults to 152 emerald with readable contrast in light and dark modes.",
+        "Full Colophon floors: top-bar SearchBox plus /search/, post and project share with local QR, best-effort GitHub cards, full Markdown posts and projects, 365-day notes heatmap, pure archive, tags, per-entry translations and bilingual shells, content cards and Powered by Colophon; upstream configuration.toml settings move into Colophon site data.",
+        "New colophon-zaggonaut demo; all eleven demos share the same persona and content, and the landing theme wall now shows ten themes with Zaggonaut light and dark shots."
+      ]
+    }
+  },
+  {
     "id": "0.6.6",
     "version": "0.6.6",
     "publishedAt": "2026-12-19T09:30:00Z",
