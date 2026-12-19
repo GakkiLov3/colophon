@@ -40,3 +40,9 @@
 ## 3. 远端执行与验证结果
 
 （待本次推送部署后回写。）
+- 应用提交 `823c733` 推送 `origin/main`；App CI 成功（run `50513960327`）；Cloudflare Pages 部署预览 `https://861bbd6b.colophonapp.pages.dev`，生产 `https://colophonapp.pages.dev`；生产 `/changelog.json` 首条为 `0.6.12`，`/mcp/colophon-mcp.mjs` 含 `0.6.12`。
+- `pnpm mcp:sync-local` 安装 `~/.config/colophon-mcp/server.mjs`（678585 bytes，SHA-256 `7f7556be64580e49…`），`version: 0.6.12`、`tools: 16`，已执行 magpie library sync。
+- 主题仓提交 `289da22` 推送 `origin/main`；Theme Contract CI 成功（run `50513964094`），12 套主题矩阵全通过。
+- 示例站同步并部署成功：`colophon-firefly` `f636f30`（run `50513970144`）、`colophon-sphere` `306abe5`（run `50513973519`）、`colophon-constructa` `c07a863`（run `50513976484`）。
+- 本地门禁：`pnpm verify` 全部通过（Core 25 文件 / 310 tests，MCP 5 文件 / 81 tests，Web 111 tests，strict unused、build）；`sync-kit:check` 12 目录 × 29 文件通过；`check-theme firefly/sphere/constructa --root-only` PASS；主题仓 `THEMES.md` / README 版本更新为 `0.6.12`。
+- 发布物：`colophon` 与 `colophon-themes` 创建 `v0.6.12` tag 与 GitHub Release；`colophon-template` / `colophon-theme-template` 本轮无代码改动，保持 `v0.6.11` 验证版本；不移动任何历史 tag。
