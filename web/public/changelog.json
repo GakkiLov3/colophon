@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.6",
+    "version": "0.6.6",
+    "publishedAt": "2026-12-19T09:30:00Z",
+    "title": {
+      "zh": "Misthaven 加入：安静极简的雾面博客主题",
+      "en": "Misthaven joins: a quiet minimal misty blog theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Misthaven 主题：雾面留白、窄栏居中阅读、衬线展示标题与斜体 tagline、柔雾渐变背景和圆角卡片；themeColorHue 默认 210 雾气蓝，小号主色文字保持可读对比度。",
+        "完整接入 Colophon 共享地板：顶栏 SearchBox + /search/ 搜索、文章 / 作品分享与本地二维码、GitHub 卡片 best-effort、完整 Markdown 文章与作品、小笺 365 天热力图、纯归档、标签、逐条译文与双语外壳、内容卡片与 Powered by Colophon；上游分类映射为标签并移除评论系统。",
+        "新增 colophon-misthaven 示例站；十套示例站同一人物、同一份内容；落地页主题墙更新为九套主题并加入 Misthaven 明暗截图。"
+      ],
+      "en": [
+        "New Misthaven theme: misty whitespace, a centered narrow reading column, serif display titles and italic tagline, soft gradient backdrop and rounded cards; themeColorHue defaults to 210 mist blue with readable accent text.",
+        "Full Colophon floors: top-bar SearchBox plus /search/, post and project share with local QR, best-effort GitHub cards, full Markdown posts and projects, 365-day notes heatmap, pure archive, tags, per-entry translations and bilingual shells, content cards and Powered by Colophon; upstream categories map to tags and comments are removed.",
+        "New colophon-misthaven demo; all ten demos share the same persona and content, and the landing theme wall now shows nine themes with Misthaven light and dark shots."
+      ]
+    }
+  },
+  {
     "id": "0.6.5",
     "version": "0.6.5",
     "publishedAt": "2026-12-19T08:30:00Z",
