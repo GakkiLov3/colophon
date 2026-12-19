@@ -41,3 +41,7 @@
   - 1024×768、768×1024、390×844 中文浅色：均 `scrollWidth=clientWidth` 无横向溢出，11 张主题卡与对比浮窗保留。
   - 截图：`docs/acceptance-0.6.10-residuals/landing-how-editor.png`、`landing-more.png`、`landing-themes.png`、`landing-modal.png`、`landing-mobile.png`。
 - 平台覆盖边界（非代码缺陷，无法在本机消除）：Edge / Firefox / Windows 未安装或无实机；Safari 原生「添加到程序坞」与认证态浏览器原生安装对话框未自动化实机验证（延续 `docs/acceptance-0.6.0.md` 真实边界记录；macOS Chromium 的全量验证成立）。
+
+## 5. 后续修订：对比表基础能力行
+
+按用户要求，主题功能对比表最末固定新增「Colophon 基础能力 / Colophon core capabilities」行：11 套主题全部 ✓，小字卖点 `全系标配：文章、作品、小笺、搜索、分享、归档、多语言、RSS…`；与 6 项额外能力之间以 2px 墨色顶边与淡色底纹清楚分隔，末行始终为 `tbody` 最后一行，横向滚动时首列 sticky 与底色保持完整。`copy-lint` 0 FAIL / 0 WARN、layout check exit 0 / no findings；浏览器实测 7 行 / 末行 11 个 ✓ / 桌面与 390 无溢出；生产部署 `https://8ea43c84.colophonapp.pages.dev`（生产已验证），截图 `caps-base-row.png`。
