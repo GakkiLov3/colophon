@@ -224,13 +224,18 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
   };
 
   const retry = () => setReloadToken((value) => value + 1);
+  const remoteBlocked = !app.remoteReady;
+  const blockedMessage = app.online ? t("activity.loginRequired") : t("activity.offline");
+  const errorMessage = remoteBlocked ? blockedMessage : t("activity.error");
 
   const errorBlock = (
-    <div className="activity-error" role="alert">
-      <span>{t("activity.error")}</span>
-      <button className="btn btn-secondary btn-sm activity-retry" type="button" onClick={retry}>
-        {t("activity.retry")}
-      </button>
+    <div className="activity-error" role="status">
+      <span>{errorMessage}</span>
+      {!remoteBlocked && (
+        <button className="btn btn-secondary btn-sm activity-retry" type="button" onClick={retry}>
+          {t("activity.retry")}
+        </button>
+      )}
     </div>
   );
 
@@ -343,11 +348,13 @@ export function ActivityHeatmap({ app }: ActivityHeatmapProps) {
             )}
             {status === "loading" && <p className="activity-note">{t("activity.loading")}</p>}
             {status === "error" && (
-              <div className="activity-inline-error" role="alert">
-                <span>{t("activity.error")}</span>
-                <button className="activity-retry-link" type="button" onClick={retry}>
-                  {t("activity.retry")}
-                </button>
+              <div className="activity-inline-error" role="status">
+                <span>{errorMessage}</span>
+                {!remoteBlocked && (
+                  <button className="activity-retry-link" type="button" onClick={retry}>
+                    {t("activity.retry")}
+                  </button>
+                )}
               </div>
             )}
           </div>

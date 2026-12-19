@@ -51,8 +51,8 @@ export function History({ app }: { app: AppApi }) {
   }, [deleteWord]);
 
   useEffect(() => {
-    void app.loadHistory();
-  }, [app.loadHistory]);
+    if (app.remoteReady) void app.loadHistory();
+  }, [app.loadHistory, app.remoteReady]);
 
   const restoreFocus = () => {
     requestAnimationFrame(() => {
@@ -222,7 +222,13 @@ export function History({ app }: { app: AppApi }) {
       )}
 
       {app.history.length === 0 ? (
-        <p className="hint">{t("history.empty")}</p>
+        <p className="hint" role={!app.remoteReady ? "status" : undefined}>
+          {!app.remoteReady
+            ? app.online
+              ? t("history.loginRequired")
+              : t("history.offline")
+            : t("history.empty")}
+        </p>
       ) : (
         <ul className="history">
           {app.history.map((entry) => {

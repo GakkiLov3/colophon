@@ -19,17 +19,17 @@
 |---|---|
 | `pnpm --filter @colophon/core typecheck && test && strict unused` | PASS：24 files / **288 tests**；`tsc --noEmit --noUnusedLocals --noUnusedParameters` 通过 |
 | `pnpm --filter @colophon/mcp typecheck && test && build && strict unused` | PASS：4 files / **70 tests**；strict unused 通过；standalone 构建成功 |
-| `pnpm --filter @colophon/web typecheck && test && build && strict unused` | PASS：**100 tests**（含 `pwa.test.ts` 生成的 Service Worker VM 运行测试）；strict unused 通过；Vite 构建成功；`[build-sw] 40 files, 2551.0 KiB, cache colophon-shell-6f4bc87806b3` |
+| `pnpm --filter @colophon/web typecheck && test && build && strict unused` | PASS：**100 tests**（含 `pwa.test.ts` 生成的 Service Worker VM 运行测试）；strict unused 通过；Vite 构建成功；`[build-sw] 40 files, 2551.7 KiB, cache colophon-shell-a54b78ce87c2` |
 | `node --check web/dist/app/sw.js` | PASS |
 | `copy-lint web/dist/index.html --kind software` | **0 FAIL / 9 WARN**（exit 0）。WARN 为既有文案风格：6 条箭头、17 个步骤编号、2 条标题上方标签、1 条连接词、4 条标题词数。0.6.0 期间移除了落地页 7 个 section eyebrow 标签以消除新的 `copy-eyebrows` FAIL，并补齐 `.taste-skill/copy.md`、`Asks` 与 Story 记录。 |
 | `layout/check.mjs --url dist/index.html --profile .taste/chrome --sizes 1440x900` | exit 1：**29 条既有 `edge-left` + 3 条 WARN**（`one-family` / `own-count` / `split-run`），与首轮复审指出的 Atelier 定制落地页基线完全一致，0.6.0 未新增版式或 hero 偏差；`web/.taste-skill/waivers.json` 保持 5 条已记录的 Atelier 设计取舍（见 `docs/design-atelier.md`），原始 layout 脚本不读取 waivers，按 0.5.8 结论作为已记录基线残留。 |
 | MCP standalone 一致性 | `mcp/dist/colophon-mcp.mjs`、`web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`~/.config/colophon-mcp/server.mjs` SHA-256 均为 `27463630e470d69dcf4f92f6eb89071b0e03c949fadecdcfe67934bce59f3733`；`--version` 输出 `0.6.0`；已执行 `magpie library sync` |
 | 生产 MCP 单文件 | `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs` SHA-256 与上述一致 |
-| 生产最终构建 | 生产 `/app/sw.js` 返回 `cache-control: no-cache, no-store, must-revalidate`，缓存名 `colophon-shell-6f4bc87806b3`；生产 `/app/` 入口 `assets/app-CBfgdqCV.js` 与本地 SHA-256 均为 `3af2ec156ba855a805f5a3c07839d39b7fac5e4b213fa17c4e30e6145ad4e3c9` |
+| 生产最终构建 | 生产 `/app/sw.js` 返回 `cache-control: no-cache, no-store, must-revalidate`，缓存名 `colophon-shell-a54b78ce87c2`；生产 `/app/` 入口 `assets/app-5B4K88Yl.js` 与本地 SHA-256 均为 `31928d5c196b861663245601679094369b9e9c7047f083f6b67d5744c9726a38` |
 
 ## 3. 真实生产浏览器验收（ego-browser / CUA Driver）
 
-生产环境：`https://colophonapp.pages.dev/`（最终部署预览 `https://e8b25230.colophonapp.pages.dev`）。
+生产环境：`https://colophonapp.pages.dev/`（最终部署预览 `https://7c9da008.colophonapp.pages.dev`）。
 
 ### 3.1 安装与独立窗口
 
@@ -47,9 +47,9 @@
 
 ### 3.3 更新流程、缓存一致性与多标签页
 
-- **相邻版本更新（无未保存改动）**：生产依次部署 `colophon-shell-b5ad5048a63a` → `cfb9abd7e649` → `45e58dd2423a` → `eb10178faae6` → `2d29a09b015a` → `6f4bc87806b3`。旧窗口收到非阻塞提示 `新版本已就绪 / 刷新更新`（等待中的新 SW 未自动接管）；点击「刷新更新」后页面刷新，`caches` 只剩新版本缓存（如 `['colophon-shell-eb10178faae6']`），`updateBanner:null`，`controller:true`，`waiting:false`。
+- **相邻版本更新（无未保存改动）**：生产依次部署 `colophon-shell-b5ad5048a63a` → `cfb9abd7e649` → `45e58dd2423a` → `eb10178faae6` → `2d29a09b015a` → `6f4bc87806b3` → `a54b78ce87c2`。旧窗口收到非阻塞提示 `新版本已就绪 / 刷新更新`（等待中的新 SW 未自动接管）；点击「刷新更新」后页面刷新，`caches` 只剩新版本缓存（如 `['colophon-shell-eb10178faae6']`），`updateBanner:null`，`controller:true`，`waiting:false`。
 - **dirty 未保存守卫**：在 0.6.0 更新测试中，编辑器标题为 `更新验收未保存草稿` 时点击「刷新更新」不刷新，弹出既有离开确认 `还有未保存的修改 / 取消 / 放弃并离开 / 保存并离开`；点击「保存并离开」后刷新到新版本，旧缓存仅剩新版本，draft 保留在 `colophon.pending.v1.GakkiLov3/colophon-demo`。
-- **多标签页（M-01）**：标签页 p2 与 p4 同时在线打开生产工作台，均显示更新提示且 `waiting:true`；p2 确认更新并 activate 新 SW 后，p4 的旧缓存被清理、`controller` 变为新 SW、`waiting:false`，但 p4 仍保留 `新版本已就绪 / 刷新更新` 提示（`controllerStale`）；在 p4 点击提示按钮后页面刷新进入新版本，`caches` 仅 `['colophon-shell-eb10178faae6']`（后续部署 `2d29a09b015a`、最终部署 `6f4bc87806b3` 时 p2 均再次完成提示 → 确认 → 仅保留新缓存），提示消失。最终生产验证：`caches:['colophon-shell-6f4bc87806b3']`、`updateBanner:null`、`hasApp:true`。修复了此前其他窗口停留在旧资源且更新按钮失效的问题。
+- **多标签页（M-01）**：标签页 p2 与 p4 同时在线打开生产工作台，均显示更新提示且 `waiting:true`；p2 确认更新并 activate 新 SW 后，p4 的旧缓存被清理、`controller` 变为新 SW、`waiting:false`，但 p4 仍保留 `新版本已就绪 / 刷新更新` 提示（`controllerStale`）；在 p4 点击提示按钮后页面刷新进入新版本，`caches` 仅 `['colophon-shell-eb10178faae6']`（后续部署 `2d29a09b015a`、`6f4bc87806b3` 与最终部署 `a54b78ce87c2` 时 p2 均再次完成提示 → 确认 → 仅保留新缓存），提示消失。最终生产验证：`caches:['colophon-shell-a54b78ce87c2']`、`updateBanner:null`、`hasApp:true`。修复了此前其他窗口停留在旧资源且更新按钮失效的问题。
 - **H-01 旧 SW 缓存污染回归**：生成型 SW 测试与实际逻辑确认壳导航网络响应不再执行 `cache.put`；网络失败或超时回退当前版本缓存中的 `/app/index.html`；新版本 HTML 只在对应新 SW 的 `install` 预缓存阶段与同版本资源一起写入。测试在 Node VM 中直接执行生成后的 SW 源码，覆盖安装不自动 `skipWaiting`、`SKIP_WAITING`、activate 清理旧缓存、请求放行矩阵、cache-first、离线回退、未知路径不接管与 H-01 回归。
 - **M-03 更新检查节流**：`registration.update()` 成功后才记录 30 分钟节流时间，失败不占窗口；`online` 强制检查，并发 `inFlight` 去重，恢复网络后可重新检查更新。
 
@@ -104,12 +104,14 @@
 - **第一轮**：FAIL —— 2 High、6 Medium、5 Low；全部在 §5 关闭。
 - **第二轮**：FAIL —— H-01/H-02 及其余首轮项确认关闭；新增 B-01 Medium、B-02 文档一致性、Low 1–3；已在 §5.1 修复并完成生产复验（最终缓存 `colophon-shell-2d29a09b015a`）。
 - **第三轮**（m05276）：**PASS** —— 未发现新的 High / Medium 阻塞项；B-01、B-02 与 Low 1–3 全部关闭；确认生产 `/app/sw.js` 与本地一致、缓存名 `2d29a09b015a`、预缓存 40 files / 2550.9 KiB、入口 bundle SHA 一致、copy-lint 0 FAIL / 9 WARN、layout 基线 29 edge-left + 3 WARN、web 100 tests / strict unused 通过。
-- **第三轮后 Low-1 收尾**：进一步将正文编辑器工具栏图片按钮、粘贴 / 拖拽与源码上传在 `remoteReady=false` 时禁用（PostEditor / ProjectEditor / Notes 在不可用时不再向 `MarkdownField` 传 `onUpload`），并让 `ReportIssue` 在 `remoteReady=false` 时隐藏入口；最终生产部署 `6f4bc87806b3` 实测 needsLogin 在线状态下新建文章：`imageTool.disabled=true`（插入图片）、封面 `UploadButton` 与文件输入均禁用且 title 为 `请重新登录 GitHub 后再继续这项操作。`，无全局错误横幅；web 100 tests / typecheck / strict unused / build 全部通过。
+- **第三轮后 Low-1 收尾**：进一步将正文编辑器工具栏图片按钮、粘贴 / 拖拽与源码上传在 `remoteReady=false` 时禁用（PostEditor / ProjectEditor / Notes 在不可用时不再向 `MarkdownField` 传 `onUpload`），并让 `ReportIssue` 在 `remoteReady=false` 时隐藏入口；最终生产部署 `a54b78ce87c2` 实测 needsLogin 在线状态下新建文章：`imageTool.disabled=true`（插入图片）、封面 `UploadButton` 与文件输入均禁用且 title 为 `请重新登录 GitHub 后再继续这项操作。`，无全局错误横幅；web 100 tests / typecheck / strict unused / build 全部通过。
+- **第三轮后 Low-2 收尾**：`ActivityHeatmap.tsx` 与 `History.tsx` 在 `!app.remoteReady` 时显示专属文案（不显示无效的重试按钮、不写全局错误横幅）：离线热力图 `当前离线，无法读取最新活动；联网后可重试。`，未登录在线热力图 `请重新登录 GitHub 后读取最新活动。`，未登录在线 History `请重新登录 GitHub 后查看发布历史。`；History 仅在 `remoteReady` 时调用 `loadHistory`，恢复在线且登录后自动加载。生产 `a54b78ce87c2` 实测：离线新标签页无 token 进入缓存工作台，清除活动缓存后热力图显示离线文案且 `activityRetry:false`、`globalError:null`；恢复在线 needsLogin 后 History 显示 `请重新登录 GitHub 后查看发布历史。`、无全局错误；热力图切换为 `请重新登录 GitHub 后读取最新活动。`、`retry:false`、`globalError:null`。
+- **第四轮复审**：待对包含 Low-1 / Low-2 收尾的最终提交状态进行只读 subagent 复审确认。
 
 ## 7. 已记录的非阻塞边界
 
 - **平台覆盖**：Edge / Firefox / Windows 无实机，Safari 仅验证菜单文案未执行添加到程序坞，认证工作台内 Chrome 原生安装弹窗未在可见窗口点击（已通过地址栏安装真实得到独立窗口）；不把未测项写成已通过。
 - **登录与离线**：token 保持 `sessionStorage`，关闭独立窗口后离线重开以本地只读身份进入缓存工作台，重新登录 GitHub 前不能发布 / 删除 / 换主题 / 上传 / 同步；这是与 PLAN §3.1.7 一致的明确产品边界。
-- **已记录 Low 残余**：离线 / 未登录且无活动缓存时，热力图在组件内显示错误与重试、History 显示空态而非专属离线说明（无全局错误横幅、无数据写入）；属于已确认非阻塞展示优化项。
+- **Low 残余**：无未关闭的 Low 残余。复审后的 Low-1（编辑器上传入口 / ReportIssue）与 Low-2（离线 / 未登录无缓存时的 History 与活动热力图明确说明）均已修复并完成生产验证。
 - **布局基线**：Atelier 定制落地页的 29 条 `edge-left` + 3 条 WARN 是既有基线，`web/.taste-skill/waivers.json` 保留 5 条已记录取舍；原始 `layout/check.mjs` 不应用 waivers，未改版式。
 - **GitHub Actions 警告**：官方 Action 依赖产生的 `DEP0040 punycode` 警告仍可能存在，与应用代码无关；Node.js 20 deprecation 已在 0.5.8 后修复。
