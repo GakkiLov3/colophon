@@ -8,14 +8,15 @@
 Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登录，选主题、写内容、点发布，得到 `https://<用户名>.github.io`。内容以 Markdown 存在你自己的仓库里，随时可以整包带走。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台）
-- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT
 
 ## 功能
 
 - **不用命令行、不配构建**：GitHub 登录、引导建站、选主题、写作与发布全在浏览器完成。
 - **内容归你自己**：文章、作品、小笺与个人资料都是你自己 GitHub 仓库里的 Markdown / JSON；GitHub Actions 用 Astro 构建并部署到 GitHub Pages。
-- **四套内置主题**：Fuwari、Astro Cactus、Astro Sphere 与最小模板；换主题保留内容、外链与设置。
+- **四套内置主题**：Fuwari（轻量经典款）、Firefly（功能旗舰）、Astro Cactus、Astro Sphere，另有最小模板；换主题保留内容、外链与设置。
+- **共享搜索、分享与 GitHub 卡片**：所有主题都能搜索文章与作品（不搜小笺），文章与作品详情提供复制链接 / 原生分享 / 本地二维码，GitHub 卡片在构建期 best-effort 补全数据。
 - **小笺与活动热力图**：`/notes/` 显示最近 365 天热力图与点击当天时间线；小笺不支持标签。
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
@@ -28,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.0**（Agent 契约，16 个 MCP 工具；macOS / Windows 可安装桌面 PWA，含离线应用壳、本地草稿编辑与用户确认更新）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.1**（Agent 契约，16 个 MCP 工具；Firefly 旗舰主题与 Fuwari 并行；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

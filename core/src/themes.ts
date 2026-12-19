@@ -21,7 +21,7 @@ interface TreeEntry {
   sha: string;
 }
 
-const SKIP = [/^\.github\//, /^node_modules\//, /^dist\//, /^\.astro\//, /^\.git\//];
+const SKIP = [/^\.github\//, /^node_modules\//, /^dist\//, /^dist-test\//, /^\.build\//, /^\.astro\//, /^\.git\//];
 
 /** 读主题集合仓根目录的 themes.json */
 export async function getThemeRegistry(

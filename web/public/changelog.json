@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.1",
+    "version": "0.6.1",
+    "publishedAt": "2026-12-19T04:20:00Z",
+    "title": {
+      "zh": "Firefly 加入：功能旗舰主题与共享搜索 / 分享地板",
+      "en": "Firefly joins: a feature flagship plus shared search and share floors"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Firefly 主题：卡片侧栏、Banner 壁纸、站点统计与日历、字数统计 / 阅读时间、项目筛选、明暗与阅读设置；Fuwari 保留为轻量经典款，两者并行可选。",
+        "所有主题统一接入共享站内搜索（仅文章与作品，不搜小笺 / 草稿 / 译文）与文章 / 作品详情的复制链接、原生分享和本地二维码；GitHub 卡片改为构建期 best-effort 数据增强，失败绝不阻塞构建。",
+        "新增 colophon-firefly 示例站；五套示例站（colophon-demo、colophon-fuwari、colophon-firefly、colophon-cactus、colophon-sphere）保持同一人物、同一份内容；主题模板同步更新。"
+      ],
+      "en": [
+        "New Firefly theme: card sidebar, banner wallpapers, site stats and calendar, word count / reading time, project filters, light/dark and reading settings; Fuwari remains the lighter classic option alongside it.",
+        "Every theme now uses shared in-site search (posts and projects only — never notes, drafts or duplicate translations) plus copy-link, native share and a local QR code on post and project detail pages; GitHub cards gain best-effort build-time data without ever blocking builds.",
+        "New colophon-firefly demo; all five demos (colophon-demo, colophon-fuwari, colophon-firefly, colophon-cactus, colophon-sphere) keep the same persona and content, and the standalone template is updated too."
+      ]
+    }
+  },
+  {
     "id": "0.6.0",
     "version": "0.6.0",
     "publishedAt": "2026-12-19T02:06:02Z",

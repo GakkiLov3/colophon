@@ -39,6 +39,7 @@
 | [acceptance-0.5.7.md](./acceptance-0.5.7.md) | 0.5.7：双语示例内容、Web Interface Guidelines 全量修复、Landing Page MCP / 多语言更新（已交付） |
 | [acceptance-0.5.8.md](./acceptance-0.5.8.md) | 0.5.8：五轨全量代码审查与健壮性迭代、示例站 / 模板同步、生产双渠道验收与独立复审（已交付） |
 | [acceptance-0.6.0.md](./acceptance-0.6.0.md) | 0.6.0：桌面 PWA——安装入口与独立窗口、Service Worker 壳缓存、离线提示与能力守卫、用户确认更新、生产双渠道验收与独立复审（已交付） |
+| [acceptance-0.6.1.md](./acceptance-0.6.1.md) | 0.6.1：Firefly 功能旗舰主题与共享搜索 / 分享 / GitHub 卡片地板；五套示例站与模板同步；生产双渠道验收与独立复审（已交付） |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
