@@ -311,6 +311,24 @@ html[data-theme="dark"] .card {
   background: color-mix(in oklab, var(--panel) 76%, var(--bg));
 }
 
+.select,
+select.input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-color: color-mix(in oklab, var(--panel) 76%, var(--bg));
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+}
+
+.select:disabled,
+select.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .input:focus,
 .textarea:focus,
 .select:focus {

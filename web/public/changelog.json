@@ -1,5 +1,24 @@
 [
   {
+    "id": "0.6.13",
+    "version": "0.6.13",
+    "publishedAt": "2026-12-20T01:36:00Z",
+    "title": {
+      "zh": "工作台表单可读性与下拉箭头留白",
+      "en": "Workspace field copy spacing and custom select chevrons"
+    },
+    "highlights": {
+      "zh": [
+        "工作台设置表单：字段标题与说明改为纵向分行并保留 3px 间距与 1.5 行高，修复「头图」等标题与说明同排粘连；不改动任何主题操作文案。",
+        "全工作台 7 处下拉框统一自定义 chevron 与右侧留白（常规 12px / 36px 内边距，编辑器样式下拉 8px / 28px），修复原生箭头贴边或被裁切，并补充 disabled 态辨识度。"
+      ],
+      "en": [
+        "Workspace settings forms: field titles and hints now stack vertically with 3px spacing and 1.5 line-height, fixing glued labels such as the hero image field; no theme-action copy was changed.",
+        "All seven workspace selects now share custom chevrons with comfortable right padding (12px / 36px normally, 8px / 28px for the editor style select), replacing clipped native arrows and clarifying disabled states."
+      ]
+    }
+  },
+  {
     "id": "0.6.12",
     "version": "0.6.12",
     "publishedAt": "2026-12-20T01:10:00Z",

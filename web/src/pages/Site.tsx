@@ -408,7 +408,7 @@ export function Site({ app }: { app: AppApi }) {
         <h2>{t("theme.language")}</h2>
         <div className="field">
           <div className="row-between">
-            <div>
+            <div className="field-copy">
               <label className="field-label" htmlFor="site-lang">{t("theme.language")}</label>
               <span className="hint">{t("theme.languageHint")}</span>
             </div>
@@ -642,7 +642,7 @@ export function FieldRow({
   return (
     <div className="field">
       <div className="row-between">
-        <div style={{ minWidth: 0 }}>
+        <div className="field-copy">
           {htmlFor ? <label className="field-label" htmlFor={htmlFor}>{label}</label> : <span className="field-label">{label}</span>}
           {hint && <span className="hint">{hint}</span>}
         </div>

@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。 **0.6.10 人工审核修订已交付**：按逐主题人工审核反馈重做 Starfolio 上游视觉对齐、恢复 Constructa 开屏动画、清理 5 套主题页脚巨型字、修复 Firefly / Whono / Misthaven / Multiterm 视觉与响应式问题，并将 Landing 主题功能清单改为独立浮窗对比表（只对比额外能力，固定表头）；跨主题补齐 1440 / 1024 / 768 / 390 主动审计；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。
+修订：2026-12-20（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。 **0.6.10 人工审核修订已交付**：按逐主题人工审核反馈重做 Starfolio 上游视觉对齐、恢复 Constructa 开屏动画、清理 5 套主题页脚巨型字、修复 Firefly / Whono / Misthaven / Multiterm 视觉与响应式问题，并将 Landing 主题功能清单改为独立浮窗对比表（只对比额外能力，固定表头）；跨主题补齐 1440 / 1024 / 768 / 390 主动审计；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。**0.6.13 界面收尾已交付**：字段标题/说明分行与全工作台下拉框自定义 chevron；下一版 **0.7.0 全局新手教程**（§3.3）；1.0 等 0.7 交付后再定。
 
 ## 0. 现状
 
@@ -10,9 +10,10 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-misthaven`（Misthaven）、`colophon-zaggonaut`（Zaggonaut）、`colophon-multiterm`（Multiterm）、`colophon-cactus`、`colophon-sphere`（十二站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.12（P3 边界收口）** —— 收口 0.6.11 保留的 P3 项（MCP 全工具取消、Web ConfirmDialog/无障碍/theme-color/旧 Safari、Core workflow 缓存 404 失效、Firefly 1970/transition-all、Constructa loader、Sphere 未使用键、token 端每 isolate 限流与文档回写）；详见 [acceptance-0.6.12](./docs/acceptance-0.6.12.md)；0.6.11（对抗性审查修复） —— 修复 2026-12-19 全量只读对抗性审查发现并保留 `v0.6.10` 历史 tag；详见 §3.2.9 与 [acceptance-0.6.11](./docs/acceptance-0.6.11.md)；上一版 0.6.10（已交付） —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
-| 下一版 | **1.0 公开准备**（长期候选，不新增主题；见 §3.3） |
-| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
+| 当前版本 | **0.6.13（工作台界面收尾）** —— Site / Theme 设置字段标题与说明纵向分行（`.field-copy`，3px 间距 / 1.5 行高），修复「头图」等标题与说明粘连；全工作台 7 处 `<select>` 统一自定义 chevron 与右侧留白、补 disabled 态辨识度，不改主题操作文案；详见 [acceptance-0.6.13](./docs/acceptance-0.6.13.md)；0.6.12（P3 边界收口） —— 收口 0.6.11 保留的 P3 项（MCP 全工具取消、Web ConfirmDialog/无障碍/theme-color/旧 Safari、Core workflow 缓存 404 失效、Firefly 1970/transition-all、Constructa loader、Sphere 未使用键、token 端每 isolate 限流与文档回写）；详见 [acceptance-0.6.12](./docs/acceptance-0.6.12.md)；0.6.11（对抗性审查修复） —— 修复 2026-12-19 全量只读对抗性审查发现并保留 `v0.6.10` 历史 tag；详见 §3.2.9 与 [acceptance-0.6.11](./docs/acceptance-0.6.11.md)；上一版 0.6.10（已交付） —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
+| 下一版 | **0.7.0 全局新手教程**（进入工作台后到发布按钮；不新增服务器 / 业务；见 §3.3） |
+| 之后 | **1.0 公开准备**（等 0.7 交付后再定范围，不新增主题或平台业务） |
+| 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.4） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
@@ -554,7 +555,20 @@
 - **生产验收发现并修复**：`core/src/themes.ts` 主题文件读取改为每批 50 文本 GraphQL + 二进制 REST 回退；`core/src/publish.ts` 文本内联 tree content + 仅二进制串行 blob，避免 GitHub secondary rate limit；`colophon-themes` 提交 `2aa8b19` 为 Fuwari / Sphere / Cactus 补齐 `scripts/colophon-base.mjs`，避免切换 / 更新时删除构建脚本。
 - **门禁与交付**：Core 293 / Web 110 / MCP 70 tests、三包 typecheck 与 strict unused、Web build + SW 检查、Landing copy-lint 0 FAIL / 0 WARN、layout exit 0 / no findings；独立只读 subagent 对抗式复审闭环；真实生产浏览器（选择不部署 → 双 modal → 锁定守卫 → Firefly → Fuwari → 更新主题文件恢复脚本）与生产 MCP 全量 12 站只读回归；证据：[acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md) §7。
 
-### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
+
+### 3.3 v0.7.0 —— 全局新手教程（工作台内到发布按钮）
+
+- **定位**：平台级 UX，不改 `core/` / MCP 业务逻辑 / 主题 / `.site.json` / 服务端；不加数据库、外部服务或 GitHub 写入口。目标用户为已有站点、第一次进入工作台的人。
+- **入口**：顶栏「帮助 / Help」（更新日志与反馈之后）与 Overview 引导卡「开始新手教程」按钮；点击直接开始，不在登录 / 首次进入自动弹全屏；完成后可重开。
+- **覆盖流程（6 步）**：概览欢迎 → 侧栏「文章」→「写新文章」→ 编辑区说明 → 「保存到待发布」（action，生成真实 pending 草稿并回到文章页）→ 有待发布栏时的「发布」按钮（terminal，先结束教程再放行真实发布）。不自动发布、不自动创建 / 修改 / 删除内容；跳过不清理待发布草稿。
+- **交互与安全**：仅 `phase==="ready"` 且 `tabLock.status==="active"` 可启动；`busy` / `conflict` / `remoteUpdate` 时禁用并说明原因；表单 dirty 走现有未保存守卫；全局遮罩挂 `App` 根部跨路由不卸载，四块 blocker 挖空目标、2px 强调色描边 + 轻发光、装饰指针 + 点击涟漪（reduced-motion 静止）；提示卡自动避让 / 重算位置、目标缺失 1.5–2s fallback；无待发布内容时最后一步给居中兜底并可回到保存步骤；系统弹窗出现时暂停或退出，绝不留卡死遮罩；教程不发起自己的网络请求。
+- **无障碍**：提示卡 `role="dialog"` `aria-modal="true"`、标题 / 描述关联、步骤切换 `aria-live="polite"`；Esc 退出 / 焦点归还触发按钮；允许键盘通过上一步 / 下一步完成流程，编辑步骤提供进入输入区的焦点路径；支持中英 / 明暗 / reduced-motion；1440 / 1024 / 768 完整可用，390 不横向溢出。
+- **持久化**：`localStorage["colophon.tour.v1.<owner>/<repo>"]` 记录 completed / skipped；存储异常吞掉；刷新不自动续播；清残留遮罩。
+- **代码落点**：新增 `web/src/lib/tour.ts`（纯状态机 / 步骤 / 定位函数）、`web/src/components/TourOverlay.tsx`、`web/src/components/HelpButton.tsx`；修改 `App.tsx` / `Layout.tsx` / `Overview.tsx` / `Posts.tsx` / `PostEditor.tsx` / `i18n.ts` / `styles.css` / `web/AGENTS.md`；新增 `web/test/tour.test.ts`。
+- **退出条件**：状态机 / 定位 / 存储单测；`pnpm verify` / Web build / landing copy-lint & layout check（无回归）；真实生产浏览器完整走通帮助 → 概览 → 文章 → 写新文章 → 编辑 → 保存 → 高亮发布按钮（不自动发布、清理测试草稿），覆盖 1440 / 1024 / 768 × 中英 / 明暗 / 键盘 / 焦点 / Esc / reduced-motion / dirty guard / 离线 / 锁屏 / 冲突 / 更新弹窗 / 刷新 / 切站 / 登出 / 语言切换；MCP 只读回归（版本、16 工具、站点读取）并按 §5.1 记录「纯浏览器呈现」单渠道例外；独立只读 subagent 对抗式复审 PASS；`docs/acceptance-0.7.0.md`、版本 / changelog / PLAN / README / docs / tag / Release 同步。
+- **0.7.1+ 候选（不在本版）**：发布后继续引导（构建进度 / 打开站点 / PWA）、登录与 Setup 建站教程、Theme / Site / MCP / History 分页面 mini-tour、首次访问轻提示。
+
+### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 只保留这个长期方向；放在 1.0 之后，不进入 0.5 / 0.6 / 1.0 的范围。这里只记要点。
 
@@ -571,6 +585,7 @@
 |---|---|
 | 是否建 `colophon` 组织 | 多人维护前再建，目前不影响代码 |
 | 活作品集何时启动 | 1.0 之后；先确认是否仍需定时刷新及工作流更新 / 权限策略，再写契约草案 |
+| 1.0 公开准备的范围 | 等 0.7.0 交付后再定；已确认方向：真实 GitHub 账号生产全链路验收作为硬门槛，不新增功能 |
 
 ## 5. 风险
 
@@ -622,3 +637,8 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 
 - **范围**：MCP 全部 16 个工具接入 `extra.signal`、凭据 owner 校验、回归测试；Core `runs.ts` workflow 缓存 404 失效重试、`content.ts` 裸 Error 统一 `CoreError`；Web `ConfirmDialog` 替换 5 处原生 `confirm()`、表单 `name`/`autoComplete`、History/Layout 弹窗背景 inert 与 focusin 拉回、落地页首屏 `theme-color`、旧 Safari `MediaQueryList` 回退、token 端点每 isolate 限流（文档说明非分布式）；主题 Firefly 1970 占位日期与 `transition-all`、Constructa loader 标记、Sphere 未使用 i18n 键；验收 §2 历史边界回写。
 - **仍保留的外部边界**：`docs/` 33MB 与 `.git` 体积治理按不重写历史原则暂不做；两个归档 legacy 仓只读无法修改元数据；真实 GitHub OAuth 登录后的生产完整发布路径需人工账号授权，未在自动化中执行。
+
+#### 3.2.11 v0.6.13 —— 工作台界面收尾（2026-12-20）
+
+- **范围**：Site / Theme 设置字段标题与说明改为纵向 `.field-copy`（3px 间距、1.5 行高、label 去 inline margin），修复「头图」等标题与说明粘连；全工作台 7 处下拉框统一 `appearance: none` + 自定义 chevron（常规右侧 12px / padding-right 36px，编辑器 30px 样式下拉右侧 8px / padding-right 28px），处理 `styles.css` 与 `atelier.css` 背景简写覆盖并补 disabled 态；不改「更换主题 / 更新主题文件」文案。
+- **验收**：`pnpm verify` / Web build；真实生产浏览器 1440 / 1024 / 768 / 390 × 中英 × 明暗检查 Theme / Site 字段分行与全部下拉框；证据：[acceptance-0.6.13](./docs/acceptance-0.6.13.md)。

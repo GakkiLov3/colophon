@@ -64,6 +64,7 @@
   --font-display: "Urbanist", system-ui, -apple-system, "PingFang SC", sans-serif;
   --font-text: "Urbanist", system-ui, -apple-system, "PingFang SC", sans-serif;
   --font-mono: "DM Mono", ui-monospace, Menlo, monospace;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b6b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 html[data-theme="dark"] {
@@ -96,6 +97,7 @@ html[data-theme="dark"] {
   --tok-property: #9ecbff;
   --tok-variable: #ffd28a;
   --tok-punctuation: #a6a29a;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a6a29a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }
@@ -1127,6 +1129,14 @@ img { max-width: 100%; }
   gap: 16px;
 }
 .field-label { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.field-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.field-copy .field-label { display: block; margin-bottom: 0; }
+.field-copy .hint { line-height: 1.5; }
 
 /* 主题色色阶 */
 /* 主题色卡片：对齐 Fuwari DisplaySettings（主色条 + 数值气泡 + 彩虹渐变滑条 + 恢复默认） */
@@ -1663,9 +1673,11 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   width: auto;
   min-width: 88px;
   height: 30px;
-  padding: 0 24px 0 8px;
+  padding: 0 28px 0 8px;
   border-color: transparent;
   background-color: transparent;
+  background-position: right 8px center;
+  background-size: 11px 11px;
   font-size: 12.5px;
   font-weight: 500;
 }

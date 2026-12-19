@@ -53,6 +53,7 @@
 | [acceptance-0.6.10-residuals.md](./acceptance-0.6.10-residuals.md) | 0.6.10 后续非阻塞残留清理：Landing copy-lint 0 FAIL/0 WARN、layout check exit 0 / no findings、工作台 reduced-motion 伪元素覆盖与生产复验 |
 | [acceptance-0.6.11.md](./acceptance-0.6.11.md) | 0.6.11：对抗性审查修复（Core/MCP/Web/主题共享层/主题安全与升级；本地门禁与远端执行证据） |
 | [acceptance-0.6.12.md](./acceptance-0.6.12.md) | 0.6.12：P3 边界收口（MCP 全工具取消与 owner 校验、Core workflow 缓存失效、Web ConfirmDialog/无障碍/限流、主题清理与发布证据） |
+| [acceptance-0.6.13.md](./acceptance-0.6.13.md) | 0.6.13：工作台表单收尾（字段标题/说明分行、全工作台 7 处下拉框自定义箭头与右侧留白、disabled 态；不改主题操作文案） |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
