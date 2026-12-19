@@ -182,6 +182,7 @@ export function Site({ app }: { app: AppApi }) {
                 }}
               />
               <UploadButton
+                unavailableReason={app.remoteBlockedReason}
                 context={{ title: t("theme.logo") }}
                 onUpload={app.uploadImage}
                 onDone={(path) => {
@@ -215,6 +216,7 @@ export function Site({ app }: { app: AppApi }) {
                 }}
               />
               <UploadButton
+                unavailableReason={app.remoteBlockedReason}
                 context={{ title: t("theme.favicon") }}
                 onUpload={app.uploadImage}
                 onDone={(path) => {
@@ -263,6 +265,7 @@ export function Site({ app }: { app: AppApi }) {
                 }}
               />
               <UploadButton
+                unavailableReason={app.remoteBlockedReason}
                 context={{ title: t("site.shareImage") }}
                 onUpload={app.uploadImage}
                 onDone={(path) => {
@@ -577,7 +580,7 @@ export function Site({ app }: { app: AppApi }) {
       </section>
 
       <div className="row" style={{ marginTop: 20 }}>
-        <button className="btn btn-primary" disabled={app.busy !== ""} onClick={save}>
+        <button className="btn btn-primary" disabled={app.busy !== "" || !app.remoteReady} title={app.remoteBlockedReason ?? undefined} onClick={save}>
           {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
         </button>
         <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>

@@ -80,7 +80,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
               aria-describedby={hasIssue("profile.avatar") ? issuesId : undefined}
               onChange={(e) => set("avatar", e.target.value)}
             />
-            <UploadButton context={{ title: "avatar" }} onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
+            <UploadButton context={{ title: "avatar" }} unavailableReason={app.remoteBlockedReason} onUpload={app.uploadImage} onDone={(path) => set("avatar", path)} />
           </div>
         </div>
         <div className="field">

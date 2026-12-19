@@ -8,6 +8,8 @@ import { t, type Locale } from "../lib/i18n";
 import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
+import { InstallAppButton } from "./InstallAppButton";
+import { OfflineBanner } from "./OfflineBanner";
 
 interface Props {
   app: AppApi;
@@ -66,6 +68,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
     : root === "projects" ? "projects"
     : "overview";
   const {
+    online,
     state,
     pending,
     progress,
@@ -291,7 +294,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         {site && <SiteSwitcher app={app} site={site} />}
         <span className="spacer" />
         <UpdatesButton />
-        <FeedbackButton app={app} />
+        {!app.needsLogin && <FeedbackButton app={app} />}
         <button
           className="icon-btn"
           onClick={cycleMode}
@@ -311,9 +314,21 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           {locale === "zh" ? "EN" : "中文"}
         </button>
         <span className="who">{app.user?.login}</span>
-        <button className="btn btn--secondary btn--sm" onClick={() => runGuardedAction("logout", app.logout)}>
-          {t("nav.logout")}
-        </button>
+        {app.needsLogin ? (
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={!online}
+            title={online ? undefined : t("offline.blocked")}
+            onClick={() => runGuardedAction("login", app.login)}
+          >
+            {t("login.button")}
+          </button>
+        ) : (
+          <button className="btn btn--secondary btn--sm" onClick={() => runGuardedAction("logout", app.logout)}>
+            {t("nav.logout")}
+          </button>
+        )}
       </header>
 
       <div className="body">
@@ -347,9 +362,23 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
           <a href="#/theme" aria-current={tab === "theme" ? "page" : undefined}>
             {t("nav.theme")}
           </a>
+          <InstallAppButton />
         </nav>
 
         <main id="main-content" tabIndex={-1} className={route === "" ? "main main--wide" : "main"}>
+          <OfflineBanner online={online} />
+          {app.needsLogin && online && (
+            <div className="banner warn login-reopen-banner" role="status" style={{ marginBottom: 16 }}>
+              <span className="grow">{t("login.reopen")}</span>
+              <button
+                type="button"
+                className="btn btn--sm btn--secondary"
+                onClick={() => runGuardedAction("login", app.login)}
+              >
+                {t("login.button")}
+              </button>
+            </div>
+          )}
           {remoteUpdate && (
             <div className="banner warn remote-update" role="status" style={{ marginBottom: 16 }}>
               <div className="row row--between">
@@ -358,7 +387,8 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
                   type="button"
                   className="btn btn--sm btn--secondary"
                   onClick={() => void refreshFromRemote()}
-                  disabled={busy !== ""}
+                  disabled={busy !== "" || !app.remoteReady}
+                  title={app.remoteBlockedReason ?? undefined}
                 >
                   {busy === "refresh" ? t("common.loading") : t("remoteUpdate.refresh")}
                 </button>
@@ -421,7 +451,8 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
                     ref={publishTrigger}
                     className="btn btn--primary"
                     onClick={onPublishClick}
-                    disabled={busy !== ""}
+                    disabled={busy !== "" || !app.remoteReady}
+                    title={app.remoteBlockedReason ?? undefined}
                   >
                     {busy === "publish" ? t("overview.publishing") : t("overview.publish")}
                   </button>

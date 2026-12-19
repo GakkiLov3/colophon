@@ -105,7 +105,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
-    expect(client.getServerVersion()?.version).toBe("0.5.8");
+    expect(client.getServerVersion()?.version).toBe("0.6.0");
     const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
     expect(upsertNoteTool?.description).toContain("描述");
     expect(upsertNoteTool?.description).toContain("description");

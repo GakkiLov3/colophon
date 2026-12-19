@@ -19,6 +19,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - **小笺与活动热力图**：`/notes/` 显示最近 365 天热力图与点击当天时间线；小笺不支持标签。
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
+- **可安装的桌面 PWA**：在 macOS / Windows 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。
 - **我们不做后端**：只有一个极小的 OAuth token 交换函数；没有数据库、会话或访客分析。可选统计从浏览器直连你自己的 GoatCounter。
 
 ## 快速开始
@@ -27,7 +28,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.5.8**（Agent 契约，16 个 MCP 工具；文章/作品逐条多语言、纯归档、关于页多语言、双语示例内容、MCP / 多语言落地页区块与健壮性审计）；下一版 **0.6.0** 桌面 PWA。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.0**（Agent 契约，16 个 MCP 工具；macOS / Windows 可安装桌面 PWA，含离线应用壳、本地草稿编辑与用户确认更新）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

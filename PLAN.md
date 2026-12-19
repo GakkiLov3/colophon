@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；0.5.6 主题交互修订 / 纯归档 / 归档仓库过滤 / 关于页多语言，0.5.7 双语示例内容 / WIG 全量审核修复 / 落地页 MCP 与多语言区块，0.5.8 全量代码审查与健壮性迭代；**0.6.0 桌面 PWA 开发计划已细化至 §3.1，分五阶段交付**；双渠道验收见 AGENTS §5.1）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与三轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1）
 
 ## 0. 现状
 
@@ -10,8 +10,8 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-cactus`、`colophon-sphere`（四站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.5.8（已交付）** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md) |
-| 下一版 | **0.6.0 —— 桌面 PWA（macOS / Windows，§3.1）**；0.5.6–0.5.8 已全部交付（见 §3.0.3–3.0.5 与验收记录） |
+| 当前版本 | **0.6.0（已交付）** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试；**0.6.0 桌面 PWA：manifest / maskable 图标、/app/ 壳 Service Worker、安装入口与 Safari 引导、离线提示与能力守卫、用户确认更新与旧缓存清理**。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)、[0.6.0](./docs/acceptance-0.6.0.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md) |
+| 下一版 | 待定（0.6.0 桌面 PWA 已交付；长期候选见 §3.3） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.8）与 [docs/README.md](./docs/README.md) |
 
@@ -26,7 +26,7 @@
 | 打开应用看到自己的站 | ≤ 2 秒 | ✅ 冷启动 1.7s / 有缓存 0.4s |
 | 写作与组织 | 不会 Markdown 也能写（所见即所得 + 预览）；文章 + 作品 + 小笺；只用标签 | ✅ |
 | 多语言 | 所有主题按访客语言显示外壳，内容一份 | ✅ |
-| 可安装、可离线 | manifest / 图标 / OG 已有；桌面安装入口、离线壳与离线提示 | 🟡 0.6.0 |
+| 可安装、可离线 | manifest / 图标 / 独立窗口安装入口、离线壳与离线提示、用户确认更新 | ✅ 0.6.0 |
 | 数据归用户 | 内容在自己仓库；统计浏览器直连自己的 GoatCounter | ✅ |
 | 小笺 / 活动 | `/notes/` 365 天热力图 + 点击跳当天；工作台概览每日活动热力图 | ✅ 四主题地板 |
 
@@ -37,6 +37,7 @@
 | 0.1–0.3.8 | GitHub 登录、建站、资料 / 文章 / 作品编辑、图片上传、主题色、构建进度；三套主题 + 多语言外壳 + 写作体验；站点设置、GoatCounter、PWA manifest / OG；发布历史 / 回退、三阶段进度、并发保护与冲突三选一；主题契约与检查器、模板主题、双时间线 / 分享图 / SEO。 |
 | 0.4.x | 小笺（无 tags）成为四主题地板：`/notes/` 365 天热力图 + 月 / 日时间线 + 点击跳当天；工作台小笺与概览活动热力图；全仓审计加固（URL 白名单、日期 / manifest / 选项校验、上传安全、发布轮询容错、离开确认、可访问性 / 本地化 / 主题资源去重）。证据：[acceptance-0.4](./docs/acceptance-0.4.md)、[acceptance-0.4.6](./docs/acceptance-0.4.6.md)、[acceptance-0.4.7](./docs/acceptance-0.4.7.md)、[audit-0.4.x](./docs/audit-0.4.x.md)。 |
 | 0.5.x | Agent 契约：`AGENTS.md` 受管块、`validateSiteState` / `commitAgentChanges`、`@colophon/mcp` 16 工具（暂存 / 预览 / 校验 / 确认发布 / 冲突保留 / 放弃、项目与小笺、图片、受控删除、换主题）、Device Flow、提示词 + 单文件服务器、英文交互、站点设置白名单与扩展字段保留。0.5.4/0.5.5 补齐作品卡片交互、落地页明暗缩略图、文章/作品逐条多语言与 AI 翻译工具说明（归档筛选已撤销，见 0.5.6）。0.5.6 完成纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 完成落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 完成五轨全量代码审查与健壮性加固（见 [audit-0.5.x](./docs/audit-0.5.x.md)）。历史回退不开放 MCP。证据：[acceptance-0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)。 |
+| 0.6.0 | 桌面 PWA（macOS / Windows）：manifest `id` / 独立 maskable 图标、`/app/` 应用壳 Service Worker（Vite manifest 预缓存、网络优先壳、内容哈希版本缓存、不自动 skipWaiting、旧缓存清理、安全请求放行）、Chrome / Edge 安装入口与 Safari 引导、离线提示与本地草稿 / 只读重开、`requireOnline` 离线与未登录守卫、用户确认更新（含跨标签页 controller 变更与未保存守卫）、0.6.0 版本 / 文档 / MCP 只读回归与三轮独立对抗式复审（最终 PASS，记录见验收文档 §6）。证据：[acceptance-0.6.0](./docs/acceptance-0.6.0.md)。 |
 
 ## 3. 路线图
 
@@ -44,7 +45,7 @@
 
 > 0.5.3 之后、0.6.0 之前完成，不扩张 0.6.0 范围。已交付 0.5.4（界面与交互，需求 1–4）与 0.5.5（单篇多语言，需求 5）；2026-12-19 用户复核后新增 **0.5.6**（主题交互修订、纯归档、关于页多语言、已归档仓库不进入站点切换）、**0.5.7**（双语示例内容、Web Interface Guidelines 全量审核、MCP / 多语言落地页更新方案）与 **0.5.8**（全量代码审查与健壮性 / 鲁棒性迭代），仍记在 0.5.x，不进入 0.6.0。
 >
-> **状态（2026-12-19）：0.5.4 / 0.5.5 / 0.5.6 / 0.5.7 / 0.5.8 均已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md)、[acceptance-0.5.5](./docs/acceptance-0.5.5.md)、[acceptance-0.5.6](./docs/acceptance-0.5.6.md)、[acceptance-0.5.7](./docs/acceptance-0.5.7.md) 与 [acceptance-0.5.8](./docs/acceptance-0.5.8.md)；审计结果见 [audit-0.5.x](./docs/audit-0.5.x.md)。下一步进入 0.6.0。**
+> **状态（2026-12-19）：0.5.4 / 0.5.5 / 0.5.6 / 0.5.7 / 0.5.8 均已交付并完成双渠道验收；证据见 [acceptance-0.5.4](./docs/acceptance-0.5.4.md)、[acceptance-0.5.5](./docs/acceptance-0.5.5.md)、[acceptance-0.5.6](./docs/acceptance-0.5.6.md)、[acceptance-0.5.7](./docs/acceptance-0.5.7.md) 与 [acceptance-0.5.8](./docs/acceptance-0.5.8.md)；审计结果见 [audit-0.5.x](./docs/audit-0.5.x.md)。0.6.0 已按 §3.1 交付并通过生产验收与最终复审（见 [acceptance-0.6.0](./docs/acceptance-0.6.0.md)）。**
 
 #### 3.0.1 v0.5.4 —— 落地页明暗缩略图与作品卡片交互（归档筛选已于 0.5.6 撤销）
 
@@ -193,9 +194,9 @@
 - Web Interface Guidelines 审核项（0.5.7 记录）已修复项复测通过，未修复项有明确取舍记录；真实生产浏览器与 MCP 双渠道证据齐全；真实站点全部可访问、无回归。
 - 一条可复现的健壮性验收集（异常输入 / 网络失败 / 存储异常 / 并发冲突 / 边界数据）作为长期回归测试保留。
 
-### 3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，下一版先做）
+### 3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，已交付）
 
-> 只面向 macOS / Windows 桌面，不做移动端；桌面 PWA 是 0.6 第一个交付，之后进入 0.6.x / 1.0。现状：`manifest.webmanifest`、192 / 512 图标与 `apple-touch-icon` 已就绪，但没有 Service Worker、安装入口、离线提示或更新流程。
+> 只面向 macOS / Windows 桌面，不做移动端。**2026-12-19 已交付**：manifest `id` / 专用 maskable 图标、`/app/` 应用壳 Service Worker、安装入口与 Safari 引导、离线提示与动作守卫、用户确认更新与旧缓存清理；三轮独立对抗式复审最终 PASS，记录与验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)。
 >
 > **2026-12-19 细化**：遵守 AGENTS 已锁定的「浏览器 + PWA」外壳决策，不引入 Electron / Tauri / 原生安装包 / 代码签名 / 公证 / 自动更新器；PWA 只是同一套 `/app/` 的可安装窗口，浏览器仍是完整回退。整个 0.6.0 不改 Core 内容模型、不改主题契约、不改 MCP 工具面（保持 16 个工具），不改 OAuth 交换逻辑与 GitHub 作为唯一事实来源的架构。
 
@@ -217,7 +218,7 @@
 **用户视角的成功标准**
 
 1. 在 Chrome / Edge 安装后，从桌面图标打开的是独立 Colophon 窗口，首屏进入工作台且不显示浏览器地址栏。
-2. 在线打开过一次后断网重开，应用壳仍可加载；能看到缓存站点资料和已有本地草稿，能继续改稿并保存为待发布改动；页面明确显示当前离线，不把失败伪装成成功。
+2. 在线打开过一次后断网重开（包括关闭窗口后无 token 的离线重开），应用壳仍可加载；能看到缓存站点资料和已有本地草稿，能继续改稿并保存为待发布改动；页面明确显示当前离线，不把失败伪装成成功；清除登录态不恢复写权限，需联网重新登录 GitHub 后才能执行真实 GitHub 动作。
 3. 离线时点发布、换主题、删除、上传图片、刷新远端或切换站点，控件不可用且给出原因，不产生半截提交或重复提交。
 4. 联网后先读取远端并走既有冲突流程，确认后才可发布；一次中断的发布不会在恢复网络后自动重复提交。
 5. 新版本部署后，旧窗口提示「新版本已就绪」，用户确认后才刷新，旧版本缓存被清理，OAuth 与 GitHub API 不受 Service Worker 干扰。
@@ -243,7 +244,7 @@
 - **位置与名称**：工作台左侧栏底部固定显示；中文「安装到桌面」，英文「Install app」；带下载 / 桌面图标；44px 以上点击目标；明暗主题下使用现有 token。
 - **Chrome / Edge（Chromium）**：
   - `pwa.ts` 在应用最早期监听 `beforeinstallprompt` 并 `preventDefault()` 保存事件；收到事件后才显示按钮。
-  - 点击后调用保存的 `prompt()` 并读取 `userChoice`；用户接受后进入已安装态并隐藏按钮；用户取消则保留按钮，不反复弹窗；监听 `appinstalled` 清理状态。
+  - 点击后调用保存的 `prompt()` 并读取 `userChoice`；用户接受后进入已安装态并隐藏按钮；用户取消后隐藏入口（`beforeinstallprompt` 事件已被消费，不保留死按钮、不伪造重复弹窗），等待浏览器下一次 `beforeinstallprompt` 事件或用户从地址栏安装；监听 `appinstalled` 清理状态。
   - 未收到事件、事件过期或环境不满足安装条件时隐藏按钮，不显示点了没反应的入口；已安装（`display-mode: standalone`）时隐藏。
   - 注册失败 / 浏览器不支持 Service Worker 时降级为普通浏览器工作台，不阻断写作与发布；安装按钮与 SW 注册结果解耦，不显示「安装成功」假状态。
 - **macOS Safari**：
@@ -266,7 +267,7 @@
 
 | 请求类型 | 策略 | 说明 |
 |---|---|---|
-| 同源 `/app/` 导航请求（无 `code` / `error` 查询） | network-first，超时或离线回退缓存 `/app/index.html` | 在线时拿到新 HTML 并更新壳缓存；断网时仍能打开工作台；不缓存带 OAuth 查询参数的响应 |
+| 同源 `/app/` 导航请求（无 `code` / `error` 查询） | network-first，超时或离线回退缓存 `/app/index.html` | 在线时直接返回新 HTML 但不写入当前版本壳缓存（新 HTML 随新 SW 的 install 与同版本资源一起预缓存）；断网 / 超时回退当前版本缓存的 `/app/index.html`；不缓存带 OAuth 查询参数的响应 |
 | 构建产物 `/assets/*`（预缓存清单内） | cache-first | 文件名带内容哈希，长期不可变；从缓存返回后不再重复请求 |
 | 字体、图标、`manifest.webmanifest`（预缓存清单内） | cache-first 或 stale-while-revalidate | 体积小、更新少；清单变更通过新 SW 版本整体替换 |
 | 其他同源 GET（如 `/changelog.json`、`/api/**`、未知路径） | 不接管 / 直接走网络 | 不扩大缓存面；`/api/**` 永不缓存 |
@@ -313,7 +314,7 @@
 
 #### 3.1.7 登录、安全与数据边界
 
-- token 继续只存 `sessionStorage`；安装后的独立窗口重开、更新刷新或 token 过期后仍需联网重新登录；不提供「记住我 / 保持登录」或 token 持久化。
+- token 继续只存 `sessionStorage`；安装后的独立窗口重开、更新刷新或 token 过期后仍需联网重新登录；不提供「记住我 / 保持登录」或 token 持久化。没有 token 且离线但本地有站点缓存（与最近本地草稿）时，可进入缓存工作台的本地只读身份查看并编辑本地草稿；不恢复任何 token 或写权限，恢复联网后显示重新登录提示，发布 / 删除 / 换主题 / 上传 / 刷新 / 切换站点等真实 GitHub 动作由 `requireOnline`（在线 + token / 客户端）统一拒绝，未登录 / 离线时 UI 同步禁用并说明原因。
 - OAuth 流程不变：落地页 `/` 继续处理 `?code=` / `?error=` 并转发 `/app/`；Service Worker 作用域与查询参数排除保证登录回调不被缓存、不被离线壳拦截；安装窗口内登录后仍可用现有守卫与 token 失效回退。
 - Service Worker 不读取 Cookie、Authorization、sessionStorage / localStorage 内容；不向任何第三方发送缓存数据；不新增 IndexedDB、File System Access、WebSQL 或本地数据库。
 - 所有新 UI 文案中英双语、明暗主题齐全；安装弹层与提示条满足焦点管理、Escape、`aria-expanded` / `aria-live`、不打断现有 `inert` 弹层与离开确认。
@@ -347,7 +348,7 @@
 - `pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build`（回归 + 核对版本 / 16 工具 / standalone SHA-256）
 - `pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build`
 - `pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters`
-- `node --check web/dist/app/sw.js` 与构建清单静态断言；`copy-lint dist/index.html --kind software` 0 FAIL；layout check 无新增非豁免偏差。
+- `node --check web/dist/app/sw.js` 与构建清单静态断言；`copy-lint dist/index.html --kind software` 0 FAIL（当前 9 条既有风格 WARN）；layout check 无新增非豁免偏差（当前 exit 1 为既有 Atelier 落地页 29 条 `edge-left` + 3 条 WARN 基线，5 条 waivers 见 `web/.taste-skill/waivers.json` 与 `docs/design-atelier.md`，0.6.0 未改版式）。
 - 确认 `web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs` 与 `~/.config/colophon-mcp/server.mjs` 一致且 `--version` / 工具数与 0.6.0 约定一致。
 
 **真实生产浏览器验收（ego-browser / CUA Driver）**

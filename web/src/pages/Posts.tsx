@@ -36,6 +36,8 @@ export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
                 type="button"
                 className="btn btn-sm btn-ghost btn-danger"
                 aria-label={`${t("common.delete")} ${post.title || post.slug}`}
+                disabled={!app.remoteReady}
+                title={app.remoteBlockedReason ?? undefined}
                 onClick={() => {
                   const translationCount = Object.keys(post.translations ?? {}).length;
                   const message = translationCount > 0

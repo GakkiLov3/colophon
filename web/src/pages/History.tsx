@@ -250,7 +250,8 @@ export function History({ app }: { app: AppApi }) {
                     type="button"
                     className="btn btn--secondary btn--sm"
                     aria-label={`${t("history.rollback")} ${entry.short}`}
-                    disabled={planning || working || app.busy !== ""}
+                    disabled={planning || working || app.busy !== "" || !app.remoteReady}
+                    title={app.remoteBlockedReason ?? undefined}
                     onClick={(event) => {
                       trigger.current = event.currentTarget;
                       void openPlan(entry);

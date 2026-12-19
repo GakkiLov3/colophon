@@ -327,6 +327,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
                 onChange={(e) => set("cover", e.target.value)}
               />
               <UploadButton
+                unavailableReason={app.remoteBlockedReason}
                 context={{ title: project.title }}
                 onUpload={app.uploadImage}
                 onDone={(path) => set("cover", path)}
@@ -342,7 +343,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
               key={`body-${translationLocale || "primary"}`}
               value={translation ? translation.body : project.body}
               onChange={(body) => setLocalized("body", body)}
-              onUpload={app.uploadImage}
+              onUpload={app.remoteReady ? app.uploadImage : undefined}
               uploadContext={{ title: translation ? translation.title : project.title }}
               placeholder={t("editor.bodyPlaceholder")}
               site={app.site}

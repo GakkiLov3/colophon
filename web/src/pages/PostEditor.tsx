@@ -240,6 +240,7 @@ export function PostEditor({ app, slug, go }: Props) {
                 onChange={(e) => set("cover", e.target.value)}
               />
               <UploadButton
+                unavailableReason={app.remoteBlockedReason}
                 context={{ title: post.title, date: post.published }}
                 onUpload={app.uploadImage}
                 onDone={(path) => set("cover", path)}
@@ -255,7 +256,7 @@ export function PostEditor({ app, slug, go }: Props) {
               key={`body-${translationLocale || "primary"}`}
               value={translation ? translation.body : post.body}
               onChange={(body) => setLocalized("body", body)}
-              onUpload={app.uploadImage}
+              onUpload={app.remoteReady ? app.uploadImage : undefined}
               uploadContext={{ title: translation ? translation.title : post.title, date: post.published }}
               placeholder={t("editor.bodyPlaceholder")}
               site={app.site}

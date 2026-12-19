@@ -1,5 +1,6 @@
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { OfflineBanner } from "../components/OfflineBanner";
 
 export function Login({ app }: { app: AppApi }) {
   return (
@@ -8,7 +9,8 @@ export function Login({ app }: { app: AppApi }) {
         <img className="auth-art" src="/login.svg" alt="" width="420" height="320" />
         <h1>{t("login.title")}</h1>
         <p>{t("login.lede")}</p>
-        <button className="btn btn-primary btn-lg" style={{ width: "100%" }} onClick={app.login} disabled={app.busy !== ""}>
+        <OfflineBanner online={app.online} />
+        <button className="btn btn-primary btn-lg" style={{ width: "100%" }} onClick={app.login} disabled={app.busy !== "" || !app.online} title={app.online ? undefined : t("offline.blocked")}>
           {app.busy === "boot" ? t("login.exchanging") : t("login.button")}
         </button>
         <p className="hint" style={{ marginTop: 14 }}>

@@ -277,7 +277,7 @@ export function Notes({ app, slug, go }: Props) {
               key={editorKey}
               value={draft.body}
               onChange={(body) => setField("body", body)}
-              onUpload={app.uploadImage}
+              onUpload={app.remoteReady ? app.uploadImage : undefined}
               uploadContext={{ title: t("notes.title"), date: draft.date || localDateString(new Date()) }}
               placeholder={t("notes.placeholder")}
               site={app.site}
@@ -360,6 +360,8 @@ export function Notes({ app, slug, go }: Props) {
                             )}
                             <button
                               className="btn btn--sm btn--ghost btn-danger"
+                              disabled={!app.remoteReady}
+                              title={app.remoteBlockedReason ?? undefined}
                               onClick={() => {
                                 if (!confirm(t("notes.confirmDelete", { date: note.date }))) return;
                                 app.deleteNote(note.slug);

@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.0",
+    "version": "0.6.0",
+    "publishedAt": "2026-12-19T02:06:02Z",
+    "title": {
+      "zh": "装到桌面，断网也能写：Colophon 0.6 桌面 PWA",
+      "en": "Install it, write offline: Colophon 0.6 desktop PWA"
+    },
+    "highlights": {
+      "zh": [
+        "工作台可安装为 macOS / Windows 桌面独立窗口：Chrome / Edge 一键安装，Safari 提供「文件 → 添加到程序坞」引导。",
+        "Service Worker 只预缓存应用壳、编辑器与字体依赖；断网重载仍可进入工作台、编辑并保存本地草稿，发布、换主题、删除、上传、刷新与切站会被界面和动作层双重拦截。",
+        "新版本先进入等待态并由用户确认刷新，未保存编辑先走既有离开守卫；旧缓存按构建哈希自动清理，token、OAuth 回调与 GitHub API 响应不会进入缓存。"
+      ],
+      "en": [
+        "The studio installs as a standalone macOS / Windows desktop window: one click in Chrome / Edge, with File → Add to Dock guidance in Safari.",
+        "A Service Worker precaches only the app shell, editors and font dependencies; reloading offline still opens the studio and lets you edit and save local drafts, while publishing, theme changes, deletion, uploads, refresh and site switching are blocked in both the UI and action guards.",
+        "New versions wait for your confirmation, dirty forms go through the existing leave guard first, old caches are cleaned up by build hash, and tokens, OAuth callbacks and GitHub API responses never enter the cache."
+      ]
+    }
+  },
+  {
     "id": "0.5.8",
     "version": "0.5.8",
     "publishedAt": "2026-12-18T18:10:00Z",

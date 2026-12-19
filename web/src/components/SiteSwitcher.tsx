@@ -121,10 +121,11 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
         type="button"
         className="site-picker__toggle"
         aria-label={t("sites.switch")}
-        title={t("sites.switch")}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        disabled={!app.remoteReady}
+        title={app.remoteBlockedReason ?? t("sites.switch")}
         onClick={() => setOpen((value) => !value)}
       >
         <span>{t("sites.switch")}</span>

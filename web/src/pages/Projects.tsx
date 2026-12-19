@@ -36,6 +36,8 @@ export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) 
                 type="button"
                 className="btn btn-sm btn-ghost btn-danger"
                 aria-label={`${t("common.delete")} ${project.title || project.slug}`}
+                disabled={!app.remoteReady}
+                title={app.remoteBlockedReason ?? undefined}
                 onClick={() => {
                   const translationCount = Object.keys(project.translations ?? {}).length;
                   const message = translationCount > 0

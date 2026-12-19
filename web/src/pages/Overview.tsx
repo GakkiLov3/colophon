@@ -77,6 +77,7 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
       setJobsState(null);
       return;
     }
+    if (!app.online) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let tries = 0;
@@ -104,7 +105,7 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
       alive = false;
       if (timer) clearTimeout(timer);
     };
-  }, [lastRunId, lastRunStatus?.status, app.runJobs, app.refreshRun]);
+  }, [lastRunId, lastRunStatus?.status, app.online, app.runJobs, app.refreshRun]);
 
   if (!site) return null;
 

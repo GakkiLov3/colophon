@@ -19,6 +19,8 @@ const dict = {
     "Sign in with GitHub, write something, hit publish. Your site goes live on your own address.",
   ],
   "login.button": ["使用 GitHub 登录", "Sign in with GitHub"],
+  "login.required": ["请重新登录 GitHub 后再继续这项操作。", "Sign in with GitHub again to continue."],
+  "login.reopen": ["已从离线缓存打开工作台；重新登录 GitHub 后可继续发布。", "Opened the cached studio offline. Sign in with GitHub again to publish."],
   "login.note": [
     "只会读写你公开仓库里的内容文件，不碰代码。",
     "Only content files in your public repo are touched. Never your code.",
@@ -807,6 +809,29 @@ const dict = {
   "common.retry": ["重试", "Retry"],
   "common.close": ["关闭", "Close"],
   "common.sending": ["发送中…", "Sending…"],
+  "pwa.install": ["安装到桌面", "Install app"],
+  "pwa.installing": ["正在准备安装…", "Preparing install…"],
+  "pwa.safariTitle": ["把 Colophon 添加到程序坞", "Add Colophon to your Dock"],
+  "pwa.safariDesc": [
+    "Safari 不提供网页内的一键安装，需要从菜单栏手动添加；添加后同样会以独立窗口打开。",
+    "Safari does not offer an in-page install prompt. Add it from the menu bar and it will open in its own window.",
+  ],
+  "pwa.safariStep1": ["在 Safari 窗口顶部的菜单栏打开「文件」。", "Open File in the Safari menu bar."],
+  "pwa.safariStep2": ["选择「添加到程序坞」。", "Choose Add to Dock."],
+  "pwa.safariStep3": [
+    "确认名称为 Colophon，然后从程序坞打开。若菜单里没有该选项，请在 Safari 中打开本站并通过分享或文件菜单添加。",
+    "Confirm the name Colophon, then open it from the Dock. If the option is missing, open this site in Safari and use the Share or File menu to add it.",
+  ],
+  "pwa.updateReady": ["新版本已就绪", "A new version is ready"],
+  "pwa.updateRefresh": ["刷新更新", "Refresh to update"],
+  "offline.banner": [
+    "当前离线，正在使用本地缓存和草稿，联网后才能发布",
+    "You're offline — using cached site data and local drafts. Connect to publish.",
+  ],
+  "offline.blocked": [
+    "当前离线，联网后才能继续这项操作。",
+    "You're offline — connect to continue this action.",
+  ],
   "common.edit": ["编辑", "Edit"],
   "editor.notFoundTitle": ["找不到这篇内容", "Content not found"],
   "editor.notFoundPost": ["找不到这篇文章，可能已在另一个标签页删除。", "This post could not be found. It may have been deleted in another tab."],

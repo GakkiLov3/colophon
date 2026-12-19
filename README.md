@@ -19,6 +19,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - **Notes with an activity heatmap**: `/notes/` shows a 365-day heatmap and a day-jump timeline; notes have no tags.
 - **WYSIWYG + Markdown**: live editing, theme options, publish history and rollback, multi-tab / multi-device conflict protection, bilingual shells (Chinese / English and more).
 - **Bring your own AI agent**: copy a setup prompt in Studio to connect `@colophon/mcp` from your own agent; changes are staged, validated, shown for confirmation, then published as one commit. History rollback stays in the browser.
+- **Installable desktop PWA**: add the studio to your desktop on macOS / Windows, keep editing local drafts offline, and confirm updates yourself; tokens never enter the offline cache.
 - **No backend of ours**: only a tiny OAuth token-exchange function; no database, no session storage, no visitor analytics. Optional stats connect directly from your browser to your own GoatCounter.
 
 ## Quick start
@@ -27,7 +28,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.5.8** (Agent contract, 16 MCP tools; per-entry post/project translations, pure archive, localized About, bilingual demo content, MCP/multilingual landing sections and robustness audit). Next: **0.6.0** desktop PWA. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.6.0** (Agent contract, 16 MCP tools; installable macOS / Windows desktop PWA with offline shell, local draft editing and user-confirmed updates). See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 

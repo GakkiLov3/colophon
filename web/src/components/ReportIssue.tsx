@@ -72,6 +72,8 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     setResult(outcome);
   };
 
+  if (!app.remoteReady) return null;
+
   if (!open) {
     return (
       <button

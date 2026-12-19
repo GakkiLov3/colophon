@@ -3,6 +3,7 @@ import { getLocale, t } from "../lib/i18n";
 import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
 import type { AppApi } from "../lib/useApp";
+import { OfflineBanner } from "../components/OfflineBanner";
 
 export function Setup({ app }: { app: AppApi }) {
   const locale = getLocale();
@@ -21,12 +22,14 @@ export function Setup({ app }: { app: AppApi }) {
   }, [app.ensureThemes]);
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
+  const remoteReady = app.remoteReady;
+  const remoteBlockedReason = app.remoteBlockedReason ?? undefined;
 
   const cleanName = name.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
   const validName = /^[a-z0-9][a-z0-9-]*$/.test(cleanName) && cleanName.length >= 2;
 
   useEffect(() => {
-    if (mode !== "sub" || !validName) {
+    if (mode !== "sub" || !validName || !remoteReady) {
       setTaken(null);
       setChecking(false);
       return;
@@ -49,7 +52,7 @@ export function Setup({ app }: { app: AppApi }) {
       clearTimeout(timer);
       setChecking(false);
     };
-  }, [app, cleanName, mode, validName]);
+  }, [app, cleanName, mode, validName, remoteReady]);
 
   const previewUrl = useMemo(() => {
     if (mode === "root") return `https://${rootRepo.toLowerCase()}/`;
@@ -58,6 +61,7 @@ export function Setup({ app }: { app: AppApi }) {
 
   const canCreate =
     app.busy === "" &&
+    remoteReady &&
     (mode === "root" ? rootAvailable : validName && !checking && taken === false);
 
   return (
@@ -73,6 +77,7 @@ export function Setup({ app }: { app: AppApi }) {
             ← {t("setup.back")}
           </button>
         )}
+        <OfflineBanner online={app.online} />
         <h1>{app.site ? t("setup.newTitle") : t("setup.title")}</h1>
         <p>{app.site ? t("setup.newLede") : t("setup.lede")}</p>
 
@@ -124,7 +129,9 @@ export function Setup({ app }: { app: AppApi }) {
               />
               <div className="row" id="repo-name-status" aria-live="polite">
                 <span className="hint grow mono">{previewUrl}</span>
-                {checking ? (
+                {!remoteReady ? (
+                  <span className="badge">{remoteBlockedReason}</span>
+                ) : checking ? (
                   <span className="badge">{t("setup.checking")}</span>
                 ) : taken === true ? (
                   <span className="badge bad">{t("setup.taken")}</span>
@@ -186,6 +193,7 @@ export function Setup({ app }: { app: AppApi }) {
           <button
             className="btn btn-primary btn-lg"
             disabled={!canCreate}
+            title={remoteBlockedReason}
             onClick={async () => {
               const ok = await app.create(mode === "root" ? rootRepo : cleanName, themeId);
               if (!ok && mode === "root") {
@@ -214,7 +222,8 @@ export function Setup({ app }: { app: AppApi }) {
               />
               <button
                 className="btn"
-                disabled={!existing.trim() || app.busy !== ""}
+                disabled={!existing.trim() || app.busy !== "" || !remoteReady}
+                title={remoteBlockedReason}
                 onClick={() => app.connect(existing.trim())}
               >
                 {t("setup.connect")}

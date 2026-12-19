@@ -6,6 +6,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    manifest: true,
     rollupOptions: {
       input: {
         landing: "index.html",

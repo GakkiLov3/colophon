@@ -125,7 +125,8 @@ export function Theme({ app }: { app: AppApi }) {
                     <button
                       className="btn btn--secondary btn--sm"
                       aria-label={`${t("theme.update")}: ${theme.name}`}
-                      disabled={app.busy !== ""}
+                      disabled={app.busy !== "" || !app.remoteReady}
+                      title={app.remoteBlockedReason ?? undefined}
                       onClick={async () => setSwitched(await app.switchTheme(theme.id))}
                     >
                       {app.busy === "theme" ? t("theme.switching") : t("theme.update")}
@@ -135,7 +136,8 @@ export function Theme({ app }: { app: AppApi }) {
                   <button
                     className="btn btn--secondary btn--sm"
                     aria-label={`${t("theme.use")}: ${theme.name}`}
-                    disabled={app.busy !== ""}
+                    disabled={app.busy !== "" || !app.remoteReady}
+                    title={app.remoteBlockedReason ?? undefined}
                     onClick={async () => setSwitched(await app.switchTheme(theme.id))}
                   >
                     {app.busy === "theme" ? t("theme.switching") : t("theme.use")}
@@ -170,6 +172,7 @@ export function Theme({ app }: { app: AppApi }) {
                   value={values[option.key] ?? optionValueOf(option, manifest, saved)}
                   zh={zh}
                   onUpload={app.uploadImage}
+                  uploadDisabledReason={app.remoteBlockedReason}
                   onChange={(value) => set(option.key, value)}
                 />
               ))}
@@ -177,7 +180,7 @@ export function Theme({ app }: { app: AppApi }) {
           ))}
 
           <div className="row">
-            <button className="btn btn-primary" disabled={app.busy !== ""} onClick={save}>
+            <button className="btn btn-primary" disabled={app.busy !== "" || !app.remoteReady} title={app.remoteBlockedReason ?? undefined} onClick={save}>
               {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
             </button>
             <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
@@ -199,12 +202,14 @@ function OptionControl({
   value,
   zh,
   onUpload,
+  uploadDisabledReason,
   onChange,
 }: {
   option: SiteOption;
   value: Value;
   zh: boolean;
   onUpload: AppApi["uploadImage"];
+  uploadDisabledReason: string | null;
   onChange: (value: Value) => void;
 }) {
   const label = zh ? option.label : option.labelEn ?? option.label;
@@ -268,7 +273,7 @@ function OptionControl({
             placeholder="/uploads/banner.png"
             onChange={(event) => onChange(event.target.value)}
           />
-          <UploadButton context={{ title: label }} onUpload={onUpload} onDone={(path) => onChange(path)} />
+          <UploadButton context={{ title: label }} onUpload={onUpload} unavailableReason={uploadDisabledReason} onDone={(path) => onChange(path)} />
           <button type="button" className="btn btn-sm" onClick={() => onChange("")}>
             {t("theme.clearImage")}
           </button>

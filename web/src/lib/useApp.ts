@@ -78,6 +78,8 @@ import { errorCode, isPermanentSiteError, isUnauthorizedError } from "./boot-pol
 import { pendingNoteSlugs } from "./notes-view";
 import { pollPublishRun } from "./publish-poll";
 import { t } from "./i18n";
+import { useOnlineStatus } from "./useOnlineStatus";
+import { isBrowserOnline, type OfflineAction } from "./pwa-policy";
 import {
   clearAllPending,
   clearPending,
@@ -149,6 +151,13 @@ export interface PeerPublishState {
 
 export interface AppApi {
   phase: Phase;
+  online: boolean;
+  /** 离线重开时没有 token（sessionStorage 随窗口关闭清空）；可看缓存与草稿，联网后需重新登录才能做远端操作。 */
+  needsLogin: boolean;
+  /** 当前是否可执行真实 GitHub 动作（在线且已登录）；只读离线身份下为 false。 */
+  remoteReady: boolean;
+  /** remoteReady 为 false 时的用户提示（离线 / 需重新登录）；可用时为 null。 */
+  remoteBlockedReason: string | null;
   user: GitHubUser | null;
   site: Site | null;
   state: SiteState | null;
@@ -254,7 +263,27 @@ function rememberedSite(): { owner: string; repo: string } | null {
 }
 
 export function useApp(): AppApi {
+  const online = useOnlineStatus();
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const remoteReason = useCallback((): "offline" | "login" | null => {
+    if (!onlineRef.current) return "offline";
+    if (!getToken() || !ghRef.current) return "login";
+    return null;
+  }, []);
+  const requireOnline = useCallback((_action: OfflineAction): boolean => {
+    const reason = remoteReason();
+    if (reason) {
+      setError(t(reason === "offline" ? "offline.blocked" : "login.required"));
+      return false;
+    }
+    return true;
+  }, [remoteReason]);
+  const remoteBlockedMessage = useCallback((): string => {
+    return t(remoteReason() === "offline" ? "offline.blocked" : "login.required");
+  }, [remoteReason]);
   const [phase, setPhase] = useState<Phase>("boot");
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [user, setUser] = useState<GitHubUser | null>(null);
   const [site, setSite] = useState<Site | null>(null);
   const [state, setState] = useState<SiteState | null>(null);
@@ -580,9 +609,30 @@ export function useApp(): AppApi {
       const freshLogin = token !== null;
       const current = token ?? getToken();
       if (!current) {
+        const offlineNow = typeof navigator !== "undefined" && !isBrowserOnline(navigator.onLine);
+        const rememberedNoToken = rememberedSite();
+        const cachedNoToken = offlineNow && rememberedNoToken ? readCache(rememberedNoToken.owner, rememberedNoToken.repo) : null;
+        if (rememberedNoToken && cachedNoToken) {
+          try {
+            freshStateRef.current = cachedNoToken.state;
+            const restored = restorePending(cachedNoToken.site, cachedNoToken.state);
+            pendingRef.current = restored.pending;
+            stateRef.current = restored.state;
+            setSite(cachedNoToken.site);
+            setPending(restored.pending);
+            setState(restored.state);
+            setUser({ login: cachedNoToken.site.owner, name: null, avatar_url: "" });
+            setNeedsLogin(true);
+            setPhase("ready");
+            return;
+          } catch {
+            // 缓存结构异常则退回登录页，不能把离线工作台卡死在 boot。
+          }
+        }
         setPhase("login");
         return;
       }
+      setNeedsLogin(false);
       const client = new GitHub({ token: current });
       ghRef.current = client;
 
@@ -598,6 +648,8 @@ export function useApp(): AppApi {
           setSite(cached.site);
           setPending(restored.pending);
           setState(restored.state);
+          const cachedOwner = cached.site.owner;
+          setUser((prev) => prev ?? { login: cachedOwner, name: null, avatar_url: "" });
           setPhase("ready");
           hasCached = true;
         } catch {
@@ -614,6 +666,9 @@ export function useApp(): AppApi {
           cached = null;
         }
       }
+
+      // 离线启动：直接用本地快照与草稿进入工作台，不发网络请求，也不显示网络错误横幅。
+      if (hasCached && !(typeof navigator !== "undefined" && isBrowserOnline(navigator.onLine))) return;
 
       // 记得上次的站点时，一次 GraphQL 就能拿到用户、站点和全部内容；必须核对登录人与仓库归属一致
       if (remembered) {
@@ -677,6 +732,7 @@ export function useApp(): AppApi {
         setPhase("login");
       } else if (hasCached || phaseRef.current === "ready") {
         // 已有缓存快照正在显示：保留它并展示错误，后台重试由用户刷新/重连完成
+        if (!(typeof navigator !== "undefined" && isBrowserOnline(navigator.onLine))) return;
         fail(e);
         return;
       } else {
@@ -693,7 +749,7 @@ export function useApp(): AppApi {
   }, [boot]);
 
   const ensureThemes = useCallback(async () => {
-    if (themes.length > 0) return;
+    if (themes.length > 0 || !onlineRef.current) return;
     try {
       setThemes(await getThemeRegistry(gh(), THEMES.owner, THEMES.repo));
     } catch {
@@ -702,6 +758,10 @@ export function useApp(): AppApi {
   }, [themes.length, gh]);
 
   const login = useCallback(() => {
+    if (!onlineRef.current) {
+      setError(t("offline.blocked"));
+      return;
+    }
     if (!startLogin()) setError(t("login.storageUnavailable"));
   }, []);
 
@@ -733,6 +793,7 @@ export function useApp(): AppApi {
 
   const refresh = useCallback(async () => {
     if (!site) return;
+    if (!requireOnline("refresh")) return;
     setBusy("refresh");
     try {
       await loadState(site);
@@ -744,6 +805,7 @@ export function useApp(): AppApi {
   }, [site, loadState, fail]);
 
   const create = useCallback(async (repoName: string, themeId: string): Promise<boolean> => {
+    if (!requireOnline("createSite")) return false;
     setBusy("create");
     setError(null);
     try {
@@ -770,6 +832,7 @@ export function useApp(): AppApi {
 
   const connect = useCallback(async (repoName: string) => {
     if (!user) return;
+    if (!requireOnline("switchSite")) return;
     setBusy("connect");
     setError(null);
     try {
@@ -788,14 +851,15 @@ export function useApp(): AppApi {
   }, [gh, user, openConnected, fail, cancelPendingConflict, broadcast, tabId]);
 
   const checkRepo = useCallback(async (repoName: string) => {
-    if (!user) return false;
+    if (!user || !requireOnline("createSite")) return false;
     const repo = await getRepo(gh(), user.login, repoName);
     return repo !== null;
   }, [gh, user]);
 
   const listSites = useCallback(async (): Promise<SiteSummary[]> => {
+    if (!requireOnline("switchSite")) return [];
     return listUserSites(gh());
-  }, [gh]);
+  }, [gh, requireOnline]);
 
   const openSite = useCallback(
     async (owner: string, repo: string): Promise<boolean> => {
@@ -807,6 +871,7 @@ export function useApp(): AppApi {
       ) {
         return true;
       }
+      if (!requireOnline("switchSite")) return false;
       setBusy("switch");
       setError(null);
       try {
@@ -831,6 +896,7 @@ export function useApp(): AppApi {
 
   const startSetup = useCallback(async () => {
     if (!user) return;
+    if (!requireOnline("createSite")) return;
     setBusy("setup");
     setError(null);
     try {
@@ -1041,7 +1107,7 @@ export function useApp(): AppApi {
   }, [site, stageMany]);
 
   const deletePost = useCallback((slug: string): boolean => {
-    if (!site) return false;
+    if (!site || !requireOnline("delete")) return false;
     const previous = stateRef.current?.posts.find((item) => item.slug === slug);
     if (!stageMany(removePostChanges(site.manifest, previous ?? { slug }))) return false;
     setState((prev) => (prev ? { ...prev, posts: prev.posts.filter((item) => item.slug !== slug) } : prev));
@@ -1081,7 +1147,7 @@ export function useApp(): AppApi {
   }, [site, stageMany]);
 
   const deleteProject = useCallback((slug: string): boolean => {
-    if (!site) return false;
+    if (!site || !requireOnline("delete")) return false;
     const previous = stateRef.current?.projects.find((item) => item.slug === slug);
     if (!stageMany(removeProjectChanges(site.manifest, previous ?? { slug }))) return false;
     setState((prev) => (prev ? { ...prev, projects: prev.projects.filter((item) => item.slug !== slug) } : prev));
@@ -1144,7 +1210,7 @@ export function useApp(): AppApi {
   }, [site, stage]);
 
   const deleteNote = useCallback((slug: string): boolean => {
-    if (!site || !notesEnabled(site.manifest)) return false;
+    if (!site || !notesEnabled(site.manifest) || !requireOnline("delete")) return false;
     const dir = manifestNotesDir(site.manifest);
     if (!dir) return false;
     const targetPath = `${dir}/${slug}.md`;
@@ -1289,6 +1355,7 @@ export function useApp(): AppApi {
   const switchTheme = useCallback(
     async (themeId: string): Promise<boolean> => {
       if (!site) return false;
+      if (!requireOnline("switchTheme")) return false;
       const target = site;
       if (!ownsActiveLease(target)) return false;
       setBusy("theme");
@@ -1361,6 +1428,7 @@ export function useApp(): AppApi {
 
   const uploadImage = useCallback(async (file: File, context?: UploadContext): Promise<string | null> => {
     if (!site || busyRef.current !== "") return null;
+    if (!requireOnline("upload")) return null;
     if (!ownsActiveLease(site)) return null;
     setBusy("upload");
     setError(null);
@@ -1391,6 +1459,7 @@ export function useApp(): AppApi {
   const updateOptions = useCallback(
     async (options: Record<string, unknown>): Promise<UpdateOutcome> => {
       if (!site) return "failed";
+      if (!requireOnline("saveOptions")) return "failed";
       const target = site;
       if (!ownsActiveLease(target)) return "failed";
       setBusy("options");
@@ -1450,6 +1519,7 @@ export function useApp(): AppApi {
 
   const publishNow = useCallback(async () => {
     if (!site || pending.length === 0) return;
+    if (!requireOnline("publish")) return;
     const target = site;
     if (!ownsActiveLease(target)) return;
     setBusy("publish");
@@ -1470,6 +1540,10 @@ export function useApp(): AppApi {
       let inspectedFresh = false;
       while (true) {
         if (!ownsActiveLease(target)) {
+          announceProgress(null, target);
+          return;
+        }
+        if (!requireOnline("mergePublish")) {
           announceProgress(null, target);
           return;
         }
@@ -1568,12 +1642,14 @@ export function useApp(): AppApi {
 
   const loadActivity = useCallback(async (): Promise<SiteActivity> => {
     if (!site) throw new Error("no site");
+    const reason = remoteReason();
+    if (reason) throw new CoreError("network", t(reason === "offline" ? "offline.blocked" : "login.required"));
     return getSiteActivity(gh(), site);
-  }, [site, gh]);
+  }, [site, gh, remoteReason]);
 
   const runJobs = useCallback(
     async (runId: number): Promise<RunJobInfo[] | null> => {
-      if (!site) return null;
+      if (!site || !onlineRef.current || !ghRef.current) return null;
       try {
         return await getRunJobs(gh(), site.owner, site.repo, runId);
       } catch {
@@ -1585,7 +1661,7 @@ export function useApp(): AppApi {
 
   const refreshRun = useCallback(
     async (runId: number): Promise<RunInfo | null> => {
-      if (!site) return null;
+      if (!site || !onlineRef.current || !ghRef.current) return null;
       try {
         const next = await getRun(gh(), site.owner, site.repo, runId);
         setState((prev) => (prev ? { ...prev, lastRun: next } : prev));
@@ -1600,24 +1676,25 @@ export function useApp(): AppApi {
   const [history, setHistory] = useState<PublishEntry[]>([]);
 
   const loadHistory = useCallback(async () => {
-    if (!site) return;
+    if (!site || remoteReason()) return;
     try {
       setHistory(await listPublishes(gh(), site, 20));
     } catch (e) {
       fail(e);
     }
-  }, [site, gh, fail]);
+  }, [site, gh, fail, remoteReason]);
 
   const rollbackPlan = useCallback(
     async (sha: string): Promise<{ plan?: RollbackPlan; error?: string }> => {
       if (!site) return { error: "no site" };
+      if (!requireOnline("rollback")) return { error: remoteBlockedMessage() };
       try {
         return { plan: await planRollbackInRepo(gh(), site, sha) };
       } catch (e) {
         return { error: e instanceof Error ? e.message : String(e) };
       }
     },
-    [site, gh],
+    [site, gh, remoteBlockedMessage],
   );
 
   const rollbackBusyRef = useRef(false);
@@ -1635,6 +1712,7 @@ export function useApp(): AppApi {
       error?: string;
     }> => {
       if (!site) return { ok: false, error: "no site" };
+      if (!requireOnline("rollback")) return { ok: false, error: remoteBlockedMessage() };
       if (!ownsActiveLease(site)) return { ok: false, error: t("lock.blockedAction") };
       if (rollbackBusyRef.current) return { ok: false, error: "rollback already in progress" };
       rollbackBusyRef.current = true;
@@ -1765,13 +1843,14 @@ export function useApp(): AppApi {
         setBusy("");
       }
     },
-    [site, gh, loadState, loadHistory, ownsActiveLease, announceProgress, clearPendingFor],
+    [site, gh, loadState, loadHistory, ownsActiveLease, announceProgress, clearPendingFor, remoteBlockedMessage],
   );
 
   const reported = useRef(new Map<string, string>());
 
   const createIssue = useCallback(
     async (title: string, body: string, key: string): Promise<IssueResult> => {
+      if (!requireOnline("publish")) return { ok: false, message: remoteBlockedMessage() };
       const remembered = reported.current.get(key);
       if (remembered) return { ok: true, url: remembered, existed: true };
 
@@ -1807,16 +1886,17 @@ export function useApp(): AppApi {
         return { ok: false, message: e instanceof Error ? e.message : String(e) };
       }
     },
-    [gh],
+    [gh, remoteBlockedMessage],
   );
 
   /** 用户主动提交的反馈：不做标题去重，直接用当前用户 token 在主仓开一条 issue。 */
   const submitFeedback = useCallback(
-    (title: string, body: string): Promise<IssueResult> => {
+    async (title: string, body: string): Promise<IssueResult> => {
+      if (!requireOnline("publish")) return { ok: false, message: remoteBlockedMessage() };
       const request: IssueRequest = (method, path, payload) => gh().request(method, path, payload);
       return submitFeedbackIssue(request, title, body);
     },
-    [gh],
+    [gh, remoteBlockedMessage],
   );
 
   const applyPendingSnapshot = useCallback(
@@ -1895,6 +1975,7 @@ export function useApp(): AppApi {
   const refreshFromRemote = useCallback(async () => {
     const target = siteRef.current;
     if (!target) return;
+    if (!requireOnline("refresh")) return;
     setBusy("refresh");
     try {
       await loadState(target);
@@ -2224,6 +2305,10 @@ export function useApp(): AppApi {
 
   return {
     phase,
+    online,
+    needsLogin,
+    remoteReady: online && !needsLogin,
+    remoteBlockedReason: !online ? t("offline.blocked") : needsLogin ? t("login.required") : null,
     user,
     site,
     state,
