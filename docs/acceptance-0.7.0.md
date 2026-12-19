@@ -50,7 +50,12 @@
 
 ## 5. 最终提交、部署与发布
 
-（最终推送 / CI / 部署 / tag / Release 完成后回写。）
+- **代码提交**：`8b25913`（`feat(web): add guided new-user tour from studio to publish (0.7.0)`）推送 `origin/main`；App CI run `50525957008` **success**（test job completed / success）。
+- **Cloudflare Pages 最终生产部署**：`npx wrangler pages deploy dist --project-name colophonapp`，Deployment `2aad4c25`（预览 `https://2aad4c25.colophonapp.pages.dev`，生产 `https://colophonapp.pages.dev`）；构建产物 `assets/app-DAvLRiX0.js` / `assets/app-BQT3vIbp.css`，SW 缓存 `colophon-shell-697be28d5394`。
+- **生产发布物验证**：`https://colophonapp.pages.dev/changelog.json` 首条为 `0.7.0`；`/mcp/colophon-mcp.mjs` 含 `sn="0.7.0"`；`/app/` 引用上述最终产物；根落地页以 `</html>` 收尾。最终部署上复跑生产冒烟：帮助按钮可用、Overview 按钮显示「重新观看新手教程」、第 1 步四块 blocker + 高亮 + `overflowX=0`、下一步到第 2 步、跳过退出并写入 `skipped`、pending 数量保持 0。
+- **0.6.13 收尾**：`v0.6.13` tag 指向 `42eea0d`（`git ls-remote --tags origin v0.6.13` 核对一致）并已创建 GitHub Release `https://github.com/GakkiLov3/colophon/releases/tag/v0.6.13`；历史 tag 不移动。
+- **0.7.0 发布同步**：最终文档提交推送并 CI 成功后同步创建 `v0.7.0` tag 与 GitHub Release（中文 / 英文摘要、验收链接与已知边界），并用 `git ls-remote --tags origin v0.7.0` 与 `gh release view v0.7.0` 核对 tag 指向最终已验证提交与 Release 页面可访问。
+- **独立复审**：最终只读 subagent 复审结论 **PASS**；复审中提出的最后一项 Low（保存步骤「保存并离开」丢弃保存信号）已在复审后修复并完成生产复验（见 §4）。
 
 ## 6. 仍保留的边界
 

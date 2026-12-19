@@ -567,6 +567,7 @@
 - **代码落点**：新增 `web/src/lib/tour.ts`（纯状态机 / 步骤 / 定位函数）、`web/src/components/TourOverlay.tsx`、`web/src/components/HelpButton.tsx`；修改 `App.tsx` / `Layout.tsx` / `Overview.tsx` / `Posts.tsx` / `PostEditor.tsx` / `i18n.ts` / `styles.css` / `web/AGENTS.md`；新增 `web/test/tour.test.ts`。
 - **退出条件**：状态机 / 定位 / 存储单测；`pnpm verify` / Web build / landing copy-lint & layout check（无回归）；真实生产浏览器完整走通帮助 → 概览 → 文章 → 写新文章 → 编辑 → 保存 → 高亮发布按钮（不自动发布、清理测试草稿），覆盖 1440 / 1024 / 768 × 中英 / 明暗 / 键盘 / 焦点 / Esc / reduced-motion / dirty guard / 离线 / 锁屏 / 冲突 / 更新弹窗 / 刷新 / 切站 / 登出 / 语言切换；MCP 只读回归（版本、16 工具、站点读取）并按 §5.1 记录「纯浏览器呈现」单渠道例外；独立只读 subagent 对抗式复审 PASS；`docs/acceptance-0.7.0.md`、版本 / changelog / PLAN / README / docs / tag / Release 同步。
 - **0.7.1+ 候选（不在本版）**：发布后继续引导（构建进度 / 打开站点 / PWA）、登录与 Setup 建站教程、Theme / Site / MCP / History 分页面 mini-tour、首次访问轻提示。
+- **交付记录（2026-12-20）**：代码提交 `8b25913`，App CI run `50525957008` success，Cloudflare Pages 生产部署 `2aad4c25`；真实生产浏览器全流程与边界、MCP 只读回归（0.7.0 / 16 工具 / `get_site` / `validate`）、三轮独立只读对抗式复审（最终 PASS，Low 全部收尾）与一次测试点击真实发布后的回退清理记录见 [acceptance-0.7.0](./docs/acceptance-0.7.0.md)；`v0.7.0` tag / GitHub Release 同步。
 
 ### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
