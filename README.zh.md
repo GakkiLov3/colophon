@@ -8,14 +8,14 @@
 Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登录，选主题、写内容、点发布，得到 `https://<用户名>.github.io`。内容以 Markdown 存在你自己的仓库里，随时可以整包带走。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台）
-- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT
 
 ## 功能
 
 - **不用命令行、不配构建**：GitHub 登录、引导建站、选主题、写作与发布全在浏览器完成。
 - **内容归你自己**：文章、作品、小笺与个人资料都是你自己 GitHub 仓库里的 Markdown / JSON；GitHub Actions 用 Astro 构建并部署到 GitHub Pages。
-- **七套内置主题**：Fuwari（轻量经典款）、Firefly（功能旗舰）、Gyoza（轻盈可爱手作风）、Whono（中文极简双栏写作）、Constructa（构成主义作品集）、Astro Cactus、Astro Sphere，另有最小模板；换主题保留内容、外链与设置。
+- **八套内置主题**：Fuwari（轻量经典款）、Firefly（功能旗舰）、Gyoza（轻盈可爱手作风）、Whono（中文极简双栏写作）、Constructa（构成主义作品集）、Starfolio（现代开发者作品集）、Astro Cactus、Astro Sphere，另有最小模板；换主题保留内容、外链与设置。
 - **共享搜索、分享与 GitHub 卡片**：所有主题都能搜索文章与作品（不搜小笺），文章与作品详情提供复制链接 / 原生分享 / 本地二维码，GitHub 卡片在构建期 best-effort 补全数据。
 - **小笺与活动热力图**：`/notes/` 显示最近 365 天热力图与点击当天时间线；小笺不支持标签。
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.4**（Agent 契约，16 个 MCP 工具；Constructa 加入 Fuwari、Firefly、Gyoza、Whono、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.5**（Agent 契约，16 个 MCP 工具；Starfolio 加入 Fuwari、Firefly、Gyoza、Whono、Constructa、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

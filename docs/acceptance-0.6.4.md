@@ -98,3 +98,8 @@
 ## 7. 结论
 
 **0.6.4 已交付。** Constructa 作为第七套可选主题加入（共 7 套主题 + 模板、8 套同人物同内容示例站），保持 Fuwari 轻量经典与 Firefly 功能旗舰并行；共享搜索 / 分享与本地二维码 / GitHub 卡片 best-effort / 小笺热力图 / 双语 / 内容卡片 / `Powered by Colophon` 地板完整，排除模块未重新引入。自动化门禁、真实生产浏览器（ego-browser）、生产 HTTP 831 项只读校验、生产 MCP 只读回归、落地页 7 主题墙验证与独立对抗式复审均通过；复审全部 4 项 Low 与两项非阻塞改进已关闭并复验。主仓版本 `0.6.4`、changelog、文档、MCP standalone、生产 Web 已同步，发布记录见 annotated tag `v0.6.4` 与 GitHub Release。下一版按 `PLAN.md §3.2` 进入 **0.6.5 Starfolio**。
+
+## 8. 0.6.5 复审后勘误（2026-12-19 追加）
+
+- **Theme Contract CI 覆盖**：0.6.4 交付时 `.github/workflows/ci.yml` 的 matrix 实际只有 7 个任务，未包含 `constructa`；文中 §2 的“8 个矩阵任务”表述有误。该缺口在 0.6.5 的 `colophon-themes@c8e50ae` 修正：matrix 加入 `constructa (22)` 与 `starfolio (22)`，最终 Theme Contract CI run `50459568813` **9/9 jobs success**，其中 `contract (constructa, 22)` success，Constructa 的 root / subpath / katex-disabled / empty-state 契约检查经 CI 实际执行。`pnpm check:theme all` 的本地 8 主题 PASS 记录仍然有效。
+- **小笺热力图变量映射**：`themes/constructa/src/pages/notes/index.astro` 原把 `--notes-*` 映射到不存在的通用 `--accent/--muted/--line/--fg/--bg`（Constructa 实际变量为 `--con-*`），导致高等级热力图格与卡片边框透明失效。已在 `colophon-themes@c8e50ae` 改为 `--con-accent / --con-muted / --con-line / var(--con-ink) 2%, var(--con-paper)`，并由 CI 重新构建验证；Constructa 示例站下次构建（0.6.6 同步主题文件流程会覆盖 `src/pages/notes/index.astro`）将带上修复。该项属于 0.6.4 遗留 Low/视觉缺陷，不改变 0.6.4 的核心交付结论，在此如实记录。

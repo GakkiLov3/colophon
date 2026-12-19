@@ -124,7 +124,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.6.4 Agent contract (MCP).
+const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.6.5 Agent contract (MCP).
 Workflow:
 1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
 2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
@@ -140,7 +140,7 @@ Workflow:
 12. Posts and projects support per-entry translations (sibling files created automatically by upsert_post / upsert_project). To translate, read the entry with get_site, keep its Markdown structure intact (headings, links, images, video, code, math), translate only title, description and prose into the requested locale, then call upsert_post / upsert_project with slug plus translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}. Set lang for the primary language when missing. Shared metadata (published, tags, cover, order, start, end, link) always comes from the primary entry; never drop or rewrite images/media URLs. Use null for a locale to delete that translation. preview_changes lists each translation file separately; show the full preview and get explicit user confirmation before publish.
 
 ---
-Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.6.4 Agent 契约（MCP）。
+Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.6.5 Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
 2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
@@ -480,7 +480,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       ),
       inputSchema: {
         site: SITE_ARG,
-        theme: z.string().min(1).describe(bi("目标主题 id，来自 list_templates（如 fuwari、firefly、gyoza、whono、constructa、cactus、sphere）", "Target theme id from list_templates (e.g. fuwari, firefly, gyoza, whono, cactus, sphere)")),
+        theme: z.string().min(1).describe(bi("目标主题 id，来自 list_templates（如 fuwari、firefly、gyoza、whono、constructa、starfolio、cactus、sphere）", "Target theme id from list_templates (e.g. fuwari, firefly, gyoza, whono, constructa, starfolio, cactus, sphere)")),
         confirm: z.literal(true).describe(bi("先展示目标主题并取得用户明确确认后才传 true；否则不要调用本工具", "Pass true only after showing the target theme and getting explicit user confirmation; otherwise do not call this tool")),
       },
       annotations: { ...EXTERNAL_WRITE, title: "Switch theme", destructiveHint: true },

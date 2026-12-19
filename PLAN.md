@@ -9,11 +9,11 @@
 | | |
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
-| 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-cactus`、`colophon-sphere`（八站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.4（已交付）** —— 新增 Constructa 构成主义作品集主题（与 Fuwari、Firefly、Gyoza、Whono、Cactus、Sphere 并行，共七套可选主题）；八套示例站同步；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
-| 下一版 | **0.6.5 —— Starfolio 主题**（0.6.5–0.6.8 逐主题接入，0.6.9 主题能力清单与公开打磨，见 §3.2） |
+| 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-cactus`、`colophon-sphere`（九站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
+| 当前版本 | **0.6.5（已交付）** —— 新增 Starfolio 现代开发者作品集主题（与 Fuwari、Firefly、Gyoza、Whono、Constructa、Cactus、Sphere 并行，共八套可选主题）；九套示例站同步；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
+| 下一版 | **0.6.6 —— Misthaven 主题**（0.6.6–0.6.8 逐主题接入，0.6.9 主题能力清单与公开打磨，见 §3.2） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
-| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.3；v0.6.4 发布后同步）与 [docs/README.md](./docs/README.md) |
+| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.4；v0.6.5 发布后同步）与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
 
@@ -45,6 +45,7 @@
 
 | 0.6.3 | Whono 主题（Astro 5 + 原生 CSS，中文极简双栏写作）：保留 Noto Serif SC / LXGW WenKai 字体子集、斜体侧栏手记、圆点导航、奶油白 / 炭黑、三态外观与沉浸阅读模式、手写感注释 / 图注 / 图库样式；移除上游本地 Admin Console、Svelte / CodeMirror / S3 依赖与构建脚本；接入共享搜索 / 分享 / 卡片 / 小笺 / 逐条译文 / 作品详情；新增 `colophon-whono` 示例站，七套示例站内容一致；落地页主题墙更新为六套（3 + 3）。证据：[acceptance-0.6.3](./docs/acceptance-0.6.3.md)。 |
 | 0.6.4 | Constructa 主题（Astro 5 + 原生 CSS，构成主义作品集）：`cv.json` → `profile.json` / `projects/*.md` / `site.json`；保留奶油纸 / 炭黑版画视觉、粗体海报、几何、marquee、case file、可打印样式与 `themeColorHue` 六套色相；补文章 / 小笺 / 标签 / 归档 / 共享搜索页 + ⌘K / 分享 / GitHub 卡片增强 / 双语；删除独立相册与上游重型交互；新增 `colophon-constructa` 示例站，八套示例站内容一致；落地页主题墙七套。证据：[acceptance-0.6.4](./docs/acceptance-0.6.4.md)。 |
+| 0.6.5 | Starfolio 主题（现代开发者作品集，Astro 5 + 原生 CSS）：胶囊导航、微光渐变 hero、圆角项目卡片与 journal 列表，`themeColorHue` 默认 262；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；无 React / Tailwind 依赖；新增 `colophon-starfolio` 示例站；九套示例站内容一致。证据：[acceptance-0.6.5](./docs/acceptance-0.6.5.md)。 |
 
 ## 3. 路线图
 
@@ -422,7 +423,7 @@
 | 品牌署名 | 每页（含 404、空小笺、作品详情、各语言壳）显示 `Powered by Colophon`，链接到 `https://colophonapp.pages.dev/`，统一来自 `_shared/ColophonCredit.astro` |
 | 外壳与无障碍基线 | 每页恰好 1 个 `<h1>`；界面 / 日期 / 空状态 / 404 / iframe `title` / 表单控件 aria 本地化；语言切换器与 `hreflang`；URL 白名单、`target="_blank"` + `rel="noopener noreferrer"`；明暗主题、键盘焦点、减少动效偏好；共享 `_colophon/` 与 `_shared/` 逐字节一致（`sync:kit:check`） |
 
-**不是地板的通用项**：目录（TOC）、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列 / 合集、置顶、音乐播放器、文章 / 作品内图片灯箱与画廊排版、动效 / 转场、额外配色选择器、Atom、`llms.txt` 等均属于 **主题额外能力**；任何主题都可以没有它们，也可以自愿提供。当前「分页」在七套现有主题和模板里都提供，但 checker 不把它作为强制地板。
+**不是地板的通用项**：目录（TOC）、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列 / 合集、置顶、音乐播放器、文章 / 作品内图片灯箱与画廊排版、动效 / 转场、额外配色选择器、Atom、`llms.txt` 等均属于 **主题额外能力**；任何主题都可以没有它们，也可以自愿提供。当前「分页」在八套现有主题和模板里都提供，但 checker 不把它作为强制地板。
 
 **C. 主题额外能力（天花板，非地板；按主题真实提供）**
 
@@ -463,7 +464,7 @@
 | **Gyoza**（**0.6.2 已交付**，`gyoza`，轻盈手作风） | <https://gakkilov3.github.io/colophon-gyoza/>；<https://github.com/lxchapu/astro-gyoza>（MIT，Colophon 适配基于 Astro 5 + Tailwind 3 / pnpm / Node 22；上游原为 Astro 4.6 + React 18 + Framer Motion + Pagefind） | 适配后保留圆形头像首屏、渐变高亮、悬浮胶囊导航、文章卡片、年份描边归档、Gyoza iconfont 与 markdown 排版、三态明暗（浅色 / 跟随系统 / 深色）；阅读时间 / 字数为额外能力（`readingTime` 构建期估算，显示在文章卡片与文章详情，仅作为额外能力登记） | 完整地板与精简改造：固定 Colophon 内容模型； projects YAML 改为作品 Markdown + `/projects/<slug>/` 详情；补 `/notes/` 热力图、`/search/` 共享搜索、文章 / 作品分享、GitHub 卡片 best-effort、About / 逐条译文、双语外壳、内容卡片、页脚署名；归档纯时间线；删除 Waline 评论、友链、分类、赞助、随机壁纸及 React / Framer Motion / Jotai / Swup / Pagefind 依赖；移除 woff / ttf 回退字体与 Atkinson woff；checker root / `/demo/` / KaTeX 关闭 / 空小笺全 PASS；验收见 [acceptance-0.6.2](./docs/acceptance-0.6.2.md) |
 | **Whono**（**0.6.3 已交付**，`whono`，中文极简双栏写作） | <https://gakkilov3.github.io/colophon-whono/>；<https://github.com/cxro/astro-whono>（MIT，Colophon 适配基于 Astro 5 + 原生 CSS / pnpm / Node 22；上游为 Astro 7 + Svelte admin） | 保留 上游双栏布局、衬线排印、手写感字体与奶油白 / 炭黑外观、点状导航、三态外观、沉浸阅读模式、注释 / 图表 / 图库样式、KaTeX；额外能力 `readingTime`（文章详情构建期估算）与 `readingMode`（详情页沉浸阅读，浮动退出 + Escape）；主题色 `themeColorHue` 默认 0；移除本地 Admin Console 与开发脚本，bits / memo → `/notes/`、essay → `/posts/` | 完整地板：固定 Colophon 内容模型、作品 Markdown 详情与本地化时段、纯归档、共享搜索（侧栏搜索框 + `/search/`）、文章 / 作品分享、GitHub 卡片增强、365 天小笺热力图、逐条译文 / About 译文 / 双语外壳、内容卡片、`Powered by Colophon`；checker root / `/demo/` / KaTeX 关闭 / 空小笺全 PASS；验收见 [acceptance-0.6.3](./docs/acceptance-0.6.3.md) |
 | **Constructa**（**0.6.4 已交付**，`constructa`） | <https://mirahikari.github.io/astro-constructivist/>；<https://github.com/MiraHikari/astro-constructivist>（MIT，Astro，无 React 岛） | 构成主义 / 粗体海报风作品集；单文件 `cv.json`（profile / projects / 文案 / 导航 / SEO / 六套配色 + 深色）；项目 case files、作品图片 contact-sheet / 灯箱、Cmd+K 搜索、章节转场、可打印 | **改造量最高**：`cv.json` → Colophon `profile.json` / `projects/*.md` / 站点设置；Cmd+K 搜索接入共享地板契约；补文章系统、标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown、分享与 GitHub 卡片增强；保留构成主义视觉与动效但控制器需接 `.site.json` options；不保留独立相册页；0.6.4 已交付：验收见 [acceptance-0.6.4](./docs/acceptance-0.6.4.md) |
-| **Starfolio**（**0.6.5** 计划，`starfolio`） | <https://astro-portfolio-template.stackrater.io>；<https://github.com/webrating/starfolio>（MIT，Astro 6 + React + Tailwind 4 + shadcn/ui + MDX） | 现代开发者作品集 / 简历型；单文件 `resume.tsx`（bio / 工作经历 / 项目 / 技能 / 黑客松 / 社交）；明暗主题、SEO / OG / sitemap / robots、React 交互岛 | 把 `resume.tsx` 数据拆为 Colophon `profile` + `projects` Markdown；补文章 / 标签 / 纯归档 / 作品详情正文 / 小笺 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown；新增共享搜索、分享、GitHub 卡片增强；评估保留 shadcn 交互岛的体积与无障碍 |
+| **Starfolio**（**0.6.5 已交付**，`starfolio`） | <https://astro-portfolio-template.stackrater.io>；<https://github.com/webrating/starfolio>（MIT，Astro 6 + React + Tailwind 4 + shadcn/ui + MDX） | 现代开发者作品集 / 简历型；单文件 `resume.tsx`（bio / 工作经历 / 项目 / 技能 / 黑客松 / 社交）；明暗主题、SEO / OG / sitemap / robots、React 交互岛 | 把 `resume.tsx` 数据拆为 Colophon `profile` + `projects` Markdown；补文章 / 标签 / 纯归档 / 作品详情正文 / 小笺 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown；新增共享搜索、分享、GitHub 卡片增强；评估保留 shadcn 交互岛的体积与无障碍 |
 | **Misthaven**（**0.6.6** 计划，`misthaven`） | <https://misthaven.cnbarrier.com>；<https://github.com/CnBarrier404/astro-theme-misthaven>（MIT） | 安静极简博客；原生文章专栏、目录、阅读时间、搜索、分类 / 标签、年份归档、RSS / sitemap / 分享图、明暗 / 跟随系统、键盘焦点 / 触控 / reduced-motion | 分类映射为标签（不新增分类模型）；归档纯化；**删除 Artalk 评论及依赖**；搜索接入共享地板；新增分享、GitHub 卡片增强、作品列表 / 作品详情 Markdown、小笺热力图、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown 与 checker |
 | **Zaggonaut**（**0.6.7** 计划，`zaggonaut`） | <https://zaggonaut.dev>；<https://github.com/RATIU5/zaggonaut>（MIT，Astro 7） | 复古黑白 / 高对比个人站；原生文章 `content/blogs` + 作品 `content/projects` Markdown、明暗 / 自定义色、响应式、可访问性、SEO、100 Lighthouse；`content/configuration.toml` 配置 | 把 `configuration.toml` 配置迁到 `site.json` / `.site.json` 并保留 Colophon 站点设置；补标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown / KaTeX 与 checker；新增共享搜索、分享、GitHub 卡片增强；统一作品 frontmatter 映射与详情布局 |
 | **Multiterm**（**0.6.8** 计划，`multiterm`） | <https://multiterm.stelclementine.com>；<https://github.com/stelcodes/multiterm-astro>（MIT，单文件 `src/site.config.ts`） | 终端极客气质的程序员博客；59 套 Shiki 配色 + 明暗 / 自动、Admonitions、自动侧栏 TOC、KaTeX、MDX、阅读时间、RSS / sitemap、代码风格排版 | **删除 Giscus 评论及依赖**；新增作品列表 / 作品详情 Markdown、小笺热力图、about 译文、逐条译文、标签 / 纯归档、多语言壳、内容卡片、页脚、共享 Markdown / checker；新增共享搜索、分享、GitHub 卡片增强；`site.config.ts` 主题配色 / 选项映射 `.site.json`；单篇文章站升级为完整个人站 |
@@ -482,7 +483,7 @@
 | Gyoza | ✅ 共享搜索页 `/search/` | ✅ 共享分享 / 二维码 | — | ✅ 构建期估算 | — | — | ✅ 列表 + Markdown 详情 | — | ◐ CSS 动效（reduced-motion） | ✅ zh_CN/en |
 | Whono | ✅ 侧栏搜索框 + `/search/` | ✅ 共享分享 / 二维码 | — | ✅ 构建期估算 | — | — | ✅ 列表 + Markdown 详情 | — | ✅ CSS / 少量原生脚本（含沉浸阅读） | ✅ zh_CN/en |
 | Constructa | ✅ 顶栏搜索框 + `/search/` + ⌘/Ctrl+K | ✅ 共享分享 / 二维码 | — | — | — | — | ✅ 列表 + case file 详情 | —（正文图片样式保留，无独立相册） | ✅ CSS 动效（reduced-motion） | ✅ zh_CN/en |
-| Starfolio | — 需补（地板） | — 需补 | — | — | — | — | ✅ 作品卡片（resume.tsx） | — | ◐ React 交互 | — 需新增 |
+| Starfolio | ✅ 顶栏搜索框 + `/search/` + ⌘/Ctrl+K | ✅ 共享分享 / 二维码 | — | — | — | — | ✅ 列表 + Markdown 详情 | — | ◐ CSS 过渡（reduced-motion） | ✅ zh_CN/en |
 | Misthaven | ✅ 待接共享 | — 需补 | ✅ | ✅ | — | — | — 需新增 | — | ◐ | — 需新增 zh_CN/en 壳 |
 | Zaggonaut | — 需补（地板） | — 需补 | — | — | — | — | ✅ 原生 projects | — | — | — 需新增 zh_CN/en 壳 |
 | Multiterm | — 需补（地板） | — 需补 | ✅ | ✅ | — | — | — 需新增 | — | ◐ | — 需新增 zh_CN/en 壳 |
@@ -503,7 +504,7 @@
 | **0.6.2** | Gyoza（`gyoza`，已交付） | 可爱手作风；升级到 Astro 5 + Tailwind 3；projects YAML → Markdown 详情；删除 Waline 评论、友链、分类及 React / Framer Motion / Swup / Pagefind 依赖；接入共享搜索 / 分享 / GitHub 卡片增强；完整地板与检查；新增 `colophon-gyoza` 示例站；证据：[acceptance-0.6.2](./docs/acceptance-0.6.2.md) |
 | **0.6.3** | Whono（`whono`，已交付） | 中文极简双栏；essay/bits/memo → posts/notes；补作品详情、共享搜索 / 分享 / GitHub 卡片增强与多语言；保留衬线排印 / 侧栏圆点导航 / 阅读模式 / 字体子集；移除本地 Admin Console、Svelte / CodeMirror / S3 依赖与开发脚本；新增 `colophon-whono` 示例站；证据：[acceptance-0.6.3](./docs/acceptance-0.6.3.md) |
 | **0.6.4** | Constructa（`constructa`，已交付） | 构成主义作品集；`cv.json` → profile / projects 内容文件；补文章 / 小笺 / 标签 / 归档 / 共享搜索页 + ⌘K / 分享 / GitHub 卡片 / 双语；保留正文图片样式但不做独立相册；新增 `colophon-constructa` 示例站；证据：[acceptance-0.6.4](./docs/acceptance-0.6.4.md) |
-| **0.6.5** | Starfolio（`starfolio`） | 现代作品集 / 简历；`resume.tsx` → profile/projects；补文章 / 标签 / 归档 / 小笺等地板、共享搜索 / 分享 / GitHub 卡片增强与无障碍；评估 React 岛体积 |
+| **0.6.5** | Starfolio（`starfolio`，已交付） | 现代开发者作品集；`resume.tsx` → profile / projects 内容文件；共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon`；复用共享层 + 原生 CSS，不引入 React / Tailwind；新增 `colophon-starfolio` 示例站；证据：[acceptance-0.6.5](./docs/acceptance-0.6.5.md) |
 | **0.6.6** | Misthaven（`misthaven`） | 安静极简博客；分类→标签、删除评论、搜索接共享地板、补分享 / GitHub 卡片增强 / 作品详情 / 小笺 / 多语言；快速交付款 |
 | **0.6.7** | Zaggonaut（`zaggonaut`） | 复古黑白；`configuration.toml` 映射站点设置；原生 blogs/projects 接 Colophon 内容、多语言地板与共享搜索 / 分享 / GitHub 卡片增强 |
 | **0.6.8** | Multiterm（`multiterm`） | 终端 59 配色；删除 Giscus 评论；补作品 / 小笺 / 多语言 / 标签 / 归档与共享搜索 / 分享 / GitHub 卡片增强；快速交付款 |

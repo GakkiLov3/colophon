@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.5",
+    "version": "0.6.5",
+    "publishedAt": "2026-12-19T08:30:00Z",
+    "title": {
+      "zh": "Starfolio 加入：现代开发者作品集主题",
+      "en": "Starfolio joins: a modern developer portfolio theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Starfolio 主题：清爽的明暗双主题、胶囊导航、柔和光晕 hero、渐变姓名与圆角作品卡片；themeColorHue 默认 262 紫罗兰，驱动渐变、链接与强调色，主色表面保持可读对比度。",
+        "完整接入 Colophon 共享地板：顶栏 SearchBox + /search/ 搜索、文章 / 作品分享与本地二维码、GitHub 卡片 best-effort、文章与作品完整 Markdown、小笺 365 天热力图、纯归档、标签、逐条译文与双语外壳、内容卡片与 Powered by Colophon；不引入 React 岛或 Tailwind 运行时依赖。",
+        "新增 colophon-starfolio 示例站；九套示例站继续保持同一人物、同一份内容；落地页主题墙更新为八套主题并加入 Starfolio 明暗截图。"
+      ],
+      "en": [
+        "New Starfolio theme: crisp light and dark modes, pill navigation, a soft-glow hero, gradient name and rounded project cards; themeColorHue defaults to 262 violet and drives gradients, links and accents while accent surfaces stay readable.",
+        "Full Colophon floors: top-bar SearchBox plus /search/, post and project share with local QR, best-effort GitHub cards, full Markdown posts and projects, 365-day notes heatmap, pure archive, tags, per-entry translations and bilingual shells, content cards and Powered by Colophon; no React islands or Tailwind runtime dependency.",
+        "New colophon-starfolio demo; all nine demos keep the same persona and content, and the landing theme wall now shows eight themes with Starfolio light and dark shots."
+      ]
+    }
+  },
+  {
     "id": "0.6.4",
     "version": "0.6.4",
     "publishedAt": "2026-12-19T07:30:00Z",
