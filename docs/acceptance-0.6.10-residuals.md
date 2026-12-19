@@ -45,3 +45,11 @@
 ## 5. 后续修订：对比表基础能力行
 
 按用户要求，主题功能对比表最末固定新增「Colophon 基础能力 / Colophon core capabilities」行：11 套主题全部 ✓，小字卖点 `全系标配：文章、作品、小笺、搜索、分享、归档、多语言、RSS…`；与 6 项额外能力之间以 2px 墨色顶边与淡色底纹清楚分隔，末行始终为 `tbody` 最后一行，横向滚动时首列 sticky 与底色保持完整。`copy-lint` 0 FAIL / 0 WARN、layout check exit 0 / no findings；浏览器实测 7 行 / 末行 11 个 ✓ / 桌面与 390 无溢出；生产部署 `https://8ea43c84.colophonapp.pages.dev`（生产已验证），截图 `caps-base-row.png`。
+
+
+## 6. 后续修订：App Theme 页功能对比浮窗
+
+- `web/src/pages/Theme.tsx` 移除每张主题卡内的 `<details class="theme-features">` 下拉清单，新增「对比全部主题功能 / Compare all theme features」入口；`web/src/components/ThemeComparisonDialog.tsx` 复用共享 `Modal`（portal、焦点陷阱、Escape / 遮罩 / 关闭、焦点归还），表格由 `app.themes` 与 `app.themeCapabilities` 动态生成：11 套主题列（固定表头含本地截图、名称、定位、示例站外链）、6 行额外能力、末行固定「Colophon 基础能力 / Colophon core capabilities」（全部主题 ✓ + 小字卖点），带 2px 墨色分割线、淡色底纹、横纵滚动与 sticky 首列 / 表头；中英 / 明暗自适应。
+- `web/src/lib/theme-thumb.ts` 将全部 11 套主题预览扩展到本地 `/landing/theme-<id>-light.png`，不再依赖 GitHub raw 远程缩略图；`web/test/theme-thumb.test.ts` 覆盖 11 套主题的 1440×900 本地截图。
+- 验证：`pnpm --filter @colophon/web test` 100 pass / 0 fail；typecheck、strict unused、web build、`node --check web/dist/app/sw.js` 通过；Landing `copy-lint` 0 FAIL / 0 WARN、layout check exit 0 / no findings。独立浏览器 harness（复用真实组件与样式）在 1440×900 / 390×844 下验证：7 行（末行 `theme-compare-base-row`）、11 列、末行 11/11 ✓、2px 顶边与色差、初始焦点在关闭按钮、Escape 关闭并能重开、横纵滚动与 sticky 首列、无页面横向溢出；11 张本地主题截图全部加载（1440×900）。截图：`docs/acceptance-0.6.10-residuals/app-theme-compare.png`。
+- 未执行：生产部署与生产登录态 App 页验收（按全局安全规则需先获得推送 / 部署确认）；未改动换主题的选择 / 保存流程与主题网格布局（仅提交设计计划，待确认后再实施）。

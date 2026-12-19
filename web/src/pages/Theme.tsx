@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption } from "@colophon/core";
+import { ThemeComparisonDialog } from "../components/ThemeComparisonDialog";
 import { UploadButton } from "../components/UploadButton";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
@@ -34,6 +35,7 @@ export function Theme({ app }: { app: AppApi }) {
   const [savedAt, setSavedAt] = useState(false);
   const [switched, setSwitched] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   useUnsavedGuard(dirty, persist);
 
@@ -78,13 +80,7 @@ export function Theme({ app }: { app: AppApi }) {
     await persist();
   };
 
-  const catalog = app.themeCapabilities;
   const roleOf = (theme: (typeof app.themes)[number]) => (locale === "en" && theme.roleEn ? theme.roleEn : theme.role) || "";
-  const capsFor = (theme: (typeof app.themes)[number]) => {
-    const keys = theme.capabilities ?? [];
-    const ordered = [...catalog].sort((a, b) => (a.tier === b.tier ? 0 : a.tier === "floor" ? -1 : 1));
-    return ordered.filter((item) => keys.includes(item.key));
-  };
 
   const grouped = GROUP_ORDER.map((group) => ({
     group,
@@ -97,12 +93,27 @@ export function Theme({ app }: { app: AppApi }) {
       <p className="lede">{t("theme.lede")}</p>
 
       <p className="theme-preserve-notice" role="note">{t("theme.preserveNotice")}</p>
+      {app.themes.length > 0 && app.themeCapabilities.length > 0 && (
+        <div className="theme-compare-bar">
+          <button
+            className="btn btn--secondary theme-compare-btn"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setCompareOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16M9 4v16" />
+            </svg>
+            {t("theme.compareOpen")}
+          </button>
+          <span className="theme-compare-note">{t("theme.compareNote")}</span>
+        </div>
+      )}
       <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
       <div className="theme-grid">
         {app.themes.map((theme) => {
           const current = theme.id === (manifest?.id ?? "");
           const role = roleOf(theme);
-          const caps = capsFor(theme);
           return (
             <article className={`theme-card ${current ? "is-current" : ""}`} key={theme.id}>
               {themePreviewSrc(theme) ? (
@@ -124,21 +135,6 @@ export function Theme({ app }: { app: AppApi }) {
                 {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
                 {role && <div className="theme-role">{role}</div>}
               </div>
-              {caps.length > 0 && (
-                <details className="theme-features">
-                  <summary>{t("theme.features")} <span className="muted small">({caps.length})</span></summary>
-                  <p className="theme-features-hint">{t("theme.featuresHint")}</p>
-                  <ul className="theme-cap-list">
-                    {caps.map((item) => (
-                      <li key={item.key} className={`theme-cap theme-cap--${item.tier}`}>
-                        <span className={`theme-cap-tier`}>{item.tier === "floor" ? t("theme.floor") : t("theme.extra")}</span>
-                        <strong>{locale === "en" ? item.labelEn : item.label}</strong>
-                        <span className="theme-cap-desc">{locale === "en" ? item.descriptionEn : item.description}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
               <div className="foot">
                 {theme.demo && (
                   <a className="small muted" href={theme.demo} target="_blank" rel="noreferrer">
@@ -215,6 +211,12 @@ export function Theme({ app }: { app: AppApi }) {
         </section>
       )}
       </fieldset>
+      <ThemeComparisonDialog
+        open={compareOpen}
+        themes={app.themes}
+        capabilities={app.themeCapabilities}
+        onClose={() => setCompareOpen(false)}
+      />
     </>
   );
 }

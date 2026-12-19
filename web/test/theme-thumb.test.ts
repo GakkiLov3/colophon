@@ -16,7 +16,7 @@ function pngSize(file: string): { width: number; height: number } {
 test("local theme previews exist and use the 1440x900 light screenshots", () => {
   assert.equal(THEME_THUMB_WIDTH, 1440);
   assert.equal(THEME_THUMB_HEIGHT, 900);
-  for (const id of ["fuwari", "cactus", "sphere"]) {
+  for (const id of ["fuwari", "firefly", "gyoza", "whono", "constructa", "starfolio", "misthaven", "zaggonaut", "multiterm", "sphere", "cactus"]) {
     const src = themePreviewSrc({ id, thumb: "https://example.com/fallback.png" });
     assert.equal(src, `/landing/theme-${id}-light.png`);
     const file = path.join(root, "public", src);
