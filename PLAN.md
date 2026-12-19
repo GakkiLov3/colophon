@@ -548,6 +548,12 @@
 - **生产验证**：Web 重建部署（预览 `https://7b4dfdf4.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`），ego-browser 在 1440/1024/768/390 中英文与明暗下确认无横向溢出、hero 900px、对比浮窗 12×6 可用；记录于 [acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md)。
 - **保留的真实环境边界**：Edge / Firefox / Windows 无本机实机、Safari 原生添加程序坞与认证后原生安装对话框未自动化（非代码缺陷，历史记录见 acceptance-0.6.0）。
 
+#### 3.2.8 v0.6.10 后续 Theme 页 UX 修订（已完成，维护提交）
+
+- **范围**：不改版本号与已发布 tag。Theme 页从“点击即切换 + 全部主题网格”改为「当前主题摘要卡 → 设置卡始终紧随 → 待保存条」；「更换主题」打开可搜索 / 按额外能力筛选的紧凑选择器，点选只设置待保存候选、不部署；仅「保存并切换主题」触发一次 `switchTheme` 并显示约 90–120 秒部署提示；待保存时锁定设置，设置 dirty 时禁止更换；待保存离开守卫只提供「继续纠结 / 放弃选择并离开」，切换进行中锁定为仅「留在此页」；modal 栈避免双浮层焦点冲突；对比浮窗标记当前 / 已选择。
+- **生产验收发现并修复**：`core/src/themes.ts` 主题文件读取改为每批 50 文本 GraphQL + 二进制 REST 回退；`core/src/publish.ts` 文本内联 tree content + 仅二进制串行 blob，避免 GitHub secondary rate limit；`colophon-themes` 提交 `2aa8b19` 为 Fuwari / Sphere / Cactus 补齐 `scripts/colophon-base.mjs`，避免切换 / 更新时删除构建脚本。
+- **门禁与交付**：Core 293 / Web 110 / MCP 70 tests、三包 typecheck 与 strict unused、Web build + SW 检查、Landing copy-lint 0 FAIL / 0 WARN、layout exit 0 / no findings；独立只读 subagent 对抗式复审闭环；真实生产浏览器（选择不部署 → 双 modal → 锁定守卫 → Firefly → Fuwari → 更新主题文件恢复脚本）与生产 MCP 全量 12 站只读回归；证据：[acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md) §7。
+
 ### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 只保留这个长期方向；放在 1.0 之后，不进入 0.5 / 0.6 / 1.0 的范围。这里只记要点。

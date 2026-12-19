@@ -264,6 +264,7 @@ export function useUnsavedGuard(
   dirty: boolean,
   save?: () => SaveResult,
   message?: string,
+  locked = false,
 ): void {
   installGlobalGuard();
   const ownerRef = useRef<symbol | null>(null);
@@ -271,13 +272,15 @@ export function useUnsavedGuard(
   const owner = ownerRef.current;
   const saveRef = useRef(save);
   saveRef.current = save;
+  const hasSave = typeof save === "function";
   const text = message ?? t("guard.unsaved");
 
   useBeforeUnload(dirty);
 
   useEffect(() => {
-    unsavedGuard.setActive(owner, dirty, text, () => (saveRef.current ? saveRef.current() : false));
-  }, [dirty, text, owner]);
+    const runner = hasSave ? () => (saveRef.current ? saveRef.current() : false) : null;
+    unsavedGuard.setActive(owner, dirty, text, runner, locked);
+  }, [dirty, text, owner, hasSave, locked]);
 
   useEffect(() => {
     return () => unsavedGuard.clearOwner(owner);

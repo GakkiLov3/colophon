@@ -137,10 +137,10 @@ describe("theme switch note protection", () => {
     const treeCall = calls.find(
       (call) => call.method === "POST" && call.path === "/repos/student/site/git/trees",
     );
-    const entries = (treeCall?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const entries = (treeCall?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
     expect(entries.some((entry) => entry.path.startsWith("src/content/notes/"))).toBe(false);
-    expect(entries.some((entry) => entry.path === ".site.json" && entry.sha !== null)).toBe(true);
-    expect(entries.some((entry) => entry.path === "astro.config.mjs" && entry.sha !== null)).toBe(true);
+    expect(entries.some((entry) => entry.path === ".site.json" && (typeof entry.content === "string" || entry.sha))).toBe(true);
+    expect(entries.some((entry) => entry.path === "astro.config.mjs" && (typeof entry.content === "string" || entry.sha))).toBe(true);
   });
 
   it("migrates notes byte-for-byte when both themes declare different notes directories", async () => {
@@ -171,20 +171,21 @@ describe("theme switch note protection", () => {
     const treeCall = calls.find(
       (call) => call.method === "POST" && call.path === "/repos/student/site/git/trees",
     );
-    const entries = (treeCall?.body as { tree: { path: string; sha: string | null }[] }).tree;
-    const byPath = new Map(entries.map((entry) => [entry.path, entry.sha]));
-    expect(byPath.get("src/content/journal/20261216-1730.md")).not.toBeNull();
-    expect(byPath.has("src/content/journal/20261216-1730.md")).toBe(true);
-    expect(byPath.get("src/content/notes/20261216-1730.md")).toBeNull();
+    const entries = (treeCall?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+    const migrated = byPath.get("src/content/journal/20261216-1730.md");
+    expect(migrated?.content).toBe(noteMd);
+    expect(migrated?.sha).toBeUndefined();
+    expect(byPath.get("src/content/notes/20261216-1730.md")?.sha).toBeNull();
     expect(byPath.has("src/content/journal/starter.md")).toBe(false);
-
-    const noteBlob = calls.find(
-      (call) =>
-        call.method === "POST" &&
-        call.path === "/repos/student/site/git/blobs" &&
-        (call.body as { content: string }).content === b64(noteMd),
-    );
-    expect(noteBlob).toBeTruthy();
+    expect(
+      calls.some(
+        (call) =>
+          call.method === "POST" &&
+          call.path === "/repos/student/site/git/blobs" &&
+          (call.body as { content: string }).content === b64(noteMd),
+      ),
+    ).toBe(false);
   });
 
   it("rejects a target manifest that declares notes without content.notes", async () => {

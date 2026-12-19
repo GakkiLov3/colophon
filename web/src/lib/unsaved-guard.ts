@@ -12,6 +12,12 @@ export interface PendingLeave {
 export interface UnsavedGuardSnapshot {
   pending: PendingLeave | null;
   saving: boolean;
+  /** 当前表单是否提供“保存并离开”；只有未保存的主题选择时为 false */
+  canSave: boolean;
+  /** 主题切换 / 部署进行中：只允许留在当前页，不提供放弃或保存并离开 */
+  locked: boolean;
+  /** 当前表单的离开提示文案（用于主题待保存选择等场景） */
+  message: string;
 }
 
 interface ActiveGuard {
@@ -19,6 +25,7 @@ interface ActiveGuard {
   dirty: boolean;
   message: string;
   save: (() => SaveResult) | null;
+  locked: boolean;
 }
 
 export type SaveLeaveResult =
@@ -31,12 +38,12 @@ export type SaveLeaveResult =
  * 不碰 DOM，方便单元测试；DOM 事件在 useUnsavedGuard 中接线。
  */
 export class UnsavedGuardStore {
-  private active: ActiveGuard = { owner: null, dirty: false, message: "", save: null };
+  private active: ActiveGuard = { owner: null, dirty: false, message: "", save: null, locked: false };
   private pending: PendingLeave | null = null;
   private saving = false;
   private nextId = 1;
   private listeners = new Set<() => void>();
-  private snapshot: UnsavedGuardSnapshot = { pending: null, saving: false };
+  private snapshot: UnsavedGuardSnapshot = { pending: null, saving: false, canSave: false, locked: false, message: "" };
 
   getSnapshot = (): UnsavedGuardSnapshot => this.snapshot;
 
@@ -51,6 +58,9 @@ export class UnsavedGuardStore {
     this.snapshot = {
       pending: this.pending ? { ...this.pending } : null,
       saving: this.saving,
+      canSave: Boolean(this.active.save) && this.active.dirty && !this.active.locked,
+      locked: this.active.locked,
+      message: this.active.message,
     };
     for (const listener of [...this.listeners]) listener();
   }
@@ -68,9 +78,16 @@ export class UnsavedGuardStore {
     return this.active.message;
   }
 
-  setActive(owner: symbol, dirty: boolean, message: string, save: (() => SaveResult) | null): void {
+  setActive(
+    owner: symbol,
+    dirty: boolean,
+    message: string,
+    save: (() => SaveResult) | null,
+    locked = false,
+  ): void {
     if (dirty) {
-      this.active = { owner, dirty: true, message, save };
+      this.active = { owner, dirty: true, message, save, locked };
+      this.emit();
       return;
     }
     if (this.active.owner !== owner) return;
@@ -81,7 +98,7 @@ export class UnsavedGuardStore {
       return;
     }
     const hadPending = this.pending !== null;
-    this.active = { owner: null, dirty: false, message: "", save: null };
+    this.active = { owner: null, dirty: false, message: "", save: null, locked: false };
     if (hadPending) {
       // 页面自身保存先完成：表单已干净，待确认离开对话框应自动收起。
       this.pending = null;
@@ -92,7 +109,7 @@ export class UnsavedGuardStore {
 
   clearOwner(owner: symbol): void {
     if (this.active.owner !== owner) return;
-    this.active = { owner: null, dirty: false, message: "", save: null };
+    this.active = { owner: null, dirty: false, message: "", save: null, locked: false };
     if (this.pending) {
       this.pending = null;
       this.saving = false;
@@ -124,10 +141,10 @@ export class UnsavedGuardStore {
 
   discardAndLeave(): { outcome: "navigate"; to: string; run?: () => void } | { outcome: "stay" } {
     const pending = this.pending;
-    if (!pending || this.saving) return { outcome: "stay" };
+    if (!pending || this.saving || this.active.locked) return { outcome: "stay" };
     this.pending = null;
     this.saving = false;
-    this.active = { owner: null, dirty: false, message: "", save: null };
+    this.active = { owner: null, dirty: false, message: "", save: null, locked: false };
     this.emit();
     return pending.run ? { outcome: "navigate", to: pending.to, run: pending.run } : { outcome: "navigate", to: pending.to };
   }
@@ -135,6 +152,7 @@ export class UnsavedGuardStore {
   async saveAndLeave(): Promise<SaveLeaveResult> {
     const pending = this.pending;
     if (!pending || this.saving) return { outcome: "busy" };
+    if (this.active.locked) return { outcome: "stay" };
     this.saving = true;
     this.emit();
     let ok = false;
@@ -149,7 +167,7 @@ export class UnsavedGuardStore {
         this.pending = null;
         this.saving = false;
         if (!this.active.dirty) {
-          this.active = { owner: null, dirty: false, message: "", save: null };
+          this.active = { owner: null, dirty: false, message: "", save: null, locked: false };
         }
         this.emit();
       }
@@ -157,7 +175,7 @@ export class UnsavedGuardStore {
     }
     this.pending = null;
     this.saving = false;
-    this.active = { owner: null, dirty: false, message: "", save: null };
+    this.active = { owner: null, dirty: false, message: "", save: null, locked: false };
     this.emit();
     return pending.run ? { outcome: "navigate", to: pending.to, run: pending.run } : { outcome: "navigate", to: pending.to };
   }

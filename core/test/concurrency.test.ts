@@ -199,11 +199,12 @@ describe("updateOptions with expectedParentSha", () => {
     );
     expect(result).toMatchObject({ previousSha: "head-2", commitSha: "commit-3", files: 1 });
     const tree = calls.find((call) => call.path === `${API}/git/trees`);
-    const body = tree?.body as { base_tree: string; tree: { path: string; sha: string | null }[] };
+    const body = tree?.body as { base_tree: string; tree: { path: string; sha?: string | null; content?: string }[] };
     expect(body.base_tree).toBe("tree-2");
     expect(body.tree[0]?.path).toBe("src/data/site.json");
-    const blob = calls.find((call) => call.path === `${API}/git/blobs`);
-    const written = JSON.parse(atob((blob?.body as { content: string }).content));
+    // 文本文件内联进 create tree，避免并发 POST blob 触发 GitHub 二级限流
+    expect(calls.some((call) => call.path === `${API}/git/blobs`)).toBe(false);
+    const written = JSON.parse(body.tree[0]?.content ?? "null");
     expect(written).toEqual({ themeColorHue: 200, analytics: { id: "remote-site", showOnSite: false }, features: { rss: false } });
   });
 });

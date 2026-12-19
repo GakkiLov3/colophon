@@ -123,7 +123,11 @@ function commitServer(currentOptions: string | null, captured: string[], opts?: 
       captured.push(atob((call.body as { content: string }).content));
       return { body: { sha: "blob" } };
     }
-    if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "tree" } };
+    if (call.path === "/repos/student/student.github.io/git/trees") {
+      const tree = (call.body as { tree?: { content?: string }[] })?.tree ?? [];
+      for (const entry of tree) if (typeof entry.content === "string") captured.push(entry.content);
+      return { body: { sha: "tree" } };
+    }
     if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "commit" } };
     if (call.path === "/repos/student/student.github.io/git/refs/heads/main") {
       patchCount += 1;
@@ -252,7 +256,11 @@ describe("applyTheme language normalization (0.4.1)", () => {
         captured.push(atob((call.body as { content: string }).content));
         return { body: { sha: "blob" } };
       }
-      if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "t1" } };
+      if (call.path === "/repos/student/student.github.io/git/trees") {
+        const tree = (call.body as { tree?: { content?: string }[] })?.tree ?? [];
+        for (const entry of tree) if (typeof entry.content === "string") captured.push(entry.content);
+        return { body: { sha: "t1" } };
+      }
       if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "c1" } };
       if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
       if (call.path.startsWith("/repos/student/student.github.io/contents/.site.json")) {
@@ -420,7 +428,11 @@ describe("rollback language normalization (0.4.1)", () => {
         written.push(atob((call.body as { content: string }).content));
         return { body: { sha: "blob" } };
       }
-      if (call.path === "/repos/student/student.github.io/git/trees") return { body: { sha: "tree" } };
+      if (call.path === "/repos/student/student.github.io/git/trees") {
+        const tree = (call.body as { tree?: { content?: string }[] })?.tree ?? [];
+        for (const entry of tree) if (typeof entry.content === "string") written.push(entry.content);
+        return { body: { sha: "tree" } };
+      }
       if (call.path === "/repos/student/student.github.io/git/commits") return { body: { sha: "commit" } };
       if (call.path === "/repos/student/student.github.io/git/refs/heads/main") return { body: {} };
       return { status: 404, body: { message: "not found" } };

@@ -161,16 +161,42 @@ async function commitOnce(
   }
   const parent = await gh.request<CommitResponse>("GET", `${base}/git/commits/${parentSha}`);
 
-  const entries = await mapLimit(changes, 6, async (change) => {
+  interface TreeEntry {
+    path: string;
+    mode: "100644";
+    type: "blob";
+    sha?: string | null;
+    content?: string;
+  }
+  // 文本文件直接内联进 create tree 的 content 字段，避免一次换主题 / 建站时
+  // 连续 POST 200+ 次 /git/blobs 触发 GitHub secondary rate limit；只有图片、字体等
+  // 无法无损按 UTF-8 解码的二进制文件才串行调用 blob API。
+  const entries: TreeEntry[] = [];
+  const binaryBlobs: { index: number; path: string; base64: string }[] = [];
+  for (const change of changes) {
     if (change.content === null) {
-      return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: null };
+      entries.push({ path: change.path, mode: "100644", type: "blob", sha: null });
+      continue;
     }
+    if (typeof change.content === "string") {
+      entries.push({ path: change.path, mode: "100644", type: "blob", content: change.content });
+      continue;
+    }
+    const inline = decodeUtf8Base64(change.content.base64);
+    if (inline !== null) {
+      entries.push({ path: change.path, mode: "100644", type: "blob", content: inline });
+    } else {
+      binaryBlobs.push({ index: entries.length, path: change.path, base64: change.content.base64 });
+      entries.push({ path: change.path, mode: "100644", type: "blob" });
+    }
+  }
+  for (const binary of binaryBlobs) {
     const blob = await gh.request<{ sha: string }>("POST", `${base}/git/blobs`, {
-      content: typeof change.content === "string" ? toBase64(change.content) : change.content.base64,
+      content: binary.base64.replace(/\s+/g, ""),
       encoding: "base64",
     });
-    return { path: change.path, mode: "100644" as const, type: "blob" as const, sha: blob.sha };
-  });
+    entries[binary.index] = { path: binary.path, mode: "100644", type: "blob", sha: blob.sha };
+  }
 
   const tree = await gh.request<TreeResponse>("POST", `${base}/git/trees`, {
     base_tree: parent.tree.sha,
@@ -199,6 +225,21 @@ async function commitOnce(
   }
 
   return { commitSha: commit.sha, previousSha: parentSha, files: changes.length };
+}
+
+/** base64 字节若能无损按 UTF-8 解码且不含 NUL，就作为 text 内联进 tree；否则按二进制走 blob API。 */
+function decodeUtf8Base64(base64: string): string | null {
+  const clean = base64.replace(/\s+/g, "");
+  try {
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    if (bytes.includes(0)) return null;
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return toBase64(text) === clean ? text : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildMessage(changes: Change[]): string {
@@ -231,22 +272,6 @@ function assertAllowedPath(site: Site, path: string): void {
   if (!allowed) {
     throw new CoreError("invalid_input", `Colophon 只改内容文件，不碰 ${path}。`);
   }
-}
-
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let cursor = 0;
-  async function worker(): Promise<void> {
-    while (cursor < items.length) {
-      const index = cursor;
-      cursor += 1;
-      const item = items[index];
-      if (item === undefined) continue;
-      results[index] = await fn(item);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
 }
 
 const IMAGE_EXT = /^(png|jpe?g|gif|webp|avif)$/i;

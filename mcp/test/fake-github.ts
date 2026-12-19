@@ -90,7 +90,7 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
   };
   const blobs = new Map<string, string>();
   const commits = new Map<string, string>([["head1", "tree0"]]);
-  const trees = new Map<string, { path: string; sha: string | null }[]>();
+  const trees = new Map<string, { path: string; sha?: string | null; content?: string }[]>();
   let blobSeq = 0;
   let treeSeq = 0;
   let commitSeq = 0;
@@ -337,7 +337,7 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
       }
       if (rest === "git/trees" && method === "POST") {
         const body = JSON.parse(String(init?.body ?? "{}")) as {
-          tree?: { path: string; sha: string | null }[];
+          tree?: { path: string; sha?: string | null; content?: string }[];
         };
         treeSeq += 1;
         const sha = `tree${treeSeq}`;
@@ -352,7 +352,8 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
         commits.set(sha, treeSha);
         for (const entry of trees.get(treeSha) ?? []) {
           if (entry.sha === null) state.files.delete(entry.path);
-          else state.files.set(entry.path, blobs.get(entry.sha) ?? "");
+          else if (typeof entry.content === "string") state.files.set(entry.path, entry.content);
+          else state.files.set(entry.path, blobs.get(entry.sha ?? "") ?? "");
         }
         const runId = 100 + commitSeq;
         state.runs.push({

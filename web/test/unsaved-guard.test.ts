@@ -188,3 +188,42 @@ test("context actions run only after discard or successful save in the guard dia
   assert.equal(ran, 2);
   assert.equal(store.isDirty, true);
 });
+
+test("guard without a save function reports canSave=false and never saves on leave", async () => {
+  const store = new UnsavedGuardStore();
+  store.setActive(owner, true, "pending theme", null);
+  assert.equal(store.getSnapshot().canSave, false);
+  assert.equal(store.getSnapshot().message, "pending theme");
+  assert.equal(store.requestLeave("#/theme", "#/notes"), "ask");
+  assert.equal(store.getSnapshot().canSave, false);
+  assert.deepEqual(await store.saveAndLeave(), { outcome: "stay" });
+  assert.equal(store.isDirty, true);
+  assert.equal(store.getSnapshot().pending, null);
+  assert.equal(store.requestLeave("#/theme", "#/notes"), "ask");
+  assert.deepEqual(store.discardAndLeave(), { outcome: "navigate", to: "#/notes" });
+  assert.equal(store.isDirty, false);
+  assert.equal(store.getSnapshot().canSave, false);
+
+  store.setActive(owner, true, "unsaved options", () => true);
+  assert.equal(store.getSnapshot().canSave, true);
+  store.requestLeave("#/theme", "#/site");
+  assert.equal(store.getSnapshot().canSave, true);
+});
+
+test("locked guard (theme switching in flight) only allows staying and refuses discard or save", async () => {
+  const store = new UnsavedGuardStore();
+  store.setActive(owner, true, "switching", null, true);
+  assert.equal(store.getSnapshot().locked, true);
+  assert.equal(store.getSnapshot().canSave, false);
+  assert.equal(store.requestLeave("#/theme", "#/notes"), "ask");
+  assert.deepEqual(await store.saveAndLeave(), { outcome: "stay" });
+  assert.deepEqual(store.discardAndLeave(), { outcome: "stay" });
+  assert.equal(store.isDirty, true);
+  assert.notEqual(store.getSnapshot().pending, null);
+  assert.equal(store.getSnapshot().locked, true);
+
+  store.setActive(owner, true, "switching failed", null, false);
+  assert.equal(store.getSnapshot().locked, false);
+  assert.deepEqual(store.discardAndLeave(), { outcome: "navigate", to: "#/notes" });
+  assert.equal(store.isDirty, false);
+});

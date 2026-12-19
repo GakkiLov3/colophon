@@ -84,6 +84,69 @@ describe("themes", () => {
     const files = await getThemeFiles(gh, "themes", "themes", "themes/fuwari");
     expect(files.map((file) => file.path).sort()).toEqual([".site.json", "astro.config.mjs"]);
   });
+
+  it("reads text blobs in GraphQL batches and falls back to REST only for binary blobs", async () => {
+    const tree = Array.from({ length: 51 }, (_, index) => ({
+      path: `themes/batch/file-${String(index).padStart(2, "0")}.txt`,
+      type: "blob",
+      sha: `sha-${index}`,
+    }));
+    tree.push({ path: "themes/batch/logo.png", type: "blob", sha: "binary-logo" });
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/themes/themes/git/trees/main")) return { body: { tree } };
+      if (call.path === "/graphql" && call.method === "POST") {
+        const body = call.body as { variables?: Record<string, string> };
+        const variables = body.variables ?? {};
+        const repository: Record<string, { text: string | null; isBinary: boolean }> = {};
+        for (const [key, sha] of Object.entries(variables)) {
+          const index = key.slice(1);
+          repository[`b${index}`] = sha === "binary-logo"
+            ? { text: null, isBinary: true }
+            : { text: `content-${sha}`, isBinary: false };
+        }
+        return { body: { data: { repository } } };
+      }
+      if (call.path === "/repos/themes/themes/git/blobs/binary-logo") {
+        return { body: { content: b64("PNG-BYTES") } };
+      }
+      return { status: 404, body: { message: "not found" } };
+    });
+    const files = await getThemeFiles(gh, "themes", "themes", "themes/batch");
+    expect(files).toHaveLength(52);
+    expect(files[0]?.path).toBe("file-00.txt");
+    expect(fromBase64(files[0]!.content.base64)).toBe("content-sha-0");
+    expect(files[50]?.path).toBe("file-50.txt");
+    expect(fromBase64(files[50]!.content.base64)).toBe("content-sha-50");
+    expect(files[51]?.path).toBe("logo.png");
+    expect(files[51]?.content.base64).toBe(b64("PNG-BYTES"));
+    expect(calls.filter((call) => call.path === "/graphql")).toHaveLength(2);
+    expect(calls.filter((call) => call.path.includes("/git/blobs/")).map((call) => call.path)).toEqual([
+      "/repos/themes/themes/git/blobs/binary-logo",
+    ]);
+  });
+
+  it("falls back to REST for all remaining blobs when GraphQL returns errors", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.startsWith("/repos/themes/themes/git/trees/main")) {
+        return {
+          body: {
+            tree: [
+              { path: "themes/fallback/.site.json", type: "blob", sha: "a" },
+              { path: "themes/fallback/astro.config.mjs", type: "blob", sha: "b" },
+            ],
+          },
+        };
+      }
+      if (call.path === "/graphql") return { body: { errors: [{ message: "GraphQL disabled" }] } };
+      if (call.path === "/repos/themes/themes/git/blobs/a") return { body: { content: b64("A") } };
+      if (call.path === "/repos/themes/themes/git/blobs/b") return { body: { content: b64("B") } };
+      return { status: 404, body: { message: "not found" } };
+    });
+    const files = await getThemeFiles(gh, "themes", "themes", "themes/fallback");
+    expect(files.map((file) => fromBase64(file.content.base64)).sort()).toEqual(["A", "B"]);
+    expect(calls.filter((call) => call.path === "/graphql")).toHaveLength(1);
+    expect(calls.filter((call) => call.path.includes("/git/blobs/"))).toHaveLength(2);
+  });
 });
 
 describe("createSite", () => {
@@ -104,12 +167,14 @@ describe("createSite", () => {
     expect(generate?.body).toMatchObject({ owner: "student", name: "student.github.io", private: false });
 
     const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
-    const paths = (tree?.body as { tree: { path: string }[] }).tree.map((entry) => entry.path);
+    const entries = (tree?.body as { tree: { path: string; content?: string; sha?: string | null }[] }).tree;
+    const paths = entries.map((entry) => entry.path);
     expect(paths.sort()).toEqual([".site.json", "AGENTS.md", "astro.config.mjs"]);
-    const blobs = calls
-      .filter((call) => call.path === "/repos/student/student.github.io/git/blobs")
-      .map((call) => fromBase64((call.body as { content: string }).content));
-    const guide = blobs.find((text) => text.includes("<!-- colophon:agents-guide:start -->") && text.includes("Colophon 站点 — Agent 指南"));
+    // 文本文件内联到 create tree 的 content 中，不再逐个 POST blobs
+    expect(calls.some((call) => call.path === "/repos/student/student.github.io/git/blobs")).toBe(false);
+    const guide = entries.find((entry) => entry.path === "AGENTS.md")?.content;
+    expect(guide).toContain("<!-- colophon:agents-guide:start -->");
+    expect(guide).toContain("Colophon 站点 — Agent 指南");
     expect(guide).toContain("src/content/posts/*.md");
     expect(guide).toContain("https://student.github.io/");
 
@@ -367,11 +432,13 @@ describe("applyTheme", () => {
       { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" },
     );
 
-    const written = calls
-      .filter((call) => call.path === "/repos/student/student.github.io/git/blobs")
-      .map((call) => {
+    const tree = calls.find((call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/trees");
+    const entries = (tree?.body as { tree: { path: string; content?: string }[] }).tree;
+    const written = entries
+      .filter((entry) => typeof entry.content === "string")
+      .map((entry) => {
         try {
-          return JSON.parse(atob((call.body as { content: string }).content)) as Record<string, unknown>;
+          return JSON.parse(entry.content!) as Record<string, unknown>;
         } catch {
           return null;
         }
@@ -511,22 +578,25 @@ describe("applyTheme", () => {
     expect((commits[0]?.body as { message: string }).message).toBe("colophon: update theme sphere");
 
     const tree = calls.find((call) => call.method === "POST" && call.path === "/repos/student/student.github.io/git/trees");
-    const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
-    const byPath = new Map(entries.map((entry) => [entry.path, entry.sha]));
+    const entries = (tree?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+    const valueOf = (path: string): string | null => {
+      const entry = byPath.get(path);
+      if (!entry) return null;
+      if (typeof entry.content === "string") return entry.content;
+      if (entry.sha) return blobIds.get(entry.sha) ?? null;
+      return null;
+    };
 
     // 正常文章按原始字节搬家（保留 draft: true 与 customField）且删除旧路径
-    const movedHelloSha = byPath.get("src/content/posts/hello.md");
-    expect(movedHelloSha).toEqual(expect.any(String));
-    expect(blobIds.get(movedHelloSha!)).toBe(draftPost);
-    expect(byPath.get("src/content/blog/hello.md")).toBeNull();
+    expect(valueOf("src/content/posts/hello.md")).toBe(draftPost);
+    expect(byPath.get("src/content/blog/hello.md")?.sha).toBeNull();
 
     // 损坏的文章与嵌套资源原样搬家，绝不静默丢弃
-    const movedBrokenSha = byPath.get("src/content/posts/broken.md");
-    expect(movedBrokenSha).toEqual(expect.any(String));
-    expect(blobIds.get(movedBrokenSha!)).toBe(brokenPost);
-    expect(byPath.get("src/content/blog/broken.md")).toBeNull();
-    expect(byPath.get("src/content/posts/nested/pic.png")).toEqual(expect.any(String));
-    expect(byPath.get("src/content/blog/nested/pic.png")).toBeNull();
+    expect(valueOf("src/content/posts/broken.md")).toBe(brokenPost);
+    expect(byPath.get("src/content/blog/broken.md")?.sha).toBeNull();
+    expect(valueOf("src/content/posts/nested/pic.png")).toBe(nestedAsset);
+    expect(byPath.get("src/content/blog/nested/pic.png")?.sha).toBeNull();
 
     // 已解析文章与目标目录已有不同文件冲突时，绝不覆盖也不删旧文件
     expect(byPath.has("src/content/posts/conflict.md")).toBe(false);
@@ -534,7 +604,7 @@ describe("applyTheme", () => {
 
     // 内容完全一致的重复文件：清理旧副本、不重写目标
     expect(byPath.has("src/content/posts/same.md")).toBe(false);
-    expect(byPath.get("src/content/blog/same.md")).toBeNull();
+    expect(byPath.get("src/content/blog/same.md")?.sha).toBeNull();
 
     // 目录未变的 profile.json 不被重写
     expect(byPath.has("src/data/profile.json")).toBe(false);
@@ -745,17 +815,16 @@ describe("applyTheme", () => {
     expect(byPathKeep.get("public/robots.txt")).toBeNull();
     expect(byPathKeep.get("src/pages/notes/tag/[tag].astro")).toBeNull();
 
-    // Case 2: legacy student repo lacks about.md -> seed starter with non-null sha and exact content
+    // Case 2: legacy student repo lacks about.md -> seed starter with exact content
     const seedSrv = withSpecServer(false);
     const runSeed = makeGitHub(seedSrv.handler);
     await applyTheme(runSeed.gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
     const treeSeed = runSeed.calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
-    const entriesSeed = (treeSeed?.body as { tree: { path: string; sha: string | null }[] }).tree;
-    const byPathSeed = new Map(entriesSeed.map((e) => [e.path, e.sha]));
-    const seededSha = byPathSeed.get("src/content/spec/about.md");
-    expect(seededSha).toEqual(expect.any(String));
-    expect(seedSrv.writtenBlobs.get(seededSha!)).toBe(starterAbout);
-    expect(byPathSeed.get("public/robots.txt")).toBeNull();
+    const entriesSeed = (treeSeed?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
+    const seedEntry = entriesSeed.find((entry) => entry.path === "src/content/spec/about.md");
+    expect(seedEntry?.content).toBe(starterAbout);
+    expect(seedEntry?.sha).toBeUndefined();
+    expect(entriesSeed.find((entry) => entry.path === "public/robots.txt")?.sha).toBeNull();
   });
 
   it("deep-merges nested site.json defaults and never deletes site.json if a target theme omits it", async () => {
@@ -859,15 +928,22 @@ describe("applyTheme", () => {
       const { gh, calls } = makeGitHub(handler);
       await applyTheme(gh, baseSite, { themes: { owner: "themes", repo: "themes" }, themeId: "sphere" });
       const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
-      const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
-      return { byPath: new Map(entries.map((e) => [e.path, e.sha])), writtenBlobs };
+      const entries = (tree?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
+      const byPath = new Map(entries.map((e) => [e.path, e]));
+      const textOf = (path: string): string | null => {
+        const entry = byPath.get(path);
+        if (!entry) return null;
+        if (typeof entry.content === "string") return entry.content;
+        if (entry.sha) return writtenBlobs.get(entry.sha) ?? null;
+        return null;
+      };
+      return { byPath, textOf };
     };
 
     // Case 1: target ships site.json -> backfills nested features.katex without overwriting student's rss:false / robots:false
     const withDefaults = await runScenario(true);
-    const mergedSha = withDefaults.byPath.get("src/data/site.json");
-    expect(mergedSha).toEqual(expect.any(String));
-    const merged = JSON.parse(withDefaults.writtenBlobs.get(mergedSha!)!);
+    expect(withDefaults.textOf("src/data/site.json")).toEqual(expect.any(String));
+    const merged = JSON.parse(withDefaults.textOf("src/data/site.json")!);
     expect(merged).toEqual({
       themeColorHue: 300,
       lang: "zh_CN",
@@ -875,9 +951,11 @@ describe("applyTheme", () => {
       menu: [{ label: "首页", href: "/" }],
     });
 
-    // Case 2: target omits site.json while old theme lists it -> student's site.json is NOT deleted (sha !== null)
+    // Case 2: target omits site.json while old theme lists it -> student's site.json is NOT deleted
     const withoutDefaults = await runScenario(false);
-    expect(withoutDefaults.byPath.get("src/data/site.json")).not.toBeNull();
+    expect(withoutDefaults.byPath.has("src/data/site.json")).toBe(true);
+    expect(withoutDefaults.byPath.get("src/data/site.json")?.sha).not.toBeNull();
+    expect(JSON.parse(withoutDefaults.textOf("src/data/site.json")!)).toMatchObject({ themeColorHue: 300 });
   });
 
 });

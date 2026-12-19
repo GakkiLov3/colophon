@@ -1,5 +1,6 @@
 import type { ThemeCapabilityInfo, ThemeInfo } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
+import { themeFloorSupport, themeRole } from "../lib/theme-picker";
 import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import { Modal } from "./Modal";
 
@@ -7,6 +8,8 @@ interface Props {
   open: boolean;
   themes: ThemeInfo[];
   capabilities: ThemeCapabilityInfo[];
+  activeThemeId?: string;
+  pendingThemeId?: string | null;
   onClose: () => void;
 }
 
@@ -20,11 +23,10 @@ function YesNo({ supported }: { supported: boolean }) {
 }
 
 /** 主题功能对比浮窗：动态主题列 + 全部额外能力行 + 固定在末行的 Colophon 基础能力。 */
-export function ThemeComparisonDialog({ open, themes, capabilities, onClose }: Props) {
+export function ThemeComparisonDialog({ open, themes, capabilities, activeThemeId, pendingThemeId, onClose }: Props) {
   const locale = getLocale();
   const extras = capabilities.filter((item) => item.tier === "extra");
-  const floors = capabilities.filter((item) => item.tier === "floor");
-  const roleOf = (theme: ThemeInfo) => (locale === "en" && theme.roleEn ? theme.roleEn : theme.role) || "";
+  const roleOf = (theme: ThemeInfo) => themeRole(theme, locale);
   const localized = (item: ThemeCapabilityInfo) => ({
     label: locale === "en" ? item.labelEn : item.label,
     description: locale === "en" ? item.descriptionEn : item.description,
@@ -91,6 +93,12 @@ export function ThemeComparisonDialog({ open, themes, capabilities, onClose }: P
                     )}
                     <span className="theme-compare-theme-name">{theme.name}</span>
                     {role && <span className="theme-compare-theme-role">{role}</span>}
+                    <span className="theme-compare-theme-badges">
+                      {theme.id === activeThemeId && <span className="badge ok">{t("theme.current")}</span>}
+                      {theme.id === pendingThemeId && theme.id !== activeThemeId && (
+                        <span className="badge theme-picker-badge">{t("theme.pickerSelected")}</span>
+                      )}
+                    </span>
                   </>
                 );
                 return (
@@ -133,9 +141,8 @@ export function ThemeComparisonDialog({ open, themes, capabilities, onClose }: P
                 <span className="theme-compare-feature-desc">{t("theme.compareBaseDesc")}</span>
               </th>
               {themes.map((theme) => {
-                const supported =
-                  floors.length > 0 &&
-                  floors.every((item) => (theme.capabilities ?? []).includes(item.key));
+                const support = themeFloorSupport(theme, capabilities);
+                const supported = support.total > 0 && support.supported === support.total;
                 return (
                   <td key={theme.id} className={`theme-compare-cell ${supported ? "is-yes" : "is-no"}`}>
                     <YesNo supported={supported} />

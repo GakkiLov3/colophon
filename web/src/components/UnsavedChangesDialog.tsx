@@ -57,6 +57,8 @@ export function UnsavedChangesDialog() {
     unsavedGuard.cancel();
   });
   const savingRef = useRef<HTMLDivElement>(null);
+  const locked = snapshot.locked;
+  const canSave = snapshot.canSave && !snapshot.locked;
 
   // 保存并离开进行中：把工作台背景设为 inert（冲突弹窗保持可交互），
   // 指针与键盘都无法继续修改/操作背景表单；保存结果出来后恢复。
@@ -130,9 +132,9 @@ export function UnsavedChangesDialog() {
               </svg>
             </div>
             <div className="modal-copy">
-              <h2 id="unsaved-dialog-title">{t("guard.unsavedTitle")}</h2>
+              <h2 id="unsaved-dialog-title">{locked ? t("guard.lockedTitle") : t("guard.unsavedTitle")}</h2>
               <p id="unsaved-dialog-desc" className="hint">
-                {t("guard.unsaved")}
+                {snapshot.message || t("guard.unsaved")}
               </p>
             </div>
             <div className="modal-foot modal-foot--confirm">
@@ -142,22 +144,26 @@ export function UnsavedChangesDialog() {
                 data-autofocus
                 onClick={() => unsavedGuard.cancel()}
               >
-                {t("common.cancel")}
+                {locked ? t("guard.stayHere") : canSave ? t("common.cancel") : t("guard.keepChoosing")}
               </button>
-              <button
-                type="button"
-                className="btn btn-sm btn--secondary"
-                onClick={discard}
-              >
-                {t("guard.discardLeave")}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={saveAndLeave}
-              >
-                {t("guard.saveLeave")}
-              </button>
+              {!locked && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn--secondary"
+                  onClick={discard}
+                >
+                  {canSave ? t("guard.discardLeave") : t("guard.discardThemeLeave")}
+                </button>
+              )}
+              {canSave && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={saveAndLeave}
+                >
+                  {t("guard.saveLeave")}
+                </button>
+              )}
             </div>
           </div>
         </div>,

@@ -1,4 +1,4 @@
-import { fromBase64, GitHub } from "./github";
+import { fromBase64, GitHub, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import type { SiteManifest } from "./types";
 import { parseManifestText } from "./validate";
@@ -177,17 +177,78 @@ export async function getThemeFiles(
       entry.path.startsWith(prefix) &&
       !SKIP.some((pattern) => pattern.test(entry.path.slice(prefix.length))),
   );
+  if (blobs.length === 0) return [];
 
-  const files = await mapLimit(blobs, 6, async (entry) => {
-    const blob = await gh.request<{ content: string }>(
-      "GET",
-      `/repos/${owner}/${repo}/git/blobs/${entry.sha}`,
-    );
-    // 保留 base64 原样，图片/字体不会被 UTF-8 解码破坏
-    return { path: entry.path.slice(prefix.length), content: { base64: blob.content.replace(/\s+/g, "") } };
+  // 一次换主题可能要拷 200+ 个文件。逐个并发拉 /git/blobs 会触发 GitHub 的二级限流，
+  // 因此先用 GraphQL 批量读文本 Blob（每批 50 个，串行请求），只有图片 / 字体等二进制
+  // 或 GraphQL 不可用时才回退到 REST blob 接口。
+  const textBySha = new Map<string, string>();
+  const restBySha = new Map<string, TreeEntry>();
+  const batchSize = 50;
+  const chunks: TreeEntry[][] = [];
+  for (let index = 0; index < blobs.length; index += batchSize) {
+    chunks.push(blobs.slice(index, index + batchSize));
+  }
+  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+    const chunk = chunks[chunkIndex]!;
+    const variableDefs = chunk.map((_, index) => `$s${index}: GitObjectID!`).join(", ");
+    const fields = chunk
+      .map((_, index) => `b${index}: object(oid: $s${index}) { ... on Blob { text isBinary } }`)
+      .join(" ");
+    const query = `query(${variableDefs}) { repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(repo)}) { ${fields} } }`;
+    const variables = Object.fromEntries(chunk.map((entry, index) => [`s${index}`, entry.sha]));
+    try {
+      const response = await gh.request<{
+        data?: { repository?: Record<string, { text?: unknown; isBinary?: unknown } | null> | null } | null;
+        errors?: unknown[];
+      }>("POST", "/graphql", { query, variables });
+      const repository = response?.data?.repository;
+      if (!repository || (Array.isArray(response.errors) && response.errors.length > 0)) {
+        throw new CoreError("unknown", "GraphQL 暂时不可用");
+      }
+      for (let index = 0; index < chunk.length; index += 1) {
+        const entry = chunk[index]!;
+        const blob = repository[`b${index}`];
+        if (blob && blob.isBinary !== true && typeof blob.text === "string") {
+          textBySha.set(entry.sha, blob.text);
+        } else {
+          restBySha.set(entry.sha, entry);
+        }
+      }
+    } catch {
+      // GraphQL 被禁用、限流或接口变化：当前批与后续批全部回退到 REST blob。
+      for (let restIndex = chunkIndex; restIndex < chunks.length; restIndex += 1) {
+        for (const entry of chunks[restIndex]!) {
+          if (!textBySha.has(entry.sha)) restBySha.set(entry.sha, entry);
+        }
+      }
+      break;
+    }
+  }
+
+  const restEntries = [...restBySha.values()];
+  const restContent = new Map(
+    await mapLimit(restEntries, 4, async (entry) => {
+      const blob = await gh.request<{ content: string }>(
+        "GET",
+        `/repos/${owner}/${repo}/git/blobs/${entry.sha}`,
+      );
+      // 保留 base64 原样，图片/字体不会被 UTF-8 解码破坏
+      return [entry.sha, blob.content.replace(/\s+/g, "")] as const;
+    }),
+  );
+
+  return blobs.map((entry) => {
+    const text = textBySha.get(entry.sha);
+    if (text !== undefined) {
+      return { path: entry.path.slice(prefix.length), content: { base64: toBase64(text) } };
+    }
+    const base64 = restContent.get(entry.sha);
+    if (base64 === undefined) {
+      throw new CoreError("unknown", `读取主题文件 ${entry.path.slice(prefix.length)} 失败。`);
+    }
+    return { path: entry.path.slice(prefix.length), content: { base64 } };
   });
-
-  return files;
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {

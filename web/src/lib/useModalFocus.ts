@@ -10,13 +10,17 @@ const FOCUSABLE =
  * - 背景获得焦点时拉回，Escape 调 onClose
  * - 关闭时把焦点还给触发元素
  */
-let openModalCount = 0;
+const modalStack: symbol[] = [];
+
+function isTopModal(id: symbol): boolean {
+  return modalStack[modalStack.length - 1] === id;
+}
 
 function syncBackgroundInert(): void {
   if (typeof document === "undefined") return;
   const root = document.getElementById("root");
   if (!root) return;
-  if (openModalCount > 0) (root as HTMLElement & { inert?: boolean }).inert = true;
+  if (modalStack.length > 0) (root as HTMLElement & { inert?: boolean }).inert = true;
   else (root as HTMLElement & { inert?: boolean }).inert = false;
 }
 
@@ -29,8 +33,9 @@ export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTM
     if (!open) return;
     const node = ref.current;
     if (!node) return;
+    const stackId = Symbol("modal");
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    openModalCount += 1;
+    modalStack.push(stackId);
     syncBackgroundInert();
 
     const focusables = (): HTMLElement[] => {
@@ -44,14 +49,14 @@ export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTM
     initial.focus();
 
     const redirectFocus = (event: FocusEvent) => {
-      if (!node) return;
+      if (!node || !isTopModal(stackId)) return;
       const target = event.target;
       if (target instanceof Node && target !== node && node.contains(target)) return;
       (focusables()[0] ?? node).focus();
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!node) return;
+      if (!node || !isTopModal(stackId)) return;
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -82,9 +87,17 @@ export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTM
     return () => {
       document.removeEventListener("focusin", redirectFocus);
       document.removeEventListener("keydown", onKeyDown, true);
-      openModalCount = Math.max(0, openModalCount - 1);
+      const wasTop = isTopModal(stackId);
+      const index = modalStack.indexOf(stackId);
+      if (index !== -1) modalStack.splice(index, 1);
       syncBackgroundInert();
-      if (previous && previous.isConnected && openModalCount === 0) previous.focus();
+      if (!wasTop || !previous || !previous.isConnected) return;
+      if (modalStack.length === 0) {
+        previous.focus();
+      } else if (!previous.closest("[inert]")) {
+        // 只关闭上层弹窗（如待保存守卫）时，焦点交还给下层弹窗中的触发元素。
+        previous.focus();
+      }
     };
   }, [open]);
 

@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption } from "@colophon/core";
 import { ThemeComparisonDialog } from "../components/ThemeComparisonDialog";
+import { ThemePickerDialog } from "../components/ThemePickerDialog";
 import { UploadButton } from "../components/UploadButton";
 import { getLocale, t } from "../lib/i18n";
+import {
+  canStartThemeSwitch,
+  createThemeActionGate,
+  effectivePendingThemeId,
+  nextPendingThemeId,
+  pendingAfterSwitchOutcome,
+  themeDescription,
+  themeRole,
+} from "../lib/theme-picker";
+import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import type { AppApi } from "../lib/useApp";
 import { useUnsavedGuard } from "../lib/useUnsavedGuard";
 import { FieldRow, Switch } from "./Site";
-import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 
 const GROUP_LABEL: Record<string, string> = {
   look: "theme.groupLook",
@@ -18,7 +28,7 @@ const GROUP_ORDER = ["look", "content", "features"] as const;
 
 type Value = string | number | boolean;
 
-/** 主题页：换主题 + 这套主题自己的外观/功能项。站点身份、菜单、SEO、统计在「站点」页。 */
+/** 主题页：当前主题摘要 + 可搜索选择器 + 显式保存切换 + 当前主题自己的外观/功能项。 */
 export function Theme({ app }: { app: AppApi }) {
   const manifest = app.site?.manifest;
   const saved = app.state?.options ?? {};
@@ -33,15 +43,33 @@ export function Theme({ app }: { app: AppApi }) {
 
   const [values, setValues] = useState<Record<string, Value>>({});
   const [savedAt, setSavedAt] = useState(false);
-  const [switched, setSwitched] = useState(false);
+  const [switched, setSwitched] = useState<"switch" | "update" | "">("");
   const [dirty, setDirty] = useState(false);
+  const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [themeSwitching, setThemeSwitching] = useState(false);
 
-  useUnsavedGuard(dirty, persist);
+  const activeThemeId = manifest?.id ?? "";
+  const pendingId = effectivePendingThemeId(activeThemeId, pendingThemeId);
+  const pendingTheme = pendingId ? app.themes.find((theme) => theme.id === pendingId) ?? null : null;
+  const currentTheme = app.themes.find((theme) => theme.id === activeThemeId) ?? null;
+  const siteKey = app.site ? `${app.site.owner}/${app.site.repo}` : "";
+  const themeGateRef = useRef(createThemeActionGate());
+  const changeBtnRef = useRef<HTMLButtonElement>(null);
+  const currentTitleRef = useRef<HTMLHeadingElement>(null);
+  const inFlightSave = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     void app.ensureThemes();
   }, [app.ensureThemes]);
+
+  useEffect(() => {
+    setPendingThemeId(null);
+    setPickerOpen(false);
+    setCompareOpen(false);
+    setSwitched("");
+  }, [siteKey]);
 
   useEffect(() => {
     if (!manifest) return;
@@ -52,13 +80,21 @@ export function Theme({ app }: { app: AppApi }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manifest, savedKey]);
 
+  useEffect(() => {
+    if (pendingThemeId && manifest?.id === pendingThemeId) setPendingThemeId(null);
+  }, [manifest?.id, pendingThemeId]);
+
+  useEffect(() => {
+    if (pendingThemeId && app.themes.length > 0 && !app.themes.some((theme) => theme.id === pendingThemeId)) {
+      setPendingThemeId(null);
+    }
+  }, [pendingThemeId, app.themes]);
+
   const set = (key: string, value: Value) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setSavedAt(false);
     setDirty(true);
   };
-
-  const inFlightSave = useRef<Promise<boolean> | null>(null);
 
   function persist(): Promise<boolean> {
     if (inFlightSave.current) return inFlightSave.current;
@@ -80,142 +116,271 @@ export function Theme({ app }: { app: AppApi }) {
     await persist();
   };
 
-  const roleOf = (theme: (typeof app.themes)[number]) => (locale === "en" && theme.roleEn ? theme.roleEn : theme.role) || "";
+  // 待保存的主题选择不能被“保存并离开”当作隐式部署；离开时只允许放弃选择或留下。
+  // 主题切换 / 更新进行中时锁定离开（只允许留在本页），避免误以为“放弃”能取消已经开始的部署。
+  const guardDirty = dirty || Boolean(pendingId) || themeSwitching;
+  const guardMessage = themeSwitching
+    ? t("theme.switchingLeaveMessage")
+    : pendingId && !dirty
+      ? t("theme.pendingLeaveMessage")
+      : undefined;
+  useUnsavedGuard(guardDirty, themeSwitching || pendingId ? undefined : persist, guardMessage, themeSwitching);
+
+  async function performThemeAction(themeId: string): Promise<boolean> {
+    if (!themeId) return false;
+    const receipt = await themeGateRef.current.run(async () => {
+      setThemeSwitching(true);
+      try {
+        return await app.switchTheme(themeId);
+      } finally {
+        setThemeSwitching(false);
+      }
+    });
+    return receipt.executed ? Boolean(receipt.result) : false;
+  }
+
+  const focusChangeButton = () => {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const button = changeBtnRef.current;
+      if (button && !button.disabled) button.focus();
+      else currentTitleRef.current?.focus();
+    });
+  };
+
+  const pickTheme = (themeId: string) => {
+    if (!manifest?.id) return;
+    setSwitched("");
+    setPendingThemeId(nextPendingThemeId(manifest.id, themeId));
+  };
+
+  const cancelPending = () => {
+    if (app.busy !== "" || themeSwitching) return;
+    setPendingThemeId(null);
+    setSwitched("");
+    focusChangeButton();
+  };
+
+  const saveThemeSwitch = async () => {
+    if (!pendingTheme) return;
+    if (!canStartThemeSwitch({
+      activeThemeId,
+      pendingThemeId: pendingTheme.id,
+      busy: app.busy,
+      remoteReady: app.remoteReady,
+    })) return;
+    setSwitched("");
+    const ok = await performThemeAction(pendingTheme.id);
+    setPendingThemeId((current) => pendingAfterSwitchOutcome(current, ok));
+    if (ok) {
+      setSwitched("switch");
+      focusChangeButton();
+    }
+  };
+
+  const updateCurrentTheme = async () => {
+    if (!activeThemeId || pendingId || dirty || themeSwitching || app.busy !== "" || !app.remoteReady) return;
+    setSwitched("");
+    const ok = await performThemeAction(activeThemeId);
+    if (ok) setSwitched("update");
+  };
+
+  const changeBlockedReason = app.remoteBlockedReason
+    ?? (dirty ? t("theme.saveOptionsFirst") : null)
+    ?? (app.themes.length === 0 ? t("theme.loadingThemesShort") : null);
+  const openPicker = () => {
+    if (app.busy !== "" || changeBlockedReason) return;
+    setSwitched("");
+    setPickerOpen(true);
+  };
+
+  const updateBlockedReason = app.remoteBlockedReason
+    ?? (pendingId ? t("theme.pendingLockShort") : null)
+    ?? (dirty ? t("theme.saveOptionsFirst") : null);
+  const updateDisabled = app.busy !== "" || themeSwitching || Boolean(updateBlockedReason);
+  const canSavePending = pendingTheme ? canStartThemeSwitch({
+    activeThemeId,
+    pendingThemeId: pendingTheme.id,
+    busy: app.busy,
+    remoteReady: app.remoteReady,
+  }) : false;
 
   const grouped = GROUP_ORDER.map((group) => ({
     group,
     items: options.filter((option) => (option.group ?? "look") === group),
   })).filter((entry) => entry.items.length > 0);
 
+  const preview = currentTheme ? themePreviewSrc(currentTheme) : "";
+  const currentName = currentTheme?.name ?? (activeThemeId || t("theme.loadingThemesShort"));
+  const currentRole = currentTheme ? themeRole(currentTheme, locale) : "";
+  const currentDesc = currentTheme ? themeDescription(currentTheme, locale) : "";
+
   return (
     <>
       <h1>{t("theme.title")}</h1>
       <p className="lede">{t("theme.lede")}</p>
-
       <p className="theme-preserve-notice" role="note">{t("theme.preserveNotice")}</p>
-      {app.themes.length > 0 && app.themeCapabilities.length > 0 && (
-        <div className="theme-compare-bar">
-          <button
-            className="btn btn--secondary theme-compare-btn"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setCompareOpen(true)}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h16M9 4v16" />
-            </svg>
-            {t("theme.compareOpen")}
-          </button>
-          <span className="theme-compare-note">{t("theme.compareNote")}</span>
+
+      <section className="theme-current-card" aria-labelledby="theme-current-title">
+        <div className="theme-current-shot">
+          {preview ? (
+            <img
+              src={preview}
+              alt={`${currentName} ${t("theme.preview")}`}
+              width={THEME_THUMB_WIDTH}
+              height={THEME_THUMB_HEIGHT}
+              decoding="async"
+              onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
+            />
+          ) : (
+            <div className="theme-picker-thumb--empty" aria-hidden="true" />
+          )}
         </div>
+        <div className="theme-current-body">
+          <p className="eyebrow">{t("theme.currentLabel")}</p>
+          <h2 id="theme-current-title" ref={currentTitleRef} tabIndex={-1}>{currentName}</h2>
+          {currentRole && <div className="theme-role">{currentRole}</div>}
+          {currentDesc && <p className="theme-current-desc">{currentDesc}</p>}
+          <div className="theme-current-actions">
+            <button
+              ref={changeBtnRef}
+              type="button"
+              className="btn btn-primary"
+              aria-haspopup="dialog"
+              aria-describedby={changeBlockedReason ? "theme-change-reason" : undefined}
+              disabled={app.busy !== "" || Boolean(changeBlockedReason)}
+              title={changeBlockedReason ?? undefined}
+              onClick={openPicker}
+            >
+              {t("theme.change")}
+            </button>
+            {app.themeCapabilities.length > 0 && app.themes.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                aria-haspopup="dialog"
+                onClick={() => setCompareOpen(true)}
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16M9 4v16" />
+                </svg>
+                {t("theme.compareOpen")}
+              </button>
+            )}
+            {currentTheme?.demo && (
+              <a className="btn btn--secondary" href={currentTheme.demo} target="_blank" rel="noopener noreferrer">
+                {t("theme.demo")} ↗
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={updateDisabled}
+              title={updateBlockedReason ?? undefined}
+              onClick={() => void updateCurrentTheme()}
+            >
+              {t("theme.update")}
+            </button>
+          </div>
+          {changeBlockedReason && (
+            <p id="theme-change-reason" className="theme-current-hint" role="status">{changeBlockedReason}</p>
+          )}
+        </div>
+      </section>
+
+      {pendingTheme && (
+        <section className="theme-pending-bar" aria-labelledby="theme-pending-title">
+          <div className="theme-pending-main">
+            <div className="theme-pending-copy">
+              <h2 id="theme-pending-title">{t("theme.pendingTitle", { name: pendingTheme.name })}</h2>
+              <p className="muted small">{t("theme.pendingSummary", { current: currentName })}</p>
+            </div>
+            <div className="theme-pending-actions">
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={app.busy !== "" || themeSwitching}
+                title={app.busy !== "" || themeSwitching ? t("theme.switching") : undefined}
+                onClick={cancelPending}
+              >
+                {t("theme.pendingCancel")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!canSavePending}
+                title={app.remoteBlockedReason ?? undefined}
+                onClick={() => void saveThemeSwitch()}
+              >
+                {themeSwitching || app.busy === "theme" ? t("theme.switching") : t("theme.pendingSave")}
+              </button>
+            </div>
+          </div>
+          <p className="theme-pending-cost">{t("theme.pendingCost")}</p>
+        </section>
       )}
-      <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
-      <div className="theme-grid">
-        {app.themes.map((theme) => {
-          const current = theme.id === (manifest?.id ?? "");
-          const role = roleOf(theme);
-          return (
-            <article className={`theme-card ${current ? "is-current" : ""}`} key={theme.id}>
-              {themePreviewSrc(theme) ? (
-                <img
-                  src={themePreviewSrc(theme)}
-                  alt={`${theme.name} ${t("theme.preview")}`}
-                  width={THEME_THUMB_WIDTH}
-                  height={THEME_THUMB_HEIGHT}
-                  loading="lazy"
-                  decoding="async"
-                  onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
-                />
-              ) : (
-                <div style={{ aspectRatio: "16/10", background: "var(--surface)" }} />
-              )}
-              <div className="body">
-                <h2 className="name" style={{ margin: 0 }}>{theme.name}</h2>
-                {/* descriptions fallback to the default when no translated value exists */}
-                {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
-                {role && <div className="theme-role">{role}</div>}
-              </div>
-              <div className="foot">
-                {theme.demo && (
-                  <a className="small muted" href={theme.demo} target="_blank" rel="noreferrer">
-                    {t("theme.demo")} ↗
-                  </a>
-                )}
-                <span className="grow" />
-                {current ? (
-                  <>
-                    <span className="badge ok">{t("theme.current")}</span>
-                    <button
-                      className="btn btn--secondary btn--sm"
-                      aria-label={`${t("theme.update")}: ${theme.name}`}
-                      disabled={app.busy !== "" || !app.remoteReady}
-                      title={app.remoteBlockedReason ?? undefined}
-                      onClick={async () => setSwitched(await app.switchTheme(theme.id))}
-                    >
-                      {app.busy === "theme" ? t("theme.switching") : t("theme.update")}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    className="btn btn--secondary btn--sm"
-                    aria-label={`${t("theme.use")}: ${theme.name}`}
-                    disabled={app.busy !== "" || !app.remoteReady}
-                    title={app.remoteBlockedReason ?? undefined}
-                    onClick={async () => setSwitched(await app.switchTheme(theme.id))}
-                  >
-                    {app.busy === "theme" ? t("theme.switching") : t("theme.use")}
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
 
       {switched && (
         <div className="banner" role="status" aria-live="polite" style={{ marginTop: 16 }}>
-          {t("theme.updated")}
+          {switched === "switch" ? t("theme.switchSaved") : t("theme.updated")}
         </div>
       )}
 
       {options.length > 0 && (
-        <section className="card stack" style={{ marginTop: 20 }}>
+        <section className="card stack theme-settings-card" style={{ marginTop: 20 }}>
           <div>
             <h2 style={{ margin: 0 }}>{t("theme.settings")}</h2>
             <span className="hint">{t("theme.settingsLede")}</span>
           </div>
-
-          {grouped.map(({ group, items }) => (
-            <div key={group} className="field">
-              <h3 style={{ margin: "4px 0 2px", fontSize: 15 }}>{t(GROUP_LABEL[group] as never)}</h3>
-              {items.map((option) => (
-                <OptionControl
-                  key={option.key}
-                  option={option}
-                  value={values[option.key] ?? optionValueOf(option, manifest, saved)}
-                  zh={zh}
-                  onUpload={app.uploadImage}
-                  uploadDisabledReason={app.remoteBlockedReason}
-                  onChange={(value) => set(option.key, value)}
-                />
-              ))}
+          {(pendingId || themeSwitching) && <p className="theme-settings-lock" role="note">{themeSwitching ? t("theme.switchingLock") : t("theme.pendingLock")}</p>}
+          <fieldset className="plain-fieldset stack" disabled={app.busy === "options" || themeSwitching || Boolean(pendingId)}>
+            {grouped.map(({ group, items }) => (
+              <div key={group} className="field">
+                <h3 style={{ margin: "4px 0 2px", fontSize: 15 }}>{t(GROUP_LABEL[group] as never)}</h3>
+                {items.map((option) => (
+                  <OptionControl
+                    key={option.key}
+                    option={option}
+                    value={values[option.key] ?? optionValueOf(option, manifest, saved)}
+                    zh={zh}
+                    onUpload={app.uploadImage}
+                    uploadDisabledReason={app.remoteBlockedReason}
+                    onChange={(value) => set(option.key, value)}
+                  />
+                ))}
+              </div>
+            ))}
+            <div className="row">
+              <button
+                className="btn btn-primary"
+                disabled={app.busy !== "" || !app.remoteReady || themeSwitching || Boolean(pendingId)}
+                title={pendingId ? t("theme.pendingLockShort") : app.remoteBlockedReason ?? undefined}
+                onClick={save}
+              >
+                {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
+              </button>
+              <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
             </div>
-          ))}
-
-          <div className="row">
-            <button className="btn btn-primary" disabled={app.busy !== "" || !app.remoteReady} title={app.remoteBlockedReason ?? undefined} onClick={save}>
-              {app.busy === "options" ? t("theme.applying") : t("theme.saveAll")}
-            </button>
-            <span role="status" aria-live="polite">{savedAt && <span className="badge ok">{t("theme.savedAll")}</span>}</span>
-          </div>
+          </fieldset>
         </section>
       )}
-      </fieldset>
+
       <ThemeComparisonDialog
         open={compareOpen}
         themes={app.themes}
         capabilities={app.themeCapabilities}
+        activeThemeId={activeThemeId}
+        pendingThemeId={pendingId}
         onClose={() => setCompareOpen(false)}
+      />
+      <ThemePickerDialog
+        open={pickerOpen}
+        themes={app.themes}
+        capabilities={app.themeCapabilities}
+        activeThemeId={activeThemeId}
+        pendingThemeId={pendingId}
+        onSelect={pickTheme}
+        onClose={() => setPickerOpen(false)}
       />
     </>
   );

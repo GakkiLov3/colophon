@@ -270,11 +270,10 @@ describe("rollbackTo", () => {
     expect((patch?.body as { force: boolean }).force).toBe(false);
 
     const tree = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/trees");
-    const entries = (tree?.body as { tree: { path: string; sha: string | null }[] }).tree;
+    const entries = (tree?.body as { tree: { path: string; sha?: string | null; content?: string }[] }).tree;
     expect(entries).toContainEqual(expect.objectContaining({ path: "src/content/posts/gone.md", sha: null }));
-
-    const blob = calls.find((call) => call.method === "POST" && call.path === "/repos/o/r/git/blobs");
-    expect(btoa("new body")).toBe((blob?.body as { content: string }).content);
+    expect(entries).toContainEqual(expect.objectContaining({ path: "src/content/posts/a.md", content: "new body" }));
+    expect(calls.some((call) => call.method === "POST" && call.path === "/repos/o/r/git/blobs")).toBe(false);
   });
 
   it("refuses to roll back when the target has no manifest to compare", async () => {
