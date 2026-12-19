@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.2",
+    "version": "0.6.2",
+    "publishedAt": "2026-12-19T05:30:00Z",
+    "title": {
+      "zh": "Gyoza 加入：轻盈可爱的手作风主题",
+      "en": "Gyoza joins: a light, cute hand-crafted theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Gyoza 主题：圆形头像首屏、渐变高亮名字、悬浮胶囊导航、文章卡片、年份描边归档，以及浅色 / 跟随系统 / 深色三态切换；Fuwari 与 Firefly 继续并行提供。",
+        "完整接入 Colophon 共享地板：文章 / 作品搜索页、分享与本地二维码、GitHub 卡片构建期增强、小笺 365 天热力图、双语外壳与逐条译文、作品 Markdown 详情；移除 Waline 评论、友链、分类与 React / Framer Motion / Swup / Pagefind 依赖。",
+        "新增 colophon-gyoza 示例站；六套示例站（colophon-demo、colophon-fuwari、colophon-firefly、colophon-gyoza、colophon-cactus、colophon-sphere）继续保持同一人物、同一份内容；落地页主题墙更新为五套主题。"
+      ],
+      "en": [
+        "New Gyoza theme: round-avatar hero, gradient-highlighted name, floating pill navigation, post cards, outlined year archive and a three-state light / system / dark switch; Fuwari and Firefly remain available alongside it.",
+        "Full Colophon floors: a search page for posts and projects, share with a local QR code, best-effort build-time GitHub cards, the 365-day notes heatmap, bilingual shells with per-entry translations and Markdown project details; Waline comments, friends, categories and React / Framer Motion / Swup / Pagefind dependencies are removed.",
+        "New colophon-gyoza demo; all six demos (colophon-demo, colophon-fuwari, colophon-firefly, colophon-gyoza, colophon-cactus, colophon-sphere) keep the same persona and content, and the landing theme wall now shows five themes."
+      ]
+    }
+  },
+  {
     "id": "0.6.1",
     "version": "0.6.1",
     "publishedAt": "2026-12-19T04:20:00Z",

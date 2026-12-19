@@ -2,18 +2,18 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly 与 0.6.2 Gyoza 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)），下一版 0.6.3 Whono。
 
 ## 0. 现状
 
 | | |
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
-| 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-cactus`、`colophon-sphere`（五站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.1（已交付）** —— 新增 Firefly 功能旗舰主题（与保留的轻量经典款 Fuwari 并行）；共享搜索、分享 / 本地二维码、GitHub 卡片 best-effort 构建增强成为主题地板；五套示例站同步；**0.6.0 交付记录** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试；**0.6.0 桌面 PWA：manifest / maskable 图标、/app/ 壳 Service Worker、安装入口与 Safari 引导、离线提示与能力守卫、用户确认更新与旧缓存清理**。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)、[0.6.0](./docs/acceptance-0.6.0.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md)、[acceptance-0.6.1](./docs/acceptance-0.6.1.md) |
-| 下一版 | **0.6.2 —— Gyoza 主题**（0.6.2–0.6.8 逐主题接入，0.6.9 主题能力清单与公开打磨，见 §3.2） |
+| 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-cactus`、`colophon-sphere`（六站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
+| 当前版本 | **0.6.2（已交付）** —— 新增 Gyoza 轻盈手作风主题（与 Fuwari、Firefly、Cactus、Sphere 并行，共五套可选主题）；共享搜索 / 分享 / GitHub 卡片 / 小笺地板与六套示例站同步；**0.6.1 交付记录** —— Firefly 功能旗舰主题、共享搜索 / 分享 / GitHub 卡片地板、五套示例站；**0.6.0 交付记录** —— 桌面 PWA 安装 / 离线壳 / 用户确认更新与四轮复审；0.5.x 历史见 docs/README.md |
+| 下一版 | **0.6.3 —— Whono 主题**（0.6.3–0.6.8 逐主题接入，0.6.9 主题能力清单与公开打磨，见 §3.2） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
-| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.0；v0.6.1 发布后同步）与 [docs/README.md](./docs/README.md) |
+| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.1；v0.6.2 发布后同步）与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
 
@@ -28,7 +28,7 @@
 | 多语言 | 所有主题按访客语言显示外壳，内容一份 | ✅ |
 | 可安装、可离线 | manifest / 图标 / 独立窗口安装入口、离线壳与离线提示、用户确认更新 | ✅ 0.6.0 |
 | 数据归用户 | 内容在自己仓库；统计浏览器直连自己的 GoatCounter | ✅ |
-| 小笺 / 活动 | `/notes/` 365 天热力图 + 点击跳当天；工作台概览每日活动热力图 | ✅ 四主题地板 |
+| 小笺 / 活动 | `/notes/` 365 天热力图 + 点击跳当天；工作台概览每日活动热力图 | ✅ 全部主题地板 |
 
 ## 2. 已交付能力
 
@@ -40,6 +40,8 @@
 | 0.6.0 | 桌面 PWA（macOS / Windows）：manifest `id` / 独立 maskable 图标、`/app/` 应用壳 Service Worker（Vite manifest 预缓存、网络优先壳、内容哈希版本缓存、不自动 skipWaiting、旧缓存清理、安全请求放行）、Chrome / Edge 安装入口与 Safari 引导、离线提示与本地草稿 / 只读重开、`requireOnline` 离线与未登录守卫、用户确认更新（含跨标签页 controller 变更与未保存守卫）、0.6.0 版本 / 文档 / MCP 只读回归与四轮独立对抗式复审（最终 PASS，记录见验收文档 §6）。证据：[acceptance-0.6.0](./docs/acceptance-0.6.0.md)。 |
 
 | 0.6.1 | Firefly 主题（Astro 7 / Svelte 5，功能旗舰，保留 Fuwari 轻量经典）：协同上游改造为 Colophon 内容契约、共享搜索 / 分享 / GitHub 卡片地板、五套示例站与独立模板同步、`colophon-firefly` 新示例站；clean/prune 上游排除模块与在线构建脚本。证据：[acceptance-0.6.1](./docs/acceptance-0.6.1.md)。 |
+
+| 0.6.2 | Gyoza 主题（Astro 5 / Tailwind 3，轻盈手作风）：保留圆形头像首屏、渐变高亮、胶囊悬浮导航、文章卡片、年份描边归档与三态明暗；移除 Waline 评论、友链、分类及 React / Framer Motion / Swup / Pagefind 依赖；接入共享搜索 / 分享 / GitHub 卡片 / 小笺热力图 / 逐条译文 / 作品 Markdown 详情；新增 `colophon-gyoza` 示例站，六套示例站内容一致；落地页主题墙更新为五套。证据：[acceptance-0.6.2](./docs/acceptance-0.6.2.md)。 |
 
 ## 3. 路线图
 
@@ -417,7 +419,7 @@
 | 品牌署名 | 每页（含 404、空小笺、作品详情、各语言壳）显示 `Powered by Colophon`，链接到 `https://colophonapp.pages.dev/`，统一来自 `_shared/ColophonCredit.astro` |
 | 外壳与无障碍基线 | 每页恰好 1 个 `<h1>`；界面 / 日期 / 空状态 / 404 / iframe `title` / 表单控件 aria 本地化；语言切换器与 `hreflang`；URL 白名单、`target="_blank"` + `rel="noopener noreferrer"`；明暗主题、键盘焦点、减少动效偏好；共享 `_colophon/` 与 `_shared/` 逐字节一致（`sync:kit:check`） |
 
-**不是地板的通用项**：目录（TOC）、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列 / 合集、置顶、音乐播放器、文章 / 作品内图片灯箱与画廊排版、动效 / 转场、额外配色选择器、Atom、`llms.txt` 等均属于 **主题额外能力**；任何主题都可以没有它们，也可以自愿提供。当前「分页」在四套现有主题和模板里都提供，但 checker 不把它作为强制地板。
+**不是地板的通用项**：目录（TOC）、阅读时间、**字数统计 / 站点统计**、分页、相关文章、系列 / 合集、置顶、音乐播放器、文章 / 作品内图片灯箱与画廊排版、动效 / 转场、额外配色选择器、Atom、`llms.txt` 等均属于 **主题额外能力**；任何主题都可以没有它们，也可以自愿提供。当前「分页」在五套现有主题和模板里都提供，但 checker 不把它作为强制地板。
 
 **C. 主题额外能力（天花板，非地板；按主题真实提供）**
 
@@ -455,7 +457,7 @@
 | **Astro Cactus**（已交付，`cactus`） | <https://gakkilov3.github.io/colophon-cactus/>；上游 Astro Cactus | Astro；搜索、分页、目录、阅读时间、KaTeX、主题色；手作极简气质 | 已完成旧地板；0.6.1 前置补齐搜索共享化、分享、GitHub 卡片增强；可作为轻量极简基线 |
 | **Astro Sphere**（已交付，`sphere`） | <https://gakkilov3.github.io/colophon-sphere/>；上游 Astro Sphere | Astro；搜索、分页、阅读时间、KaTeX、作品详情、单色极简；无主题色 / Banner | 已完成旧地板；0.6.1 前置补齐搜索共享化、分享、GitHub 卡片增强；可作为冷静作品集基线 |
 | **Firefly**（**0.6.1 已交付**，新 id `firefly`，**功能旗舰 / Pro Max**） | <https://gakkilov3.github.io/colophon-firefly/>；<https://github.com/CuteLeaf/Firefly>（MIT，基于 Fuwari，Colophon 适配基于 6.17 / Astro 7 / Node ≥22.23.4） | 适配后保留 `/projects/` 列表（搜索筛选）+ `/projects/<slug>/` 作品详情、字数统计 / 站点统计、阅读时间、TOC、Banner / 壁纸模式、主题色、明暗与阅读设置、正文图片展示 | **旗舰精简重构**：作品 schema 映射为 Colophon `cover/link/start/end/order 升序`，`/projects/` 列表输出本地化时段（无 status 伪筛选）；归档改为纯时间线；补 notes 热力图、about / 逐条译文、内容卡片、页脚署名、共享 Markdown，统一共享搜索 / 分享 / GitHub 卡片；**删除评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 番剧与外部追踪 / Live2D / 音乐播放器及对应依赖与第三方配置**；构建无上游在线请求；**与 Fuwari 并行，不替换 `fuwari`**；0.6.1 适配、复核与验收见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md) |
-| **Gyoza**（**0.6.2** 计划，`gyoza`） | <https://gyoza.lxchapu.com>；<https://github.com/lxchapu/astro-gyoza>（MIT，Astro 4.6 + React 18 + Framer Motion + Pagefind） | 可爱插画 / 手作风；原生文章、标签、分类、归档、Pagefind、RSS / sitemap / SEO / OG、深色模式、Framer Motion；`projects/` 仅有 yaml 数据（无详情路由） | 升级到可维护 Astro 基线或确认兼容；projects yaml → Colophon Markdown + 详情页；归档去分类 / 纯归档；**删除评论（Waline）/ 友链及依赖**；补 notes、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown / 设计令牌 / checker；接入共享搜索、分享、GitHub 卡片增强 |
+| **Gyoza**（**0.6.2 已交付**，`gyoza`，轻盈手作风） | <https://gakkilov3.github.io/colophon-gyoza/>；<https://github.com/lxchapu/astro-gyoza>（MIT，Colophon 适配基于 Astro 5 + Tailwind 3 / pnpm / Node 22；上游原为 Astro 4.6 + React 18 + Framer Motion + Pagefind） | 适配后保留圆形头像首屏、渐变高亮、悬浮胶囊导航、文章卡片、年份描边归档、Gyoza iconfont 与 markdown 排版、三态明暗（浅色 / 跟随系统 / 深色）；阅读时间 / 字数为额外能力（`readingTime` 构建期估算，显示在文章卡片与文章详情，仅作为额外能力登记） | 完整地板与精简改造：固定 Colophon 内容模型； projects YAML 改为作品 Markdown + `/projects/<slug>/` 详情；补 `/notes/` 热力图、`/search/` 共享搜索、文章 / 作品分享、GitHub 卡片 best-effort、About / 逐条译文、双语外壳、内容卡片、页脚署名；归档纯时间线；删除 Waline 评论、友链、分类、赞助、随机壁纸及 React / Framer Motion / Jotai / Swup / Pagefind 依赖；移除 woff / ttf 回退字体与 Atkinson woff；checker root / `/demo/` / KaTeX 关闭 / 空小笺全 PASS；验收见 [acceptance-0.6.2](./docs/acceptance-0.6.2.md) |
 | **Whono**（**0.6.3** 计划，`whono`） | <https://astro.whono.me>；<https://github.com/cxro/astro-whono>（MIT，Node ≥22.23.4） | 中文极简双栏写作；`essay / bits / memo / about` 内容集合、目录式归档、RSS、Callout / Figure / Gallery（正文内） / 公式、开发期本地 Admin Console（非用户运行时必需） | 把 `essay / bits / memo` 映射到 Colophon 文章 / 小笺；新增作品列表 + 作品详情 + 作品正文；纯归档 / 标签契约；补 notes 热力图、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown 与 checker；接入共享搜索、分享、GitHub 卡片增强；清理构建期字体 / 本地后台对主题运行时的依赖 |
 | **Constructa**（**0.6.4** 计划，`constructa`） | <https://mirahikari.github.io/astro-constructivist/>；<https://github.com/MiraHikari/astro-constructivist>（MIT，Astro，无 React 岛） | 构成主义 / 粗体海报风作品集；单文件 `cv.json`（profile / projects / 文案 / 导航 / SEO / 六套配色 + 深色）；项目 case files、作品图片 contact-sheet / 灯箱、Cmd+K 搜索、章节转场、可打印 | **改造量最高**：`cv.json` → Colophon `profile.json` / `projects/*.md` / 站点设置；Cmd+K 搜索接入共享地板契约；补文章系统、标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown、分享与 GitHub 卡片增强；保留构成主义视觉与动效但控制器需接 `.site.json` options；不保留独立相册页 |
 | **Starfolio**（**0.6.5** 计划，`starfolio`） | <https://astro-portfolio-template.stackrater.io>；<https://github.com/webrating/starfolio>（MIT，Astro 6 + React + Tailwind 4 + shadcn/ui + MDX） | 现代开发者作品集 / 简历型；单文件 `resume.tsx`（bio / 工作经历 / 项目 / 技能 / 黑客松 / 社交）；明暗主题、SEO / OG / sitemap / robots、React 交互岛 | 把 `resume.tsx` 数据拆为 Colophon `profile` + `projects` Markdown；补文章 / 标签 / 纯归档 / 作品详情正文 / 小笺 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown；新增共享搜索、分享、GitHub 卡片增强；评估保留 shadcn 交互岛的体积与无障碍 |
@@ -474,7 +476,7 @@
 | Cactus | ✅ 共享搜索 | ✅ 共享分享 / 二维码 | ✅ | ✅ | — | — | ✅ 详情 | — | ◐ | ✅ zh_CN/en |
 | Sphere | ✅ 共享搜索 | ✅ 共享分享 / 二维码 | — | ✅ | — | — | ✅ 详情 | — | ◐ | ✅ zh_CN/en |
 | Firefly | ✅ 共享搜索 | ✅ 共享分享 / 二维码 | ✅ | ✅ | ✅ 字数 / 站点统计 | — 已移除 | ✅ 详情 + 列表搜索筛选 | ✅ | ◐ 主题动效 | ✅ zh_CN/en |
-| Gyoza | ✅ Pagefind 待接共享 | — 需补 | ◐ 待核 | ◐ 待核 | — | — | ◐ 仅 yaml，需详情 | — | ✅ Swup / Framer Motion | — 需新增 zh_CN/en 壳 |
+| Gyoza | ✅ 共享搜索页 `/search/` | ✅ 共享分享 / 二维码 | — | ✅ 构建期估算 | — | — | ✅ 列表 + Markdown 详情 | — | ◐ CSS 动效（reduced-motion） | ✅ zh_CN/en |
 | Whono | — 需补（地板） | — 需补 | ◐ 待核 | — | — | — | — 需新增 | ✅ 正文 Figure/Gallery | — | — 需新增 |
 | Constructa | ✅ Cmd+K 待接共享 | — 需补 | — | — | — | — | ✅ case files（cv.json） | ✅ contact sheet / 灯箱 | ✅ 章节转场 | — 需新增 Colophon 多语言 |
 | Starfolio | — 需补（地板） | — 需补 | — | — | — | — | ✅ 作品卡片（resume.tsx） | — | ◐ React 交互 | — 需新增 |
@@ -495,7 +497,7 @@
 | 版本 | 主题 / 目标 | 关键交付与专项风险 |
 |---|---|---|
 | **0.6.1** | **前置：共享地板升级** + Firefly（`firefly`，旗舰） | 先完成上述公共前置并让现有主题 / 模板 / checker 通过；再完成 Firefly 精简改造与新地板验收；新增 `colophon-firefly` 示例站与双语内容；作品 schema 映射、纯归档、删除排除模块与依赖（评论 / 留言 / 友链 / 动态→小笺 / 独立相册 / 赞助 / 追番追踪 / Live2D 等）、音乐播放器 / Meting 与上游配置已移除、构建时长与依赖体积实测；Firefly 与 Fuwari 并行：Fuwari 保留为轻量经典款（已定案），`colophon-firefly` 与 `colophon-fuwari` 示例站并存 |
-| **0.6.2** | Gyoza（`gyoza`） | 可爱手作风；projects yaml → Markdown 详情；Astro 4.6 兼容 / 升级评估；删除评论与友链；接入共享搜索 / 分享 / GitHub 卡片增强；完整地板与检查 |
+| **0.6.2** | Gyoza（`gyoza`，已交付） | 可爱手作风；升级到 Astro 5 + Tailwind 3；projects YAML → Markdown 详情；删除 Waline 评论、友链、分类及 React / Framer Motion / Swup / Pagefind 依赖；接入共享搜索 / 分享 / GitHub 卡片增强；完整地板与检查；新增 `colophon-gyoza` 示例站；证据：[acceptance-0.6.2](./docs/acceptance-0.6.2.md) |
 | **0.6.3** | Whono（`whono`） | 中文极简双栏；essay/bits/memo → posts/notes（动态并入小笺）；补作品详情、共享搜索 / 分享 / GitHub 卡片增强与多语言；开发后台不是用户依赖 |
 | **0.6.4** | Constructa（`constructa`） | 构成主义作品集；`cv.json` → profile/projects 内容文件；补文章 / 小笺 / 标签 / 归档等完整个人站地板与共享搜索 / 分享 / GitHub 卡片增强；保留正文 / 作品图片灯箱但不做独立相册页；改造量最高，先做可行性 spike |
 | **0.6.5** | Starfolio（`starfolio`） | 现代作品集 / 简历；`resume.tsx` → profile/projects；补文章 / 标签 / 归档 / 小笺等地板、共享搜索 / 分享 / GitHub 卡片增强与无障碍；评估 React 岛体积 |
@@ -528,7 +530,7 @@
 
 - **一句话**：网站自己保持新鲜，用户只决定展示什么；不是 RSS 阅读器、自动简历或社交 feed。
 - **来源**：首发只接 **GitHub 公开活动**（公开仓库与贡献，可固定 / 隐藏 / 补说明）与 **通用 RSS / Atom**（博客、Substack、播客、YouTube）；只抓公开数据，不做登录抓取、平台专用爬虫或自动编造。
-- **展示**：首页「最近在做 / Recently」+ `/projects/` 自动条目区；手动项目优先，可固定 / 隐藏 / 覆盖文案；不新增必需路由，四套内置主题统一展示。
+- **展示**：首页「最近在做 / Recently」+ `/projects/` 自动条目区；手动项目优先，可固定 / 隐藏 / 覆盖文案；不新增必需路由，全部内置主题统一展示。
 - **数据与安全**：来源配置与快照存用户仓库（例 `src/data/live.json`），构建只读快照；不新增后端、不在站点运行时请求第三方、不经过 Colophon 服务器；抓取失败沿用旧快照，不让站点构建失败；用户可断开并移除条目。
 - **刷新**：第一版只在每次构建 / 发布时刷新 + 工作台「刷新活作品集」并显示上次刷新时间与失败原因；定时刷新以后单独决策（涉及骨架仓 workflow `schedule` / 写权限与旧站更新，当前 OAuth 只有 `public_repo`，不能偷偷扩 scope）。
 - **成功标准 / 启动条件**：接入后作品页更完整、来源失效仍可构建并保留旧内容、30 天后无需手动填表也能看到持续活动证据；1.0 稳定后先写独立契约草案（数据模型、来源配置、快照格式、工作台交互、四主题展示与刷新策略）再排期。
