@@ -159,6 +159,18 @@ function newProjectSlug(now: Date, existing: Iterable<string>): string {
 }
 
 const FORBIDDEN_NOTE_FIELDS = ["tags", "title", "summary", "description", "cover"] as const;
+const MAX_STAGED_IMAGES = 20;
+const MAX_STAGED_IMAGE_BYTES = 25 * 1024 * 1024;
+
+function assertAllowedKeys(input: unknown, allowed: readonly string[], label: string): void {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return;
+  const unknown = Object.keys(input as Record<string, unknown>).filter(
+    (key) => !allowed.includes(key) && (input as Record<string, unknown>)[key] !== undefined,
+  );
+  if (unknown.length > 0) {
+    throw new CoreError("invalid_input", `${label}包含不支持的字段：${unknown.join("、")}。`);
+  }
+}
 
 function rejectForbiddenNoteFields(input: unknown, fallbackSlug?: string): void {
   if (!input || typeof input !== "object" || Array.isArray(input)) return;
@@ -178,6 +190,8 @@ function rejectForbiddenNoteFields(input: unknown, fallbackSlug?: string): void 
 interface NormalizedGetSiteFilters {
   kinds: Set<ContentKind>;
   slug?: string;
+  limit: number;
+  offset: number;
 }
 
 function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilters {
@@ -212,7 +226,20 @@ function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilter
     if (!clean) throw new CoreError("invalid_input", "slug 不能为空。");
     slug = clean;
   }
-  return { kinds, ...(slug !== undefined ? { slug } : {}) };
+  const rawLimit = input.limit === undefined ? 50 : Number(input.limit);
+  const rawOffset = input.offset === undefined ? 0 : Number(input.offset);
+  if (!Number.isFinite(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+    throw new CoreError("invalid_input", "limit 必须是 1 到 100 之间的整数。");
+  }
+  if (!Number.isFinite(rawOffset) || rawOffset < 0) {
+    throw new CoreError("invalid_input", "offset 必须是非负整数。");
+  }
+  return {
+    kinds,
+    ...(slug !== undefined ? { slug } : {}),
+    limit: Math.floor(rawLimit),
+    offset: Math.floor(rawOffset),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -316,17 +343,17 @@ function buildPreviewEntries(
         const basePost = basePosts.get(slug) ?? null;
         const before = basePost?.translations?.[locale] ?? null;
         if (change.content === null) {
-          if (before) {
-            entries.push({
-              kind: "post",
-              action: "delete",
-              slug,
-              locale,
-              title: before.title,
-              fields: previewFields(before, null, ["title", "description", "body"], true),
-              content: null,
-            });
-          }
+          entries.push({
+            kind: "post",
+            action: "delete",
+            slug,
+            locale,
+            title: before?.title ?? "",
+            fields: before
+              ? previewFields(before, null, ["title", "description", "body"], true)
+              : [{ field: "file", before: "(无法解析的译文文件)", after: null }],
+            content: null,
+          });
         } else {
           const after = parsePostFile(fileName, change.content);
           entries.push({
@@ -375,17 +402,17 @@ function buildPreviewEntries(
         const baseProject = baseProjects.get(slug) ?? null;
         const before = baseProject?.translations?.[locale] ?? null;
         if (change.content === null) {
-          if (before) {
-            entries.push({
-              kind: "project",
-              action: "delete",
-              slug,
-              locale,
-              title: before.title,
-              fields: previewFields(before, null, ["title", "description", "body"], true),
-              content: null,
-            });
-          }
+          entries.push({
+            kind: "project",
+            action: "delete",
+            slug,
+            locale,
+            title: before?.title ?? "",
+            fields: before
+              ? previewFields(before, null, ["title", "description", "body"], true)
+              : [{ field: "file", before: "(无法解析的译文文件)", after: null }],
+            content: null,
+          });
         } else {
           const after = parseProjectFile(fileName, change.content);
           entries.push({
@@ -497,6 +524,7 @@ export interface PublicIssue {
   level: "error" | "warning";
   scope: "post" | "project" | "note" | "profile" | "site" | "content";
   slug?: string;
+  locale?: string;
   field?: string;
   code: string;
   message: string;
@@ -511,10 +539,23 @@ export function publicIssue(issue: Issue): PublicIssue {
     message: issue.message,
     ...(issue.hint ? { hint: issue.hint } : {}),
   };
-  const md = issue.path.match(/^(posts|projects|notes)\/(.+)\.md#(.*)$/);
+  const md = issue.path.match(/^(posts|projects|notes)\/(.+?)\.md(?:#(.*))?$/);
   if (md) {
     const scope = md[1] === "posts" ? "post" : md[1] === "projects" ? "project" : "note";
-    return { ...base, scope, slug: md[2], field: md[3] };
+    let slug = md[2] ?? "";
+    let locale: string | undefined;
+    const localized = slug.match(/^(.*)\.([a-z]{2,3}(?:_[A-Z]{2})?)$/);
+    if (localized) {
+      slug = localized[1] ?? slug;
+      locale = localized[2];
+    }
+    return {
+      ...base,
+      scope,
+      slug,
+      ...(locale ? { locale } : {}),
+      ...(md[3] ? { field: md[3] } : {}),
+    };
   }
   const profile = issue.path.match(/^profile(?:\.(.*)|\[(.*)\])?$/);
   if (profile) {
@@ -529,8 +570,8 @@ export type ContentKind = "post" | "project" | "note";
 export const CONTENT_KINDS: readonly ContentKind[] = ["post", "project", "note"];
 
 export type PendingSummary =
-  | { kind: "post"; action: "create" | "update" | "delete"; slug: string; title: string }
-  | { kind: "project"; action: "create" | "update" | "delete"; slug: string; title: string }
+  | { kind: "post"; action: "create" | "update" | "delete"; slug: string; title: string; locale?: string }
+  | { kind: "project"; action: "create" | "update" | "delete"; slug: string; title: string; locale?: string }
   | { kind: "note"; action: "create" | "update" | "delete"; slug: string; date: string }
   | { kind: "image"; action: "create"; name: string; path: string }
   | { kind: "profile"; action: "update" }
@@ -637,6 +678,8 @@ export interface GetSiteFilters {
   kind?: ContentKind;
   slug?: string;
   kinds?: ContentKind[];
+  limit?: number;
+  offset?: number;
 }
 
 export interface UpdateProfileInput {
@@ -695,9 +738,36 @@ function pendingSummary(pending: PendingSession): PendingSummary[] {
     } else if (postsPrefix && path.startsWith(postsPrefix) && path.endsWith(".md")) {
       const fileName = path.slice(postsPrefix.length);
       const name = parseContentFilename(fileName);
-      if (!name || name.locale) continue;
+      if (!name) continue;
       const slug = name.slug;
       const before = basePosts.get(slug);
+      if (name.locale) {
+        const existing = before?.translations?.[name.locale];
+        if (change.content === null) {
+          if (existing) result.push({ kind: "post", action: "delete", slug, locale: name.locale, title: existing.title });
+          else result.push({ kind: "post", action: "delete", slug, locale: name.locale, title: "" });
+        } else {
+          try {
+            const post = parsePostFile(fileName, change.content);
+            result.push({
+              kind: "post",
+              action: existing ? "update" : "create",
+              slug,
+              locale: name.locale,
+              title: post.title,
+            });
+          } catch {
+            result.push({
+              kind: "post",
+              action: existing ? "update" : "create",
+              slug,
+              locale: name.locale,
+              title: "",
+            });
+          }
+        }
+        continue;
+      }
       if (change.content === null) {
         if (before) result.push({ kind: "post", action: "delete", slug, title: before.title });
       } else {
@@ -711,9 +781,36 @@ function pendingSummary(pending: PendingSession): PendingSummary[] {
     } else if (projectsPrefix && path.startsWith(projectsPrefix) && path.endsWith(".md")) {
       const fileName = path.slice(projectsPrefix.length);
       const name = parseContentFilename(fileName);
-      if (!name || name.locale) continue;
+      if (!name) continue;
       const slug = name.slug;
       const before = baseProjects.get(slug);
+      if (name.locale) {
+        const existing = before?.translations?.[name.locale];
+        if (change.content === null) {
+          if (existing) result.push({ kind: "project", action: "delete", slug, locale: name.locale, title: existing.title });
+          else result.push({ kind: "project", action: "delete", slug, locale: name.locale, title: "" });
+        } else {
+          try {
+            const project = parseProjectFile(fileName, change.content);
+            result.push({
+              kind: "project",
+              action: existing ? "update" : "create",
+              slug,
+              locale: name.locale,
+              title: project.title,
+            });
+          } catch {
+            result.push({
+              kind: "project",
+              action: existing ? "update" : "create",
+              slug,
+              locale: name.locale,
+              title: "",
+            });
+          }
+        }
+        continue;
+      }
       if (change.content === null) {
         if (before) result.push({ kind: "project", action: "delete", slug, title: before.title });
       } else {
@@ -755,6 +852,9 @@ function parseSiteTargetRepo(target: string): { owner?: string; repo: string } |
       const url = new URL(raw);
       const host = url.hostname.toLowerCase();
       const segments = url.pathname.split("/").filter(Boolean);
+      if (host !== "github.com" && host !== "www.github.com" && !/^[a-z0-9-]+\.github\.io$/.test(host)) {
+        return null;
+      }
       if (host === "github.com" || host === "www.github.com") {
         if (segments.length >= 2) return { owner: segments[0], repo: segments[1]! };
         return null;
@@ -765,16 +865,26 @@ function parseSiteTargetRepo(target: string): { owner?: string; repo: string } |
         if (segments.length >= 1) return { owner, repo: segments[0]! };
         return { owner, repo: `${owner}.github.io` };
       }
-      if (segments.length === 1) return { repo: segments[0]! };
-      if (segments.length >= 2) return { owner: segments[0], repo: segments[1]! };
       return null;
     } catch {
       return null;
     }
   }
   const cleaned = raw.replace(/\/+$/, "");
-  const [maybeOwner, maybeRepo] = cleaned.includes("/") ? cleaned.split("/", 2) : [undefined, cleaned];
-  if (!maybeRepo || !/^[A-Za-z0-9_.-]+$/.test(maybeRepo) || (maybeOwner && !/^[A-Za-z0-9_.-]+$/.test(maybeOwner))) return null;
+  if (!cleaned || cleaned.includes("\u0000") || cleaned.includes("\\")) return null;
+  const parts = cleaned.split("/");
+  if (parts.length > 2) return null;
+  const [maybeOwner, maybeRepo] = parts.length === 2 ? parts : [undefined, parts[0]];
+  if (
+    !maybeRepo ||
+    maybeRepo === "." ||
+    maybeRepo === ".." ||
+    (maybeOwner !== undefined && (maybeOwner === "." || maybeOwner === "..")) ||
+    !/^[A-Za-z0-9_.-]+$/.test(maybeRepo) ||
+    (maybeOwner && !/^[A-Za-z0-9_.-]+$/.test(maybeOwner))
+  ) {
+    return null;
+  }
   return { ...(maybeOwner ? { owner: maybeOwner } : {}), repo: maybeRepo };
 }
 
@@ -878,7 +988,13 @@ export class AgentSession {
           }
         } catch (error) {
           if (error instanceof CoreError && error.code === "repo_archived") throw error;
-          // 其他错误忽略，仍按 not_found 返回可用站点。
+          // 网络 / 限流 / 鉴权问题必须暴露，不能伪装成“站点不存在”；仅 404（getRepo 已返回 null）忽略。
+          if (
+            error instanceof CoreError &&
+            (error.code === "unauthorized" || error.code === "rate_limited" || error.code === "network" || error.code === "forbidden")
+          ) {
+            throw error;
+          }
         }
       }
     }
@@ -894,6 +1010,18 @@ export class AgentSession {
     const state = await getSite(gh, site);
     const headSha = state.headSha ?? (await getBranchHead(gh, site));
     return { state, headSha };
+  }
+
+  private async freshSiteAtHead(gh: GitHub, site: Site, headSha: string): Promise<Site> {
+    // resolveSite 读到的 manifest 可能落后于随后取得的 HEAD；写入口固定按同一 headSha 重读。
+    const manifest = await readManifest(gh, site.owner, site.repo, headSha);
+    return { ...site, manifest };
+  }
+
+  private throwIfAborted(signal?: AbortSignal): void {
+    if (signal?.aborted) {
+      throw new CoreError("invalid_input", "操作已取消，没有继续执行或写入 GitHub。");
+    }
   }
 
   /**
@@ -992,7 +1120,24 @@ export class AgentSession {
       projects = normalizedFilters.kinds.has("project") ? allProjects : [];
       notes = normalizedFilters.kinds.has("note") ? allNotes : [];
       total = posts.length + projects.length + notes.length;
+      const fullPosts = posts;
+      const fullProjects = projects;
+      const fullNotes = notes;
+      let remainingOffset = normalizedFilters.offset;
+      let budget = normalizedFilters.limit;
+      const take = (items: unknown[]): unknown[] => {
+        const start = Math.min(remainingOffset, items.length);
+        remainingOffset -= start;
+        if (budget <= 0) return [];
+        const out = items.slice(start, start + budget);
+        budget -= out.length;
+        return out;
+      };
+      posts = take(fullPosts);
+      projects = take(fullProjects);
+      notes = take(fullNotes);
     }
+    const returned = posts.length + projects.length + notes.length;
 
     return {
       site: {
@@ -1015,6 +1160,10 @@ export class AgentSession {
       projects,
       notes,
       total,
+      returned,
+      limit: normalizedFilters.limit,
+      offset: normalizedFilters.offset,
+      truncated: normalizedFilters.offset + returned < total,
       options,
       lastRun: state.lastRun ?? null,
       ...(includeContent ? {} : { contentOmitted: true }),
@@ -1045,6 +1194,7 @@ export class AgentSession {
     const key = siteKey(site);
     this.assertNoForeignPending(key);
     const { state, headSha } = await this.freshState(gh, site);
+    const freshSite = await this.freshSiteAtHead(gh, site, headSha);
     if (this.pending) {
       if (!allowIfStale && this.pending.baseSha !== headSha) {
         throw new CoreError(
@@ -1054,11 +1204,11 @@ export class AgentSession {
       }
       // 同一 HEAD 下保留暂存状态，只刷新最近一次构建信息
       this.pending.effective = { ...this.pending.effective, lastRun: state.lastRun };
-      return { pending: this.pending, state: this.pending.effective, site };
+      return { pending: this.pending, state: this.pending.effective, site: freshSite };
     }
     const pending: PendingSession = {
       key,
-      site,
+      site: freshSite,
       baseSha: headSha,
       baseline: state,
       effective: state,
@@ -1066,7 +1216,7 @@ export class AgentSession {
       changes: new Map(),
     };
     this.pending = pending;
-    return { pending, state, site };
+    return { pending, state, site: freshSite };
   }
 
   async createSite(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
@@ -1110,11 +1260,12 @@ export class AgentSession {
     };
   }
 
-  async setTheme(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput) {
-    return this.exclusive(() => this.setThemeNow(gh, config, input));
+  async setTheme(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.setThemeNow(gh, config, input, signal));
   }
 
-  private async setThemeNow(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput) {
+  private async setThemeNow(gh: GitHub, config: LocalMcpConfig, input: SetThemeInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     if (this.pending) {
       throw new CoreError("invalid_input", "有暂存改动尚未发布，请先 publish 或 discard_changes，再换主题。");
     }
@@ -1126,6 +1277,7 @@ export class AgentSession {
     // 与随后读取的 HEAD 竞态，导致 previousTheme 过期或误删新主题文件。
     const manifest = await readManifest(gh, site.owner, site.repo, headSha);
     const freshSite = { ...site, manifest };
+    this.throwIfAborted(signal);
     const applied = await applyThemeWithResult(
       gh,
       freshSite,
@@ -1412,10 +1564,21 @@ export class AgentSession {
     const validated = validateImagePayload(input.name, input.base64);
     const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
     try {
+      const stagedUploads = [...pending.changes.entries()].filter(
+        ([path, change]) => path.startsWith("public/uploads/") && change.encoding === "base64",
+      );
+      if (stagedUploads.length >= MAX_STAGED_IMAGES) {
+        throw new CoreError("invalid_input", `单次发布最多暂存 ${MAX_STAGED_IMAGES} 张图片。`);
+      }
+      const stagedBytes = stagedUploads.reduce(
+        (sum, [, change]) => sum + (typeof change.content === "string" ? Math.floor((change.content.length * 3) / 4) : 0),
+        0,
+      );
+      if (stagedBytes + validated.size > MAX_STAGED_IMAGE_BYTES) {
+        throw new CoreError("invalid_input", "暂存图片总大小超过 25MB，请分批发布。");
+      }
       const remote = await listUploadNames(gh, site, pending.baseSha);
-      const staged = [...pending.changes.keys()]
-        .filter((path) => path.startsWith("public/uploads/"))
-        .map((path) => path.slice("public/uploads/".length));
+      const staged = stagedUploads.map(([path]) => path.slice("public/uploads/".length));
       const prepared = prepareImageUpload({
         name: input.name,
         base64: validated.base64,
@@ -1489,7 +1652,26 @@ export class AgentSession {
       const existedInBaseline = baselineList.some((item) => item.slug === slug);
       const targetLocales = kind === "note" ? [] : Object.keys((target as Post | Project).translations ?? {});
       const baselineLocales = kind === "note" ? [] : Object.keys(baselineEntry?.translations ?? {});
+      const orphanLocales: string[] = [];
+      if (kind !== "note") {
+        const dir = String(
+          kind === "post" ? site.manifest.content.posts : site.manifest.content.projects,
+        ).replace(/^\/+|\/+$/g, "");
+        for (const broken of pending.baseline.broken ?? []) {
+          if (!broken.path.startsWith(`${dir}/`) || !broken.path.endsWith(".md")) continue;
+          const parsedName = parseContentFilename(broken.path.slice(dir.length + 1));
+          if (parsedName?.slug === slug && parsedName.locale) orphanLocales.push(parsedName.locale);
+        }
+      }
       const changes = deleteAgentChanges(site.manifest, kind, slug, baselineLocales);
+      if (orphanLocales.length > 0) {
+        const existingPaths = new Set(changes.map((change) => change.path));
+        for (const orphan of deleteAgentChanges(site.manifest, kind, slug, orphanLocales)) {
+          if (existingPaths.has(orphan.path)) continue;
+          existingPaths.add(orphan.path);
+          changes.push(orphan);
+        }
+      }
       const translationPathOf = (locale: string): string =>
         kind === "post"
           ? postTranslationPath(site.manifest, slug, locale)
@@ -1558,11 +1740,27 @@ export class AgentSession {
   }
 
   private async updateProfileNow(gh: GitHub, input: UpdateProfileInput) {
+    assertAllowedKeys(input, ["site", "name", "tagline", "avatar", "bio", "email", "social"], "个人资料更新");
+    if (input.social !== undefined) {
+      if (
+        !Array.isArray(input.social) ||
+        input.social.some(
+          (link) => !link || typeof link !== "object" || typeof link.name !== "string" || typeof link.url !== "string",
+        )
+      ) {
+        throw new CoreError("invalid_input", "social 必须是 {name, url} 字符串对象数组。");
+      }
+    }
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const profileFile = String(site.manifest.content.profile ?? "src/data/profile.json").replace(/^\/+|\/+$/g, "");
     if (state.broken?.some((item) => item.path === profileFile)) {
       this.pending = pending.changes.size > 0 ? pending : null;
-      throw new CoreError("invalid_input", `${profileFile} 当前不是合法 JSON，请先修复后再更新个人资料，避免覆盖原有字段。`);
+      throw new CoreError("invalid_input", "个人资料文件当前不是合法 JSON，请先修复后再更新，避免覆盖原有字段。");
+    }
+    for (const field of ["name", "tagline", "avatar", "bio", "email"] as const) {
+      if (input[field] !== undefined && typeof input[field] !== "string") {
+        throw new CoreError("invalid_input", `个人资料字段 ${field} 必须是字符串。`);
+      }
     }
     const current = state.profile;
     const profile: Profile = {
@@ -1599,12 +1797,19 @@ export class AgentSession {
   }
 
   private async updateOptionsNow(gh: GitHub, input: UpdateOptionsInput) {
+    if (!isRecord(input.patch)) throw new CoreError("invalid_input", "站点设置补丁必须是对象。");
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     if (state.broken?.some((item) => item.path === "src/data/site.json")) {
       this.pending = pending.changes.size > 0 ? pending : null;
-      throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON，请先修复后再更新站点设置，避免覆盖原有选项。");
+      throw new CoreError("invalid_input", "站点设置文件当前不是合法 JSON，请先修复后再更新，避免覆盖原有选项。");
     }
-    const prepared = prepareOptionsUpdate(site.manifest, pending.options, input.patch);
+    let prepared: ReturnType<typeof prepareOptionsUpdate>;
+    try {
+      prepared = prepareOptionsUpdate(site.manifest, pending.options, input.patch);
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
     const errors = prepared.issues.filter((issue) => issue.level === "error");
     if (errors.length > 0) {
       this.pending = pending.changes.size > 0 ? pending : null;
@@ -1657,11 +1862,12 @@ export class AgentSession {
     };
   }
 
-  async publish(gh: GitHub, target?: string) {
-    return this.exclusive(() => this.publishNow(gh, target));
+  async publish(gh: GitHub, target?: string, signal?: AbortSignal) {
+    return this.exclusive(() => this.publishNow(gh, target, signal));
   }
 
-  private async publishNow(gh: GitHub, target?: string) {
+  private async publishNow(gh: GitHub, target?: string, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     if (!this.pending) {
       throw new CoreError(
         "invalid_input",
@@ -1683,6 +1889,8 @@ export class AgentSession {
     const guide = agentsGuideChange(pending.site, existingGuide);
     const changes = [...pending.changes.values()];
     if (guide && !pending.changes.has(guide.path)) changes.push(guide);
+    // 读 AGENTS 指南后、提交前再次检查取消信号，避免取消的调用继续写 GitHub。
+    this.throwIfAborted(signal);
     const summary: PendingSummary[] = [
       ...pendingSummary(pending),
       ...(guide ? [{ kind: "agentGuide" as const, action: existingGuide === null ? ("create" as const) : ("update" as const) }] : []),
@@ -1704,19 +1912,28 @@ export class AgentSession {
   }
 
   async discardChanges(
-    gh: GitHub | null | (() => Promise<GitHub>),
+    _gh: GitHub | null | (() => Promise<GitHub>),
     target?: string,
   ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
     return this.exclusive(async () => {
       if (!this.pending) return { discarded: false, files: 0, summary: [] };
       if (target && target.trim()) {
-        // 只有确实有 pending 且需要按站点核对时才获取认证；全部在串行队列内完成，
-        // 避免与排在前面的 upsert_* 竞争导致误报 unauthorized 或错误丢弃。
-        const client = typeof gh === "function" ? await gh() : gh;
-        if (!client) throw new CoreError("unauthorized");
-        const resolved = await this.resolveSite(client, target);
-        if (siteKey(resolved) !== this.pending.key) {
-          throw new CoreError("invalid_input", `暂存的是 ${siteId(this.pending.site)}，不是 ${siteId(resolved)}。`);
+        // 丢弃本地暂存不应依赖网络或有效 token；按站点标识做纯字符串核对。
+        const needle = target.trim().toLowerCase();
+        const pending = this.pending.site;
+        const candidates = [
+          siteId(pending),
+          pending.repo,
+          `${pending.owner}/${pending.repo}`,
+          pending.url ?? "",
+        ]
+          .map((value) => String(value).trim().toLowerCase())
+          .filter(Boolean);
+        const matches = candidates.some(
+          (value) => value === needle || value.includes(needle) || needle.includes(value),
+        );
+        if (!matches) {
+          throw new CoreError("invalid_input", `暂存的是 ${siteId(pending)}，不是「${target.trim()}」。`);
         }
       }
       const summary = pendingSummary(this.pending);
@@ -1742,6 +1959,7 @@ export class AgentSession {
         url: site.url,
         ...(commitSha ? { commitSha, state: "queued" as const } : { state: "no_runs" as const }),
         pending,
+        ...(this.pending && pending.length === 0 ? { pendingSite: this.pendingSite() } : {}),
         message: commitSha ? bi("还没有看到这个提交对应的 Actions run，稍后再查一次。", "No Actions run is visible for this commit yet; check again shortly.") : bi("这个站点还没有 Actions 构建记录。", "This site has no Actions build runs yet."),
       };
     }
@@ -1768,6 +1986,7 @@ export class AgentSession {
       failedStepKey: stages.failedStepKey,
       failureKind: stages.failureKind,
       pending,
+      ...(this.pending && pending.length === 0 ? { pendingSite: this.pendingSite() } : {}),
       next:
         state === "done"
           ? bi("部署成功。打开站点确认效果。", "Deployment succeeded; open the site to confirm the result.")
@@ -1780,7 +1999,7 @@ export class AgentSession {
   async listTemplates(gh: GitHub, config: LocalMcpConfig) {
     const registry = await getThemeRegistry(gh, config.themes.owner, config.themes.repo);
     const capabilityCatalog = await getThemeCapabilityCatalog(gh, config.themes.owner, config.themes.repo);
-    const themes = await Promise.all(
+    const settled = await Promise.allSettled(
       registry.map(async (theme) => {
         const manifest = await getThemeManifest(gh, config.themes.owner, config.themes.repo, theme.dir);
         return {
@@ -1808,6 +2027,26 @@ export class AgentSession {
         };
       }),
     );
+    const themes = settled.map((result, index) => {
+      if (result.status === "fulfilled") return result.value;
+      const theme = registry[index]!;
+      return {
+        id: theme.id,
+        name: theme.name,
+        ...(theme.description ? { description: theme.description } : {}),
+        ...(theme.descriptionEn ? { descriptionEn: theme.descriptionEn } : {}),
+        ...(theme.demo ? { demo: theme.demo } : {}),
+        ...(theme.thumb ? { thumb: theme.thumb } : {}),
+        ...(theme.role ? { positioning: theme.role } : {}),
+        ...(theme.roleEn ? { positioningEn: theme.roleEn } : {}),
+        languages: [] as string[],
+        routes: [] as { path: string; label: string }[],
+        supportsNotes: false,
+        capabilities: { catalog: 1, provides: [] as string[] },
+        options: [] as { key: string; type: string; default: unknown }[],
+        unavailable: true,
+      };
+    });
     return { themes, capabilityCatalog };
   }
 }

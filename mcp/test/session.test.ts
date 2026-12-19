@@ -398,7 +398,7 @@ describe("AgentSession", () => {
     expect(pending.map((item) => item.slug).sort()).toEqual(["concurrent-a", "concurrent-b"]);
   });
 
-  it("queues discard behind concurrent staging and only resolves auth when pending exists", async () => {
+  it("queues discard behind concurrent staging without requiring auth", async () => {
     const { gh, calls } = createFakeGitHub();
     const session = new AgentSession();
     let authRequests = 0;
@@ -415,7 +415,7 @@ describe("AgentSession", () => {
     ]);
     expect(staged.status).toBe("staged");
     expect(discarded).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "post", slug: "discard-race" }] });
-    expect(authRequests).toBe(1);
+    expect(authRequests).toBe(0);
     expect(session.hasPending).toBe(false);
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
@@ -495,7 +495,7 @@ describe("AgentSession", () => {
     const { gh, state } = createFakeGitHub();
     state.files.set(".site.json", JSON.stringify(testNotesManifest));
     const session = new AgentSession();
-    await session.upsertProject(gh, { site: "my-site", slug: "pending-project", title: "Pending project", order: 1 });
+    await session.upsertProject(gh, { site: "my-site", slug: "pending-project", title: "Pending project", order: 1, body: "Pending project body." });
     const fixedNow = new Date(Date.UTC(2026, 11, 18, 12, 0));
     const note = await session.upsertNote(
       gh,
@@ -795,7 +795,7 @@ describe("AgentSession", () => {
       tags: ["a"],
     });
     await session.upsertPost(gh, { site: "my-site", slug: "hello", title: "Hello edited" });
-    const project = await session.upsertProject(gh, { site: "my-site", title: "Preview project", order: 1 });
+    const project = await session.upsertProject(gh, { site: "my-site", title: "Preview project", order: 1, body: "Preview project body." });
     const note = await session.upsertNote(gh, { site: "my-site", date: "2026-12-18", body: "Preview note" }, fixedNow);
     await session.updateProfile(gh, { site: "my-site", tagline: "Preview tagline" });
     await session.updateOptions(gh, { site: "my-site", patch: { lang: "en" } });
@@ -1182,7 +1182,7 @@ describe("AgentSession", () => {
     state.files.set(".site.json", JSON.stringify(testNotesManifest));
     state.files.set("public/uploads/keep.png", "keep");
     const media = new AgentSession();
-    await media.upsertProject(gh, { site: "my-site", slug: "temp-project", title: "Temp project" });
+    await media.upsertProject(gh, { site: "my-site", slug: "temp-project", title: "Temp project", body: "Temporary project body." });
     await media.publish(gh, "my-site");
     const projectDelete = await media.deleteContent(gh, { site: "my-site", kind: "project", slug: "temp-project" });
     expect(projectDelete).toMatchObject({ status: "staged", kind: "project", action: "delete", title: "Temp project" });

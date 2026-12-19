@@ -147,6 +147,7 @@ describe("AgentSession translation deletion boundaries", () => {
       site: "my-site",
       slug: "draft-post",
       title: "Draft",
+      body: "Draft body.",
       translations: { en: { title: "Draft EN", description: "EN", body: "EN body" } },
     });
     const deleted = await session.deleteContent(gh, { site: "my-site", kind: "post", slug: "draft-post" });

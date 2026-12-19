@@ -124,7 +124,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: 0.6.10 Agent contract (MCP).
+const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: ${SERVER_VERSION} Agent contract (MCP).
 Workflow:
 1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
 2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
@@ -140,7 +140,7 @@ Workflow:
 12. Posts and projects support per-entry translations (sibling files created automatically by upsert_post / upsert_project). To translate, read the entry with get_site, keep its Markdown structure intact (headings, links, images, video, code, math), translate only title, description and prose into the requested locale, then call upsert_post / upsert_project with slug plus translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}. Set lang for the primary language when missing. Shared metadata (published, tags, cover, order, start, end, link) always comes from the primary entry; never drop or rewrite images/media URLs. Use null for a locale to delete that translation. preview_changes lists each translation file separately; show the full preview and get explicit user confirmation before publish.
 
 ---
-Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 0.6.10 Agent 契约（MCP）。
+Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 ${SERVER_VERSION} Agent 契约（MCP）。
 工作流程：
 1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
 2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
@@ -256,6 +256,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
           .array(z.enum(["post", "project", "note"]))
           .optional()
           .describe(bi("按多个内容类型过滤，例如 [\"post\",\"note\"]；与 kind 不能同时传", "Filter by multiple kinds, e.g. [\"post\",\"note\"]; cannot be combined with kind")),
+        limit: z.number().int().min(1).max(100).optional().describe(bi("返回内容条数上限，默认 50，最大 100", "Maximum number of content items to return; default 50, max 100")),
+        offset: z.number().int().min(0).optional().describe(bi("跳过前面的内容条数，默认 0", "Number of content items to skip; default 0")),
       },
       annotations: { ...READ_ONLY, title: "Read site" },
     },
@@ -266,6 +268,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
           ...(args.kind !== undefined ? { kind: args.kind } : {}),
           ...(args.slug !== undefined ? { slug: args.slug } : {}),
           ...(args.kinds !== undefined ? { kinds: args.kinds } : {}),
+          ...(args.limit !== undefined ? { limit: args.limit } : {}),
+          ...(args.offset !== undefined ? { offset: args.offset } : {}),
         });
       }),
   );
@@ -354,9 +358,9 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       ),
       inputSchema: {
         site: SITE_ARG,
-        name: z.string().min(1).describe(bi("原文件名，含扩展名（如 photo.png）", "Original filename with extension (e.g. photo.png)")),
-        base64: z.string().min(1).describe(bi("图片的 base64 数据（不要带 data: URL 前缀）；由客户端读取文件内容后传入", "Base64 image data (no data: URL prefix); the client reads the file and passes this value")),
-        title: z.string().optional().describe(bi("可选的可读标题，用于生成上传文件名", "Optional readable title used for the uploaded filename")),
+        name: z.string().min(1).max(255).describe(bi("原文件名，含扩展名（如 photo.png）", "Original filename with extension (e.g. photo.png)")),
+        base64: z.string().min(1).max(7_200_000).describe(bi("图片的 base64 数据（不要带 data: URL 前缀）；由客户端读取文件内容后传入", "Base64 image data (no data: URL prefix); the client reads the file and passes this value")),
+        title: z.string().max(200).optional().describe(bi("可选的可读标题，用于生成上传文件名", "Optional readable title used for the uploaded filename")),
         date: z.string().optional().describe(bi("可选的本地日期 YYYY-MM-DD，用于上传文件名", "Optional local date YYYY-MM-DD used for the uploaded filename")),
       },
       annotations: { ...STAGE_WRITE, idempotentHint: false, title: "Stage image" },
@@ -428,18 +432,20 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         "更新个人资料（姓名、简介、头像、邮箱、社交链接）。只暂存在当前 MCP 会话，不写 GitHub；只更新传入的字段，未传字段保留。social 传入时会整体替换社交数组。",
         "Update the profile (name, tagline, avatar, email, social links). Staged only in this MCP session, not written to GitHub; only supplied fields change and omitted fields are kept. Passing social replaces the whole social array.",
       ),
-      inputSchema: {
-        site: SITE_ARG,
-        name: z.string().optional(),
-        tagline: z.string().optional(),
-        avatar: z.string().optional().describe(bi("头像：http(s) URL 或 / 站内路径", "Avatar: http(s) URL or / site-relative path")),
-        bio: z.string().optional(),
-        email: z.string().optional(),
-        social: z
-          .array(z.object({ name: z.string(), url: z.string() }))
-          .optional()
-          .describe(bi("社交链接数组；微信条目的 url 填微信号纯文本", "Social links array; for WeChat entries put the WeChat ID text in url")),
-      },
+      inputSchema: z
+        .object({
+          site: SITE_ARG,
+          name: z.string().optional(),
+          tagline: z.string().optional(),
+          avatar: z.string().optional().describe(bi("头像：http(s) URL 或 / 站内路径", "Avatar: http(s) URL or / site-relative path")),
+          bio: z.string().optional(),
+          email: z.string().optional(),
+          social: z
+            .array(z.object({ name: z.string(), url: z.string() }))
+            .optional()
+            .describe(bi("社交链接数组；微信条目的 url 填微信号纯文本", "Social links array; for WeChat entries put the WeChat ID text in url")),
+        })
+        .strict(),
       annotations: { ...STAGE_WRITE, title: "Stage profile" },
     },
     async (args) =>
@@ -485,11 +491,11 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...EXTERNAL_WRITE, title: "Switch theme", destructiveHint: true },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(
         async () => {
           const gh = await getGitHub();
-          return session.setTheme(gh, config, args as SetThemeInput);
+          return session.setTheme(gh, config, args as SetThemeInput, extra.signal);
         },
         bi(
           "仓库在换主题前有新提交，主题没有切换，也不会覆盖新提交。请重新用 get_site 读取主题与内容后再试。",
@@ -530,10 +536,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...EXTERNAL_WRITE, title: "Publish changes", destructiveHint: true },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.publish(gh, args.site);
+        return session.publish(gh, args.site, extra.signal);
       }),
   );
 

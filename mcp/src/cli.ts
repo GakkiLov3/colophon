@@ -91,14 +91,18 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
           out(`代码约 ${Math.round(expiresIn / 60)} 分钟内有效；在 GitHub 页面确认授权后会自动继续。`);
         },
       });
+      const scopeList = result.scope.split(/\s+/).filter(Boolean);
+      if (!scopeList.includes("public_repo")) {
+        throw new AuthError(
+          "auth_config",
+          `GitHub 返回的 scopes 是「${result.scope || "(空)"}」，缺少 public_repo，无法发布站点；请检查 OAuth App 权限后重新登录。`,
+        );
+      }
       const user = await verifyGitHubToken(result.accessToken, deps.fetchImpl);
       const file = authFilePath(env);
       await writeStoredToken(result.accessToken, { login: user.login }, file);
       out(`已登录为 @${user.login}。`);
       out(`凭据已保存到 ${file}（仅当前用户可读写）。`);
-      if (!result.scope.includes("public_repo") && result.scope) {
-        err(`提示：GitHub 返回的 scopes 是「${result.scope}」；发布需要 public_repo，如遇 403 请重新授权。`);
-      }
       return 0;
     } catch (error) {
       if (error instanceof AuthError) {

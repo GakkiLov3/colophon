@@ -1,7 +1,9 @@
-import { chmod, mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { chmod, lstat, mkdir, open, readFile, rename, rm, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { GitHub } from "@colophon/core";
+import { SERVER_VERSION } from "./config";
 
 /** GitHub OAuth App 的公开 Client ID；Device Flow 不需要 client secret。 */
 export const DEFAULT_CLIENT_ID = "Ov23liRpc1itUcXFLL4M";
@@ -38,6 +40,8 @@ export function deviceFlowClientId(env: NodeJS.ProcessEnv = process.env): string
 /** 读本地保存的登录 token；文件不存在或损坏时视为未登录，不打印任何内容。 */
 export async function readStoredToken(file = authFilePath()): Promise<AuthFile | null> {
   try {
+    const stat = await lstat(file);
+    if (stat.isSymbolicLink() || !stat.isFile()) return null;
     const raw = await readFile(file, "utf8");
     const parsed = JSON.parse(raw) as Partial<AuthFile> | null;
     if (!parsed || typeof parsed.token !== "string" || parsed.token.trim() === "") return null;
@@ -60,21 +64,43 @@ export async function writeStoredToken(
   const trimmed = token.trim();
   if (!trimmed) throw new AuthError("auth_failed", "拿到的 GitHub token 是空的。");
   const directory = dirname(file);
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  // mkdir 对已存在的目录不会收紧权限；确保凭据目录仅当前用户可读写。
-  await chmod(directory, 0o700).catch(() => undefined);
+  const existingDirectory = await lstat(directory).catch(() => null);
+  if (existingDirectory?.isSymbolicLink()) {
+    throw new AuthError("auth_config", "凭据目录不能是符号链接，请检查 COLOPHON_MCP_AUTH_FILE。");
+  }
+  if (existingDirectory && !existingDirectory.isDirectory()) {
+    throw new AuthError("auth_config", "凭据路径的父级不是目录，请检查 COLOPHON_MCP_AUTH_FILE。");
+  }
+  if (!existingDirectory) {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    // 只收紧本次新建的目录；已有目录（例如 /tmp 或用户自管目录）不擅自改权限。
+    await chmod(directory, 0o700).catch(() => undefined);
+  }
+  const existingFile = await lstat(file).catch(() => null);
+  if (existingFile?.isSymbolicLink()) {
+    throw new AuthError("auth_config", "凭据文件不能是符号链接，请检查 COLOPHON_MCP_AUTH_FILE。");
+  }
+  if (existingFile && !existingFile.isFile()) {
+    throw new AuthError("auth_config", "凭据路径不是普通文件。");
+  }
   const payload: AuthFile = {
     token: trimmed,
     ...(meta.login ? { login: meta.login } : {}),
     savedAt: now.toISOString(),
   };
-  const temporary = `${file}.tmp-${process.pid}-${Date.now()}`;
+  const temporary = `${file}.tmp-${process.pid}-${Date.now()}-${randomBytes(6).toString("hex")}`;
+  let handle: Awaited<ReturnType<typeof open>> | null = null;
   try {
-    await writeFile(temporary, `${JSON.stringify(payload, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await chmod(temporary, 0o600);
+    // 独占创建，避免预置临时文件或符号链接被跟随。
+    handle = await open(temporary, "wx", 0o600);
+    await handle.writeFile(`${JSON.stringify(payload, null, 2)}\n`, "utf8");
+    await handle.chmod(0o600);
+    await handle.close();
+    handle = null;
     await rename(temporary, file);
     await chmod(file, 0o600);
   } catch (error) {
+    await handle?.close().catch(() => undefined);
     await rm(temporary, { force: true }).catch(() => undefined);
     throw error;
   }
@@ -155,6 +181,14 @@ export interface DeviceFlowOptions {
 
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const AUTH_FETCH_TIMEOUT_MS = 15_000;
+
+function fetchWithTimeout(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AUTH_FETCH_TIMEOUT_MS);
+  return fetchImpl(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 /** GitHub Device Flow：请求一次性 user code 并轮询直到用户授权或超时。 */
 export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
   accessToken: string;
@@ -168,7 +202,7 @@ export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
 
   let startResponse: Response;
   try {
-    startResponse = await fetchImpl("https://github.com/login/device/code", {
+    startResponse = await fetchWithTimeout(fetchImpl, "https://github.com/login/device/code", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: options.clientId, scope }),
@@ -215,7 +249,7 @@ export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
     await sleep(waitSeconds * 1000);
     let response: Response;
     try {
-      response = await fetchImpl("https://github.com/login/oauth/access_token", {
+      response = await fetchWithTimeout(fetchImpl, "https://github.com/login/oauth/access_token", {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -266,11 +300,11 @@ export async function verifyGitHubToken(
 ): Promise<{ login: string; name: string | null }> {
   let response: Response;
   try {
-    response = await fetchImpl("https://api.github.com/user", {
+    response = await fetchWithTimeout(fetchImpl, "https://api.github.com/user", {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
-        "User-Agent": "Colophon-MCP/0.5",
+        "User-Agent": `Colophon-MCP/${SERVER_VERSION}`,
       },
     });
   } catch {
@@ -291,5 +325,5 @@ export async function verifyGitHubToken(
 
 /** 用已验证的 token 创建 core GitHub 客户端。 */
 export function makeGitHub(token: string, fetchImpl: typeof fetch = fetch): GitHub {
-  return new GitHub({ token, fetchImpl, userAgent: "Colophon-MCP/0.5" });
+  return new GitHub({ token, fetchImpl, userAgent: `Colophon-MCP/${SERVER_VERSION}` });
 }

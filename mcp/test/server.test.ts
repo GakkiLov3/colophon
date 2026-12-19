@@ -105,7 +105,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
-    expect(client.getServerVersion()?.version).toBe("0.6.10");
+    expect(client.getServerVersion()?.version).toBe("0.6.11");
     const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
     expect(upsertNoteTool?.description).toContain("描述");
     expect(upsertNoteTool?.description).toContain("description");
@@ -190,11 +190,12 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
   });
 
   it("stages profile/settings, exposes structured validation errors and discards", async () => {
-    const profile = await call(client, "update_profile", {
-      name: "Updated",
-      website: "ignored because unknown schema key",
+    const rejectedProfile = await call(client, "update_profile", {
+      name: "Rejected",
+      website: "unknown schema key must be rejected, not silently stripped",
     });
-    // Zod strips unknown keys by default; only explicit fields are staged.
+    expect(rejectedProfile.isError).toBe(true);
+    const profile = await call(client, "update_profile", { name: "Updated" });
     expect(profile.isError).toBe(false);
     expect(profile.body.profile).toMatchObject({ name: "Updated", tagline: "Hello", social: [] });
     expect(profile.body.pending).toEqual([{ kind: "profile", action: "update" }]);
@@ -542,7 +543,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(upserted.isError).toBe(false);
     expect(discarded.isError).toBe(false);
     expect(discarded.body).toMatchObject({ discarded: true, files: 1, summary: [{ kind: "post", slug: "race" }] });
-    expect(authCalls).toBe(2);
+    expect(authCalls).toBe(1);
     const validated = await call(connected.client, "validate", { site: "my-site" });
     expect(validated.body.pending).toEqual([]);
     expect(raceFake.state.head).toBe("head1");
