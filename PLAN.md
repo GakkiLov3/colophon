@@ -13,7 +13,7 @@
 | 当前版本 | **0.6.0（已交付）** —— 0.5.4 落地页明暗缩略图与作品卡片交互（归档筛选已撤销）；0.5.5 文章/作品逐条多语言与 AI 翻译 MCP 能力；0.5.6 纯归档、导航 / hover / 内容卡片、关于页多语言、已归档仓库过滤与四站双语内容；0.5.7 落地页 MCP / 多语言区块与 WIG 全量修复；0.5.8 全量代码审查、A–E 五轨修复与健壮性回归测试；**0.6.0 桌面 PWA：manifest / maskable 图标、/app/ 壳 Service Worker、安装入口与 Safari 引导、离线提示与能力守卫、用户确认更新与旧缓存清理**。保留 Agent 契约：Core 校验 + 受管 `AGENTS.md` + 单次受控提交、`@colophon/mcp` 16 个工具、Device Flow、`confirm: true` 门禁与站点设置白名单。验收：[0.5](./docs/acceptance-0.5.md)、[0.5.2](./docs/acceptance-0.5.2.md)、[0.5.3](./docs/acceptance-0.5.3.md)、[0.5.4](./docs/acceptance-0.5.4.md)、[0.5.5](./docs/acceptance-0.5.5.md)、[0.5.6](./docs/acceptance-0.5.6.md)、[0.5.7](./docs/acceptance-0.5.7.md)、[0.5.8](./docs/acceptance-0.5.8.md)、[0.6.0](./docs/acceptance-0.6.0.md)；审计：[audit-0.5.x](./docs/audit-0.5.x.md) |
 | 下一版 | 待定（0.6.0 桌面 PWA 已交付；长期候选见 §3.3） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
-| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.5.8）与 [docs/README.md](./docs/README.md) |
+| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.0）与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
 

@@ -1,6 +1,6 @@
 # 0.6.0 桌面 PWA 验收记录
 
-> 日期：2026-12-19。范围：桌面 PWA（macOS / Windows，§3.1）——可安装的 `/app/` 独立窗口、只预缓存应用壳的 Service Worker、离线提示与离线能力守卫、用户确认的更新流程，以及版本 / 文档 / MCP 只读回归与独立对抗式复审。不改 Core 内容模型、主题契约、MCP 工具面（仍 16 个）、OAuth 交换与 GitHub 唯一事实来源架构。
+> 日期：2026-12-19。发布记录：[GitHub Release v0.6.0](https://github.com/GakkiLov3/colophon/releases/tag/v0.6.0)（tag 指向包含本验收记录的最终提交）。范围：桌面 PWA（macOS / Windows，§3.1）——可安装的 `/app/` 独立窗口、只预缓存应用壳的 Service Worker、离线提示与离线能力守卫、用户确认的更新流程，以及版本 / 文档 / MCP 只读回归与独立对抗式复审。不改 Core 内容模型、主题契约、MCP 工具面（仍 16 个）、OAuth 交换与 GitHub 唯一事实来源架构。
 
 ## 1. 交付内容
 

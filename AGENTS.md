@@ -93,6 +93,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 安全：没有确认，不删改用户数据、不强制推送、不重写历史、不 `git clean -fd`。
 - 密钥：token / secret 不进仓库；`site.json` 可放 GoatCounter 公开 code，绝不能放只读 API key。
 - 验收：本地测试 / 构建通过不算完；主题或发布链路改动必须在真站验一遍（见 PLAN §6）。
+- **版本发布同步 GitHub Release / tag**：每次发布新版本（含 0.x / 1.0），在最终提交推送且 `docs/acceptance-<version>.md`、`PLAN.md`、版本号与 changelog 更新后，必须同步创建或更新对应 tag 与 GitHub Release（如 `v0.6.0`）；Release 标题与正文至少包含中文 / 英文摘要、验收文档链接与已知边界，tag 必须指向最终已验证提交；发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对目标提交与链接。历史版本不补改已发布 tag，后续版本必须同步更新。
 
 ### 5.1 Colophon 自有站点更新与双渠道验收（2026-12-18 起）
 
