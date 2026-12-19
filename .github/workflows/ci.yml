@@ -22,6 +22,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:arch
       - run: pnpm --filter @colophon/core typecheck
       - run: pnpm --filter @colophon/core test
       - run: pnpm --filter @colophon/web typecheck

@@ -13,3 +13,7 @@ web/.taste-skill/build.json
 
 # 构建时由 mcp/scripts/build-standalone.mjs 生成的单文件服务器
 web/public/mcp/
+
+# 本机 agent hooks（绝对路径只留在工作区）
+.agents/hooks.json
+.opencode/

@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.10**（Agent 契约，16 个 MCP 工具；11 套主题：Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。最新补丁按上游视觉重做 Starfolio、恢复 Constructa 开屏动画，并把落地页主题功能清单改为独立浮窗对比表。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.11**（对抗性审查修复；16 个 MCP 工具；11 套主题：Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。本次修复覆盖 Core / MCP / Web / 主题共享层与示例站审查发现：仓库读取 fail-closed、冲突安全发布、凭据路径加固、主题安全（移除 Cactus Webmentions、移除 Whono 原始 HTML、修复 Firefly 注入）、全主题 `/notes/` 搜索入口、标签 slug 合并、UTC 日期、上游与 OFL 许可、Sphere 升级 Astro 5，以及工作台并发 / 无障碍 / PWA 修复。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 
@@ -68,6 +68,6 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 
 MIT（见 [LICENSE](./LICENSE)）。主题是各自上游项目的 MIT fork；你写的站点内容归你自己。
 
-## Theme capabilities
+## 主题能力
 
-See [docs/theme-capabilities.md](./docs/theme-capabilities.md) for the Floor vs Extra capability matrix across all 11 themes, positioning labels, onboarding and theme update/upgrade guidance. The single source of capability definitions is `colophon-themes/capabilities.json`.
+全部 11 套主题的地板 / 额外能力矩阵、定位标签、新手引导与主题更新 / 升级说明见 [docs/theme-capabilities.md](./docs/theme-capabilities.md)。能力定义的唯一来源是 `colophon-themes/capabilities.json`。

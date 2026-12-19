@@ -10,7 +10,7 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-misthaven`（Misthaven）、`colophon-zaggonaut`（Zaggonaut）、`colophon-multiterm`（Multiterm）、`colophon-cactus`、`colophon-sphere`（十二站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.10（已交付）** —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
+| 当前版本 | **0.6.11（对抗性审查修复）** —— 修复 2026-12-19 全量只读对抗性审查发现并保留 `v0.6.10` 历史 tag；详见 §3.2.9 与 [acceptance-0.6.11](./docs/acceptance-0.6.11.md)；上一版 0.6.10（已交付） —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
 | 下一版 | **1.0 公开准备**（长期候选，不新增主题；见 §3.3） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md) |
@@ -610,3 +610,10 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 ```
 
 环境变量、OAuth 回调与部署令牌约定见 [AGENTS.md](./AGENTS.md) §7；令牌不写进仓库。
+
+
+#### 3.2.9 v0.6.11 —— 对抗性审查修复（2026-12-19）
+
+- **范围**：按只读全量对抗性审查修复计划完成 P1/P2 修复并补回归测试：Core 数据读取 fail-closed、Git Blob 大文件回退、发布冲突与 PATCH 对账、manifest/agent 写入口校验、回退 manifest 快照、createSite 清理与分类、applyTheme 骨架脚本保护与受管文件快照；MCP 凭据文件独占创建 / symlink 拒绝、auth/device flow 超时、HEAD 竞态、错误脱敏、取消、上传与 get_site 限额、strict profile、publicIssue 译文解析、离线 discard；主题共享构建语言码白名单 / 路径限制 / 构建锁 / 原子 staging / URL 与 Markdown AST / SVG / 日期 / 搜索 / 缓存 / robots / social 加固，checker `lang` 正则、草稿与搜索入口、sitemap、metadata 校验；Cactus 移除 Webmentions、Whono 移除 rehypeRaw、Firefly 注入修复与目录 / 日历 DOM 化、全主题 /notes/ 搜索入口、标签 slug 合并、UTC 日期、许可证与 OFL、Sphere Astro 5 内容集合迁移；Web 并发锁、刷新守卫、ErrorBoundary、PWA scope `/app/`、token 端点与 `_headers`、无障碍与落地页图片；应用仓文档 / CI / 版本 / 历史 tag 对齐；演示站与模板仓按授权清理同步。
+- **未关闭 / 取舍**：见 [acceptance-0.6.11](./docs/acceptance-0.6.11.md) 的已知边界（P3 低优先级项与需外部授权的远端步骤）。
+- **门禁**：Core / MCP / Web typecheck + tests + strict unused + `pnpm verify`；`pnpm sync:kit:check`；`node scripts/check-theme.mjs all`（根路径与 `/demo/` 子路径）；生产双渠道验收后发布 `v0.6.11` 及主题 / 模板仓 tag 与 Release。

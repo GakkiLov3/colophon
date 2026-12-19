@@ -4,6 +4,13 @@
   "packageManager": "pnpm@11.28.5",
   "scripts": {
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "verify": "pnpm verify:arch && pnpm verify:types && pnpm verify:unused && pnpm verify:tests && pnpm verify:build",
+    "verify:arch": "node scripts/check-arch.mjs",
+    "verify:types": "pnpm -r typecheck",
+    "verify:unused": "pnpm --filter @colophon/core exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/mcp exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters",
+    "verify:tests": "pnpm -r test",
+    "verify:build": "pnpm --filter @colophon/mcp build && pnpm --filter @colophon/web build",
+    "mcp:sync-local": "node scripts/sync-mcp-local.mjs"
   }
 }
