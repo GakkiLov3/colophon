@@ -102,3 +102,18 @@
 - Sphere 的 Astro 4 主版本破坏性升级不在 0.5.8 范围；已将其 Node 构建版本从 EOL 的 20 升至 22 并验证 Actions 成功。
 - 生产 GitHub Pages 具有约 10 分钟 CDN / 浏览器缓存（`max-age=600`）；本轮站点抽检在 Actions 成功且 CDN 生效后进行，浏览器落地页 / 工作台读取启用 cache 禁用探针以确认最新构建。
 - 无未解释 High / Medium / Low；0.6.0 桌面 PWA 尚未开始。
+
+
+## 7. 后续维护（2026-12-19）：GitHub Actions Node 24 运行时
+
+GitHub Actions 日志提示 `Node.js 20 is deprecated`，原因是 workflow 中固定的 action 版本仍声明 Node 20 运行时（并非 Fuwari 或站点构建 Node 版本；构建阶段仍为 Node 22 / 24）。已将所有 Colophon 相关 workflow 的 action 统一升级到使用 Node 24 运行时的版本并固定 commit SHA：
+
+- `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1`（v7.0.1）
+- `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`（v7.2.0）
+- `pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115`（v6.1.1）
+- `actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d`（v6.0.0）
+- `actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf`（v5.0.1，内部使用 Node 24 的 upload-artifact）
+- `actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346`（v5.0.1）
+- `oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6`（v2.2.0，原有 SHA 已是 Node 24）
+
+涉及提交：主仓 `6cbc9a0`、主题仓 `1cb1ce5`（同时把主题 CI 的 Sphere 矩阵从 Node 20 升为 22 并固定 action SHA / 最小权限 / 超时）、`colophon-demo 769eef1`、`colophon-fuwari abbae3f`、`colophon-cactus 5bccf6b`、`colophon-sphere bf0bf64`、`colophon-theme-template f644dd4`，以及新建站点的骨架仓 `colophon-template a502394`（同步为同一份通用最小权限 workflow）。主仓 App CI、主题仓 Theme Contract CI、四站 Deploy 与模板仓 Actions 均已成功，日志中不再出现 `Node.js 20 is deprecated` 警告；`actions/deploy-pages` 自身的 `punycode` 提示属于 GitHub action 依赖输出。
