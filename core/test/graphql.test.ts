@@ -86,7 +86,7 @@ describe("loadSiteState", () => {
             data: {
               viewer: { login: "student", name: "Student", avatarUrl: "" },
               repository: {
-                defaultBranchRef: { name: "main" },
+                defaultBranchRef: { name: "main", target: { oid: "head1" } },
                 manifest: { text: JSON.stringify(legacyManifest) },
                 profile: { text: "{}" },
                 options: { text: "{}" },
@@ -141,25 +141,29 @@ describe("loadSiteState", () => {
 describe("getSiteStateGraphQL", () => {
   it("returns broken files with normalized paths", async () => {
     const brokenMd = "---\ntitle: [broken\n---\n";
-    const { gh } = makeGitHub((call) => {
-      if (call.path === "/graphql") {
+    const api = "/repos/student/student.github.io";
+    const blobs: Record<string, string> = { "sha-ok": postText, "sha-bad": brokenMd };
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path === `${api}/git/ref/heads/main`) return { body: { object: { sha: "head1" } } };
+      if (call.path === `${api}/git/trees/head1?recursive=1`) {
         return {
           body: {
-            data: {
-              repository: {
-                profile: { text: "{}" },
-                options: { text: "{}" },
-                posts: {
-                  entries: [
-                    { name: "ok.md", object: { text: postText } },
-                    { name: "bad.md", object: { text: brokenMd } },
-                  ],
-                },
-                projects: { entries: [] },
-              },
-            },
+            tree: [
+              { path: "src/content/posts/ok.md", type: "blob", sha: "sha-ok" },
+              { path: "src/content/posts/bad.md", type: "blob", sha: "sha-bad" },
+              { path: "src/data/profile.json", type: "blob", sha: "sha-profile" },
+            ],
           },
         };
+      }
+      if (call.path === "/graphql") {
+        const vars = (call.body as { variables?: Record<string, string> }).variables ?? {};
+        const repository: Record<string, { text: string; isBinary: boolean }> = {};
+        for (const [key, sha] of Object.entries(vars)) {
+          if (!key.startsWith("s")) continue;
+          repository[`b${key.slice(1)}`] = { text: blobs[sha] ?? "{}", isBinary: false };
+        }
+        return { body: { data: { repository } } };
       }
       return { status: 404, body: {} };
     });
@@ -182,25 +186,25 @@ describe("getSiteStateGraphQL", () => {
     expect(state?.posts.map((p) => p.slug)).toEqual(["ok"]);
     expect(state?.broken).toHaveLength(1);
     expect(state?.broken?.[0]?.path).toBe("src/content/posts/bad.md");
+    expect(state?.headSha).toBe("head1");
+    expect(calls.some((call) => call.path === `${api}/git/ref/heads/main`)).toBe(true);
   });
 
-  it("reads headSha from the site branch ref and passes qualified ref name", async () => {
-    const { gh, calls } = makeGitHub((call) => {
-      if (call.path === "/graphql") {
+  it("marks unreadable blobs broken instead of silently dropping them", async () => {
+    const api = "/repos/student/student.github.io";
+    const { gh } = makeGitHub((call) => {
+      if (call.path === `${api}/git/ref/heads/main`) return { body: { object: { sha: "head1" } } };
+      if (call.path === `${api}/git/trees/head1?recursive=1`) {
         return {
           body: {
-            data: {
-              repository: {
-                ref: { target: { oid: "graph-head" } },
-                profile: { text: "{}" },
-                options: { text: "{}" },
-                posts: { entries: [] },
-                projects: { entries: [] },
-              },
-            },
+            tree: [{ path: "src/content/posts/big.md", type: "blob", sha: "sha-big" }],
           },
         };
       }
+      if (call.path === "/graphql") {
+        return { body: { data: { repository: { b0: { text: null, isBinary: true } } } } };
+      }
+      if (call.path === `${api}/git/blobs/sha-big`) return { body: { content: "not-base64-utf8", encoding: "base64" } };
       return { status: 404, body: {} };
     });
     const state = await getSiteStateGraphQL(
@@ -215,8 +219,25 @@ describe("getSiteStateGraphQL", () => {
       },
       null,
     );
-    expect(state?.headSha).toBe("graph-head");
-    const variables = (calls[0]?.body as { variables?: { ref?: string } }).variables;
-    expect(variables?.ref).toBe("refs/heads/main");
+    expect(state?.posts).toEqual([]);
+    expect(state?.broken?.some((item) => item.path === "src/content/posts/big.md")).toBe(true);
+  });
+
+  it("fails closed when the branch ref cannot be read", async () => {
+    const { gh } = makeGitHub(() => ({ status: 404, body: { message: "not found" } }));
+    await expect(
+      getSiteStateGraphQL(
+        gh,
+        {
+          owner: "student",
+          repo: "student.github.io",
+          branch: "main",
+          manifest,
+          url: "https://student.github.io/",
+          isUserSite: true,
+        },
+        null,
+      ),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 });

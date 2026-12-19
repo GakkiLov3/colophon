@@ -45,12 +45,14 @@ function mapRun(raw: RawRun): RunInfo {
   };
 }
 
-const deployWorkflowCache = new Map<string, number>();
+const DEPLOY_WORKFLOW_TTL_MS = 10 * 60 * 1000;
+const deployWorkflowCache = new Map<string, { id: number; at: number }>();
 
 async function resolveDeployWorkflowId(gh: GitHub, owner: string, repo: string): Promise<number | null> {
   const key = `${owner}/${repo}`.toLowerCase();
   const cached = deployWorkflowCache.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined && Date.now() - cached.at < DEPLOY_WORKFLOW_TTL_MS) return cached.id;
+  if (cached !== undefined) deployWorkflowCache.delete(key);
   try {
     const data = await gh.request<{ workflows?: { id: number; name?: string; path?: string }[] }>(
       "GET",
@@ -61,7 +63,7 @@ async function resolveDeployWorkflowId(gh: GitHub, owner: string, repo: string):
       workflows.find((workflow) => /(?:^|\/)deploy\.ya?ml$/i.test(workflow.path ?? "")) ??
       workflows.find((workflow) => /deploy|github pages/i.test(`${workflow.name ?? ""} ${workflow.path ?? ""}`));
     if (deploy && typeof deploy.id === "number") {
-      deployWorkflowCache.set(key, deploy.id);
+      deployWorkflowCache.set(key, { id: deploy.id, at: Date.now() });
       return deploy.id;
     }
   } catch {
@@ -176,7 +178,11 @@ export async function waitForCommitRun(
       details: { commitSha: options.commitSha },
     });
   }
-  options.onUpdate?.(run);
+  try {
+    options.onUpdate?.(run);
+  } catch {
+    // 回调属于调用方 UI/日志副作用，不能影响构建轮询。
+  }
 
   failures = 0;
   while (run.status !== "completed" && Date.now() < deadline) {
@@ -184,7 +190,11 @@ export async function waitForCommitRun(
     try {
       run = await getRun(gh, options.owner, options.repo, run.id);
       failures = 0;
-      options.onUpdate?.(run);
+      try {
+        options.onUpdate?.(run);
+      } catch {
+        // ignore callback errors
+      }
     } catch (error) {
       failures += 1;
       if (failures >= MAX_CONSECUTIVE_RUN_ERRORS) throw error;

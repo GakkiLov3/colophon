@@ -127,10 +127,12 @@ describe("planRollback", () => {
     current: Record<string, string>,
     target: Record<string, string>,
     extraCurrent: { path: string; sha: string; type: string }[] = [],
+    manifestAtBase: unknown = site.manifest,
   ) {
     return (call: { path: string }) => {
       if (call.path.startsWith("/repos/o/r/contents/.site.json")) {
-        return { body: { content: b64(JSON.stringify(manifestAtTarget)), type: "file" } };
+        const manifest = call.path.includes("ref=headsha") ? manifestAtBase : manifestAtTarget;
+        return { body: { content: b64(JSON.stringify(manifest)), type: "file" } };
       }
       if (call.path === "/repos/o/r/git/ref/heads/main") {
         return { body: { object: { sha: "headsha" } } };
@@ -191,6 +193,8 @@ describe("planRollback", () => {
         unifiedSphereManifest,
         { "src/content/posts/a.md": "2", "src/content/posts/extra.md": "e" },
         { "src/content/posts/a.md": "1" },
+        [],
+        fuwariSite.manifest,
       ),
     );
     await expect(planRollback(gh, fuwariSite, "abc1234")).rejects.toMatchObject({
@@ -232,6 +236,9 @@ describe("rollbackTo", () => {
         new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
 
       if (url.pathname === "/repos/o/r/contents/.site.json") {
+        if (url.searchParams.get("ref") === "p1") {
+          return reply({ content: b64(JSON.stringify(site.manifest)), type: "file" });
+        }
         return manifest === null ? reply({ message: "Not Found" }, 404) : reply({ content: b64(JSON.stringify(manifest)), type: "file" });
       }
       if (url.pathname.startsWith("/repos/o/r/git/trees/p1")) {

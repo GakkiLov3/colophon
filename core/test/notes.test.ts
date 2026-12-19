@@ -244,7 +244,8 @@ describe("note publishing and rollback", () => {
     const oldManifest = { ...manifest, name: "Fuwari 0.3.8" };
     const { gh } = makeGitHub((call) => {
       if (call.path.startsWith("/repos/student/student.github.io/contents/.site.json")) {
-        return { body: { content: b64(JSON.stringify(oldManifest)), type: "file" } };
+        const current = call.path.includes("ref=head");
+        return { body: { content: b64(JSON.stringify(current ? notesManifest : oldManifest)), type: "file" } };
       }
       if (call.path === "/repos/student/student.github.io/git/ref/heads/main") {
         return { body: { object: { sha: "head" } } };
@@ -274,7 +275,11 @@ describe("note publishing and rollback", () => {
     };
     const { gh } = makeGitHub((call) => {
       if (call.path.startsWith("/repos/student/student.github.io/contents/.site.json")) {
-        return { body: { content: b64(JSON.stringify(differentNotes)), type: "file" } };
+        const current = call.path.includes("ref=head");
+        return { body: { content: b64(JSON.stringify(current ? notesManifest : differentNotes)), type: "file" } };
+      }
+      if (call.path === "/repos/student/student.github.io/git/ref/heads/main") {
+        return { body: { object: { sha: "head" } } };
       }
       return { status: 404, body: {} };
     });
@@ -289,36 +294,45 @@ describe("GraphQL and loadSiteState read notes", () => {
   const noteEntry = { name: "20261216-1730.md", object: { text: noteMd } };
 
   it("getSiteStateGraphQL returns sorted notes and broken note files", async () => {
+    const api = "/repos/student/student.github.io";
+    const texts: Record<string, string> = {
+      "sha-1": noteMd,
+      "sha-2": noteText("2026-12-15", "更早"),
+      "sha-3": "---\ndate: [broken\n---\n",
+      "sha-p": "{}",
+      "sha-o": "{}",
+    };
     const { gh, calls } = makeGitHub((call) => {
-      if (call.path === "/graphql") {
+      if (call.path === `${api}/git/ref/heads/main`) return { body: { object: { sha: "head1" } } };
+      if (call.path === `${api}/git/trees/head1?recursive=1`) {
         return {
           body: {
-            data: {
-              repository: {
-                ref: { target: { oid: "head1" } },
-                profile: { text: "{}" },
-                options: { text: "{}" },
-                posts: { entries: [] },
-                projects: { entries: [] },
-                notes: {
-                  entries: [
-                    noteEntry,
-                    { name: "20261215-0900.md", object: { text: noteText("2026-12-15", "更早") } },
-                    { name: "bad.md", object: { text: "---\ndate: [broken\n---\n" } },
-                  ],
-                },
-              },
-            },
+            tree: [
+              { path: "src/content/notes/20261216-1730.md", type: "blob", sha: "sha-1" },
+              { path: "src/content/notes/20261215-0900.md", type: "blob", sha: "sha-2" },
+              { path: "src/content/notes/bad.md", type: "blob", sha: "sha-3" },
+              { path: "src/data/profile.json", type: "blob", sha: "sha-p" },
+              { path: "src/data/site.json", type: "blob", sha: "sha-o" },
+            ],
           },
         };
+      }
+      if (call.path === "/graphql") {
+        const vars = (call.body as { variables?: Record<string, string> }).variables ?? {};
+        const repository: Record<string, { text: string; isBinary: boolean }> = {};
+        for (const [key, sha] of Object.entries(vars)) {
+          if (!key.startsWith("s")) continue;
+          repository[`b${key.slice(1)}`] = { text: texts[sha] ?? "{}", isBinary: false };
+        }
+        return { body: { data: { repository } } };
       }
       return { status: 404, body: {} };
     });
     const state = await getSiteStateGraphQL(gh, notesSite, null);
     expect(state?.notes.map((item) => item.slug)).toEqual(["20261216-1730", "20261215-0900"]);
     expect(state?.broken?.[0]?.path).toBe("src/content/notes/bad.md");
-    const body = calls.find((call) => call.path === "/graphql")?.body as { variables?: { notes?: string } };
-    expect(body.variables?.notes).toBe("main:src/content/notes");
+    const graphqlCall = calls.find((call) => call.path === "/graphql");
+    expect(graphqlCall).toBeTruthy();
   });
 
   it("loadSiteState parses notes only when enabled and falls back for custom notes dirs", async () => {

@@ -10,7 +10,7 @@ const basePost = {
   description: "",
   tags: [],
   cover: "",
-  body: "",
+  body: "Body",
 };
 
 const codes = (issues: { code: string }[]) => issues.map((issue) => issue.code);
@@ -44,7 +44,7 @@ describe("validateProject", () => {
     link: "",
     description: "",
     order: 1,
-    body: "",
+    body: "Body",
   };
 
   it("passes a clean project", () => {

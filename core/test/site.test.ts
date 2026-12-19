@@ -169,7 +169,7 @@ describe("createSite", () => {
     const tree = calls.find((call) => call.path === "/repos/student/student.github.io/git/trees");
     const entries = (tree?.body as { tree: { path: string; content?: string; sha?: string | null }[] }).tree;
     const paths = entries.map((entry) => entry.path);
-    expect(paths.sort()).toEqual([".site.json", "AGENTS.md", "astro.config.mjs"]);
+    expect(paths.sort()).toEqual([".colophon/theme-files.json", ".site.json", "AGENTS.md", "astro.config.mjs"]);
     // 文本文件内联到 create tree 的 content 中，不再逐个 POST blobs
     expect(calls.some((call) => call.path === "/repos/student/student.github.io/git/blobs")).toBe(false);
     const guide = entries.find((entry) => entry.path === "AGENTS.md")?.content;

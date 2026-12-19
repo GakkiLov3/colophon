@@ -1,4 +1,4 @@
-import { fromBase64, GitHub, toBase64 } from "./github";
+import { encodeRefPath, fromBase64, GitHub, repoApiPath, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import { commitChangesDetailed, type CommitResult } from "./publish";
 import type { Site } from "./types";
@@ -43,6 +43,10 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
   if (rest.startsWith("roll back to")) return { kind: "rollback", files: 0 };
   if (rest.startsWith("upload ")) return { kind: "publish", files: 1 };
   if (rest.startsWith("update site options")) return { kind: "settings", files: 1 };
+  if (rest.startsWith("agent update")) {
+    const match = rest.match(/^agent update\b.*\((\d+)\s+files?/);
+    return { kind: "publish", files: match ? Number(match[1]) : 0 };
+  }
 
   // 真实消息可能是 "update 3 (2 files, delete 1)" —— 不能要求右括号紧跟 files
   const match = rest.match(/^update\s+\d+\s+\((\d+)\s+files?/);
@@ -166,7 +170,7 @@ export function diffTrees(
 async function readTree(gh: GitHub, site: Site, ref: string): Promise<Map<string, string>> {
   const tree = await gh.request<{ tree: TreeEntry[]; truncated?: boolean }>(
     "GET",
-    `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+    `${repoApiPath(site.owner, site.repo)}/git/trees/${encodeRefPath(ref)}?recursive=1`,
   );
   if (tree.truncated) throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法回退。");
   const map = new Map<string, string>();
@@ -195,7 +199,7 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
   try {
     const entry = await gh.request<{ content?: string; encoding?: string }>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/.site.json?ref=${encodeURIComponent(sha)}`,
+      `${repoApiPath(site.owner, site.repo)}/contents/.site.json?ref=${encodeURIComponent(sha)}`,
     );
     if (!entry?.content) return null;
     const manifest = parseManifestText(fromBase64(entry.content));
@@ -231,13 +235,27 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
 
 /** 算一次回退会改动什么，给确认框用（不写任何东西） */
 export async function planRollback(gh: GitHub, site: Site, targetSha: string): Promise<RollbackPlan> {
-  const currentRoots = contentRoots(site);
-  const trim = (value: string | undefined) => (typeof value === "string" ? value.replace(/^\/+|\/+$/g, "") : "");
+  // 先锁定分支当前 HEAD 的不可变提交 sha，再按这个提交解析“当前”清单；
+  // 不信任调用方传入的 site.manifest（会话中可能已过期，会绕过跨主题保护）。
+  const ref = await gh.request<{ object: { sha: string } }>(
+    "GET",
+    `${repoApiPath(site.owner, site.repo)}/git/ref/heads/${encodeRefPath(site.branch)}`,
+  );
+  const baseSha = ref.object.sha;
+  if (!baseSha) throw new CoreError("unknown", "读不到仓库当前版本，暂时没法回退。");
+
+  const currentManifest = await manifestRootsAt(gh, site, baseSha);
+  if (!currentManifest) {
+    throw new CoreError("unknown", "读不出当前版本的内容目录，为了不误删文章，先不回退。", {
+      details: { baseSha },
+    });
+  }
+  const currentRoots = currentManifest.roots;
   const currentDirs = {
-    posts: trim(site.manifest.content.posts),
-    projects: trim(site.manifest.content.projects),
-    profile: trim(site.manifest.content.profile),
-    notes: trim(site.manifest.content.notes),
+    posts: currentManifest.posts,
+    projects: currentManifest.projects,
+    profile: currentManifest.profile,
+    notes: currentManifest.notes,
   };
 
   // 跨主题回退：内容目录或主题身份不同，直接回退会把当前内容/主题设置弄乱，所以拒绝并说清楚。
@@ -255,7 +273,7 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
     }
     targetRoots = found;
     const notesDiffer = currentDirs.notes !== "" && targetRoots.notes !== "" && currentDirs.notes !== targetRoots.notes;
-    const currentId = typeof site.manifest.id === "string" ? site.manifest.id : "";
+    const currentId = currentManifest.id;
     const themeDiffers = currentId !== "" && targetRoots.id !== "" && currentId !== targetRoots.id;
     const differs =
       themeDiffers ||
@@ -274,13 +292,6 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
 
   const roots = [...new Set([...currentRoots, ...targetRoots.roots])];
   const keep = (path: string) => isContentPath(path, roots);
-
-  // 先锁定分支当前 HEAD 的不可变提交 sha，再读树，防止规划到执行之间仓库漂移
-  const ref = await gh.request<{ object: { sha: string } }>(
-    "GET",
-    `/repos/${site.owner}/${site.repo}/git/ref/heads/${encodeURIComponent(site.branch)}`,
-  );
-  const baseSha = ref.object.sha;
 
   const targetMap = await Promise.all([
     readTree(gh, site, baseSha),
@@ -335,7 +346,7 @@ export async function rollbackTo(
   const blobs = await mapLimit(plan.write, 6, async (item) => {
     const blob = await gh.request<{ content: string; encoding: string }>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/git/blobs/${item.sha}`,
+      `${repoApiPath(site.owner, site.repo)}/git/blobs/${encodeURIComponent(item.sha)}`,
     );
     if (item.path === "src/data/site.json") {
       // 回退恢复的站点选项可能来自旧版本：丢掉当前主题不支持的语言。

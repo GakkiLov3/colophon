@@ -276,10 +276,11 @@ export async function getThemePaths(
   branch = "main",
 ): Promise<string[]> {
   const prefix = dir.replace(/\/+$/, "") + "/";
-  const tree = await gh.request<{ tree: TreeEntry[] }>(
+  const tree = await gh.request<{ tree: TreeEntry[]; truncated?: boolean }>(
     "GET",
     `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
   );
+  if (tree.truncated) throw new CoreError("unknown", "主题仓库太大，GitHub 返回了截断的目录树。");
   return tree.tree
     .filter((entry) => entry.type === "blob" && entry.path.startsWith(prefix))
     .map((entry) => entry.path.slice(prefix.length))

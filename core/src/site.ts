@@ -1,4 +1,4 @@
-import { fromBase64, GitHub } from "./github";
+import { encodeRefPath, encodeRepoPath as encodePath, fromBase64, GitHub, repoApiPath } from "./github";
 import { AGENTS_GUIDE_PATH, agentsGuideChange } from "./agents-guide";
 import { normalizeLangOption, prepareOptionsUpdate, pruneMenu, pruneOptionsForManifest } from "./options";
 import { CoreError } from "./errors";
@@ -40,6 +40,7 @@ interface ContentEntry {
   name: string;
   path: string;
   type: "file" | "dir" | "symlink" | "submodule";
+  sha?: string;
   content?: string;
   encoding?: string;
 }
@@ -56,7 +57,7 @@ export interface CreateSiteOptions {
 
 export async function getRepo(gh: GitHub, owner: string, repo: string): Promise<RepoInfo | null> {
   try {
-    return await gh.request<RepoInfo>("GET", `/repos/${owner}/${repo}`);
+    return await gh.request<RepoInfo>("GET", repoApiPath(owner, repo));
   } catch (error) {
     if (error instanceof CoreError && error.code === "not_found") return null;
     throw error;
@@ -153,13 +154,109 @@ export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
   return sites;
 }
 
+export const THEME_SNAPSHOT_PATH = ".colophon/theme-files.json";
+
+/** 主题目录里的根 README/LICENSE 属于主题源码说明，不能覆盖用户站点的根文档。 */
+function isThemeRootDoc(path: string): boolean {
+  return (
+    !path.includes("/") &&
+    (/^readme(?:\.[^/]*)?\.md$/i.test(path) || /^(?:license|copying)(?:\.[^/]*)?$/i.test(path))
+  );
+}
+
+function themeSnapshotContent(themeId: string, files: string[]): string {
+  return `${JSON.stringify({ version: 1, themeId, files: [...new Set(files)].sort() }, null, 2)}\n`;
+}
+
+function parseThemeSnapshot(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as { files?: unknown };
+    return Array.isArray(parsed.files) ? parsed.files.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+async function isFreshSkeletonRepo(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  branch: string,
+  skeleton: CreateSiteOptions["skeleton"],
+): Promise<boolean> {
+  try {
+    const skeletonRepo = await getRepo(gh, skeleton.owner, skeleton.repo);
+    if (!skeletonRepo) return false;
+    const readTree = async (o: string, r: string, ref: string): Promise<Map<string, string> | null> => {
+      const tree = await gh.request<{ tree?: { path?: string; type?: string; sha?: string }[]; truncated?: boolean }>(
+        "GET",
+        `${repoApiPath(o, r)}/git/trees/${encodeRefPath(ref)}?recursive=1`,
+      );
+      if (tree.truncated) return null;
+      const map = new Map<string, string>();
+      for (const entry of tree.tree ?? []) {
+        if (entry.type === "blob" && typeof entry.path === "string" && typeof entry.sha === "string") {
+          map.set(entry.path, entry.sha);
+        }
+      }
+      return map;
+    };
+    const [source, current] = await Promise.all([
+      readTree(skeleton.owner, skeleton.repo, skeletonRepo.default_branch),
+      readTree(owner, repo, branch),
+    ]);
+    if (!source || !current || source.size !== current.size) return false;
+    for (const [path, sha] of source) {
+      if (current.get(path) !== sha) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function classifyGenerateError(error: CoreError): CoreError {
+  if (error.status === 404 || error.code === "not_found") {
+    return new CoreError("template_unavailable", undefined, { details: error.details });
+  }
+  if (error.code !== "unknown" && error.status !== 422) return error;
+  const raw = `${error.message} ${JSON.stringify(error.details ?? "")}`.toLowerCase();
+  if (/already exists|name.*(?:taken|unavailable|not available)|repository creation failed/.test(raw)) {
+    return new CoreError("repo_exists", undefined, { details: error.details });
+  }
+  if (/template|not found|repository .* not found/.test(raw)) {
+    return new CoreError("template_unavailable", undefined, { details: error.details });
+  }
+  return new CoreError("invalid_input", "创建仓库的请求没有被 GitHub 接受，请检查仓库名后重试。", {
+    details: error.details,
+  });
+}
+
 export async function createSite(gh: GitHub, options: CreateSiteOptions): Promise<Site> {
   const user = await gh.user();
   const existing = await getRepo(gh, user.login, options.repoName);
+  let reuseExisting = false;
   if (existing) {
-    throw new CoreError("repo_exists", `${options.repoName} 已经存在。`, {
-      details: { repo: options.repoName, isColophon: await hasManifest(gh, user.login, options.repoName) },
-    });
+    if (await hasManifest(gh, user.login, options.repoName)) {
+      throw new CoreError("repo_exists", `${options.repoName} 已经存在。`, {
+        details: { repo: options.repoName, isColophon: true },
+      });
+    }
+    // 上次创建在“骨架已生成、主题尚未写入”时中断：只有目录树与骨架仓完全一致才允许续建，
+    // 避免偷偷覆盖用户同名仓库。
+    reuseExisting = await isFreshSkeletonRepo(
+      gh,
+      user.login,
+      options.repoName,
+      existing.default_branch,
+      options.skeleton,
+    );
+    if (!reuseExisting) {
+      throw new CoreError("repo_exists", `${options.repoName} 已经存在。`, {
+        details: { repo: options.repoName, isColophon: false },
+      });
+    }
   }
 
   // 先确认主题可读、主题文件可用，再创建仓库：避免主题仓故障时留下一个半成品仓库。
@@ -167,7 +264,8 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
   const theme = themes.find((item) => item.id === options.themeId);
   if (!theme) throw new CoreError("template_unavailable", `没有找到主题 ${options.themeId}。`);
 
-  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  const allFiles = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  const files = allFiles.filter((file) => !isThemeRootDoc(file.path));
   if (files.length === 0) throw new CoreError("template_unavailable", `主题 ${theme.id} 是空的。`);
   const manifestFile = files.find((file) => file.path === ".site.json");
   if (!manifestFile) throw new CoreError("template_unavailable", `主题 ${theme.id} 缺少 .site.json。`);
@@ -179,39 +277,60 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
     throw new CoreError("invalid_manifest", "主题的 .site.json 不是合法 JSON。");
   }
 
+  if (!reuseExisting) {
+    try {
+      await gh.request("POST", `${repoApiPath(options.skeleton.owner, options.skeleton.repo)}/generate`, {
+        owner: user.login,
+        name: options.repoName,
+        description: options.description ?? "用 Colophon 发布的个人网站",
+        private: false,
+        include_all_branches: false,
+      });
+    } catch (error) {
+      if (error instanceof CoreError) throw classifyGenerateError(error);
+      throw error;
+    }
+  }
+
+  const repo = reuseExisting && existing ? existing : await waitForRepo(gh, user.login, options.repoName);
   try {
-    await gh.request("POST", `/repos/${options.skeleton.owner}/${options.skeleton.repo}/generate`, {
-      owner: user.login,
-      name: options.repoName,
-      description: options.description ?? "用 Colophon 发布的个人网站",
-      private: false,
-      include_all_branches: false,
+    const target = toSite(user.login, options.repoName, repo.default_branch, themeManifest);
+    const existingGuide = await readFile(gh, target, AGENTS_GUIDE_PATH, repo.default_branch);
+    const guide = agentsGuideChange(target, existingGuide);
+    const changes: FileChange[] = files
+      .filter((file) => file.path !== AGENTS_GUIDE_PATH)
+      .map((file) => ({ path: file.path, content: file.content }));
+    if (guide) changes.push(guide);
+    changes.push({
+      path: THEME_SNAPSHOT_PATH,
+      content: themeSnapshotContent(theme.id, files.map((file) => file.path)),
     });
+
+    await enablePages(gh, user.login, options.repoName);
+
+    await commitChanges(
+      gh,
+      { owner: user.login, repo: options.repoName, branch: repo.default_branch },
+      changes,
+      `colophon: apply theme ${theme.id}`,
+    );
   } catch (error) {
-    if (error instanceof CoreError) {
-      if (error.code === "not_found") throw new CoreError("template_unavailable", undefined, { details: error.details });
-      if (error.status === 422) throw new CoreError("repo_exists", undefined, { details: error.details });
+    // 本次调用新建的公开仓库尚未写入主题就失败：尽力回滚，避免留下同名半成品阻断重试。
+    if (!reuseExisting) {
+      try {
+        await gh.request("DELETE", repoApiPath(user.login, options.repoName));
+      } catch {
+        // 清理失败不覆盖原始错误；用户仍可在 GitHub 手动删除空仓库。
+      }
     }
     throw error;
   }
 
-  const repo = await waitForRepo(gh, user.login, options.repoName);
-  const target = toSite(user.login, options.repoName, repo.default_branch, themeManifest);
-  const existingGuide = await readFile(gh, target, AGENTS_GUIDE_PATH, repo.default_branch);
-  const guide = agentsGuideChange(target, existingGuide);
-  const changes: FileChange[] = files
-    .filter((file) => file.path !== AGENTS_GUIDE_PATH)
-    .map((file) => ({ path: file.path, content: file.content }));
-  if (guide) changes.push(guide);
-
-  await commitChanges(
-    gh,
-    { owner: user.login, repo: options.repoName, branch: repo.default_branch },
-    changes,
-    `colophon: apply theme ${theme.id}`,
-  );
-
-  await enablePages(gh, user.login, options.repoName);
+  try {
+    await gh.request("PATCH", repoApiPath(user.login, options.repoName), { homepage: siteUrl(user.login, options.repoName) });
+  } catch {
+    // 仓库主页链接是锦上添花，失败不阻断建站；用户仍可在 GitHub 仓库设置里补。
+  }
 
   const manifest = await readManifest(gh, user.login, options.repoName);
   return toSite(user.login, options.repoName, repo.default_branch, manifest);
@@ -266,7 +385,7 @@ export async function migrateContentChanges(
   const readBlobBase64 = async (sha: string) => {
     const raw = await gh.request<{ content: string }>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/git/blobs/${sha}`,
+      `${repoApiPath(site.owner, site.repo)}/git/blobs/${encodeURIComponent(sha)}`,
     );
     return { base64: raw.content.replace(/\s+/g, "") };
   };
@@ -386,7 +505,9 @@ export async function applyThemeWithResult(
   if (state.broken?.some((item) => item.path === OPTIONS_PATH)) {
     throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON 对象，请先修复后再换主题或更新主题文件。");
   }
-  const files = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  const files = (await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir)).filter(
+    (file) => !isThemeRootDoc(file.path),
+  );
 
   const manifestFile = files.find((file) => file.path === ".site.json");
   if (!manifestFile) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
@@ -399,14 +520,9 @@ export async function applyThemeWithResult(
     throw new CoreError("invalid_manifest", "目标主题的 .site.json 不是合法 JSON。");
   }
 
+  const snapshotSha = commitOptions?.expectedParentSha ?? state.headSha ?? site.branch;
   // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家
-  const tree = await gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
-    "GET",
-    `/repos/${site.owner}/${site.repo}/git/trees/${encodeURIComponent(site.branch)}?recursive=1`,
-  );
-  if (tree.truncated) {
-    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法更新主题。");
-  }
+  const tree = await readRepoTreeWithFallback(gh, site, snapshotSha, site.branch);
   const existingBlobs: ExistingBlob[] = tree.tree
     .filter((entry) => entry.type === "blob")
     .map((entry) => ({ path: entry.path, sha: entry.sha }));
@@ -435,7 +551,8 @@ export async function applyThemeWithResult(
         file.path !== AGENTS_GUIDE_PATH &&
         !isContent(file.path) &&
         !isProtectedNotes(file.path) &&
-        !isExistingSpec(file.path),
+        !isExistingSpec(file.path) &&
+        !isThemeRootDoc(file.path),
     )
     .map((file) => ({ path: file.path, content: file.content }));
 
@@ -473,7 +590,9 @@ export async function applyThemeWithResult(
     }
   }
 
-  // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）
+  // 删掉旧主题留下、新主题没有的文件（否则两个主题的页面会同时存在）。
+  // 骨架脚本/工作流与用户根文档永远保护；只删除“上一版受管主题文件”快照里的路径，
+  // 老站点没有快照时退回到按旧主题当前目录清单清理，不再遍历其余 11 套主题。
   const targetPaths = new Set(files.map((file) => file.path));
   const keepPath = (path: string) =>
     targetPaths.has(path) ||
@@ -482,7 +601,12 @@ export async function applyThemeWithResult(
     path.startsWith("src/content/spec/") ||
     path === "src/data/site.json" ||
     path === AGENTS_GUIDE_PATH ||
-    path === ".site.json";
+    path === ".site.json" ||
+    path === THEME_SNAPSHOT_PATH ||
+    isThemeRootDoc(path) ||
+    path.startsWith(".github/") ||
+    path.startsWith("scripts/") ||
+    path.startsWith("public/uploads/");
 
   const staleDeletes = new Set<string>();
   const queueStaleDelete = (path: string) => {
@@ -491,12 +615,28 @@ export async function applyThemeWithResult(
     changes.push({ path, content: null });
   };
 
-  for (const item of registry) {
-    if (item.id === theme.id) continue;
-    const stale = await getThemePaths(gh, options.themes.owner, options.themes.repo, item.dir);
-    for (const path of stale) {
-      queueStaleDelete(path);
+  let previousSnapshot: string[] = [];
+  try {
+    const snapshotRaw = await readFile(gh, site, THEME_SNAPSHOT_PATH, snapshotSha);
+    previousSnapshot = parseThemeSnapshot(snapshotRaw);
+  } catch {
+    previousSnapshot = [];
+  }
+  let stalePaths = previousSnapshot;
+  if (stalePaths.length === 0) {
+    const oldTheme =
+      registry.find((item) => typeof site.manifest.id === "string" && site.manifest.id !== "" && item.id === site.manifest.id) ??
+      registry.find((item) => item.name === site.manifest.name);
+    if (oldTheme) {
+      try {
+        stalePaths = await getThemePaths(gh, options.themes.owner, options.themes.repo, oldTheme.dir);
+      } catch {
+        stalePaths = [];
+      }
     }
+  }
+  for (const path of stalePaths) {
+    queueStaleDelete(path);
   }
 
   // 已从主题仓移除的历史遗留文件（例如旧版 Sphere 的静态 robots.txt 与样板页），更新主题时一并清理
@@ -504,10 +644,15 @@ export async function applyThemeWithResult(
     queueStaleDelete(path);
   }
 
+  changes.push({
+    path: THEME_SNAPSHOT_PATH,
+    content: themeSnapshotContent(theme.id, [...targetPaths]),
+  });
+
   const migrated = await migrateContentChanges(gh, site, state, target.content, existingBlobs);
   changes.push(...migrated);
 
-  const existingGuide = await readFile(gh, site, AGENTS_GUIDE_PATH, site.branch);
+  const existingGuide = await readFile(gh, site, AGENTS_GUIDE_PATH, snapshotSha);
   const guide = agentsGuideChange({ ...site, manifest: target }, existingGuide);
   if (guide) changes.push(guide);
 
@@ -535,6 +680,30 @@ export async function applyTheme(
 ): Promise<Site> {
   const applied = await applyThemeWithResult(gh, site, options, commitOptions);
   return applied.site;
+}
+
+async function readRepoTreeWithFallback(
+  gh: GitHub,
+  site: Site,
+  ref: string,
+  fallbackRef: string,
+): Promise<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }> {
+  const load = (target: string) =>
+    gh.request<{ tree: { path: string; type: string; sha?: string }[]; truncated?: boolean }>(
+      "GET",
+      `${repoApiPath(site.owner, site.repo)}/git/trees/${encodeRefPath(target)}?recursive=1`,
+    );
+  let tree: { tree: { path: string; type: string; sha?: string }[]; truncated?: boolean };
+  try {
+    tree = await load(ref);
+  } catch (error) {
+    if (!(error instanceof CoreError && error.code === "not_found") || ref === fallbackRef) throw error;
+    tree = await load(fallbackRef);
+  }
+  if (tree.truncated) {
+    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法更新主题。");
+  }
+  return tree;
 }
 
 export async function connectSite(gh: GitHub, owner: string, repo: string): Promise<Site> {
@@ -587,7 +756,7 @@ export async function updateOptions(
   if (!isPlainObject(options)) {
     throw new CoreError("invalid_input", "站点设置格式不对。");
   }
-  const current = await readFile(gh, site, OPTIONS_PATH);
+  const current = await readFile(gh, site, OPTIONS_PATH, commitOptions?.expectedParentSha);
   const optionsProblem = jsonObjectProblem(current);
   if (optionsProblem) {
     throw new CoreError("invalid_input", `src/data/site.json ${optionsProblem} 已停止保存，避免覆盖原有站点设置；请先在仓库里修复该文件。`);
@@ -617,30 +786,44 @@ export async function updateOptions(
 export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
   const lastRun = await getLatestRun(gh, site.owner, site.repo, site.branch).catch(() => null);
 
-  // 一次 GraphQL 拿全部内容；失败再退回逐文件 REST
-  const fast = await getSiteStateGraphQL(gh, site, lastRun);
+  // 必须固定 HEAD：拿不到当前提交就 fail-closed，不能产出没有 headSha 的可写状态。
+  const headSha = await getBranchHead(gh, site);
+
+  // 一次 GraphQL 拿全部内容；失败再退回 REST
+  const fast = await getSiteStateGraphQL(gh, site, lastRun, headSha);
   if (fast) return fast;
 
-  // REST 兜底必须先固定 HEAD，再按这个 commit 读全部内容；
+  // REST 兜底固定同一个 commit，再按这个 commit 读全部内容；
   // 否则读取期间远端前进会把新 HEAD 和旧内容拼在一起，后续并发校验会误放行。
-  let headSha: string | undefined;
-  try {
-    headSha = await getBranchHead(gh, site);
-  } catch {
-    headSha = undefined;
-  }
-  const ref = headSha ?? site.branch;
+  const ref = headSha;
+  const tree = await tryReadTreeMap(gh, site, headSha);
 
   const notesDir = notesEnabled(site.manifest) ? manifestNotesDir(site.manifest) : null;
-  const [profileRaw, optionsRaw, postFiles, projectFiles, notesFiles] = await Promise.all([
-    readFile(gh, site, profilePath(site.manifest), ref),
-    readFile(gh, site, OPTIONS_PATH, ref),
-    listMarkdown(gh, site, site.manifest.content.posts, ref),
-    listMarkdown(gh, site, site.manifest.content.projects, ref),
-    notesDir ? listMarkdown(gh, site, notesDir, ref) : Promise.resolve([]),
+  const [profileResult, optionsResult, postFiles, projectFiles, notesFiles] = await Promise.all([
+    readFileDetailed(gh, site, profilePath(site.manifest), ref),
+    readFileDetailed(gh, site, OPTIONS_PATH, ref),
+    tree
+      ? Promise.resolve(filterTreeMarkdown(tree, site.manifest.content.posts))
+      : listMarkdown(gh, site, site.manifest.content.posts, ref),
+    tree
+      ? Promise.resolve(filterTreeMarkdown(tree, site.manifest.content.projects))
+      : listMarkdown(gh, site, site.manifest.content.projects, ref),
+    notesDir
+      ? tree
+        ? Promise.resolve(filterTreeMarkdown(tree, notesDir))
+        : listMarkdown(gh, site, notesDir, ref)
+      : Promise.resolve([]),
   ]);
 
   const broken: { path: string; reason: string }[] = [];
+  const profileRaw = profileResult.status === "ok" ? profileResult.text : null;
+  const optionsRaw = optionsResult.status === "ok" ? optionsResult.text : null;
+  if (profileResult.status === "unreadable") {
+    broken.push({ path: trimSlash(site.manifest.content.profile), reason: `这个文件暂时读不到（${profileResult.reason}），已停止保存以免覆盖原内容。` });
+  }
+  if (optionsResult.status === "unreadable") {
+    broken.push({ path: OPTIONS_PATH, reason: `${OPTIONS_PATH} 暂时读不到（${optionsResult.reason}），已停止保存以免覆盖原内容。` });
+  }
   const optionsProblem = jsonObjectProblem(optionsRaw);
   if (optionsProblem) {
     broken.push({ path: OPTIONS_PATH, reason: `src/data/site.json ${optionsProblem} 请先修复，否则无法安全保存站点设置。` });
@@ -651,11 +834,25 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     broken.push({ path, reason: `${path} ${profileProblem} 请先修复，否则无法安全保存个人资料。` });
   }
 
+  const readMarkdown = async (entry: { path: string; name: string }) => {
+    const result = await readFileDetailed(gh, site, entry.path, ref);
+    if (result.status === "unreadable") {
+      broken.push({ path: entry.path, reason: `这个文件暂时读不到（${result.reason}），已停止保存以免覆盖原内容。` });
+      return null;
+    }
+    if (result.status === "missing") {
+      broken.push({ path: entry.path, reason: "文件在读取时已不存在，请刷新后重试。" });
+      return null;
+    }
+    return result.text;
+  };
+
   const postEntries = (
     await mapLimit(postFiles, 6, async (entry) => {
-      const raw = await readFile(gh, site, entry.path, ref);
+      const raw = await readMarkdown(entry);
+      if (raw === null) return null;
       try {
-        return parsePostFile(entry.name, raw ?? "");
+        return parsePostFile(entry.name, raw);
       } catch (e) {
         broken.push({ path: entry.path, reason: reasonOf(e) });
         return null;
@@ -670,9 +867,10 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
 
   const projectEntries = (
     await mapLimit(projectFiles, 6, async (entry) => {
-      const raw = await readFile(gh, site, entry.path, ref);
+      const raw = await readMarkdown(entry);
+      if (raw === null) return null;
       try {
-        return parseProjectFile(entry.name, raw ?? "");
+        return parseProjectFile(entry.name, raw);
       } catch (e) {
         broken.push({ path: entry.path, reason: reasonOf(e) });
         return null;
@@ -687,9 +885,10 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
 
   const notes = (
     await mapLimit(notesFiles, 6, async (entry) => {
-      const raw = await readFile(gh, site, entry.path, ref);
+      const raw = await readMarkdown(entry);
+      if (raw === null) return null;
       try {
-        return parseNote(slugOf(entry.name), raw ?? "");
+        return parseNote(slugOf(entry.name), raw);
       } catch (e) {
         broken.push({ path: entry.path, reason: reasonOf(e) });
         return null;
@@ -706,34 +905,111 @@ export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
     options: parseOptions(optionsRaw),
     lastRun,
     broken,
-    ...(headSha ? { headSha } : {}),
+    headSha,
   };
 }
 
-function encodeRepoPath(path: string): string {
-  return path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
-}
-
-export async function readFile(gh: GitHub, site: Site, path: string, ref?: string): Promise<string | null> {
+async function readFileDetailed(
+  gh: GitHub,
+  site: Site,
+  path: string,
+  ref?: string,
+): Promise<
+  | { status: "ok"; text: string }
+  | { status: "missing" }
+  | { status: "unreadable"; reason: string }
+> {
+  const targetRef = ref ?? site.branch;
   try {
     const entry = await gh.request<ContentEntry>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeRepoPath(path)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
+      `${repoApiPath(site.owner, site.repo)}/contents/${encodePath(path)}?ref=${encodeURIComponent(targetRef)}`,
     );
-    if (Array.isArray(entry) || entry.type !== "file" || !entry.content) return null;
-    return fromBase64(entry.content);
+    if (Array.isArray(entry) || entry.type !== "file") return { status: "missing" };
+    if (typeof entry.content === "string" && (entry.encoding === "base64" || entry.encoding === undefined)) {
+      const decoded = decodeBlobText(entry.content);
+      return decoded === null
+        ? { status: "unreadable", reason: "文件不是 UTF-8 文本" }
+        : { status: "ok", text: decoded };
+    }
+    if (typeof entry.sha === "string" && entry.sha) {
+      return await readBlobBySha(gh, site, entry.sha);
+    }
+    return { status: "unreadable", reason: "GitHub 没有返回文件内容" };
   } catch (error) {
-    if (error instanceof CoreError && error.code === "not_found") return null;
+    if (error instanceof CoreError && error.code === "not_found") return { status: "missing" };
+    if (error instanceof CoreError && error.code === "forbidden") {
+      // >1MB 文件的 Contents API 可能返回 403 too_large：按同一 ref 的目录树找到 blob sha 再读 Blob API。
+      try {
+        const tree = await tryReadTreeMap(gh, site, targetRef);
+        const sha = tree?.get(path);
+        if (sha) return await readBlobBySha(gh, site, sha);
+      } catch {
+        // fall through to unreadable
+      }
+      return { status: "unreadable", reason: "没有权限读取这个文件" };
+    }
     throw error;
   }
+}
+
+function decodeBlobText(base64: string): string | null {
+  try {
+    const clean = base64.replace(/\s+/g, "");
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+async function readBlobBySha(
+  gh: GitHub,
+  site: Site,
+  sha: string,
+): Promise<{ status: "ok"; text: string } | { status: "missing" } | { status: "unreadable"; reason: string }> {
+  try {
+    const blob = await gh.request<{ content?: string; encoding?: string }>(
+      "GET",
+      `${repoApiPath(site.owner, site.repo)}/git/blobs/${encodeURIComponent(sha)}`,
+    );
+    if (!blob || typeof blob.content !== "string" || blob.encoding !== "base64") {
+      return { status: "unreadable", reason: "GitHub Blob 响应缺少 base64 内容" };
+    }
+    const decoded = decodeBlobText(blob.content);
+    return decoded === null
+      ? { status: "unreadable", reason: "文件不是 UTF-8 文本" }
+      : { status: "ok", text: decoded };
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "not_found") return { status: "missing" };
+    if (error instanceof CoreError && (error.code === "forbidden" || error.code === "unknown")) {
+      return { status: "unreadable", reason: "GitHub 读取文件失败" };
+    }
+    throw error;
+  }
+}
+
+export async function readFile(gh: GitHub, site: Site, path: string, ref?: string): Promise<string | null> {
+  const result = await readFileDetailed(gh, site, path, ref);
+  if (result.status === "missing") return null;
+  if (result.status === "unreadable") {
+    throw new CoreError("unknown", `读取 ${path} 失败，已停止保存以免覆盖原内容。`, {
+      details: { path, reason: result.reason },
+    });
+  }
+  return result.text;
 }
 
 export async function readManifest(gh: GitHub, owner: string, repo: string, ref?: string): Promise<SiteManifest> {
   let raw: string | null = null;
   const query = ref ? `?ref=${encodeURIComponent(ref)}` : "";
   try {
-    const entry = await gh.request<ContentEntry>("GET", `/repos/${owner}/${repo}/contents/.site.json${query}`);
-    if (entry && !Array.isArray(entry) && entry.content) raw = fromBase64(entry.content);
+    const entry = await gh.request<ContentEntry>("GET", `${repoApiPath(owner, repo)}/contents/.site.json${query}`);
+    if (entry && !Array.isArray(entry) && entry.type === "file" && typeof entry.content === "string") {
+      raw = fromBase64(entry.content);
+    }
   } catch (error) {
     if (!(error instanceof CoreError) || error.code !== "not_found") throw error;
   }
@@ -748,10 +1024,11 @@ export async function readManifest(gh: GitHub, owner: string, repo: string, ref?
 
 export async function enablePages(gh: GitHub, owner: string, repo: string): Promise<void> {
   try {
-    await gh.request("POST", `/repos/${owner}/${repo}/pages`, { build_type: "workflow" });
+    await gh.request("POST", `${repoApiPath(owner, repo)}/pages`, { build_type: "workflow" });
   } catch (error) {
     if (error instanceof CoreError) {
       if (error.status === 409) return; // 已经开过
+      if (error.code === "unauthorized" || error.code === "rate_limited" || error.code === "network") throw error;
       throw new CoreError("pages_unavailable", undefined, { details: error.details });
     }
     throw error;
@@ -785,11 +1062,46 @@ async function hasManifest(gh: GitHub, owner: string, repo: string): Promise<boo
   }
 }
 
+async function tryReadTreeMap(gh: GitHub, site: Site, ref: string): Promise<Map<string, string> | null> {
+  let response: { tree?: { path?: string; type?: string; sha?: string }[]; truncated?: boolean };
+  try {
+    response = await gh.request<{ tree?: { path?: string; type?: string; sha?: string }[]; truncated?: boolean }>(
+      "GET",
+      `${repoApiPath(site.owner, site.repo)}/git/trees/${encodeRefPath(ref)}?recursive=1`,
+    );
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "not_found") return null;
+    throw error;
+  }
+  if (response.truncated) {
+    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法安全读取内容。");
+  }
+  const map = new Map<string, string>();
+  for (const entry of response.tree ?? []) {
+    if (entry.type === "blob" && typeof entry.path === "string" && typeof entry.sha === "string") {
+      map.set(entry.path, entry.sha);
+    }
+  }
+  return map;
+}
+
+function filterTreeMarkdown(tree: Map<string, string>, dir: string): { path: string; name: string }[] {
+  const prefix = `${trimSlash(dir)}/`;
+  const entries: { path: string; name: string }[] = [];
+  for (const path of tree.keys()) {
+    if (!path.startsWith(prefix)) continue;
+    const rest = path.slice(prefix.length);
+    if (!rest || rest.includes("/") || !rest.endsWith(".md")) continue;
+    entries.push({ path, name: rest });
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function listMarkdown(gh: GitHub, site: Site, dir: string, ref?: string): Promise<ContentEntry[]> {
   try {
     const entries = await gh.request<ContentEntry[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/${encodeRepoPath(dir)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
+      `${repoApiPath(site.owner, site.repo)}/contents/${encodePath(dir)}?ref=${encodeURIComponent(ref ?? site.branch)}`,
     );
     if (!Array.isArray(entries)) return [];
     return entries.filter((entry) => entry.type === "file" && entry.name.endsWith(".md"));

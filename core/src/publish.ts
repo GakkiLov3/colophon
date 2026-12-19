@@ -1,4 +1,4 @@
-import { GitHub, toBase64 } from "./github";
+import { encodeRefPath, GitHub, repoApiPath, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import type { Change, Site } from "./types";
 import { normalizeDate, notesEnabled } from "./content";
@@ -53,8 +53,10 @@ export async function publish(
 ): Promise<PublishResult | null> {
   const effective = dedupe(changes);
   if (effective.length === 0) return null;
-
-  for (const change of effective) assertAllowedPath(site, change.path);
+  for (const change of effective) {
+    assertSafeRepoPath(change.path);
+    assertAllowedPath(site, change.path);
+  }
 
   const opts = options
     ? {
@@ -94,10 +96,12 @@ export async function commitChangesDetailed(
   message: string,
   options?: CommitOptions,
 ): Promise<CommitResult> {
+  const effective = dedupe(changes);
+  for (const change of effective) assertSafeRepoPath(change.path);
   // 写入前重新确认仓库未归档：会话中可能持有旧 site 对象，归档后不能先发 blob/tree 再被 403 拒绝。
   let archived = false;
   try {
-    const repoInfo = await gh.request<{ archived?: boolean }>("GET", `/repos/${target.owner}/${target.repo}`);
+    const repoInfo = await gh.request<{ archived?: boolean }>("GET", repoApiPath(target.owner, target.repo));
     archived = Boolean(repoInfo?.archived);
   } catch (error) {
     // 测试桩或仅有写权限的委托令牌可能不暴露仓库元数据端点；此时继续原有流程。
@@ -108,35 +112,29 @@ export async function commitChangesDetailed(
       details: { owner: target.owner, repo: target.repo },
     });
   }
-  const effective = dedupe(changes);
-  const maxAttempts = options?.expectedParentSha ? 1 : 2;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    try {
-      return await commitOnce(gh, target, effective, message, options?.expectedParentSha, options?.conflictMessage);
-    } catch (error) {
-      // 只有 ref 更新（PATCH）的 409/422 才是并发冲突；blob/tree/commit 的 422 是本次请求本身有问题。
-      const retryable = error instanceof CoreError && error.code === "commit_conflict";
-      if (!retryable) throw error;
-      if (attempt === maxAttempts - 1) {
-        const msg =
-          options?.conflictMessage ??
-          (options?.expectedParentSha
-            ? "仓库刚才有新提交，请刷新后重试。"
-            : "仓库刚被改动过，再试一次就好。");
-        const localPaths = [...new Set(effective.map((change) => change.path))].sort();
-        const baseDetails =
-          error.details && typeof error.details === "object" ? { ...error.details } : {};
-        const details = {
-          ...(options?.expectedParentSha ? { expectedParentSha: options.expectedParentSha } : {}),
-          ...baseDetails,
-          localPaths,
-        };
-        throw new CoreError("commit_conflict", msg, { details });
-      }
+  // 不做无父校验的盲目重投：冲突时调用方必须重新读取远端状态并重算 diff，
+  // 绝不能把基于旧 HEAD 的删除/修改重放到新 HEAD 上。
+  try {
+    return await commitOnce(gh, target, effective, message, options?.expectedParentSha, options?.conflictMessage);
+  } catch (error) {
+    if (error instanceof CoreError && error.code === "commit_conflict") {
+      const localPaths = [...new Set(effective.map((change) => change.path))].sort();
+      const baseDetails = error.details && typeof error.details === "object" ? { ...error.details } : {};
+      const details = {
+        ...(options?.expectedParentSha ? { expectedParentSha: options.expectedParentSha } : {}),
+        ...baseDetails,
+        localPaths,
+      };
+      const msg =
+        options?.conflictMessage ??
+        (options?.expectedParentSha
+          ? "仓库刚才有新提交，请刷新后重试。"
+          : "仓库刚被改动过，请刷新后重试。");
+      throw new CoreError("commit_conflict", msg, { details });
     }
+    throw error;
   }
-  throw new CoreError("commit_conflict");
 }
 
 async function commitOnce(
@@ -147,10 +145,12 @@ async function commitOnce(
   expectedParentSha?: string,
   conflictMessage?: string,
 ): Promise<CommitResult> {
-  const base = `/repos/${target.owner}/${target.repo}`;
+  const base = repoApiPath(target.owner, target.repo);
+  const refPath = encodeRefPath(target.branch);
 
-  const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${target.branch}`);
+  const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${refPath}`);
   const parentSha = ref.object.sha;
+  if (!parentSha) throw new CoreError("unknown", "读不到仓库当前版本，请稍后重试。");
   if (expectedParentSha && parentSha !== expectedParentSha) {
     const localPaths = [...new Set(changes.map((change) => change.path))].sort();
     throw new CoreError(
@@ -210,16 +210,41 @@ async function commitOnce(
   });
 
   try {
-    await gh.request("PATCH", `${base}/git/refs/heads/${target.branch}`, {
+    await gh.request("PATCH", `${base}/git/refs/heads/${refPath}`, {
       sha: commit.sha,
       force: false,
     });
   } catch (error) {
     if (error instanceof CoreError && (error.status === 409 || error.status === 422)) {
-      throw new CoreError("commit_conflict", conflictMessage ?? "仓库刚被改动过，再试一次就好。", {
+      throw new CoreError("commit_conflict", conflictMessage ?? "仓库刚被改动过，请刷新后重试。", {
         status: error.status,
         details: error.details,
       });
+    }
+    // PATCH 响应在网络超时/5xx 时可能已经落地：对账 ref 后再决定成功、冲突还是失败。
+    const ambiguous =
+      error instanceof CoreError &&
+      (error.code === "network" || (error.status !== undefined && error.status >= 500));
+    if (ambiguous) {
+      try {
+        const current = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${refPath}`);
+        if (current?.object?.sha === commit.sha) {
+          return { commitSha: commit.sha, previousSha: parentSha, files: changes.length };
+        }
+        if (current?.object?.sha && current.object.sha !== parentSha) {
+          throw new CoreError("commit_conflict", conflictMessage ?? "仓库刚被改动过，请刷新后重试。", {
+            details: { expectedParentSha: parentSha, parentSha: current.object.sha, commitSha: commit.sha },
+          });
+        }
+      } catch (reconcileError) {
+        if (reconcileError instanceof CoreError && reconcileError.code === "commit_conflict") throw reconcileError;
+        // 对账失败时保留原始错误，但注明状态未知，调用方应刷新确认。
+        throw new CoreError(
+          "network",
+          "提交请求的状态还不确定，请刷新确认仓库是否已经更新，不要直接重复提交。",
+          { details: { commitSha: commit.sha, cause: error } },
+        );
+      }
     }
     throw error;
   }
@@ -256,20 +281,34 @@ function dedupe<T extends { path: string }>(changes: T[]): T[] {
   return [...map.values()];
 }
 
+/** 仓库相对路径的安全底线：拒绝绝对路径、反斜杠、控制字符与空/点段。 */
+export function assertSafeRepoPath(path: string): void {
+  if (
+    typeof path !== "string" ||
+    path === "" ||
+    path.startsWith("/") ||
+    path.endsWith("/") ||
+    path.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(path) ||
+    path.split("/").some((segment) => segment === "" || segment === "." || segment === ".." || segment === ".git")
+  ) {
+    throw new CoreError("invalid_input", `不安全的路径：${String(path)}`);
+  }
+}
+
 /** 只允许改内容区，防止 agent 或 UI 误伤主题代码 */
 function assertAllowedPath(site: Site, path: string): void {
-  if (path.startsWith("/") || path.includes("..") || path.includes("\\")) {
-    throw new CoreError("invalid_input", `不安全的路径：${path}`);
-  }
-  const roots = [
+  const trim = (root: string) => root.replace(/^\/+|\/+$/g, "");
+  const dirRoots = [
     site.manifest.content.posts,
     site.manifest.content.projects,
-    site.manifest.content.profile,
     ...(notesEnabled(site.manifest) && site.manifest.content.notes ? [site.manifest.content.notes] : []),
-  ].map((root) => root.replace(/^\/+|\/+$/g, ""));
+  ].map(trim);
+  const profileRoot = trim(site.manifest.content.profile);
 
-  const allowed = roots.some((root) => path === root || path.startsWith(`${root}/`));
-  if (!allowed) {
+  const inDir = dirRoots.some((root) => root !== "" && path.startsWith(`${root}/`));
+  const isProfile = profileRoot !== "" && path === profileRoot;
+  if (!inDir && !isProfile) {
     throw new CoreError("invalid_input", `Colophon 只改内容文件，不碰 ${path}。`);
   }
 }
@@ -403,6 +442,9 @@ export function validateImagePayload(name: string, base64: string): ValidatedIma
   if (typeof name !== "string" || typeof base64 !== "string") {
     throw new CoreError("invalid_input", "图片文件名和 base64 数据必须是字符串。");
   }
+  if (base64.length > 7_200_000) {
+    throw new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。");
+  }
   const dot = name.lastIndexOf(".");
   const ext = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
   if (!ext || !IMAGE_EXT.test(ext)) {
@@ -452,21 +494,44 @@ export function prepareImageUpload(input: {
   };
 }
 
-/** 读取 uploads 目录现有文件名；目录不存在视为空 */
+/** 读取 uploads 目录现有文件名；用 Git Tree 避免 Contents API 的 1000 项目录上限。 */
 export async function listUploadNames(gh: GitHub, site: Site, ref: string): Promise<string[]> {
+  let tree: { tree?: { path?: string; type?: string }[]; truncated?: boolean };
   try {
-    const listing = await gh.request<{ name?: string }[]>(
+    tree = await gh.request<{ tree?: { path?: string; type?: string }[]; truncated?: boolean }>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/contents/public/uploads?ref=${encodeURIComponent(ref)}`,
+      `${repoApiPath(site.owner, site.repo)}/git/trees/${encodeRefPath(ref)}?recursive=1`,
     );
-    if (!Array.isArray(listing)) return [];
-    return listing
-      .map((entry) => (entry && typeof entry.name === "string" ? entry.name : null))
-      .filter((name): name is string => typeof name === "string" && name !== "");
   } catch (error) {
-    if (error instanceof CoreError && error.code === "not_found") return [];
+    if (error instanceof CoreError && error.code === "not_found") {
+      // 空目录 / 老仓库没有 uploads 目录时 Git Tree 查询可能 404；退回 Contents 列表（若有）。
+      try {
+        const listing = await gh.request<{ name?: string }[]>(
+          "GET",
+          `${repoApiPath(site.owner, site.repo)}/contents/public/uploads?ref=${encodeURIComponent(ref)}`,
+        );
+        if (!Array.isArray(listing)) return [];
+        return listing
+          .map((entry) => (entry && typeof entry.name === "string" ? entry.name : null))
+          .filter((name): name is string => typeof name === "string" && name !== "");
+      } catch (inner) {
+        if (inner instanceof CoreError && inner.code === "not_found") return [];
+        throw inner;
+      }
+    }
     throw error;
   }
+  if (tree.truncated) {
+    throw new CoreError("unknown", "仓库太大，GitHub 返回了截断的目录树，暂时没法安全上传图片。");
+  }
+  const prefix = "public/uploads/";
+  const names: string[] = [];
+  for (const entry of tree.tree ?? []) {
+    if (entry.type !== "blob" || typeof entry.path !== "string" || !entry.path.startsWith(prefix)) continue;
+    const rest = entry.path.slice(prefix.length);
+    if (rest && !rest.includes("/")) names.push(rest);
+  }
+  return names;
 }
 
 /** 把图片提交到 public/uploads/，返回站内路径（以 / 开头） */
@@ -478,7 +543,7 @@ export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOp
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const ref = await gh.request<{ object: { sha: string } }>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/git/ref/heads/${encodeURIComponent(site.branch)}`,
+      `${repoApiPath(site.owner, site.repo)}/git/ref/heads/${encodeRefPath(site.branch)}`,
     );
     const parentSha = ref.object.sha;
     const existing = await listUploadNames(gh, site, parentSha);
@@ -498,7 +563,12 @@ export async function uploadImage(gh: GitHub, site: Site, options: UploadImageOp
         `colophon: upload ${prepared.fileName}`,
         { expectedParentSha: parentSha, conflictMessage: "上传时仓库刚有新提交，请重试。" },
       );
-      options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
+      // 提交已经成功落地；回调失败只影响调用方的本地状态对齐，不能误导用户再次上传。
+      try {
+        options.onCommitted?.({ commitSha: committed.commitSha, previousSha: committed.previousSha });
+      } catch {
+        // ignore callback failure after successful commit
+      }
       return prepared.sitePath;
     } catch (error) {
       lastError = error;

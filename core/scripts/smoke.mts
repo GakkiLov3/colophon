@@ -90,31 +90,38 @@ const updated = { ...original, tagline: `smoke test ${stamp}` };
 
 console.log("\n发布中…");
 const started = Date.now();
-const result = await publish(gh, site, [profileChange(site.manifest, updated)]);
-if (!result) throw new Error("没有产生任何改动");
-console.log(`  commit ${result.commitSha.slice(0, 7)} · ${result.files} 个文件`);
+let published = false;
+let buildFailed = false;
+try {
+  const result = await publish(gh, site, [profileChange(site.manifest, updated)]);
+  if (!result) throw new Error("没有产生任何改动");
+  published = true;
+  console.log(`  commit ${result.commitSha.slice(0, 7)} · ${result.files} 个文件`);
 
-const watched = await waitForCommitRun(gh, {
-  owner: site.owner,
-  repo: site.repo,
-  commitSha: result.commitSha,
-  intervalMs: 3000,
-  onUpdate: (run) => console.log(`  ${run.status} ${run.conclusion ?? ""} +${Math.round((Date.now() - started) / 1000)}s`),
-});
-console.log(`构建：${watched.run.conclusion} · ${Math.round((Date.now() - started) / 1000)} 秒`);
-
-if (watched.run.conclusion !== "success") {
-  console.error("构建失败，保留现场，自己去 Actions 页面看：", watched.run.url);
-  process.exit(1);
-}
-
-const revert = await publish(gh, site, [profileChange(site.manifest, original)]);
-if (revert) {
-  const back = await waitForCommitRun(gh, {
+  const watched = await waitForCommitRun(gh, {
     owner: site.owner,
     repo: site.repo,
-    commitSha: revert.commitSha,
+    commitSha: result.commitSha,
     intervalMs: 3000,
+    onUpdate: (run) => console.log(`  ${run.status} ${run.conclusion ?? ""} +${Math.round((Date.now() - started) / 1000)}s`),
   });
-  console.log(`还原：${back.run.conclusion}\n`);
+  console.log(`构建：${watched.run.conclusion} · ${Math.round((Date.now() - started) / 1000)} 秒`);
+  if (watched.run.conclusion !== "success") {
+    buildFailed = true;
+    console.error("构建失败，保留现场，自己去 Actions 页面看：", watched.run.url);
+  }
+} finally {
+  if (published) {
+    const revert = await publish(gh, site, [profileChange(site.manifest, original)]);
+    if (revert) {
+      const back = await waitForCommitRun(gh, {
+        owner: site.owner,
+        repo: site.repo,
+        commitSha: revert.commitSha,
+        intervalMs: 3000,
+      });
+      console.log(`还原：${back.run.conclusion}\n`);
+    }
+  }
 }
+if (buildFailed) process.exitCode = 1;

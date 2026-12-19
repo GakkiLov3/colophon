@@ -98,6 +98,7 @@ export function readOption(options: Record<string, unknown>, key: string): unkno
   let current: unknown = options;
   for (const part of splitPath(key)) {
     if (!current || typeof current !== "object") return undefined;
+    if (!Object.prototype.hasOwnProperty.call(current, part)) return undefined;
     current = (current as Record<string, unknown>)[part];
   }
   return current;
@@ -134,7 +135,8 @@ export function optionValue(option: SiteOption, options: Record<string, unknown>
   }
   if (option.type === "select") {
     const value = typeof stored === "string" ? stored : String(option.default ?? "");
-    const allowed = (option.choices ?? []).map((choice) => choice.value);
+    const choices = Array.isArray(option.choices) ? option.choices : [];
+    const allowed = choices.map((choice) => choice.value);
     return allowed.length === 0 || allowed.includes(value) ? value : String(option.default ?? allowed[0] ?? "");
   }
   return typeof stored === "string" ? stored : String(option.default ?? "");
@@ -147,10 +149,17 @@ export function optionSupported(manifest: SiteManifest, option: SiteOption): boo
   return Array.isArray(provides) && provides.includes(option.requires);
 }
 
+function declaredOptions(manifest: SiteManifest): SiteOption[] {
+  return (Array.isArray(manifest.options) ? manifest.options : []).filter(
+    (option): option is SiteOption =>
+      !!option && typeof option === "object" && !Array.isArray(option) && typeof (option as SiteOption).key === "string",
+  );
+}
+
 /** 学生设过的、且主题声明过并确实支持的那部分，组成一份"当前生效值" */
 export function effectiveOptions(manifest: SiteManifest, options: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
-  for (const option of manifest.options ?? []) {
+  for (const option of declaredOptions(manifest)) {
     if (!optionSupported(manifest, option)) continue;
     result[option.key] = optionValue(option, options);
   }
@@ -165,12 +174,39 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * 把局部选项补丁叠到现有选项上：identity / menu 支持 null 清空，
  * 非法类型保留下来交给 validateOptions / validateIdentityAndMenu 报错。
  */
-function deepMergeObjects(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+function assertNoForbiddenKeys(value: unknown, depth = 0): void {
+  if (depth > 40) throw new CoreError("invalid_input", "站点设置嵌套过深。");
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) assertNoForbiddenKeys(item, depth + 1);
+    return;
+  }
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    const segments = key.split(".");
+    if (segments.some((part) => FORBIDDEN_PATH_PARTS.has(part))) {
+      throw new CoreError("invalid_input", "站点设置包含不允许的字段名。");
+    }
+    assertNoForbiddenKeys(item, depth + 1);
+  }
+}
+
+function deepMergeObjects(
+  base: Record<string, unknown>,
+  patch: Record<string, unknown>,
+  depth = 0,
+): Record<string, unknown> {
+  if (depth > 40) throw new CoreError("invalid_input", "站点设置嵌套过深。");
   const result: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
+    if (FORBIDDEN_PATH_PARTS.has(key)) {
+      throw new CoreError("invalid_input", "站点设置包含不允许的字段名。");
+    }
     const current = result[key];
-    result[key] = isPlainObject(current) && isPlainObject(value) ? deepMergeObjects(current, value) : value;
+    result[key] =
+      isPlainObject(current) && isPlainObject(value)
+        ? deepMergeObjects(current, value, depth + 1)
+        : value;
   }
   return result;
 }
@@ -185,6 +221,7 @@ export function applyOptionPatch(
   base: Record<string, unknown>,
   patch: Record<string, unknown>,
 ): Record<string, unknown> {
+  assertNoForbiddenKeys(patch);
   let merged = base;
   for (const [key, value] of Object.entries(patch)) {
     if (key === "identity") {
@@ -269,6 +306,7 @@ export function prepareOptionsUpdate(
   patch: Record<string, unknown>,
 ): PreparedOptionsUpdate {
   if (!isPlainObject(patch)) throw new CoreError("invalid_input", "站点设置格式不对。");
+  assertNoForbiddenKeys(current);
   const merged = applyOptionPatch(current, patch);
   const normalized = normalizeLangOption(merged, manifest);
   const issues = [
@@ -300,7 +338,7 @@ function collectLeafPaths(value: unknown, prefix: string, out: string[]): void {
 /** 换主题时只保留目标主题仍认识的选项（以及站点级 / 隐藏内置键），避免旧主题的自定义键卡死校验。 */
 export function pruneOptionsForManifest(options: Record<string, unknown>, manifest: SiteManifest): Record<string, unknown> {
   const allowed = new Set<string>([...SITE_LEVEL_ALLOWED_PATHS, ...HIDDEN_THEME_OPTION_KEYS]);
-  for (const option of manifest.options ?? []) allowed.add(option.key);
+  for (const option of declaredOptions(manifest)) allowed.add(option.key);
   const leaves: string[] = [];
   collectLeafPaths(options, "", leaves);
   let next: Record<string, unknown> = {};
@@ -315,7 +353,7 @@ export function pruneOptionsForManifest(options: Record<string, unknown>, manife
 /** 校验 site.json 的站点级结构、白名单与敏感字段，防止把未知设置或凭据写进公开仓库。 */
 function validateSiteSettingPaths(options: Record<string, unknown>, manifest: SiteManifest, issues: Issue[]): void {
   const allowed = new Set<string>([...SITE_LEVEL_ALLOWED_PATHS, ...HIDDEN_THEME_OPTION_KEYS]);
-  for (const option of manifest.options ?? []) allowed.add(option.key);
+  for (const option of declaredOptions(manifest)) allowed.add(option.key);
 
   const leaves: string[] = [];
   collectLeafPaths(options, "", leaves);
@@ -394,8 +432,8 @@ function validateSiteSettingPaths(options: Record<string, unknown>, manifest: Si
 
 export function validateOptions(options: Record<string, unknown>, manifest: SiteManifest): Issue[] {
   const issues: Issue[] = [];
-  const declaredKeys = new Set<string>((manifest.options ?? []).map((option) => option.key));
-  for (const option of manifest.options ?? []) {
+  const declaredKeys = new Set<string>(declaredOptions(manifest).map((option) => option.key));
+  for (const option of declaredOptions(manifest)) {
     if (!optionSupported(manifest, option)) continue;
     const stored = readOption(options, option.key);
     if (stored === undefined) continue;
@@ -443,7 +481,8 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
       });
     }
     if (option.type === "select") {
-      const allowed = (option.choices ?? []).map((choice) => choice.value);
+      const choices = Array.isArray(option.choices) ? option.choices : [];
+      const allowed = choices.map((choice) => choice.value);
       if (typeof stored !== "string" || (allowed.length > 0 && !allowed.includes(stored))) {
         issues.push({
           level: "error",
@@ -518,7 +557,11 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
           message: `菜单超过 ${MENU_MAX} 项，导航会放不下。`,
         });
       }
-      const allowed = new Set((manifest.routes ?? []).map((route) => route.path));
+      const allowed = new Set(
+        (Array.isArray(manifest.routes) ? manifest.routes : [])
+          .map((route) => (route && typeof route === "object" ? (route as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === "string"),
+      );
       menu.forEach((item, index) => {
         const link = item as Record<string, unknown>;
         if (!link || typeof link.label !== "string" || link.label.trim() === "") {
@@ -624,7 +667,8 @@ const LEGACY_ROUTE_MAP: Record<string, string> = {
 export function pruneMenu(menu: unknown, routes: { path: string }[] | undefined): unknown[] {
   if (!Array.isArray(menu)) return [];
   const byNorm = new Map<string, string>();
-  for (const route of routes ?? []) {
+  for (const route of Array.isArray(routes) ? routes : []) {
+    if (!route || typeof route !== "object" || typeof (route as { path?: unknown }).path !== "string") continue;
     byNorm.set(normalizeRoute(route.path), route.path);
   }
   if (byNorm.size === 0) return menu;

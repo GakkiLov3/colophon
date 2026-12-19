@@ -1,4 +1,5 @@
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { CoreError } from "./errors";
 import type { Change, ContentTranslation, Note, Post, Profile, Project, SiteManifest, SiteState } from "./types";
 
 export interface RawDoc {
@@ -44,8 +45,39 @@ const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n
 export function splitFrontmatter(raw: string): RawDoc {
   const match = raw.match(FRONTMATTER);
   if (!match) return { data: {}, body: raw.trim() };
-  const data = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.split("\n")[0] : "YAML 解析失败";
+    throw new CoreError("invalid_input", `frontmatter 不是合法的 YAML：${reason}`);
+  }
+  const data = (parsed ?? {}) as Record<string, unknown>;
+  if (data && typeof data === "object") assertNoCycles(data);
   return { data: data && typeof data === "object" ? data : {}, body: raw.slice(match[0].length).trim() };
+}
+
+/** YAML alias 可以造出循环引用；保留进 extra 会在序列化时死循环或丢数据。 */
+function assertNoCycles(root: unknown): void {
+  const path = new Set<object>();
+  const walk = (value: unknown, depth: number): void => {
+    if (!value || typeof value !== "object") return;
+    if (depth > 40) throw new CoreError("invalid_input", "frontmatter 嵌套过深。");
+    if (path.has(value)) throw new CoreError("invalid_input", "frontmatter 里含有循环引用，无法安全保存。");
+    path.add(value);
+    const children = Array.isArray(value)
+      ? value
+      : Object.getOwnPropertyDescriptors(value);
+    if (Array.isArray(children)) {
+      for (const item of children) walk(item, depth + 1);
+    } else {
+      for (const descriptor of Object.values(children)) {
+        if ("value" in descriptor) walk(descriptor.value, depth + 1);
+      }
+    }
+    path.delete(value);
+  };
+  walk(root, 0);
 }
 
 /** JSON 字符串就是合法的 YAML 双引号标量，省掉自己写转义 */
@@ -191,6 +223,9 @@ function parseLangFields(data: Record<string, unknown>): { lang?: string; transl
 
 export function parsePost(slug: string, raw: string): Post {
   const { data, body } = splitFrontmatter(raw);
+  if (data.tags !== undefined && data.tags !== null && !Array.isArray(data.tags)) {
+    throw new CoreError("invalid_input", "frontmatter 的 tags 必须是数组。");
+  }
   const extra = extraFields(data, POST_KNOWN);
   return {
     slug,
@@ -308,7 +343,7 @@ export function parseProfile(raw: string): Profile {
   let data: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object") data = parsed as Record<string, unknown>;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed as Record<string, unknown>;
   } catch {
     data = {};
   }
@@ -422,10 +457,14 @@ export function normalizeDate(value: unknown): string {
       }
       return text;
     }
+    // 无时区的 YYYY-MM-DDTHH:mm 是用户写的字面本地时间：直接取日期部分，
+    // 不按运行环境时区转 UTC（否则东八区凌晨会退到前一天）。
+    const naive = text.match(/^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/);
+    if (naive?.[1]) return normalizeDate(naive[1]);
     const parsed = new Date(text);
     if (Number.isNaN(parsed.getTime())) return "";
-    // 带时间的按 UTC；纯日期（如 "Mar 18 2024"）按本地日期，避免被时区推到前一天
-    return /[T:]/.test(text) ? isoDateUTC(parsed) : isoDateLocal(parsed);
+    // 带时区的按 UTC；纯日期（如 "Mar 18 2024"）按本地日期，避免被时区推到前一天
+    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text) ? isoDateUTC(parsed) : isoDateLocal(parsed);
   }
   return "";
 }

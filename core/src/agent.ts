@@ -1,11 +1,12 @@
-import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START, renderAgentsGuide } from "./agents-guide";
+import { AGENTS_GUIDE_END, AGENTS_GUIDE_PATH, AGENTS_GUIDE_START, mergeAgentsGuide, renderAgentsGuide } from "./agents-guide";
 import { validateIdentityAndMenu, validateOptions } from "./options";
-import { isValidSlug, notePath, notesEnabled, parseContentFilename, postPath, postTranslationPath, profilePath, projectPath, projectTranslationPath } from "./content";
+import { isValidSlug, notePath, notesEnabled, parseContentFilename, parseNote, parsePostFile, parseProfile, parseProjectFile, postPath, postTranslationPath, profilePath, projectPath, projectTranslationPath } from "./content";
 import { CoreError } from "./errors";
 import type { GitHub } from "./github";
 import { commitChangesDetailed, validateImagePayload, type CommitResult, type FileChange } from "./publish";
 import type { Change, Issue, Site, SiteManifest, SiteState } from "./types";
-import { validateNote, validatePost, validateProfile, validateProject } from "./validate";
+import { readFile } from "./site";
+import { validateManifest, validateNote, validatePost, validateProfile, validateProject } from "./validate";
 
 export const AGENT_OPTIONS_PATH = "src/data/site.json";
 
@@ -137,6 +138,12 @@ export async function commitAgentChanges(
   if (changes.length === 0) throw new CoreError("invalid_input", "没有待发布的改动。");
   const seen = new Set<string>();
   const { manifest } = site;
+  const manifestIssues = validateManifest(manifest).filter((issue) => issue.level === "error");
+  if (manifestIssues.length > 0) {
+    throw new CoreError("invalid_manifest", `.site.json 结构不正确：${manifestIssues[0]?.message ?? "格式不对"}`, {
+      details: { issues: manifestIssues },
+    });
+  }
   const profile = trimSlash(profilePath(manifest));
   const notesDir = notesEnabled(manifest) && manifest.content.notes ? trimSlash(manifest.content.notes) : null;
   const kinds = new Set<string>();
@@ -221,7 +228,10 @@ export async function commitAgentChanges(
         end > start &&
         change.content.slice(start, end + AGENTS_GUIDE_END.length) === block;
       if (!unique) {
-        throw new CoreError("invalid_input", "AGENTS.md 只能通过 Colophon 管理的指南块更新。");
+        throw new CoreError(
+          "invalid_input",
+          "AGENTS.md 只能更新 Colophon 管理的指南块，标记外的自定义内容必须原样保留。",
+        );
       }
       kinds.add("agent guide");
     } else if (path === AGENT_OPTIONS_PATH) {
@@ -232,6 +242,14 @@ export async function commitAgentChanges(
         throw new CoreError("invalid_input", "站点设置不是合法的 JSON。");
       }
       if (!isPlainObject(parsed)) throw new CoreError("invalid_input", "站点设置格式不对。");
+      const optionIssues = [
+        ...validateOptions(parsed, manifest),
+        ...validateIdentityAndMenu(parsed, manifest),
+      ];
+      const firstError = optionIssues.find((issue) => issue.level === "error");
+      if (firstError) {
+        throw new CoreError("invalid_input", firstError.message, { details: { issues: optionIssues } });
+      }
       kinds.add("site settings");
     } else if (path === profile) {
       let parsed: unknown;
@@ -241,17 +259,67 @@ export async function commitAgentChanges(
         throw new CoreError("invalid_input", "个人资料不是合法的 JSON。");
       }
       if (!isPlainObject(parsed)) throw new CoreError("invalid_input", "个人资料格式不对。");
+      const profileIssues = validateProfile(parseProfile(change.content)).filter((issue) => issue.level === "error");
+      if (profileIssues.length > 0) {
+        throw new CoreError("invalid_input", profileIssues[0]!.message, { details: { issues: profileIssues } });
+      }
       kinds.add("profile");
     } else if (assertMarkdownIn(change, manifest.content.posts, "文章", true)) {
+      const fileName = change.path.slice(`${trimSlash(manifest.content.posts)}/`.length);
+      let issues: Issue[];
+      try {
+        issues = validatePost(parsePostFile(fileName, change.content));
+      } catch (error) {
+        throw error instanceof CoreError ? error : new CoreError("invalid_input", error instanceof Error ? error.message : "文章格式不对。");
+      }
+      const firstError = issues.find((issue) => issue.level === "error");
+      if (firstError) throw new CoreError("invalid_input", firstError.message, { details: { issues } });
       kinds.add("posts");
     } else if (assertMarkdownIn(change, manifest.content.projects, "作品", true)) {
+      const fileName = change.path.slice(`${trimSlash(manifest.content.projects)}/`.length);
+      let issues: Issue[];
+      try {
+        issues = validateProject(parseProjectFile(fileName, change.content));
+      } catch (error) {
+        throw error instanceof CoreError ? error : new CoreError("invalid_input", error instanceof Error ? error.message : "作品格式不对。");
+      }
+      const firstError = issues.find((issue) => issue.level === "error");
+      if (firstError) throw new CoreError("invalid_input", firstError.message, { details: { issues } });
       kinds.add("projects");
     } else if (notesDir && assertMarkdownIn(change, notesDir, "小笺")) {
+      const fileName = change.path.slice(`${notesDir}/`.length);
+      const slug = fileName.replace(/\.md$/, "");
+      let issues: Issue[];
+      try {
+        issues = validateNote(parseNote(slug, change.content));
+      } catch (error) {
+        throw error instanceof CoreError ? error : new CoreError("invalid_input", error instanceof Error ? error.message : "小笺格式不对。");
+      }
+      const firstError = issues.find((issue) => issue.level === "error");
+      if (firstError) throw new CoreError("invalid_input", firstError.message, { details: { issues } });
       kinds.add("notes");
     } else {
       throw new CoreError("invalid_input", "Agent 只能修改 Colophon 内容文件或站点设置。");
     }
     files.push({ path, content: change.content });
+  }
+
+  // AGENTS.md 需要对照远端当前文件校验标记外用户内容没有被改写；放到所有路径校验之后，
+  // 这样非法路径组合在发起任何网络请求前就被拒绝。
+  const guideChange = files.find((file) => file.path === AGENTS_GUIDE_PATH);
+  if (guideChange && typeof guideChange.content === "string") {
+    const existingGuide = await readFile(gh, site, AGENTS_GUIDE_PATH, options.expectedParentSha ?? site.branch);
+    const expected = mergeAgentsGuide(existingGuide, renderAgentsGuide(site));
+    const content = guideChange.content;
+    const allowed =
+      content === expected ||
+      (expected.endsWith("\n") && content === expected.slice(0, -1));
+    if (!allowed) {
+      throw new CoreError(
+        "invalid_input",
+        "AGENTS.md 只能更新 Colophon 管理的指南块，标记外的自定义内容必须原样保留。",
+      );
+    }
   }
 
   const parts = [...kinds];

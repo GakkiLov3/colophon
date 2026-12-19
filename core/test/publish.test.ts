@@ -97,7 +97,7 @@ describe("publish", () => {
     ).rejects.toBeInstanceOf(CoreError);
   });
 
-  it("retries once on a ref conflict", async () => {
+  it("does not blindly replay stale changes after a ref conflict", async () => {
     let patches = 0;
     const { gh } = makeGitHub((call) => {
       if (call.path === `${API}/git/ref/heads/main`) return { body: { object: { sha: "parent" } } };
@@ -107,14 +107,15 @@ describe("publish", () => {
       if (call.path === `${API}/git/commits`) return { body: { sha: "new-commit" } };
       if (call.path === `${API}/git/refs/heads/main`) {
         patches += 1;
-        return patches === 1 ? { status: 422, body: { message: "Update is not a fast forward" } } : { body: {} };
+        return { status: 422, body: { message: "Update is not a fast forward" } };
       }
       return { status: 404, body: {} };
     });
 
-    const result = await publish(gh, site, [{ path: "src/content/posts/a.md", content: "x" }]);
-    expect(result?.commitSha).toBe("new-commit");
-    expect(patches).toBe(2);
+    await expect(publish(gh, site, [{ path: "src/content/posts/a.md", content: "x" }])).rejects.toMatchObject({
+      code: "commit_conflict",
+    });
+    expect(patches).toBe(1);
   });
 
   it("commitChangesDetailed returns previousSha and rejects stale expectedParentSha without retrying", async () => {

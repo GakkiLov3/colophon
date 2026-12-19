@@ -7,6 +7,24 @@ export interface GitHubOptions {
   fetchImpl?: typeof fetch;
   /** 单次 API 请求超时时间（毫秒），默认 30 秒；超时统一映射为受控 network 错误。 */
   timeoutMs?: number;
+  /** 幂等 GET/HEAD 在 429/5xx 时的最大重试次数（默认 2，设为 0 可关闭）。 */
+  maxRetries?: number;
+  /** 退避基础间隔（毫秒），默认 300；只为测试加速而暴露。 */
+  retryBaseMs?: number;
+}
+
+/** 仓库路径按段编码，保留 `/` 作为路径分隔符。 */
+export function encodeRepoPath(path: string): string {
+  return path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+}
+
+/** Git ref（分支名可含 `/`）按段编码，`#`、`?`、空格不会截断 URL。 */
+export function encodeRefPath(ref: string): string {
+  return encodeRepoPath(ref);
+}
+
+export function repoApiPath(owner: string, repo: string): string {
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
 export interface GitHubUser {
@@ -21,12 +39,16 @@ export class GitHub {
   private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly retryBaseMs: number;
 
   constructor(options: GitHubOptions) {
     this.token = options.token;
     this.baseUrl = (options.baseUrl ?? "https://api.github.com").replace(/\/+$/, "");
     this.userAgent = options.userAgent ?? "Colophon/0.1";
     this.timeoutMs = options.timeoutMs ?? 30_000;
+    this.maxRetries = Math.max(0, options.maxRetries ?? 2);
+    this.retryBaseMs = Math.max(0, options.retryBaseMs ?? 300);
     // 浏览器的 window.fetch 必须以 window 为 this 调用，否则 Illegal invocation。
     // Node 的 fetch 不挑，但 bind 一下两边都安全。
     this.fetchImpl = (options.fetchImpl ?? fetch).bind(globalThis);
@@ -43,7 +65,7 @@ export class GitHub {
       variables,
     });
     if (data.errors?.length) {
-      throw new CoreError("unknown", data.errors[0]?.message ?? "GraphQL 查询失败", { details: data.errors });
+      throw new CoreError("unknown", "GraphQL 查询失败，请稍后重试。");
     }
     if (!data.data) throw new CoreError("unknown", "GraphQL 没有返回数据");
     return data.data;
@@ -77,46 +99,99 @@ export class GitHub {
     };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
-    // no-store：GitHub 的 API 响应会带 cache-control，浏览器会缓存 GET，
-    // 导致发布后轮询构建时一直看到发布前的旧列表。
-    const controller = new AbortController();
-    const timer = globalThis.setTimeout(() => controller.abort(), this.timeoutMs);
-    const init: RequestInit = { method, headers, cache: "no-store", signal: controller.signal };
-    if (body !== undefined) init.body = JSON.stringify(body);
+    const methodUpper = method.toUpperCase();
+    const idempotent = methodUpper === "GET" || methodUpper === "HEAD";
+    const maxAttempts = idempotent ? this.maxRetries + 1 : 1;
 
-    let response: Response;
-    let text: string;
-    try {
-      response = await this.fetchImpl(url, init);
-      if (response.status === 204) return undefined as T;
-      text = await response.text();
-    } catch (error) {
-      throw new CoreError("network", undefined, { details: error });
-    } finally {
-      globalThis.clearTimeout(timer);
-    }
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      // no-store：GitHub 的 API 响应会带 cache-control，浏览器会缓存 GET，
+      // 导致发布后轮询构建时一直看到发布前的旧列表。
+      const controller = new AbortController();
+      const timer = globalThis.setTimeout(() => controller.abort(), this.timeoutMs);
+      const init: RequestInit = { method, headers, cache: "no-store", signal: controller.signal };
+      if (body !== undefined) init.body = JSON.stringify(body);
 
-    if (response.status === 204) return undefined as T;
-    let data: unknown = undefined;
-    if (text) {
+      let response: Response;
+      let text: string;
       try {
-        data = JSON.parse(text);
-      } catch {
-        data = text;
+        response = await this.fetchImpl(url, init);
+        if (response.status === 204) return undefined as T;
+        text = await response.text();
+      } catch (error) {
+        throw new CoreError("network", undefined, { details: error });
+      } finally {
+        globalThis.clearTimeout(timer);
       }
-    }
 
-    if (!response.ok) {
-      let message = `GitHub ${response.status}`;
-      if (data && typeof data === "object" && "message" in data) {
-        const raw = (data as { message?: unknown }).message;
-        if (typeof raw === "string" && raw !== "") message = raw;
+      if (response.status === 204) return undefined as T;
+      const retryableStatus = response.status === 429 || (response.status >= 500 && response.status <= 599);
+      if (idempotent && retryableStatus && attempt < maxAttempts - 1) {
+        const delay = retryDelayMs(response.headers, attempt, this.retryBaseMs);
+        if (delay !== null) {
+          await sleep(delay);
+          continue;
+        }
       }
-      throw mapError(response, message, data);
-    }
 
-    return data as T;
+      let data: unknown = undefined;
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+      }
+
+      if (!response.ok) {
+        let message = `GitHub ${response.status}`;
+        if (data && typeof data === "object" && "message" in data) {
+          const raw = (data as { message?: unknown }).message;
+          if (typeof raw === "string" && raw !== "") message = raw;
+        }
+        throw mapError(response, message, data);
+      }
+
+      if (text !== "" && (typeof data === "string" || data === undefined)) {
+        throw new CoreError("unknown", "GitHub 返回了无法解析的响应，请稍后重试。", {
+          status: response.status,
+        });
+      }
+      return data as T;
+    }
+    throw new CoreError("network");
   }
+}
+
+function retryDelayMs(headers: Headers, attempt: number, baseMs: number): number | null {
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter !== null) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      const ms = seconds * 1000;
+      // 长时间限流不在请求里干等，直接把受控错误交给调用方。
+      return ms > 5_000 ? null : ms;
+    }
+    const at = Date.parse(retryAfter);
+    if (!Number.isNaN(at)) {
+      const ms = Math.max(0, at - Date.now());
+      return ms > 5_000 ? null : ms;
+    }
+  }
+  const remaining = headers.get("x-ratelimit-remaining");
+  const reset = headers.get("x-ratelimit-reset");
+  if (remaining === "0" && reset !== null) {
+    const seconds = Number(reset);
+    if (Number.isFinite(seconds)) {
+      const ms = Math.max(0, seconds * 1000 - Date.now());
+      return ms > 5_000 ? null : ms;
+    }
+  }
+  if (headers.get("x-ratelimit-remaining") === "0") return null;
+  return baseMs * 2 ** attempt;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function mapError(response: Response, message: string, data: unknown): CoreError {
@@ -131,17 +206,20 @@ function mapError(response: Response, message: string, data: unknown): CoreError
     return new CoreError("rate_limited", undefined, { status: response.status, details: data });
   }
   if (response.status === 403 && /repository (?:was|is) archived/.test(lowerMessage)) {
-    return new CoreError("repo_archived", message, { status: 403, details: data });
+    return new CoreError("repo_archived", "该仓库已归档，请先在 GitHub 取消归档。", { status: 403, details: data });
   }
   switch (response.status) {
     case 401:
       return new CoreError("unauthorized", undefined, { status: 401, details: data });
     case 403:
-      return new CoreError("forbidden", message, { status: 403, details: data });
+      return new CoreError("forbidden", undefined, { status: 403, details: data });
     case 404:
       return new CoreError("not_found", undefined, { status: 404, details: data });
     default:
-      return new CoreError("unknown", message, { status: response.status, details: data });
+      return new CoreError("unknown", `GitHub 请求失败（HTTP ${response.status}）。`, {
+        status: response.status,
+        details: data,
+      });
   }
 }
 

@@ -18,7 +18,7 @@ const blankPost = {
   description: "",
   tags: [],
   cover: "",
-  body: "",
+  body: "Body",
 };
 const blankProject = {
   slug: "demo",
@@ -27,7 +27,7 @@ const blankProject = {
   link: "",
   description: "",
   order: 1,
-  body: "",
+  body: "Body",
 };
 const blankProfile = { name: "A", tagline: "", avatar: "", bio: "", email: "", social: [] };
 
@@ -197,7 +197,10 @@ describe("updateOptions (0.4.1)", () => {
       expect((error as CoreError).code).toBe("invalid_manifest");
     }
     for (const bad of [null, [], {}, "broken", { ...manifest, content: { ...manifest.content, notes: 7 } }]) {
-      const { gh } = makeGitHub(() => ({ body: { content: toBase64(JSON.stringify(bad)), type: "file" } }));
+      const { gh } = makeGitHub((call) => {
+        if (call.path.includes("/git/ref/heads/")) return { body: { object: { sha: "head" } } };
+        return { body: { content: toBase64(JSON.stringify(bad)), type: "file" } };
+      });
       await expect(planRollback(gh, site, "old")).rejects.toMatchObject({ code: "invalid_manifest" });
     }
   });

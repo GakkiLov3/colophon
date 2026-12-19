@@ -7,6 +7,7 @@ import {
   renderAgentsGuide,
   validateSiteState,
 } from "../src/index";
+import { toBase64 } from "../src/github";
 import { makeGitHub, manifest, site } from "./helpers";
 
 const notesManifest = {
@@ -141,8 +142,13 @@ describe("validateSiteState", () => {
 });
 
 describe("commitAgentChanges", () => {
-  function stubServer(parentSha = "p", actualHead = parentSha) {
+  function stubServer(parentSha = "p", actualHead = parentSha, existingGuide: string | null = null) {
     return (call: { method: string; path: string; body: unknown }) => {
+      if (call.path.startsWith("/repos/student/student.github.io/contents/AGENTS.md")) {
+        return existingGuide === null
+          ? { status: 404, body: { message: "not found" } }
+          : { body: { content: toBase64(existingGuide), type: "file", encoding: "base64" } };
+      }
       if (call.path === "/repos/student/student.github.io/git/ref/heads/main") {
         return { body: { object: { sha: actualHead } } };
       }
@@ -160,14 +166,18 @@ describe("commitAgentChanges", () => {
   it("commits allowed content/options changes in one commit with the expected parent", async () => {
     const { gh, calls } = makeGitHub(stubServer("p", "p"));
     const guideSite = { ...baseSite, manifest: { ...notesManifest, id: "fuwari" } };
+    const validPost = '---\ntitle: "Hello"\npublished: 2026-12-18\ndescription: ""\ntags: []\ncover: ""\n---\n\nBody\n';
+    const validProject = '---\ntitle: "P"\ncover: ""\nlink: ""\ndescription: ""\norder: 1\n---\n\nBody\n';
+    const validNote = '---\ndate: 2026-12-18\n---\n\nNote\n';
+    const validProfile = JSON.stringify({ name: "Student", tagline: "", avatar: "", bio: "", email: "", social: [] });
     const result = await commitAgentChanges(
       gh,
       guideSite,
       [
-        { path: "src/content/posts/hello.md", content: "post" },
-        { path: "src/content/projects/p.md", content: "project" },
-        { path: "src/content/notes/n.md", content: "note" },
-        { path: "src/data/profile.json", content: "{}" },
+        { path: "src/content/posts/hello.md", content: validPost },
+        { path: "src/content/projects/p.md", content: validProject },
+        { path: "src/content/notes/n.md", content: validNote },
+        { path: "src/data/profile.json", content: validProfile },
         { path: "src/data/site.json", content: "{}" },
         { path: "AGENTS.md", content: renderAgentsGuide(guideSite) },
       ],
@@ -211,8 +221,10 @@ describe("commitAgentChanges", () => {
     const guideSite = { ...baseSite, manifest: { ...notesManifest, id: "fuwari" } };
     const block = renderAgentsGuide(guideSite);
     const withHuman = `# My own notes\n\n${block}\n\nCustom notes after the block.\n`;
-    const { gh, calls } = makeGitHub(stubServer("p", "p"));
-    const result = await commitAgentChanges(gh, guideSite, [{ path: "AGENTS.md", content: withHuman }]);
+    const oldBlock = block.replace("Colophon 站点 — Agent 指南", "Colophon 旧版指南");
+    const existingGuide = `# My own notes\n\n${oldBlock}\n\nCustom notes after the block.\n`;
+    const { gh, calls } = makeGitHub(stubServer("p", "p", existingGuide));
+    const result = await commitAgentChanges(gh, guideSite, [{ path: "AGENTS.md", content: withHuman }], { expectedParentSha: "p" });
     expect(result).toMatchObject({ commitSha: "c1", previousSha: "p", files: 1 });
     expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
 

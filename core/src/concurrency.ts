@@ -1,5 +1,5 @@
 import { CoreError } from "./errors";
-import type { GitHub } from "./github";
+import { encodeRefPath, repoApiPath, type GitHub } from "./github";
 import type { RepoTarget } from "./publish";
 
 /**
@@ -42,7 +42,7 @@ interface TreeResponse {
 export async function getBranchHead(gh: GitHub, target: RepoTarget): Promise<string> {
   const ref = await gh.request<{ object?: { sha?: string } } | null>(
     "GET",
-    `/repos/${target.owner}/${target.repo}/git/ref/heads/${target.branch}`,
+    `${repoApiPath(target.owner, target.repo)}/git/ref/heads/${encodeRefPath(target.branch)}`,
   );
   const sha = ref?.object?.sha;
   if (!sha) throw new CoreError("unknown", "读不到仓库当前版本。");
@@ -56,7 +56,7 @@ async function readBlobMap(
 ): Promise<{ map: Map<string, string>; truncated: boolean }> {
   const tree = await gh.request<TreeResponse>(
     "GET",
-    `/repos/${target.owner}/${target.repo}/git/trees/${encodeURIComponent(sha)}?recursive=1`,
+    `${repoApiPath(target.owner, target.repo)}/git/trees/${encodeRefPath(sha)}?recursive=1`,
   );
   const map = new Map<string, string>();
   for (const entry of tree.tree ?? []) {

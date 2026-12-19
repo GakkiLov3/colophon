@@ -38,6 +38,15 @@ export function validatePost(post: Post): Issue[] {
       hint: "例如 2026-12-11。",
     });
   }
+  if (!post.body.trim()) {
+    issues.push({
+      level: "error",
+      path: at("body"),
+      code: "post_empty",
+      message: "文章正文不能为空。",
+      hint: "写一段正文再保存。",
+    });
+  }
   if (post.description.length > 200) {
     issues.push({ level: "warning", path: at("description"), code: "description_long", message: "摘要超过 200 字，卡片上放不下。" });
   }
@@ -129,6 +138,15 @@ export function validateProject(project: Project): Issue[] {
   }
   if (!Number.isFinite(project.order)) {
     issues.push({ level: "error", path: at("order"), code: "order_invalid", message: "排序必须是数字。" });
+  }
+  if (!project.body.trim()) {
+    issues.push({
+      level: "error",
+      path: at("body"),
+      code: "project_empty",
+      message: "作品正文不能为空。",
+      hint: "写一段项目介绍再保存。",
+    });
   }
   if (project.link && !isSafeLinkUrl(project.link)) {
     issues.push({
@@ -246,7 +264,6 @@ export function validateManifest(manifest: unknown): Issue[] {
   const m = manifest as Partial<SiteManifest> & Record<string, unknown>;
   const content = isPlainRecord(m.content) ? m.content : null;
   need(typeof m.name === "string" && m.name.trim() !== "", ".site.json#name", "缺少主题名称 name。");
-  need(isPlainRecord(m.build), ".site.json#build", "缺少 build 配置。");
   const nonEmptyString = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
   const safeRepoPath = (value: string): boolean => {
     if (
@@ -276,6 +293,35 @@ export function validateManifest(manifest: unknown): Issue[] {
       })
     );
   };
+  const build = isPlainRecord(m.build) ? m.build : null;
+  need(!!build, ".site.json#build", "缺少 build 配置。");
+  if (build) {
+    need(
+      typeof build.packageManager === "string" && ["npm", "pnpm", "bun"].includes(build.packageManager),
+      ".site.json#build.packageManager",
+      "build.packageManager 必须是 npm、pnpm 或 bun。",
+    );
+    need(
+      typeof build.node === "string" && build.node.trim() !== "" && !/[\u0000-\u001f]/.test(build.node),
+      ".site.json#build.node",
+      "build.node 必须是非空字符串。",
+    );
+    need(
+      typeof build.command === "string" && build.command.trim() !== "" && !/[\u0000-\u001f]/.test(build.command),
+      ".site.json#build.command",
+      "build.command 必须是非空字符串。",
+    );
+    need(
+      typeof build.output === "string" && safeRepoPath(build.output),
+      ".site.json#build.output",
+      "build.output 必须是不含 .. 的仓库相对目录。",
+    );
+    need(
+      build.rewriteBase === undefined || typeof build.rewriteBase === "boolean",
+      ".site.json#build.rewriteBase",
+      "build.rewriteBase 必须是布尔值。",
+    );
+  }
   need(nonEmptyString(content?.posts), ".site.json#content.posts", "缺少文章目录。");
   need(nonEmptyString(content?.projects), ".site.json#content.projects", "缺少作品目录。");
   need(nonEmptyString(content?.profile), ".site.json#content.profile", "缺少个人资料文件路径。");
@@ -317,6 +363,40 @@ export function validateManifest(manifest: unknown): Issue[] {
       "postFields 必须只包含非空字符串。",
     );
   }
+  if (m.projectFields !== undefined) {
+    need(
+      Array.isArray(m.projectFields) && m.projectFields.every((field) => nonEmptyString(field)),
+      ".site.json#projectFields",
+      "projectFields 必须是非空字符串数组。",
+    );
+  }
+  const profileValue = nonEmptyString(content?.profile) ? content.profile.replace(/^\/+|\/+$/g, "") : "";
+  if (profileValue) {
+    need(
+      profileValue !== "src/data/site.json",
+      ".site.json#content.profile",
+      "content.profile 不能指向站点设置文件 src/data/site.json。",
+    );
+    for (const key of ["posts", "projects", "notes"] as const) {
+      const dirValue = nonEmptyString(content?.[key]) ? content[key]!.replace(/^\/+|\/+$/g, "") : "";
+      if (dirValue) {
+        need(
+          profileValue !== dirValue,
+          ".site.json#content.profile",
+          `content.profile 不能与 content.${key} 目录相同。`,
+        );
+      }
+    }
+  }
+  for (const key of ["posts", "projects", "notes"] as const) {
+    if (!nonEmptyString(content?.[key])) continue;
+    const value = content[key]!.replace(/^\/+|\/+$/g, "");
+    need(
+      !/^(?:\.github|\.git|\.colophon|scripts|docs)(?:\/|$)/.test(value),
+      `.site.json#content.${key}`,
+      `content.${key} 不能指向 .github、.git、.colophon、scripts 或 docs。`,
+    );
+  }
   if (m.capabilities !== undefined) {
     const caps = isPlainRecord(m.capabilities) ? m.capabilities : null;
     need(!!caps, ".site.json#capabilities", "capabilities 必须是对象。");
@@ -336,20 +416,117 @@ export function validateManifest(manifest: unknown): Issue[] {
   }
   if (m.languages !== undefined) {
     need(
-      Array.isArray(m.languages) && m.languages.every((lang) => typeof lang === "string" && lang !== ""),
+      Array.isArray(m.languages) &&
+        m.languages.every((lang) => typeof lang === "string" && /^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(lang)),
       ".site.json#languages",
-      "languages 必须是非空字符串数组。",
+      "languages 必须是语言代码（如 zh_CN、en）数组。",
     );
   }
   if (m.options !== undefined) {
-    need(
-      Array.isArray(m.options) && m.options.every((option) => isPlainRecord(option)),
-      ".site.json#options",
-      "options 必须只包含对象。",
-    );
+    if (!Array.isArray(m.options)) {
+      need(false, ".site.json#options", "options 必须是数组。");
+    } else {
+      const seenOptionKeys = new Set<string>();
+      m.options.forEach((raw, index) => {
+        const basePath = `.site.json#options[${index}]`;
+        if (!isPlainRecord(raw)) {
+          need(false, basePath, "options 的每一项都必须是对象。");
+          return;
+        }
+        const option = raw as Record<string, unknown>;
+        const key = option.key;
+        const keyOk =
+          nonEmptyString(key) &&
+          key.length <= 120 &&
+          key.split(".").every((part) => part !== "" && /^[A-Za-z0-9_-]+$/.test(part)) &&
+          !key.split(".").some((part) => ["__proto__", "prototype", "constructor"].includes(part));
+        need(keyOk, `${basePath}.key`, "选项缺少合法的 key。");
+        if (keyOk && typeof key === "string") {
+          need(!seenOptionKeys.has(key), `${basePath}.key`, `选项 key 重复：${key}。`);
+          seenOptionKeys.add(key);
+        }
+        need(nonEmptyString(option.label), `${basePath}.label`, "选项缺少 label。");
+        if (option.labelEn !== undefined) need(typeof option.labelEn === "string", `${basePath}.labelEn`, "labelEn 必须是字符串。");
+        const type = option.type;
+        need(
+          typeof type === "string" && ["number", "string", "boolean", "select", "image"].includes(type),
+          `${basePath}.type`,
+          "选项 type 必须是 number、string、boolean、select 或 image。",
+        );
+        const defaultOk =
+          (type === "number" && typeof option.default === "number" && Number.isFinite(option.default)) ||
+          (type === "boolean" && typeof option.default === "boolean") ||
+          ((type === "string" || type === "select" || type === "image") && typeof option.default === "string");
+        need(defaultOk, `${basePath}.default`, "选项 default 与 type 不匹配。");
+        if (option.choices !== undefined) {
+          const choicesOk =
+            Array.isArray(option.choices) &&
+            option.choices.every(
+              (choice: unknown) =>
+                isPlainRecord(choice) &&
+                typeof choice.value === "string" &&
+                choice.value !== "" &&
+                nonEmptyString(choice.label) &&
+                (choice.labelEn === undefined || typeof choice.labelEn === "string"),
+            );
+          need(
+            type === "select" ? Array.isArray(option.choices) && choicesOk : choicesOk,
+            `${basePath}.choices`,
+            "choices 必须是 { value, label } 对象数组。",
+          );
+        }
+        for (const numeric of ["min", "max", "step"] as const) {
+          if (option[numeric] !== undefined) {
+            need(
+              typeof option[numeric] === "number" && Number.isFinite(option[numeric]),
+              `${basePath}.${numeric}`,
+              `${numeric} 必须是有限数字。`,
+            );
+          }
+        }
+        if (option.group !== undefined) {
+          need(
+            typeof option.group === "string" && ["look", "content", "features", "identity", "menu"].includes(option.group),
+            `${basePath}.group`,
+            "选项 group 不合法。",
+          );
+        }
+        for (const textField of ["hint", "hintEn", "requires"] as const) {
+          if (option[textField] !== undefined) {
+            need(typeof option[textField] === "string", `${basePath}.${textField}`, `${textField} 必须是字符串。`);
+          }
+        }
+        if (typeof option.min === "number" && typeof option.max === "number") {
+          need(option.min <= option.max, `${basePath}.min`, "选项 min 不能大于 max。");
+        }
+      });
+    }
   }
   if (m.routes !== undefined) {
-    need(Array.isArray(m.routes), ".site.json#routes", "routes 必须是数组。");
+    if (!Array.isArray(m.routes)) {
+      need(false, ".site.json#routes", "routes 必须是数组。");
+    } else {
+      const seenRoutes = new Set<string>();
+      m.routes.forEach((route, index) => {
+        const basePath = `.site.json#routes[${index}]`;
+        if (!isPlainRecord(route)) {
+          need(false, basePath, "routes 的每一项都必须是对象。");
+          return;
+        }
+        const path = route.path;
+        need(
+          typeof path === "string" && path.startsWith("/") && !path.includes("?") && !path.includes("#") && !/[\u0000-\u001f]/.test(path),
+          `${basePath}.path`,
+          "route.path 必须是以 / 开头的站内路径。",
+        );
+        if (typeof path === "string" && path.startsWith("/")) {
+          need(!seenRoutes.has(path), `${basePath}.path`, `route.path 重复：${path}。`);
+          seenRoutes.add(path);
+        }
+        need(nonEmptyString(route.label), `${basePath}.label`, "route 缺少 label。");
+        if (route.labelEn !== undefined) need(typeof route.labelEn === "string", `${basePath}.labelEn`, "labelEn 必须是字符串。");
+      });
+    }
   }
   return issues;
 }
