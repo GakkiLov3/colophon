@@ -2019,3 +2019,34 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   }
   .side-install { position: static; bottom: auto; margin-top: auto; min-height: 44px; }
 }
+
+/* 0.6.9 theme capabilities & onboarding */
+.theme-preserve-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface-2, var(--surface));
+  color: var(--muted);
+  font-size: 13px;
+}
+.theme-role { margin-top: 6px; font-size: 12px; color: var(--accent, var(--ink)); font-weight: 600; letter-spacing: 0.01em; }
+.theme-features { border-top: 1px solid var(--line); padding: 10px 14px 12px; font-size: 13px; }
+.theme-features summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); list-style: none; }
+.theme-features summary::-webkit-details-marker { display: none; }
+.theme-features summary::after { content: ""; flex: none; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 160ms ease; } .theme-features[open] summary::after { transform: rotate(-135deg); }
+.theme-features summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.theme-features-hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.theme-cap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.theme-cap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; }
+.theme-cap-tier { grid-row: span 2; align-self: start; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.theme-cap--floor .theme-cap-tier { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
+.theme-cap--extra .theme-cap-tier { background: transparent; color: var(--muted); }
+.theme-cap strong { font-size: 13px; font-weight: 600; }
+.theme-cap-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.theme-selected-caps { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); }
+.theme-selected-caps p { margin: 0 0 8px; }
+.onboarding-card { margin: 0 0 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius, 14px); background: var(--surface); }
+.onboarding-card h2 { margin: 0 0 8px; font-size: 16px; }
+.onboarding-card ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) { .theme-card:hover { transform: none; } }

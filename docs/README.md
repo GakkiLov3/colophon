@@ -9,6 +9,7 @@
 | [README.md](../README.md) / [README.zh.md](../README.zh.md) | 项目介绍、快速开始、仓库结构与当前版本 |
 | [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律、主题契约与工作台运行约定 |
 | [PLAN.md](../PLAN.md) | 当前版本、路线图、未决问题、风险、验收标准与常用命令 |
+| [theme-capabilities.md](./theme-capabilities.md) | 主题能力总表：11 套主题定位、地板 vs 额外能力、选主题建议、新手四步与升级 / 恢复说明 |
 | [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
 | [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
 | [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、16 个工具、登录与安全约定 |
@@ -47,6 +48,7 @@
 | [acceptance-0.6.6.md](./acceptance-0.6.6.md) | 0.6.6：Misthaven 安静极简博客主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；十套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.7.md](./acceptance-0.6.7.md) | 0.6.7：Zaggonaut 复古高对比个人站主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；十一套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.8.md](./acceptance-0.6.8.md) | 0.6.8：Multiterm 终端等宽风格个人站主题；共享地板；十二套示例站；生产双渠道验收与独立复审 |
+| [acceptance-0.6.9.md](./acceptance-0.6.9.md) | 0.6.9：主题能力目录与公开前打磨；Landing / App 主题定位与功能清单、MCP 能力目录、新手引导与文档、生产双渠道验收与独立复审 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

@@ -1,0 +1,65 @@
+# 主题能力总表 — 地板能力与额外能力
+
+- 更新：2026-12-19（Colophon 0.6.9）
+- 单一来源：`colophon-themes/capabilities.json`（能力 key、双语名称、说明、`tier: floor | extra`）；`colophon-themes/themes.json` 登记每套主题的定位标签（`role` / `roleEn`）与 `capabilities`；主题 `.site.json#capabilities.provides` 只能引用已登记 key，checker 校验且强制全部地板能力齐全。
+- 已排除、不进入能力目录也不在界面展示：评论、留言板、友链、动态 / 说说、独立相册页、赞助 / 打赏、番剧 / 游戏 / 书单 / 影视追踪。
+
+## 地板能力（所有 11 套主题与模板都必须提供）
+
+| key | 名称 | 说明 | English |
+|---|---|---|---|
+| `archive` | 双时间线归档 | 文章与作品各一条时间线，纯归档、不提供筛选器。 | Dual-timeline archive — Separate post and project timelines in a pure archive with no filters. |
+| `tags` | 文章标签 | 文章标签索引与单个标签聚合页。 | Post tags — Tag index and per-tag post listing pages. |
+| `search` | 站内搜索 | 共享搜索框与 /search/ 页面，只索引文章与作品，按语言取译文，排除小笺与草稿。 | Site search — Shared search box and /search/ page indexing posts and projects only, localized, excluding notes and drafts. |
+| `share` | 分享与二维码 | 文章与作品详情可复制当前语言 canonical 链接、本地生成 SVG 二维码与可选系统分享；小笺不提供。 | Share & QR — Copy canonical link, locally generated SVG QR and optional native share on post and project details; not on notes. |
+| `github.cards` | GitHub 卡片增强 | 构建期 best-effort 获取仓库描述 / 语言 / 星星数（有并发与总时限），失败或超时自动降级浏览器获取，不阻断构建。 | GitHub card enrichment — Best-effort build-time repository metadata with bounded concurrency and total timeout; failures degrade to browser fetching without blocking builds. |
+| `notes` | 小笺热力图 | 小笺 /notes/ 按日期倒序，365 天热力图与月→日时间线；不进归档、标签、RSS 与搜索。 | Notes heatmap — Notes /notes/ with a 365-day heatmap and month-to-day timeline; excluded from archive, tags, RSS and search. |
+| `projects.detail` | 作品详情 | 作品是完整 Markdown 文章：列表、详情页、本地化起止时段与安全外链。 | Project details — Projects are full Markdown pages with listing, detail page, localized start/end periods and safe links. |
+| `katex` | KaTeX 公式 | 数学公式排版；受 features.katex 开关控制。 | KaTeX math — Math typesetting controlled by features.katex. |
+| `pagination` | 分页导航 | 文章与作品列表分页及 rel=prev/next 链接。 | Pagination — Paginated post and project listings with rel=prev/next links. |
+| `jsonld` | 结构化数据 | 每页单条 JSON-LD（文章 BlogPosting，其余 WebSite）。 | Structured data — One JSON-LD block per page (BlogPosting for posts, WebSite otherwise). |
+| `shareImage` | 社交分享图 | 文章封面 → 站点 shareImage → 默认分享图，输出 OG / Twitter 卡片。 | Social share image — Article cover, then site shareImage, then default image for OG and Twitter cards. |
+
+## 额外能力（主题按定位按需提供，不强制、不按数量排序）
+
+| key | 名称 | 说明 | English |
+|---|---|---|---|
+| `themeColor` | 主题色相 | 可调 themeColorHue 驱动主色；黑白极简主题可不提供。 | Accent hue — Adjustable themeColorHue drives the accent; monochrome minimal themes may omit it. |
+| `toc` | 文章目录 | 文章页目录导航。 | Table of contents — Table of contents on post pages. |
+| `readingTime` | 阅读时间 | 构建期估算阅读时间并在卡片或详情显示。 | Reading time — Build-time reading-time estimate shown on cards or details. |
+| `readingMode` | 沉浸阅读 | 文章详情可隐藏侧栏等干扰，专注正文阅读。 | Immersive reading — A focused reading mode that hides sidebars and distractions. |
+| `wordCount` | 字数统计 | 文章详情显示字数。 | Word count — Word count on post details. |
+| `banner` | 首页横幅 | 首页横幅 / 壁纸及顶部对齐位置设置。 | Home banner — Home banner or wallpaper with top-position option. |
+
+## 主题定位与能力矩阵
+
+地板能力（全部 ✅，不重复列）：`archive`、`tags`、`search`、`share`、`github.cards`、`notes`、`projects.detail`、`katex`、`pagination`、`jsonld`、`shareImage`。
+
+| 主题 | 定位 | 额外能力 | 选它的理由 |
+|---|---|---|---|
+| **Fuwari** | 轻量经典 / Lightweight classic | 主题色相 (`themeColor`)、文章目录 (`toc`)、阅读时间 (`readingTime`)、首页横幅 (`banner`) | 轻量经典款；Fuwari 永不退役，适合喜欢克制侧栏卡片的人。 |
+| **Firefly** | 功能旗舰 / Feature flagship | 主题色相 (`themeColor`)、文章目录 (`toc`)、阅读时间 (`readingTime`)、字数统计 (`wordCount`)、首页横幅 (`banner`) | 功能旗舰 / Pro Max；侧栏卡片、统计、日历、字数与更丰富阅读设置，功能与设置更多。 |
+| **Gyoza** | 轻盈手作风 / Light hand-crafted | 主题色相 (`themeColor`)、阅读时间 (`readingTime`) | 轻盈可爱手作风；圆头像首屏、渐变高亮、胶囊悬浮导航与年份描边归档。 |
+| **Whono** | 中文极简双栏写作 / Minimal Chinese writing | 主题色相 (`themeColor`)、阅读时间 (`readingTime`)、沉浸阅读 (`readingMode`) | 中文极简双栏写作；衬线排印、侧栏手记、沉浸阅读模式与手写感 info 注释。 |
+| **Constructa** | 构成主义作品集 / Constructivist portfolio | 主题色相 (`themeColor`) | 构成主义作品集；海报式排版、项目 case file、粗边硬阴影与可打印样式。 |
+| **Starfolio** | 现代开发者作品集 / Developer portfolio | 主题色相 (`themeColor`) | 现代开发者作品集；渐变姓名、柔和光晕 hero、圆角项目卡片与 journal 列表。 |
+| **Misthaven** | 安静极简博客 / Quiet minimal blog | 主题色相 (`themeColor`) | 安静极简博客；雾面留白、窄栏居中、衬线与斜体 tagline。 |
+| **Zaggonaut** | 复古高对比个人站 / Retro high-contrast personal | 主题色相 (`themeColor`) | 复古高对比个人站；粗描边、硬阴影、像素感等宽标题与反色 marquee。 |
+| **Multiterm** | 终端等宽风格 / Terminal monospace | 主题色相 (`themeColor`) | 终端等宽风格；窗口标题栏 hero、提示符导航、浅色纸面与深色荧光终端双主题。 |
+| **Astro Cactus** | 极简博客 / Minimal blog | 主题色相 (`themeColor`)、文章目录 (`toc`)、阅读时间 (`readingTime`) | 极简博客；原生 Astro Cactus 风格，适合纯写作。 |
+| **Astro Sphere** | 极简黑白 / Minimal monochrome | 阅读时间 (`readingTime`) | 极简黑白；黑白排版，不提供 themeColor 主题色选项。 |
+
+## 地板 vs 额外怎么选
+
+- **地板能力**是每套主题都必须提供的站点骨架与共享体验：搜索、分享与本地二维码、GitHub 卡片构建期增强、小笺热力图、作品 Markdown 详情、KaTeX、归档、标签、分页、JSON-LD、分享图。0.6.1 起由 `_shared` 共享层实现，主题只决定入口位置与皮肤。
+- **额外能力**只影响外观与阅读附加功能（主题色相、文章目录、阅读时间 / 字数、沉浸阅读、首页横幅）；不会影响内容、链接或发布流程。
+- **换主题不丢内容**：站点设置、资料、文章、作品、小笺、about、上传图片和已保存链接都会保留；「主题决定外观与附加功能，内容与链接换主题不丢」。选主题时先看定位与作品 / 写作方式，再看额外能力，不按功能数量排序。
+
+## 公开前使用说明（新手引导与升级路径）
+
+- **第一次建站**：工作台概览的四步引导（选主题建站 → 写作 → 发布 → 安装 PWA）与 Setup 页主题卡片（定位、能力清单）帮助选择；主题创建前可看中英双语功能清单。
+- **写作与草稿**：文章 / 作品 / 小笺 / 资料编辑优先写入本机 pending 草稿，刷新或断网不会先丢到远端；离线允许查看与编辑并可保存本地草稿，所有真实 GitHub 动作（发布、换主题、上传、回退、刷新等）由 UI 与 `requireOnline` 双重拒绝；恢复联网不会自动发布或合并，仍需冲突检查与确认。
+- **发布**：点「发布」生成一次 commit，GitHub Actions 安装依赖、构建并部署 Pages；可看到准备 / 渲染 / 上线三段进度；若远端有新提交会提示冲突而不是覆盖。
+- **安装 PWA**：桌面 Chrome / Edge 地址栏安装独立窗口或工作台左侧栏「安装到桌面」；Safari 用「文件 → 添加到程序坞…」引导；Firefox 不显示入口。
+- **旧站升级 / 更新主题文件**：Theme 页点击「更新主题文件」把当前主题文件同步到站点仓库并保留文章、作品、小笺、资料、设置、about 与图片；若存在未发布小笺草稿 / 未保存表单需先处理；远端 HEAD 变化或冲突会保留本地并提示，不会覆盖远端。更新后到 GitHub Actions 查看构建日志；失败时（依赖、frontmatter、资源路径等）可修复后在站点重新「发布」或再次更新主题文件，Actions 历史保留每次构建供恢复。
+- **文档与中文化 / 无障碍巡检（0.6.9）**：核对 CLI / 站点 / 工作台错误文案中文主语言与英文提示；主题能力清单使用原生 `<details>` / `<summary>`（≥44px 点击区、键盘聚焦可见），落地页与工作台 ARIA / 键盘 / 明暗 / 双语文案一致；`docs/acceptance-0.6.9.md` 记录真实生产浏览器与 MCP 回归证据。

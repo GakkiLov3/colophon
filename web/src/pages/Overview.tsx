@@ -143,6 +143,15 @@ export function Overview({ app }: { app: AppApi; go?: (path: string) => void }) 
         <p className="eyebrow">{t("overview.eyebrow")}</p>
         <h1>{profile?.name || site.url.replace("https://", "")}</h1>
         <p className="lede">{profile?.tagline || t("overview.tip")}</p>
+        <section className="onboarding-card" aria-labelledby="onboarding-title">
+          <h2 id="onboarding-title">{t("onboarding.title")}</h2>
+          <ol>
+            <li>{t("onboarding.step1")}</li>
+            <li>{t("onboarding.step2")}</li>
+            <li>{t("onboarding.step3")}</li>
+            <li>{t("onboarding.step4")}</li>
+          </ol>
+        </section>
 
         <figure className="browser">
           <div className="browser__bar">

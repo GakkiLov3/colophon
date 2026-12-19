@@ -20,6 +20,12 @@ export function Setup({ app }: { app: AppApi }) {
   useEffect(() => {
     void app.ensureThemes();
   }, [app.ensureThemes]);
+  const catalog = app.themeCapabilities;
+  const roleOf = (theme: (typeof app.themes)[number]) => (locale === "en" && theme.roleEn ? theme.roleEn : theme.role) || "";
+  const selectedTheme = app.themes.find((theme) => theme.id === themeId);
+  const selectedCaps = catalog
+    .filter((item) => (selectedTheme?.capabilities ?? []).includes(item.key))
+    .sort((a, b) => (a.tier === b.tier ? 0 : a.tier === "floor" ? -1 : 1));
   const [taken, setTaken] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
   const remoteReady = app.remoteReady;
@@ -182,12 +188,28 @@ export function Setup({ app }: { app: AppApi }) {
                   )}
                   <div className="body">
                     <div className="name">{theme.name}</div>
+                    {roleOf(theme) && <div className="theme-role">{roleOf(theme)}</div>}
                     {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
                   </div>
                 </button>
               ))}
             </div>
             {app.themes.length === 0 && <span className="hint">{t("theme.loadingThemes")}</span>}
+            {selectedTheme && selectedCaps.length > 0 && (
+              <div className="theme-selected-caps">
+                <p className="small"><strong>{t("theme.selectedCapabilities")}</strong> · {selectedTheme.name}</p>
+                <ul className="theme-cap-list">
+                  {selectedCaps.map((item) => (
+                    <li key={item.key} className={`theme-cap theme-cap--${item.tier}`}>
+                      <span className="theme-cap-tier">{item.tier === "floor" ? t("theme.floor") : t("theme.extra")}</span>
+                      <strong>{locale === "en" ? item.labelEn : item.label}</strong>
+                      <span className="theme-cap-desc">{locale === "en" ? item.descriptionEn : item.description}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="theme-preserve-notice small" role="note">{t("theme.preserveNotice")}</p>
           </div>
 
           <button

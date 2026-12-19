@@ -16,6 +16,7 @@ import {
   getSite,
   getThemeManifest,
   getThemeRegistry,
+  getThemeCapabilityCatalog,
   isContentLangCode,
   isValidSlug,
   listSites,
@@ -1778,6 +1779,7 @@ export class AgentSession {
 
   async listTemplates(gh: GitHub, config: LocalMcpConfig) {
     const registry = await getThemeRegistry(gh, config.themes.owner, config.themes.repo);
+    const capabilityCatalog = await getThemeCapabilityCatalog(gh, config.themes.owner, config.themes.repo);
     const themes = await Promise.all(
       registry.map(async (theme) => {
         const manifest = await getThemeManifest(gh, config.themes.owner, config.themes.repo, theme.dir);
@@ -1788,6 +1790,8 @@ export class AgentSession {
           ...(theme.descriptionEn ? { descriptionEn: theme.descriptionEn } : {}),
           ...(theme.demo ? { demo: theme.demo } : {}),
           ...(theme.thumb ? { thumb: theme.thumb } : {}),
+          ...(theme.role ? { positioning: theme.role } : {}),
+          ...(theme.roleEn ? { positioningEn: theme.roleEn } : {}),
           languages: manifest.languages ?? [],
           routes: manifest.routes ?? [],
           supportsNotes: notesEnabled(manifest),
@@ -1804,6 +1808,6 @@ export class AgentSession {
         };
       }),
     );
-    return { themes };
+    return { themes, capabilityCatalog };
   }
 }

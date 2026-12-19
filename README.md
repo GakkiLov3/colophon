@@ -29,7 +29,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.6.8** (Agent contract, 16 MCP tools; Multiterm joins Fuwari, Firefly, Gyoza, Whono, Constructa, Starfolio, Misthaven, Zaggonaut, Cactus and Sphere; shared search, share and GitHub-card floors; installable macOS / Windows desktop PWA). See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.6.9** (Agent contract, 16 MCP tools; Multiterm joins Fuwari, Firefly, Gyoza, Whono, Constructa, Starfolio, Misthaven, Zaggonaut, Cactus and Sphere; shared search, share and GitHub-card floors; installable macOS / Windows desktop PWA). See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 
@@ -67,3 +67,7 @@ Maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are in Chinese.
 ## License
 
 MIT (see [LICENSE](./LICENSE)). Themes are MIT-licensed forks of their upstream projects; the content you write belongs to you.
+
+## Theme capabilities
+
+See [docs/theme-capabilities.md](./docs/theme-capabilities.md) for the Floor vs Extra capability matrix across all 11 themes, positioning labels, onboarding and theme update/upgrade guidance. The single source of capability definitions is `colophon-themes/capabilities.json`.

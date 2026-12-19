@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CoreError } from "../src/errors";
 import { toBase64 } from "../src/github";
-import { getThemeManifest } from "../src/themes";
+import { getThemeCapabilityCatalog, getThemeManifest } from "../src/themes";
 import { makeGitHub, manifest } from "./helpers";
 
 const b64 = toBase64;
@@ -76,5 +76,41 @@ describe("getThemeManifest", () => {
       });
     }
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("getThemeCapabilityCatalog", () => {
+  const catalog = (capabilities: unknown) => makeGitHub((call) => {
+    if (call.path === "/repos/themes/repo/contents/capabilities.json?ref=main") {
+      return { body: { content: b64(JSON.stringify({ version: 1, capabilities })) } };
+    }
+    return { status: 404, body: { message: "not found" } };
+  });
+
+  it("reads bilingual floor and extra capabilities", async () => {
+    const { gh } = catalog([
+      { key: "notes", label: "小笺", labelEn: "Notes", description: "热力图", descriptionEn: "Heatmap", tier: "floor" },
+      { key: "toc", label: "目录", labelEn: "Contents", description: "文章目录", descriptionEn: "Post TOC", tier: "extra" },
+    ]);
+    await expect(getThemeCapabilityCatalog(gh, "themes", "repo")).resolves.toEqual([
+      { key: "notes", label: "小笺", labelEn: "Notes", description: "热力图", descriptionEn: "Heatmap", tier: "floor" },
+      { key: "toc", label: "目录", labelEn: "Contents", description: "文章目录", descriptionEn: "Post TOC", tier: "extra" },
+    ]);
+  });
+
+  it("rejects malformed or incomplete catalogs with invalid_manifest", async () => {
+    const cases: unknown[] = [
+      [],
+      "bad",
+      [{ key: "notes", label: "小笺", labelEn: "Notes", description: "热力图", descriptionEn: "Heatmap", tier: "flor" }],
+      [{ key: "notes", label: "小笺", labelEn: "", description: "热力图", descriptionEn: "Heatmap", tier: "floor" }],
+      [{ key: "notes", label: "小笺", labelEn: "Notes", description: "热力图", descriptionEn: "Heatmap", tier: "floor" }, { key: "notes", label: "重复", labelEn: "Dup", description: "重复", descriptionEn: "Dup", tier: "floor" }],
+      [{ key: "toc", label: "目录", labelEn: "TOC", description: "目录", descriptionEn: "TOC", tier: "extra" }],
+      [null],
+    ];
+    for (const value of cases) {
+      const { gh } = catalog(value);
+      await expect(getThemeCapabilityCatalog(gh, "themes", "repo")).rejects.toMatchObject({ code: "invalid_manifest" });
+    }
   });
 });

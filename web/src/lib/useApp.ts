@@ -32,9 +32,11 @@ import {
   type Project,
   type Note,
   type ThemeInfo,
+  type ThemeCapabilityInfo,
   type CommitConflictInfo,
   type PublishResult,
   getThemeRegistry,
+  getThemeCapabilityCatalog,
   listSites as listUserSites,
   applyPendingChanges,
   applyTheme,
@@ -163,6 +165,7 @@ export interface AppApi {
   state: SiteState | null;
   setup: SetupInfo | null;
   themes: ThemeInfo[];
+  themeCapabilities: ThemeCapabilityInfo[];
   ensureThemes: () => Promise<void>;
   pending: Change[];
   busy: string;
@@ -289,6 +292,8 @@ export function useApp(): AppApi {
   const [state, setState] = useState<SiteState | null>(null);
   const [setup, setSetup] = useState<SetupInfo | null>(null);
   const [themes, setThemes] = useState<ThemeInfo[]>([]);
+  const [themeCapabilities, setThemeCapabilities] = useState<ThemeCapabilityInfo[]>([]);
+  const [themeCapabilitiesLoaded, setThemeCapabilitiesLoaded] = useState(false);
   const [pending, setPending] = useState<Change[]>([]);
   const [busy, setBusyRaw] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -749,13 +754,18 @@ export function useApp(): AppApi {
   }, [boot]);
 
   const ensureThemes = useCallback(async () => {
-    if (themes.length > 0 || !onlineRef.current) return;
-    try {
-      setThemes(await getThemeRegistry(gh(), THEMES.owner, THEMES.repo));
-    } catch {
-      // 主题列表加载失败不影响建站以外的功能
+    if ((themes.length > 0 && themeCapabilitiesLoaded) || !onlineRef.current) return;
+    const [listResult, catalogResult] = await Promise.allSettled([
+      themes.length > 0 ? Promise.resolve(themes) : getThemeRegistry(gh(), THEMES.owner, THEMES.repo),
+      themeCapabilitiesLoaded ? Promise.resolve(themeCapabilities) : getThemeCapabilityCatalog(gh(), THEMES.owner, THEMES.repo),
+    ]);
+    if (listResult.status === "fulfilled") setThemes(listResult.value);
+    if (catalogResult.status === "fulfilled") {
+      setThemeCapabilities(catalogResult.value);
+      setThemeCapabilitiesLoaded(true);
     }
-  }, [themes.length, gh]);
+    // 主题列表或能力目录加载失败都不影响建站以外的功能；能力目录失败时保持未加载，下次进入 Theme / Setup 会重试。
+  }, [themes, themeCapabilities, themeCapabilitiesLoaded, gh]);
 
   const login = useCallback(() => {
     if (!onlineRef.current) {
@@ -2314,6 +2324,7 @@ export function useApp(): AppApi {
     state,
     setup,
     themes,
+    themeCapabilities,
     ensureThemes,
     pending,
     busy,

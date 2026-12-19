@@ -78,6 +78,14 @@ export function Theme({ app }: { app: AppApi }) {
     await persist();
   };
 
+  const catalog = app.themeCapabilities;
+  const roleOf = (theme: (typeof app.themes)[number]) => (locale === "en" && theme.roleEn ? theme.roleEn : theme.role) || "";
+  const capsFor = (theme: (typeof app.themes)[number]) => {
+    const keys = theme.capabilities ?? [];
+    const ordered = [...catalog].sort((a, b) => (a.tier === b.tier ? 0 : a.tier === "floor" ? -1 : 1));
+    return ordered.filter((item) => keys.includes(item.key));
+  };
+
   const grouped = GROUP_ORDER.map((group) => ({
     group,
     items: options.filter((option) => (option.group ?? "look") === group),
@@ -88,10 +96,13 @@ export function Theme({ app }: { app: AppApi }) {
       <h1>{t("theme.title")}</h1>
       <p className="lede">{t("theme.lede")}</p>
 
+      <p className="theme-preserve-notice" role="note">{t("theme.preserveNotice")}</p>
       <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
       <div className="theme-grid">
         {app.themes.map((theme) => {
           const current = theme.id === (manifest?.id ?? "");
+          const role = roleOf(theme);
+          const caps = capsFor(theme);
           return (
             <article className={`theme-card ${current ? "is-current" : ""}`} key={theme.id}>
               {themePreviewSrc(theme) ? (
@@ -111,7 +122,23 @@ export function Theme({ app }: { app: AppApi }) {
                 <h2 className="name" style={{ margin: 0 }}>{theme.name}</h2>
                 {/* descriptions fallback to the default when no translated value exists */}
                 {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
+                {role && <div className="theme-role">{role}</div>}
               </div>
+              {caps.length > 0 && (
+                <details className="theme-features">
+                  <summary>{t("theme.features")} <span className="muted small">({caps.length})</span></summary>
+                  <p className="theme-features-hint">{t("theme.featuresHint")}</p>
+                  <ul className="theme-cap-list">
+                    {caps.map((item) => (
+                      <li key={item.key} className={`theme-cap theme-cap--${item.tier}`}>
+                        <span className={`theme-cap-tier`}>{item.tier === "floor" ? t("theme.floor") : t("theme.extra")}</span>
+                        <strong>{locale === "en" ? item.labelEn : item.label}</strong>
+                        <span className="theme-cap-desc">{locale === "en" ? item.descriptionEn : item.description}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div className="foot">
                 {theme.demo && (
                   <a className="small muted" href={theme.demo} target="_blank" rel="noreferrer">

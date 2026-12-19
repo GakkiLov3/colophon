@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.9",
+    "version": "0.6.9",
+    "publishedAt": "2026-12-19T17:30:00Z",
+    "title": {
+      "zh": "主题能力目录与公开前打磨",
+      "en": "Theme capability catalog and pre-launch polish"
+    },
+    "highlights": {
+      "zh": [
+        "主题能力目录单一来源：colophon-themes/capabilities.json 定义每项能力的双语名称、说明与「地板 / 额外」分级；checker 校验所有主题只引用已登记 key，且每套主题必须提供全部地板能力。",
+        "选主题更清楚：落地页主题卡与工作台主题 / 建站页显示主题定位标签（轻量经典、功能旗舰、极简、作品集等）并可展开查看中英双语功能清单，明确区分共享地板能力与额外能力，同时提示换主题不丢内容与链接。",
+        "公开前打磨：工作台概览加入首次建站 / 写作 / 发布 / 安装 PWA 四步引导与草稿本机优先说明；补充 11 套主题能力总表、地板 vs 额外能力与「更新主题文件」升级恢复文档。"
+      ],
+      "en": [
+        "One source for theme capabilities: colophon-themes/capabilities.json defines bilingual names, descriptions and Floor / Extra tiers; the checker requires every theme to reference registered keys and provide every Floor capability.",
+        "Clearer theme choice: landing cards plus the Studio Theme and Setup pages show positioning labels (lightweight classic, feature flagship, minimal, portfolio and more) and expandable bilingual feature lists separating shared Floor capabilities from Extra ones, with a reminder that switching keeps content and links.",
+        "Pre-launch polish: the Overview adds a four-step first-site / writing / publishing / PWA install guide and local-first draft note; documentation gains an 11-theme capability matrix, Floor vs Extra explanation and Update theme files recovery guidance."
+      ]
+    }
+  },
+  {
     "id": "0.6.8",
     "version": "0.6.8",
     "publishedAt": "2026-12-19T11:30:00Z",

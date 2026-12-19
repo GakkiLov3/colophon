@@ -193,9 +193,26 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
         content: toBase64(
           JSON.stringify({
             themes: [
-              { id: "fuwari", name: "Fuwari", description: "温柔", demo: "https://example.com/demo/", dir: "themes/fuwari" },
-              { id: "sphere", name: "Sphere", description: "极简", dir: "themes/sphere" },
-              { id: "cactus", name: "Astro Cactus", description: "仙人掌", dir: "themes/cactus" },
+              { id: "fuwari", name: "Fuwari", description: "温柔", demo: "https://example.com/demo/", dir: "themes/fuwari", role: "轻量经典", roleEn: "Lightweight classic", capabilities: ["notes", "katex", "search"] },
+              { id: "sphere", name: "Sphere", description: "极简", dir: "themes/sphere", role: "极简黑白", roleEn: "Minimal monochrome", capabilities: ["notes", "katex", "search"] },
+              { id: "cactus", name: "Astro Cactus", description: "仙人掌", dir: "themes/cactus", role: "极简博客", roleEn: "Minimal blog", capabilities: ["notes", "katex", "search"] },
+            ],
+          }),
+        ),
+      });
+    }
+
+    if (path === "/repos/GakkiLov3/colophon-themes/contents/capabilities.json") {
+      return respond(200, {
+        type: "file",
+        content: toBase64(
+          JSON.stringify({
+            version: 1,
+            capabilities: [
+              { key: "notes", label: "小笺热力图", labelEn: "Notes heatmap", description: "小笺", descriptionEn: "Notes", tier: "floor" },
+              { key: "katex", label: "KaTeX 公式", labelEn: "KaTeX math", description: "公式", descriptionEn: "Math", tier: "floor" },
+              { key: "search", label: "站内搜索", labelEn: "Site search", description: "搜索", descriptionEn: "Search", tier: "floor" },
+              { key: "readingTime", label: "阅读时间", labelEn: "Reading time", description: "估算", descriptionEn: "Estimate", tier: "extra" },
             ],
           }),
         ),

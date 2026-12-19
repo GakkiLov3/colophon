@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），0.6.1–0.6.8 均已交付，下一版为 0.6.9 主题能力目录 / Landing 与 App 主题功能页 / 公开前打磨。
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。
 
 ## 0. 现状
 
@@ -10,8 +10,8 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-misthaven`（Misthaven）、`colophon-zaggonaut`（Zaggonaut）、`colophon-multiterm`（Multiterm）、`colophon-cactus`、`colophon-sphere`（十二站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.8（已交付）** —— 新增 Multiterm 终端等宽风格个人站主题（与 Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Cactus、Sphere 并行，共十一套可选主题）；十二套示例站同步；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
-| 下一版 | **0.6.9 —— 主题能力目录、Landing / App 主题功能清单、用户文档与公开前打磨**（见 §3.2） |
+| 当前版本 | **0.6.9（已交付）** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing 主题卡与 App Theme / Setup 可展开双语功能清单（地板 vs 额外）、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
+| 下一版 | **1.0 公开准备**（长期候选，不新增主题；见 §3.3） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.6；v0.6.7 发布后同步）与 [docs/README.md](./docs/README.md) |
 
@@ -49,6 +49,7 @@
 | 0.6.6 | Misthaven 主题（安静极简博客，Astro 5 + 原生 CSS）：雾面留白、居中窄栏、衬线展示字、柔雾渐变与圆角作品行卡；`themeColorHue` 默认 210；分类→标签、纯归档、删除 Artalk 评论；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；新增 `colophon-misthaven` 示例站；十套示例站内容一致。证据：[acceptance-0.6.6](./docs/acceptance-0.6.6.md)。 |
 | 0.6.7 | Zaggonaut 主题（复古高对比个人站，Astro 5 + 原生 CSS）：细横纹纸面、粗描边与偏移硬阴影、像素感等宽标题、切角几何与反色 marquee；`themeColorHue` 默认 152；`configuration.toml` → 站点设置；`cover/link/start/end/order` 映射、纯归档；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；新增 `colophon-zaggonaut` 示例站；十一套示例站内容一致。证据：[acceptance-0.6.7](./docs/acceptance-0.6.7.md)。 |
 | 0.6.8 | Multiterm 主题（终端等宽风格个人站，Astro 5 + 原生 CSS）：深色终端窗口 / 浅色纸面、等宽字体栈、提示符品牌与窗口标题栏、命令行式导航、终端卡片与输出行；`themeColorHue` 默认 142；上游 frontmatter / 配置映射到 Colophon 站点数据与 `cover/link/start/end/order`；纯归档；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；新增 `colophon-multiterm` 示例站；十二套示例站内容一致。证据：[acceptance-0.6.8](./docs/acceptance-0.6.8.md)。 |
+| 0.6.9 | 主题能力目录与公开前打磨：`capabilities.json` 单一来源（11 地板 + 6 额外能力，双语名称 / 说明）、checker 校验所有主题只引用已登记 key 且地板齐全、`themes.json` 定位标签与能力同步；Core `getThemeCapabilityCatalog` / `ThemeInfo.role/capabilities`、MCP `list_templates.positioning/positioningEn/capabilityCatalog`；Landing 主题卡与 App Theme / Setup 可展开双语功能清单（地板 / 额外、换主题不丢内容与链接）、原生 `<details>` 键盘可达；工作台概览新手四步引导、草稿本机优先与升级路径；`docs/theme-capabilities.md` 主题能力总表与地板 vs 额外说明。证据：[acceptance-0.6.9](./docs/acceptance-0.6.9.md)。 |
 
 ## 3. 路线图
 
@@ -511,7 +512,7 @@
 | **0.6.6** | Misthaven（`misthaven`，已交付） | 安静极简博客；分类→标签、纯归档、删除评论；补作品详情 / 小笺 / 共享搜索 / 分享 / GitHub 卡片 / 双语；新增 `colophon-misthaven` 示例站；证据：[acceptance-0.6.6](./docs/acceptance-0.6.6.md) |
 | **0.6.7** | Zaggonaut（`zaggonaut`，已交付） | 复古高对比个人站；`configuration.toml` → 站点设置；原生 blogs/projects 接 Colophon 内容；共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon`；新增 `colophon-zaggonaut` 示例站；证据：[acceptance-0.6.7](./docs/acceptance-0.6.7.md) |
 | **0.6.8** | Multiterm（`multiterm`，已交付） | 终端等宽风格个人站；上游配置 → Colophon 站点设置；共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon`；新增 `colophon-multiterm` 示例站；证据：[acceptance-0.6.8](./docs/acceptance-0.6.8.md) |
-| **0.6.9** | 主题能力清单与公开前打磨 | 见 §3.2.5；不新增主题 |
+| **0.6.9** | 主题能力清单与公开前打磨（已交付） | 见 §3.2.5；不新增主题；证据：[acceptance-0.6.9](./docs/acceptance-0.6.9.md) |
 
 **每个主题版本（0.6.1–0.6.8）统一定义为 done 的条件**：
 

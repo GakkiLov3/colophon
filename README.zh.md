@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.8**（Agent 契约，16 个 MCP 工具；Multiterm 加入 Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.9**（Agent 契约，16 个 MCP 工具；Multiterm 加入 Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 
@@ -67,3 +67,7 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 ## License
 
 MIT（见 [LICENSE](./LICENSE)）。主题是各自上游项目的 MIT fork；你写的站点内容归你自己。
+
+## Theme capabilities
+
+See [docs/theme-capabilities.md](./docs/theme-capabilities.md) for the Floor vs Extra capability matrix across all 11 themes, positioning labels, onboarding and theme update/upgrade guidance. The single source of capability definitions is `colophon-themes/capabilities.json`.

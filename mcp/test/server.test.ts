@@ -105,7 +105,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
-    expect(client.getServerVersion()?.version).toBe("0.6.8");
+    expect(client.getServerVersion()?.version).toBe("0.6.9");
     const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
     expect(upsertNoteTool?.description).toContain("描述");
     expect(upsertNoteTool?.description).toContain("description");
@@ -117,6 +117,13 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(templates.isError).toBe(false);
     expect(templates.body.themes.map((theme: { id: string }) => theme.id)).toEqual(["fuwari", "sphere", "cactus"]);
     expect(templates.text).not.toContain('"dir"');
+    expect(templates.body.capabilityCatalog).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "notes", tier: "floor" }), expect.objectContaining({ key: "readingTime", tier: "extra" })]),
+    );
+    expect(templates.body.themes.find((theme: { id: string }) => theme.id === "fuwari")).toMatchObject({
+      positioning: "轻量经典",
+      positioningEn: "Lightweight classic",
+    });
 
     const sites = await call(client, "get_site");
     expect(sites.body.sites[0].repo).toBe("my-site");
