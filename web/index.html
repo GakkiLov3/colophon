@@ -504,7 +504,7 @@
       .lh-chip-commit > i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); flex: none; }
       @keyframes floatChip { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
       .lh-switch { position: absolute; z-index: 5; left: 50%; bottom: -22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 16px 32px -18px rgba(0, 0, 0, .55); border: 1px solid var(--line); }
-      .lh-switch button { border: 0; background: transparent; border-radius: 999px; padding: 9px 15px; font: 600 12px/1 var(--font); color: color-mix(in srgb, var(--bg) 68%, transparent); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; transition: background .2s, color .2s; }
+      .lh-switch button { border: 0; background: transparent; border-radius: 999px; min-height: 44px; padding: 0 15px; font: 600 12px/1 var(--font); color: color-mix(in srgb, var(--bg) 68%, transparent); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background .2s, color .2s; }
       .lh-switch button i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
       .lh-switch button:hover { color: var(--bg); }
       .lh-switch button[aria-pressed="true"] { background: var(--panel-strong); color: var(--ink); }

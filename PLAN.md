@@ -545,7 +545,7 @@
 #### 3.2.7 v0.6.10 后续残留清理（已完成，维护提交）
 
 - **范围**：不改版本号与已发布 tag，清理 0.6.10 记录在案且可修复的非阻塞项：工作台 `prefers-reduced-motion` 覆盖伪元素；Landing `copy-lint` 9 WARN → 0 FAIL / 0 WARN；Landing `layout/check.mjs` 29 `edge-left` + 3 WARN → exit 0 / no findings（版式对齐 12 栏线、自定义区块声明 `data-family` / `data-own`、waivers 清空为 `[]`）；同步 `.taste-skill/copy.md` 与当前文档口径。
-- **生产验证**：Web 重建部署（预览 `https://e9cb8721.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`），ego-browser 在 1440/1024/768/390 中英文与明暗下确认无横向溢出、hero 900px、对比浮窗 12×6 可用；记录于 [acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md)。
+- **生产验证**：Web 重建部署（预览 `https://7b4dfdf4.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`），ego-browser 在 1440/1024/768/390 中英文与明暗下确认无横向溢出、hero 900px、对比浮窗 12×6 可用；记录于 [acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md)。
 - **保留的真实环境边界**：Edge / Firefox / Windows 无本机实机、Safari 原生添加程序坞与认证后原生安装对话框未自动化（非代码缺陷，历史记录见 acceptance-0.6.0）。
 
 ### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）

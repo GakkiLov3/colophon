@@ -10,6 +10,7 @@
 | Landing `copy-lint` 9 条 WARN（→ 0 FAIL / 0 WARN） | 去掉 3 组外链文案末尾的 6 个手打 `↗`；17 个纯装饰编号（hero 流程条 01–04、三步 01–03、Agent 步骤 01–04、能力卡 01–06）加 `aria-hidden="true"`，保留视觉编号并让读屏跳过装饰；移除 h1 上方 `lh-eyebrow` 与 #more 上方 `pill-label`；4 个 h2 缩短到 ≤7 词；同步 `.taste-skill/copy.md` 的 Story join（`and` → `then`）、spine / Draft 标题及 3→11 主题数据 | `copy-lint.mjs dist/index.html --kind software`：**0 FAIL / 0 WARN**（exit 0）；只剩 INFO 风格提示 |
 | Landing `layout/check.mjs` raw exit 1（29 条 `edge-left` + 3 WARN） | 让 Atelier 自定义版式真正落到 12 栏线：`.section-head` 与 `.editor-grid` / `.owner-grid` 改为 `690fr/486fr` 或 `486fr/690fr` + `24px` gap（第二列起点对齐 x=834 / x=630）；`.steps` 改为 3 列 + 24px gap（起点 120/528/936），移除 step 左内边距；`.ed-body` / `.agent-step` / `.more-card` 使用与父级一致的实色背景，使带内边距的卡片正文被识别为盒内文案；`#how` 补一句说明消除 thin-section；为自定义区块声明语义 `data-family` 与 `data-own`；`.taste-skill/waivers.json` 清空为 `[]` | `layout/check.mjs ... --profile .taste/chrome --sizes 1440x900`：**exit 0，no findings，0 WARN**；hero 900px 高、h1 2 行 545×166@120,218 |
 | `.taste-skill/copy.md` 数据陈旧 | 主题数 3→11；Draft #themes Body 列出全部 11 套主题；同步最新 H2 文案 | 与页面文案一致，copy-lint 的 copy-story 不再告警 |
+| Hero 预览主题切换按钮 36px（低于 AGENTS §9 的 44px 触控基线） | `.lh-switch button` 原同时写了 `min-height:44px` 与后面的 `min-height:36px`，后者生效；移除 36px 覆盖、保留 44px，移动端 padding 适配 | 生产 1440 下三个切换按钮实测高度均 44px；全页可见 a/button/summary 中除大卡片链接与浮窗控件（另有测试）外，高度 <44px 的可见控件为 0；hero 900px 不变 |
 
 ## 2. 受影响文件
 
@@ -18,6 +19,7 @@
   - 版式对齐（1440 下与 12 栏线一致，1024/768/390 响应式布局保持无横向溢出）。
   - 无障碍：17 个装饰编号补 `aria-hidden="true"`；语义化 `data-family` / `data-own`。
 - `web/src/styles.css`：reduced-motion 覆盖伪元素。
+- `web/index.html` 补充：`.lh-switch button` 移除重复 `min-height:36px`，触控高度统一到 44px。
 - `web/.taste-skill/copy.md`、`web/.taste-skill/waivers.json`（空数组）。
 - `AGENTS.md §9`、`PLAN.md §3.2.7`、`docs/README.md`、`docs/design-atelier.md`、`docs/acceptance-0.6.10.md` 同步当前口径。
 
@@ -32,7 +34,7 @@
 
 ## 4. 真实生产浏览器与部署
 
-- Web 部署最终预览：`https://e9cb8721.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`；生产 HTML 已包含新标题、`aria-hidden` 装饰编号、`data-family` / `data-own`，且无 `lh-eyebrow` / `pill-label` / `↗` 文本箭头。
+- Web 部署最终预览：`https://7b4dfdf4.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`；生产 HTML 已包含新标题、`aria-hidden` 装饰编号、`data-family` / `data-own`，且无 `lh-eyebrow` / `pill-label` / `↗` 文本箭头；生产 CSS 确认含 `*::before/*::after` reduced-motion 覆盖，三个 hero 主题切换按钮实测 44px 高。
 - ego-browser 生产（macOS Chromium）验证：
   - 1440×900 中文浅色：`scrollWidth=clientWidth=1440`，hero 高 900，7 个 h2 为最新文案，`.lh-eyebrow/.pill-label/.theme-features` = 0，可见 `↗` = 0，17 个装饰编号均为 `aria-hidden="true"`；对比浮窗 12 列表头 × 6 行额外能力可打开。
   - 1440×900 英文深色：`scrollWidth=clientWidth=1440`，hero 高 900，7 个英文 h2 为最新文案。
