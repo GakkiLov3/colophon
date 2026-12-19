@@ -27,7 +27,7 @@ export function UploadButton({ onUpload, onDone, context, unavailableReason }: P
       style={{ cursor: busy ? "wait" : available ? "pointer" : "not-allowed", opacity: available ? 1 : 0.55 }}
     >
       {busy ? t("editor.uploading") : t("editor.upload")}
-      <input
+      <input autoComplete="off" name="uploadbutton-field-0"
         type="file"
         className="sr-only"
         disabled={busy || !available}

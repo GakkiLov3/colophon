@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { validatePost, type Issue, type Post } from "@colophon/core";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { TagInput } from "../components/TagInput";
@@ -28,6 +29,7 @@ export function PostEditor({ app, slug, go }: Props) {
   const existing = slug ? app.state?.posts.find((post) => post.slug === slug) : undefined;
   const [post, setPost] = useState<Post>(existing ?? blankPost());
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [pendingRemoveLocale, setPendingRemoveLocale] = useState<string | null>(null);
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
   const [dirty, setDirty] = useState(false);
   const [activeLanguage, setActiveLanguage] = useState(PRIMARY_VIEW);
@@ -86,7 +88,10 @@ export function PostEditor({ app, slug, go }: Props) {
   };
 
   const removeLanguage = (locale: string) => {
-    if (!window.confirm(t("editor.removeLanguageConfirm"))) return;
+    setPendingRemoveLocale(locale);
+  };
+
+  const confirmRemoveLanguage = (locale: string) => {
     setPost((prev) => ({ ...prev, translations: removeTranslation(prev.translations, locale) }));
     if (activeLanguage === locale) setActiveLanguage(PRIMARY_VIEW);
     setDirty(true);
@@ -169,7 +174,7 @@ export function PostEditor({ app, slug, go }: Props) {
 
         <div className="field">
           <label htmlFor="title">{t("editor.title")}</label>
-          <input
+          <input autoComplete="off" name="title"
             id="title"
             className="input"
             value={translation ? translation.title : post.title}
@@ -182,7 +187,7 @@ export function PostEditor({ app, slug, go }: Props) {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
             <label htmlFor="slug">{t("editor.slug")}</label>
-            <input
+            <input autoComplete="off" name="slug"
               id="slug"
               className="input mono"
               value={draftSlug}
@@ -198,7 +203,7 @@ export function PostEditor({ app, slug, go }: Props) {
           </div>
           <div className="field">
             <label htmlFor="date">{t("editor.date")}</label>
-            <input
+            <input autoComplete="off" name="date"
               id="date"
               className="input"
               type="date"
@@ -212,7 +217,7 @@ export function PostEditor({ app, slug, go }: Props) {
 
         <div className="field">
           <label htmlFor="desc">{t("editor.desc")}</label>
-          <input
+          <input autoComplete="off" name="desc"
             id="desc"
             className="input"
             value={translation ? translation.description : post.description}
@@ -230,7 +235,7 @@ export function PostEditor({ app, slug, go }: Props) {
           <div className="field grow">
             <label htmlFor="cover">{t("editor.cover")}</label>
             <div className="row">
-              <input
+              <input autoComplete="off" name="cover"
                 id="cover"
                 className="input grow"
                 value={post.cover}
@@ -281,6 +286,17 @@ export function PostEditor({ app, slug, go }: Props) {
           {t("editor.save")}
         </button>
       </div>
+      <ConfirmDialog
+        open={pendingRemoveLocale !== null}
+        title={t("editor.removeLanguageConfirm")}
+        message={t("editor.removeLanguageConfirm")}
+        onCancel={() => setPendingRemoveLocale(null)}
+        onConfirm={() => {
+          const locale = pendingRemoveLocale;
+          setPendingRemoveLocale(null);
+          if (locale) confirmRemoveLanguage(locale);
+        }}
+      />
     </>
   );
 }

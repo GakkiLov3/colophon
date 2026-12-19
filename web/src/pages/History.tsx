@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { requiresTypedRollbackConfirm, type PublishEntry, type RollbackPlan } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
+import { lockModalBackground } from "../lib/useModalFocus";
 
 function formatHistoryDate(value: string): string {
   const locale = getLocale() === "zh" ? "zh-CN" : "en-US";
@@ -86,6 +87,7 @@ export function History({ app }: { app: AppApi }) {
   useEffect(() => {
     if (!plan) return;
     const node = dialog.current;
+    const unlockBackground = lockModalBackground(node);
     const focusables = () =>
       [
         ...(node?.querySelectorAll<HTMLElement>(
@@ -126,8 +128,18 @@ export function History({ app }: { app: AppApi }) {
         }
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof Node && (target === node || node?.contains(target))) return;
+      (focusables()[0] ?? node)?.focus();
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+      unlockBackground();
+    };
   }, [plan]);
 
   // 进入执行态时把焦点留在弹窗容器上，避免按钮禁用后焦点掉回背景
@@ -367,7 +379,7 @@ export function History({ app }: { app: AppApi }) {
                         ? t("history.typeConfirmLabelOne", { word: deleteWord })
                         : t("history.typeConfirmLabel", { n: plan.files.remove.length, word: deleteWord })}
                     </label>
-                    <input
+                    <input name="history-field-0"
                       id={confirmInputId}
                       type="text"
                       className="input"
@@ -387,7 +399,7 @@ export function History({ app }: { app: AppApi }) {
                   </div>
                 ) : (
                   <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                    <input
+                    <input autoComplete="off" name="history-field-1"
                       type="checkbox"
                       checked={checked}
                       disabled={working}

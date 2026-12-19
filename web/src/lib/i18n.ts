@@ -922,6 +922,7 @@ const dict = {
     "Your commit succeeded, but the page could not refresh. Reload to see the latest content.",
   ],
   "common.cancel": ["取消", "Cancel"],
+  "common.confirm": ["确认操作", "Confirm action"],
   "common.delete": ["删除", "Delete"],
   "common.loading": ["加载中…", "Loading…"],
   "common.retry": ["重试", "Retry"],

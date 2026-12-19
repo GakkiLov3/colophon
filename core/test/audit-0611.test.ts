@@ -9,6 +9,7 @@ import { validateOptions } from "../src/options";
 import { commitChangesDetailed, publish, uploadImage } from "../src/publish";
 import { applyTheme, createSite, getSite, updateOptions, THEME_SNAPSHOT_PATH } from "../src/site";
 import { commitAgentChanges } from "../src/agent";
+import { getLatestRun } from "../src/runs";
 import { makeGitHub, manifest, site, stubFetch } from "./helpers";
 
 const b64 = (value: string) => btoa(value);
@@ -450,5 +451,46 @@ describe("manifest/path/theme safety", () => {
 
   it("parses agent commit file counts in history", () => {
     expect(describeCommit("colophon: agent update posts, profile (2 files)")).toEqual({ kind: "publish", files: 2 });
+  });
+
+  it("invalidates cached workflow id and retries once when runs endpoint returns 404", async () => {
+    let workflowCalls = 0;
+    let runCalls = 0;
+    const { gh } = makeGitHub((call) => {
+      if (/\/repos\/student\/wf-test\/actions\/workflows(\?|$)/.test(call.path)) {
+        workflowCalls += 1;
+        return { body: { workflows: [{ id: workflowCalls === 1 ? 42 : 43, name: "Deploy to GitHub Pages", path: ".github/workflows/deploy.yml" }] } };
+      }
+      if (call.path.includes("/actions/workflows/42/runs")) {
+        runCalls += 1;
+        return { status: 404, body: { message: "Not Found" } };
+      }
+      if (call.path.includes("/actions/workflows/43/runs")) {
+        runCalls += 1;
+        return {
+          body: {
+            workflow_runs: [
+              {
+                id: 9,
+                status: "completed",
+                conclusion: "success",
+                created_at: "2026-12-19T00:00:00Z",
+                updated_at: "2026-12-19T00:01:00Z",
+                html_url: "https://github.com/student/student.github.io/actions/runs/9",
+                head_branch: "main",
+                head_sha: "abc123",
+                path: ".github/workflows/deploy.yml",
+                name: "Deploy to GitHub Pages",
+              },
+            ],
+          },
+        };
+      }
+      return { status: 404, body: { message: "Not Found" } };
+    });
+    const run = await getLatestRun(gh, "student", "wf-test", "main");
+    expect(run).toMatchObject({ id: 9, status: "completed", conclusion: "success" });
+    expect(workflowCalls).toBe(2);
+    expect(runCalls).toBe(2);
   });
 });

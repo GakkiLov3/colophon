@@ -369,10 +369,10 @@ export function postPath(manifest: SiteManifest, slug: string): string {
 
 export function notePath(manifest: SiteManifest, slug: string): string {
   if (!notesEnabled(manifest)) {
-    throw new Error("notes are not enabled: manifest.content.notes and capabilities.provides notes are required");
+    throw new CoreError("unsupported_capability", "notes are not enabled: manifest.content.notes and capabilities.provides notes are required");
   }
   const dir = manifestNotesDir(manifest);
-  if (!dir) throw new Error("manifest.content.notes is not set");
+  if (!dir) throw new CoreError("invalid_manifest", "主题没有配置小笺目录。");
   return `${dir}/${slug}.md`;
 }
 
@@ -405,26 +405,26 @@ export function parseContentFilename(fileName: string): { slug: string; locale?:
 /** 从文件名 + 原文解析文章（主条目或译文）；文件名与 frontmatter 的译文声明必须一致 */
 export function parsePostFile(fileName: string, raw: string): Post {
   const name = parseContentFilename(fileName);
-  if (!name) throw new Error("文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
+  if (!name) throw new CoreError("invalid_input", "文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
   const post = parsePost(name.slug, raw);
   if (name.locale) {
-    if (post.translationOf !== name.slug) throw new Error(`译文 frontmatter translationOf 必须是 ${name.slug}。`);
-    if (post.lang !== name.locale) throw new Error(`译文 frontmatter lang 必须是 ${name.locale}。`);
+    if (post.translationOf !== name.slug) throw new CoreError("invalid_input", `译文 frontmatter translationOf 必须是 ${name.slug}。`);
+    if (post.lang !== name.locale) throw new CoreError("invalid_input", `译文 frontmatter lang 必须是 ${name.locale}。`);
   } else if (post.translationOf) {
-    throw new Error("译文文件必须命名为 <slug>.<locale>.md。");
+    throw new CoreError("invalid_input", "译文文件必须命名为 <slug>.<locale>.md。");
   }
   return post;
 }
 
 export function parseProjectFile(fileName: string, raw: string): Project {
   const name = parseContentFilename(fileName);
-  if (!name) throw new Error("文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
+  if (!name) throw new CoreError("invalid_input", "文件名必须是不含目录的合法 slug，或 <slug>.<locale>.md 译文文件。");
   const project = parseProject(name.slug, raw);
   if (name.locale) {
-    if (project.translationOf !== name.slug) throw new Error(`译文 frontmatter translationOf 必须是 ${name.slug}。`);
-    if (project.lang !== name.locale) throw new Error(`译文 frontmatter lang 必须是 ${name.locale}。`);
+    if (project.translationOf !== name.slug) throw new CoreError("invalid_input", `译文 frontmatter translationOf 必须是 ${name.slug}。`);
+    if (project.lang !== name.locale) throw new CoreError("invalid_input", `译文 frontmatter lang 必须是 ${name.locale}。`);
   } else if (project.translationOf) {
-    throw new Error("译文文件必须命名为 <slug>.<locale>.md。");
+    throw new CoreError("invalid_input", "译文文件必须命名为 <slug>.<locale>.md。");
   }
   return project;
 }

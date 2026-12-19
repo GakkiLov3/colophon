@@ -189,4 +189,19 @@ describe("MCP session hardening", () => {
       code: "invalid_input",
     });
   });
+
+  it("wires abort signals into staging and read tools without mutating pending", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      session.upsertPost(gh, { site: "my-site", title: "T", body: "B" }, new Date(), controller.signal),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(session.updateOptions(gh, { site: "my-site", patch: { themeColorHue: 1 } }, controller.signal)).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    await expect(session.discardChanges(gh, "my-site", controller.signal)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(session.pendingView()).toEqual([]);
+  });
 });

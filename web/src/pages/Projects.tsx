@@ -1,8 +1,11 @@
+import { useState } from "react";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
 export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) {
   const projects = app.state?.projects ?? [];
+  const [confirmDelete, setConfirmDelete] = useState<{ slug: string; message: string } | null>(null);
 
   return (
     <>
@@ -43,9 +46,7 @@ export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) 
                   const message = translationCount > 0
                     ? t("projects.confirmDeleteWithTranslations", { title: project.title || project.slug, count: translationCount })
                     : t("projects.confirmDelete", { title: project.title || project.slug });
-                  if (confirm(message)) {
-                    app.deleteProject(project.slug);
-                  }
+                  setConfirmDelete({ slug: project.slug, message });
                 }}
               >
                 {t("common.delete")}
@@ -54,6 +55,17 @@ export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) 
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title={t("common.delete")}
+        message={confirmDelete?.message ?? ""}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          const slug = confirmDelete?.slug;
+          setConfirmDelete(null);
+          if (slug) app.deleteProject(slug);
+        }}
+      />
     </>
   );
 }

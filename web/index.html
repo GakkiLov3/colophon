@@ -57,6 +57,8 @@
         var dark = mode === "dark" || ((mode === "system" || !mode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
         root.dataset.theme = dark ? "dark" : "light";
         root.style.colorScheme = dark ? "dark" : "light";
+        var initialMeta = document.querySelector('meta[name="theme-color"]');
+        if (initialMeta) initialMeta.setAttribute("content", dark ? "#151a17" : "#f3efe6");
       })();
     </script>
     <style>
@@ -1510,12 +1512,15 @@
         document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
           button.addEventListener("click", function () { applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true); });
         });
-        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (event) {
+        var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        var onSchemeChange = function (event) {
           var stored = null;
           try { stored = localStorage.getItem("colophon.mode"); } catch (e) {}
           if (stored === "light" || stored === "dark") return;
           applyTheme(event.matches ? "dark" : "light");
-        });
+        };
+        if (typeof darkQuery.addEventListener === "function") darkQuery.addEventListener("change", onSchemeChange);
+        else if (typeof darkQuery.addListener === "function") darkQuery.addListener(onSchemeChange);
       })();
     </script>
   </body>

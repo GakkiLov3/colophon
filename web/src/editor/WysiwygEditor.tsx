@@ -875,7 +875,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         </button>
       </div>
 
-      <input
+      <input autoComplete="off" name="wysiwygeditor-field-0"
         ref={fileRef}
         type="file"
         className="sr-only"
@@ -894,7 +894,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
             {t("editor.altPrompt")}
           </label>
           <div className="md-panel-row">
-            <input
+            <input name="wys-alt-input"
               id="wys-alt-input"
               className="input md-panel-input"
               placeholder={t("editor.altPlaceholder")}
@@ -982,7 +982,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.videoLink")}</span>
           <div className="md-panel-row">
-            <input
+            <input autoComplete="off" name="wysiwygeditor-field-2"
               className="input md-panel-input"
               aria-label={t("editor.videoLink")}
               placeholder={t("editor.videoPlaceholder")}
@@ -1006,7 +1006,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.githubCard")}</span>
           <div className="md-panel-row">
-            <input
+            <input autoComplete="off" name="owner-repo"
               className="input md-panel-input"
               aria-label={t("editor.githubRepo")}
               placeholder="owner/repo"
@@ -1091,14 +1091,14 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
                 </option>
               ))}
             </select>
-            <input
+            <input autoComplete="off" name="wysiwygeditor-field-4"
               className="input md-panel-input"
               aria-label={t("editor.admonitionTitle")}
               placeholder={t("editor.admonitionTitle")}
               value={admonitionTitle}
               onChange={(event) => setAdmonitionTitle(event.target.value.replace(/[\[\]\r\n]+/g, " "))}
             />
-            <input
+            <input autoComplete="off" name="wysiwygeditor-field-5"
               className="input md-panel-input"
               aria-label={t("editor.admonitionBody")}
               placeholder={t("editor.admonitionBody")}
@@ -1124,7 +1124,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               <option value="inline">{t("editor.mathInline")}</option>
               <option value="block">{t("editor.mathBlock")}</option>
             </select>
-            <input
+            <input autoComplete="off" name="e-mc-2"
               className="input md-panel-input mono"
               aria-label={t("editor.math")}
               placeholder="E = mc^2"
@@ -1147,14 +1147,14 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
         <div className="md-panel md-panel-form" data-wys-panel>
           <span className="md-panel-title">{t("editor.link")}</span>
           <div className="md-panel-row">
-            <input
+            <input autoComplete="off" name="wysiwygeditor-field-7"
               className="input md-panel-input"
               aria-label={t("editor.linkText")}
               placeholder={t("editor.linkText")}
               value={linkText}
               onChange={(event) => setLinkText(event.target.value)}
             />
-            <input
+            <input autoComplete="off" name="https"
               className="input md-panel-input"
               aria-label={t("editor.link")}
               placeholder="https://…"

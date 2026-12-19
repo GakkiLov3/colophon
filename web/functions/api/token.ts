@@ -18,14 +18,42 @@ const NO_STORE = {
   "Vary": "Origin",
 };
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: NO_STORE });
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...NO_STORE, ...headers } });
+}
+
+// 尽力而为的每 isolate 限流：Pages Function 无共享存储，跨 isolate 仍依赖 Cloudflare/GitHub 层限流。
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 20;
+const rateHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(request: Request): number | null {
+  const now = Date.now();
+  if (rateHits.size > 2000) {
+    for (const [key, bucket] of rateHits) if (bucket.resetAt <= now) rateHits.delete(key);
+  }
+  const key =
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  const bucket = rateHits.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    rateHits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return null;
+  }
+  if (bucket.count >= RATE_MAX) return Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  bucket.count += 1;
+  return null;
 }
 
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
   // 只接受同源请求：这个端点只服务于我们自己的页面。
   const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
   if (!sameOrigin) return json({ error: "origin_not_allowed" }, 403);
+  const retryAfter = checkRateLimit(request);
+  if (retryAfter !== null) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": String(retryAfter) });
+  }
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("application/json")) {

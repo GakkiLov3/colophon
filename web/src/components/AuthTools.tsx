@@ -17,8 +17,12 @@ export function AuthTools({ locale, onLocale }: { locale: Locale; onLocale: (nex
       setSystemDark(mql.matches);
       if (getMode() === "system") applyMode("system");
     };
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
   }, [mode]);
 
   const cycle = () => {

@@ -10,6 +10,7 @@ import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
 import { InstallAppButton } from "./InstallAppButton";
 import { OfflineBanner } from "./OfflineBanner";
+import { lockModalBackground } from "../lib/useModalFocus";
 
 interface Props {
   app: AppApi;
@@ -158,9 +159,16 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         first.focus();
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof Node && (target === dialog || dialog?.contains(target))) return;
+      (focusables()[0] ?? dialog)?.focus();
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
       for (const { el, inert } of inertState) {
         (el as HTMLElement & { inert?: boolean }).inert = inert;
       }
@@ -171,6 +179,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
   useEffect(() => {
     if (!conflict) return;
     const node = conflictDialog.current;
+    const unlockBackground = lockModalBackground(node);
     const focusables = () => [
       ...(node?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []),
     ];
@@ -203,8 +212,18 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         first.focus();
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof Node && (target === node || node?.contains(target))) return;
+      (focusables()[0] ?? node)?.focus();
+    };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+      unlockBackground();
+    };
   }, [conflict, resolveConflict]);
 
   const onPublishClick = () => {
@@ -224,6 +243,7 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
   useEffect(() => {
     if (!selfCheck) return;
     const node = selfCheckDialog.current;
+    const unlockBackground = lockModalBackground(node);
     const focusables = () =>
       [
         ...(node?.querySelectorAll<HTMLElement>(
@@ -262,9 +282,17 @@ export function Layout({ app, route, locale, onLocale, children }: Props) {
         }
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof Node && (target === node || node?.contains(target))) return;
+      (focusables()[0] ?? node)?.focus();
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+      unlockBackground();
       if (!skipFocusRestore.current) {
         requestAnimationFrame(() => publishTrigger.current?.focus());
       }

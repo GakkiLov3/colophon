@@ -1028,8 +1028,8 @@ export class AgentSession {
    * 取当前站点内容；如果同一站点有未过期的暂存改动，返回暂存后的视图。
    * baseSha 变化时返回仓库最新内容，并标记 pendingStale。
    */
-  async getSite(gh: GitHub, target?: string, includeContent = true, filters: GetSiteFilters = {}) {
-    return this.exclusive(() => this.getSiteNow(gh, target, includeContent, filters));
+  async getSite(gh: GitHub, target?: string, includeContent = true, filters: GetSiteFilters = {}, signal?: AbortSignal) {
+    return this.exclusive(() => this.getSiteNow(gh, target, includeContent, filters, signal));
   }
 
   private async getSiteNow(
@@ -1037,7 +1037,9 @@ export class AgentSession {
     target?: string,
     includeContent = true,
     filters: GetSiteFilters = {},
+    signal?: AbortSignal,
   ) {
+    this.throwIfAborted(signal);
     const normalizedFilters = normalizeGetSiteFilters(filters);
     if (!target || !target.trim()) {
       const sites = await this.listSites(gh);
@@ -1219,11 +1221,12 @@ export class AgentSession {
     return { pending, state, site: freshSite };
   }
 
-  async createSite(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
-    return this.exclusive(() => this.createSiteNow(gh, config, input));
+  async createSite(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.createSiteNow(gh, config, input, signal));
   }
 
-  private async createSiteNow(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput) {
+  private async createSiteNow(gh: GitHub, config: LocalMcpConfig, input: CreateSiteInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     if (this.pending) {
       throw new CoreError("invalid_input", "有暂存改动尚未发布，请先 publish 或 discard_changes。");
     }
@@ -1233,6 +1236,7 @@ export class AgentSession {
     }
     const themeId = input.theme.trim();
     if (!themeId) throw new CoreError("invalid_input", "请选择一个主题 id。");
+    this.throwIfAborted(signal);
     const site = await createSite(gh, {
       skeleton: config.skeleton,
       themes: config.themes,
@@ -1311,11 +1315,13 @@ export class AgentSession {
     };
   }
 
-  async upsertPost(gh: GitHub, input: UpsertPostInput, now: Date = new Date()) {
-    return this.exclusive(() => this.upsertPostNow(gh, input, now));
+  async upsertPost(gh: GitHub, input: UpsertPostInput, now: Date = new Date(), signal?: AbortSignal) {
+    return this.exclusive(() => this.upsertPostNow(gh, input, now, signal));
   }
 
-  private async upsertPostNow(gh: GitHub, input: UpsertPostInput, now: Date = new Date()) {
+  private async upsertPostNow(gh: GitHub, input: UpsertPostInput, now: Date = new Date(), signal?: AbortSignal) {
+    this.throwIfAborted(signal);
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
     const existing = rawSlug !== undefined ? state.posts.find((post) => post.slug === rawSlug) : undefined;
@@ -1385,14 +1391,16 @@ export class AgentSession {
     };
   }
 
-  async previewChanges(gh: GitHub | null | (() => Promise<GitHub>), target?: string) {
-    return this.exclusive(() => this.previewChangesNow(gh, target));
+  async previewChanges(gh: GitHub | null | (() => Promise<GitHub>), target?: string, signal?: AbortSignal) {
+    return this.exclusive(() => this.previewChangesNow(gh, target, signal));
   }
 
   private async previewChangesNow(
     gh: GitHub | null | (() => Promise<GitHub>),
     target?: string,
+    signal?: AbortSignal,
   ) {
+    this.throwIfAborted(signal);
     if (!this.pending) return { site: null, pending: [] as PendingSummary[], changes: [] as PreviewEntry[], total: 0 };
     const pending = this.pending;
     let client: GitHub | null = typeof gh === "function" ? null : gh;
@@ -1420,11 +1428,13 @@ export class AgentSession {
     };
   }
 
-  async upsertProject(gh: GitHub, input: UpsertProjectInput, now: Date = new Date()) {
-    return this.exclusive(() => this.upsertProjectNow(gh, input, now));
+  async upsertProject(gh: GitHub, input: UpsertProjectInput, now: Date = new Date(), signal?: AbortSignal) {
+    return this.exclusive(() => this.upsertProjectNow(gh, input, now, signal));
   }
 
-  private async upsertProjectNow(gh: GitHub, input: UpsertProjectInput, now: Date = new Date()) {
+  private async upsertProjectNow(gh: GitHub, input: UpsertProjectInput, now: Date = new Date(), signal?: AbortSignal) {
+    this.throwIfAborted(signal);
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
     const existing = rawSlug !== undefined ? state.projects.find((project) => project.slug === rawSlug) : undefined;
@@ -1506,12 +1516,14 @@ export class AgentSession {
     };
   }
 
-  async upsertNote(gh: GitHub, input: UpsertNoteInput, now: Date = new Date()) {
-    return this.exclusive(() => this.upsertNoteNow(gh, input, now));
+  async upsertNote(gh: GitHub, input: UpsertNoteInput, now: Date = new Date(), signal?: AbortSignal) {
+    return this.exclusive(() => this.upsertNoteNow(gh, input, now, signal));
   }
 
-  private async upsertNoteNow(gh: GitHub, input: UpsertNoteInput, now: Date = new Date()) {
+  private async upsertNoteNow(gh: GitHub, input: UpsertNoteInput, now: Date = new Date(), signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     rejectForbiddenNoteFields(input, typeof input.slug === "string" ? input.slug : undefined);
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     if (!notesEnabled(site.manifest)) {
       this.pending = pending.changes.size > 0 ? pending : null;
@@ -1548,11 +1560,12 @@ export class AgentSession {
     };
   }
 
-  async uploadImage(gh: GitHub, input: UploadImageInput) {
-    return this.exclusive(() => this.uploadImageNow(gh, input));
+  async uploadImage(gh: GitHub, input: UploadImageInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.uploadImageNow(gh, input, signal));
   }
 
-  private async uploadImageNow(gh: GitHub, input: UploadImageInput) {
+  private async uploadImageNow(gh: GitHub, input: UploadImageInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     if (input.title !== undefined && typeof input.title !== "string") {
       throw new CoreError("invalid_input", "图片标题必须是字符串。");
     }
@@ -1562,6 +1575,7 @@ export class AgentSession {
       }
     }
     const validated = validateImagePayload(input.name, input.base64);
+    this.throwIfAborted(signal);
     const { pending, site } = await this.ensurePendingForMutation(gh, input.site);
     try {
       const stagedUploads = [...pending.changes.entries()].filter(
@@ -1611,11 +1625,12 @@ export class AgentSession {
     }
   }
 
-  async deleteContent(gh: GitHub, input: DeleteContentInput) {
-    return this.exclusive(() => this.deleteContentNow(gh, input));
+  async deleteContent(gh: GitHub, input: DeleteContentInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.deleteContentNow(gh, input, signal));
   }
 
-  private async deleteContentNow(gh: GitHub, input: DeleteContentInput) {
+  private async deleteContentNow(gh: GitHub, input: DeleteContentInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     const kind = input.kind;
     if (kind !== "post" && kind !== "project" && kind !== "note") {
       throw new CoreError("invalid_input", "kind 只能是 post、project 或 note。");
@@ -1626,6 +1641,7 @@ export class AgentSession {
       throw new CoreError("invalid_input", "要删除内容的 slug 只能使用英文小写、数字和连字符。");
     }
     const labels: Record<ContentKind, string> = { post: "文章", project: "作品", note: "小笺" };
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     try {
       if (kind === "note" && !notesEnabled(site.manifest)) {
@@ -1735,11 +1751,12 @@ export class AgentSession {
     }
   }
 
-  async updateProfile(gh: GitHub, input: UpdateProfileInput) {
-    return this.exclusive(() => this.updateProfileNow(gh, input));
+  async updateProfile(gh: GitHub, input: UpdateProfileInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.updateProfileNow(gh, input, signal));
   }
 
-  private async updateProfileNow(gh: GitHub, input: UpdateProfileInput) {
+  private async updateProfileNow(gh: GitHub, input: UpdateProfileInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     assertAllowedKeys(input, ["site", "name", "tagline", "avatar", "bio", "email", "social"], "个人资料更新");
     if (input.social !== undefined) {
       if (
@@ -1751,6 +1768,7 @@ export class AgentSession {
         throw new CoreError("invalid_input", "social 必须是 {name, url} 字符串对象数组。");
       }
     }
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     const profileFile = String(site.manifest.content.profile ?? "src/data/profile.json").replace(/^\/+|\/+$/g, "");
     if (state.broken?.some((item) => item.path === profileFile)) {
@@ -1792,12 +1810,14 @@ export class AgentSession {
     };
   }
 
-  async updateOptions(gh: GitHub, input: UpdateOptionsInput) {
-    return this.exclusive(() => this.updateOptionsNow(gh, input));
+  async updateOptions(gh: GitHub, input: UpdateOptionsInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.updateOptionsNow(gh, input, signal));
   }
 
-  private async updateOptionsNow(gh: GitHub, input: UpdateOptionsInput) {
+  private async updateOptionsNow(gh: GitHub, input: UpdateOptionsInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     if (!isRecord(input.patch)) throw new CoreError("invalid_input", "站点设置补丁必须是对象。");
+    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
     if (state.broken?.some((item) => item.path === "src/data/site.json")) {
       this.pending = pending.changes.size > 0 ? pending : null;
@@ -1828,11 +1848,12 @@ export class AgentSession {
     };
   }
 
-  async validate(gh: GitHub, target?: string) {
-    return this.exclusive(() => this.validateNow(gh, target));
+  async validate(gh: GitHub, target?: string, signal?: AbortSignal) {
+    return this.exclusive(() => this.validateNow(gh, target, signal));
   }
 
-  private async validateNow(gh: GitHub, target?: string) {
+  private async validateNow(gh: GitHub, target?: string, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     const site = await this.resolveSite(gh, target);
     const key = siteKey(site);
     if (this.pending && this.pending.key !== key) {
@@ -1914,8 +1935,10 @@ export class AgentSession {
   async discardChanges(
     _gh: GitHub | null | (() => Promise<GitHub>),
     target?: string,
+    signal?: AbortSignal,
   ): Promise<{ discarded: boolean; files: number; summary: PendingSummary[] }> {
     return this.exclusive(async () => {
+      this.throwIfAborted(signal);
       if (!this.pending) return { discarded: false, files: 0, summary: [] };
       if (target && target.trim()) {
         // 丢弃本地暂存不应依赖网络或有效 token；按站点标识做纯字符串核对。
@@ -1943,11 +1966,12 @@ export class AgentSession {
     });
   }
 
-  async getStatus(gh: GitHub, target?: string, commitSha?: string) {
-    return this.exclusive(() => this.getStatusNow(gh, target, commitSha));
+  async getStatus(gh: GitHub, target?: string, commitSha?: string, signal?: AbortSignal) {
+    return this.exclusive(() => this.getStatusNow(gh, target, commitSha, signal));
   }
 
-  private async getStatusNow(gh: GitHub, target?: string, commitSha?: string) {
+  private async getStatusNow(gh: GitHub, target?: string, commitSha?: string, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     const site = await this.resolveSite(gh, target);
     const pending = this.pending && this.pending.key === siteKey(site) ? pendingSummary(this.pending) : [];
     const run = commitSha
@@ -1996,7 +2020,8 @@ export class AgentSession {
     };
   }
 
-  async listTemplates(gh: GitHub, config: LocalMcpConfig) {
+  async listTemplates(gh: GitHub, config: LocalMcpConfig, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
     const registry = await getThemeRegistry(gh, config.themes.owner, config.themes.repo);
     const capabilityCatalog = await getThemeCapabilityCatalog(gh, config.themes.owner, config.themes.repo);
     const settled = await Promise.allSettled(

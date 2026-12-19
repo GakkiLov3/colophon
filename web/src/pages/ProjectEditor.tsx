@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { validateProject, type Issue, type Project } from "@colophon/core";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContentLanguageBar } from "../components/ContentLanguageBar";
 import { MarkdownField } from "../components/MarkdownField";
 import { UploadButton } from "../components/UploadButton";
@@ -28,6 +29,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
   const [draftSlug, setDraftSlug] = useState(existing?.slug ?? "");
   const [lastEnd, setLastEnd] = useState(existing?.end && existing.end !== "present" ? existing.end : "");
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [pendingRemoveLocale, setPendingRemoveLocale] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [activeLanguage, setActiveLanguage] = useState(PRIMARY_VIEW);
   const issuesId = useId();
@@ -104,7 +106,10 @@ export function ProjectEditor({ app, slug, go }: Props) {
   };
 
   const removeLanguage = (locale: string) => {
-    if (!window.confirm(t("editor.removeLanguageConfirm"))) return;
+    setPendingRemoveLocale(locale);
+  };
+
+  const confirmRemoveLanguage = (locale: string) => {
     setProject((prev) => ({ ...prev, translations: removeTranslation(prev.translations, locale) }));
     if (activeLanguage === locale) setActiveLanguage(PRIMARY_VIEW);
     setDirty(true);
@@ -188,7 +193,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
 
         <div className="field">
           <label htmlFor="title">{t("editor.title")}</label>
-          <input
+          <input autoComplete="off" name="title"
             id="title"
             className="input"
             value={translation ? translation.title : project.title}
@@ -201,7 +206,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
             <label htmlFor="slug">{t("editor.slug")}</label>
-            <input
+            <input autoComplete="off" name="slug"
               id="slug"
               className="input mono"
               value={draftSlug}
@@ -216,7 +221,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
           </div>
           <div className="field" style={{ width: 120 }}>
             <label htmlFor="order">{t("projects.order")}</label>
-            <input
+            <input autoComplete="off" name="order"
               id="order"
               className="input"
               type="number"
@@ -232,7 +237,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
           <div className="project-dates">
             <div className="field">
               <label htmlFor="start-month">{t("projects.start")}</label>
-              <input
+              <input autoComplete="off" name="start-month"
                 id="start-month"
                 className="input"
                 type="month"
@@ -244,7 +249,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
             </div>
             <div className="field">
               <label htmlFor="end-month">{t("projects.end")}</label>
-              <input
+              <input autoComplete="off" name="end-month"
                 id="end-month"
                 className="input"
                 type="month"
@@ -259,7 +264,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
               />
             </div>
             <label className="check-label" htmlFor="end-present">
-              <input
+              <input autoComplete="off" name="end-present"
                 id="end-present"
                 type="checkbox"
                 checked={present}
@@ -293,7 +298,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
 
         <div className="field">
           <label htmlFor="link">{t("projects.link")}</label>
-          <input
+          <input autoComplete="off" name="link"
             id="link"
             className="input"
             value={project.link}
@@ -307,7 +312,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
             <label htmlFor="desc">{t("projects.desc")}</label>
-            <input
+            <input autoComplete="off" name="desc"
               id="desc"
               className="input"
               value={translation ? translation.description : project.description}
@@ -317,7 +322,7 @@ export function ProjectEditor({ app, slug, go }: Props) {
           <div className="field grow">
             <label htmlFor="cover">{t("projects.cover")}</label>
             <div className="row">
-              <input
+              <input autoComplete="off" name="cover"
                 id="cover"
                 className="input grow"
                 value={project.cover}
@@ -365,6 +370,17 @@ export function ProjectEditor({ app, slug, go }: Props) {
           {t("editor.save")}
         </button>
       </div>
+      <ConfirmDialog
+        open={pendingRemoveLocale !== null}
+        title={t("editor.removeLanguageConfirm")}
+        message={t("editor.removeLanguageConfirm")}
+        onCancel={() => setPendingRemoveLocale(null)}
+        onConfirm={() => {
+          const locale = pendingRemoveLocale;
+          setPendingRemoveLocale(null);
+          if (locale) confirmRemoveLanguage(locale);
+        }}
+      />
     </>
   );
 }

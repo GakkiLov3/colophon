@@ -35,13 +35,12 @@
 ### 1.5 应用仓文档与发布准备（提交 `1091e97`）
 - 提交并修正拆出文档相对链接（`web/AGENTS.md`、`mcp/AGENTS.md`）；`.gitignore` 排除本机 `.agents/hooks.json` 与 `.opencode/`；版本号更新为 `0.6.11`（`APP_VERSION`、MCP package/config/测试）；新增 `changelog.json` 0.6.11 条目、README 中英文版本与计划记录。
 
-## 2. 已知边界 / 未关闭的 P3（不静默丢弃）
-- **远端步骤尚未执行（需用户确认门禁）**：见 §3；因此真实生产双渠道（浏览器 + 生产 MCP）验收、Actions 构建与生产站点检查尚未完成，当前结论为“本地全部门禁通过，待远端发布与真站验收”。
-- MCP：仅 `publish` / `set_theme` 接入 `extra.signal`，其余 upsert/upload/delete/update 工具尚未逐项传递取消信号；fake GitHub 仍以 REST fallback 为主，GraphQL 生产分支与二进制字节完整性未补独立测试桩；凭据文件 owner 校验未做（已做 symlink/类型与权限创建）。
-- Web：部分破坏性操作仍使用浏览器原生 `confirm()`（Posts/Projects/Notes/PostEditor/ProjectEditor）；部分表单 `name`/`autoComplete` 与 History/Layout 弹窗的全局 inert/focusin 回归待补；落地页 `theme-color` 深色首屏同步、Safari 旧版 `MediaQueryList.addEventListener` 兜底未做；token 端点无状态限流（Pages Function 无共享存储，仅依赖 GitHub/Cloudflare 层）。
-- Core：`runs.ts` workflow 缓存 404 主动失效、部分导出函数裸 Error 包装未全部收口；`docs/` 33MB 截图与 `.git` 体积治理未做（按计划不重写历史）。
-- 主题：Firefly 无 `start` 项目的 1970 占位日期、部分 Tailwind `transition-all` 与体积治理未全清；Constructa Loader 已改为仅首次首页 ≤300ms；少量 i18n 未使用键（如 Sphere `systemsNormal`）保留不阻断。
-- 演示站与模板仓：干跑清单见 §3，尚未写远端。
+## 2. 已知边界 / 未关闭的 P3（发布时快照，后续已在 0.6.12 收口）
+
+> 本节是 0.6.11 发布前的边界快照；远端步骤已在 §4 执行完毕。其中可在本地修复的 P3 已在 `0.6.12` 收口，最终剩余边界见 [acceptance-0.6.12.md](./acceptance-0.6.12.md)。
+
+- MCP 全工具取消、凭据 owner 校验、fake GitHub 测试缺口；Web 原生 confirm/表单语义/弹窗 inert/深色 theme-color/旧 Safari/限流；Core workflow 缓存 404 失效与裸 Error；主题 Firefly 1970 占位与 `transition-all`、Constructa loader 标记、Sphere 未使用 i18n 键——**均已在 0.6.12 修复**。
+- 仍保留：`docs/` 33MB 截图与 `.git` 体积治理（不重写历史）；两个归档 legacy 仓只读无法改元数据；真实 GitHub OAuth 登录后的生产完整发布路径未自动化执行。
 
 ## 3. 远端待执行干跑清单（只读核对结果）
 1. **应用仓 `colophon`**：push 本地 main 到 `origin/main`；部署 `colophonapp.pages.dev`；创建 tag `v0.6.11` 与 GitHub Release（不移动 `v0.6.10`）；同步本机 MCP standalone 到 magpie Library。

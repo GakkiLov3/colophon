@@ -42,6 +42,7 @@ export async function readStoredToken(file = authFilePath()): Promise<AuthFile |
   try {
     const stat = await lstat(file);
     if (stat.isSymbolicLink() || !stat.isFile()) return null;
+    if (typeof process.getuid === "function" && stat.uid !== process.getuid()) return null;
     const raw = await readFile(file, "utf8");
     const parsed = JSON.parse(raw) as Partial<AuthFile> | null;
     if (!parsed || typeof parsed.token !== "string" || parsed.token.trim() === "") return null;
@@ -71,6 +72,9 @@ export async function writeStoredToken(
   if (existingDirectory && !existingDirectory.isDirectory()) {
     throw new AuthError("auth_config", "凭据路径的父级不是目录，请检查 COLOPHON_MCP_AUTH_FILE。");
   }
+  if (existingDirectory && typeof process.getuid === "function" && existingDirectory.uid !== process.getuid()) {
+    throw new AuthError("auth_config", "凭据目录不属于当前用户，拒绝写入。");
+  }
   if (!existingDirectory) {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     // 只收紧本次新建的目录；已有目录（例如 /tmp 或用户自管目录）不擅自改权限。
@@ -82,6 +86,9 @@ export async function writeStoredToken(
   }
   if (existingFile && !existingFile.isFile()) {
     throw new AuthError("auth_config", "凭据路径不是普通文件。");
+  }
+  if (existingFile && typeof process.getuid === "function" && existingFile.uid !== process.getuid()) {
+    throw new AuthError("auth_config", "凭据文件不属于当前用户，拒绝覆盖。");
   }
   const payload: AuthFile = {
     token: trimmed,

@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.11**（对抗性审查修复；16 个 MCP 工具；11 套主题：Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。本次修复覆盖 Core / MCP / Web / 主题共享层与示例站审查发现：仓库读取 fail-closed、冲突安全发布、凭据路径加固、主题安全（移除 Cactus Webmentions、移除 Whono 原始 HTML、修复 Firefly 注入）、全主题 `/notes/` 搜索入口、标签 slug 合并、UTC 日期、上游与 OFL 许可、Sphere 升级 Astro 5，以及工作台并发 / 无障碍 / PWA 修复。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.12**（对抗性审查修复；16 个 MCP 工具；11 套主题：Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。本次修复覆盖 Core / MCP / Web / 主题共享层与示例站审查发现：仓库读取 fail-closed、冲突安全发布、凭据路径加固、主题安全（移除 Cactus Webmentions、移除 Whono 原始 HTML、修复 Firefly 注入）、全主题 `/notes/` 搜索入口、标签 slug 合并、UTC 日期、上游与 OFL 许可、Sphere 升级 Astro 5，以及工作台并发 / 无障碍 / PWA 修复。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

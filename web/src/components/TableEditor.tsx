@@ -115,7 +115,7 @@ export function TableEditor({ model, onCancel, onSave }: Props) {
               <tr>
                 {table.header.map((value, column) => (
                   <th key={`h-${column}`} className={cell.column === column && cell.row === -1 ? "is-active" : ""}>
-                    <input
+                    <input autoComplete="off" name="tableeditor-field-0"
                       value={value}
                       onChange={(event) => setHeader(column, event.target.value)}
                       onFocus={() => setCell({ row: -1, column })}
@@ -136,7 +136,7 @@ export function TableEditor({ model, onCancel, onSave }: Props) {
                       key={`c-${index}-${column}`}
                       className={cell.row === index && cell.column === column ? "is-active" : ""}
                     >
-                      <input
+                      <input autoComplete="off" name="tableeditor-field-1"
                         value={value}
                         onChange={(event) => setCellValue(index, column, event.target.value)}
                         onFocus={() => setCell({ row: index, column })}

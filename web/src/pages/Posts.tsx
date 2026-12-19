@@ -1,8 +1,11 @@
+import { useState } from "react";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 
 export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
   const posts = app.state?.posts ?? [];
+  const [confirmDelete, setConfirmDelete] = useState<{ slug: string; message: string } | null>(null);
 
   return (
     <>
@@ -43,9 +46,7 @@ export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
                   const message = translationCount > 0
                     ? t("posts.confirmDeleteWithTranslations", { title: post.title || post.slug, count: translationCount })
                     : t("posts.confirmDelete", { title: post.title || post.slug });
-                  if (confirm(message)) {
-                    app.deletePost(post.slug);
-                  }
+                  setConfirmDelete({ slug: post.slug, message });
                 }}
               >
                 {t("common.delete")}
@@ -54,6 +55,17 @@ export function Posts({ app }: { app: AppApi; go?: (path: string) => void }) {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title={t("common.delete")}
+        message={confirmDelete?.message ?? ""}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          const slug = confirmDelete?.slug;
+          setConfirmDelete(null);
+          if (slug) app.deletePost(slug);
+        }}
+      />
     </>
   );
 }

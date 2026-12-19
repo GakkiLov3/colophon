@@ -50,7 +50,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
       <section className="card stack">
         <div className="field">
           <label htmlFor="name">{t("profile.name")}</label>
-          <input
+          <input autoComplete="off" name="name"
             id="name"
             className="input"
             value={profile.name}
@@ -61,7 +61,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         </div>
         <div className="field">
           <label htmlFor="tagline">{t("profile.tagline")}</label>
-          <input
+          <input autoComplete="off" name="tagline"
             id="tagline"
             className="input"
             value={profile.tagline}
@@ -71,7 +71,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         <div className="field">
           <label htmlFor="avatar">{t("profile.avatar")}</label>
           <div className="row">
-            <input
+            <input autoComplete="off" name="avatar"
               id="avatar"
               className="input grow"
               value={profile.avatar}
@@ -115,7 +115,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
         <div className="list">
           {profile.social.map((link, index) => (
             <div className="item" key={index}>
-              <input
+              <input autoComplete="off" name="profileeditor-field-3"
                 id={`social-name-${index}`}
                 className="input"
                 style={{ maxWidth: 140 }}
@@ -129,7 +129,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
                   set("social", next);
                 }}
               />
-              <input
+              <input autoComplete="off" name="profileeditor-field-4"
                 id={`social-url-${index}`}
                 className="input grow"
                 value={link.url}

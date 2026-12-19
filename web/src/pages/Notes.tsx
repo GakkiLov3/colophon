@@ -7,6 +7,7 @@ import {
   type Issue,
   type Note,
 } from "@colophon/core";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MarkdownField } from "../components/MarkdownField";
 import { getLocale, t } from "../lib/i18n";
 import { renderPreviewHtml } from "../lib/markdown-preview";
@@ -90,6 +91,7 @@ function NoteMarkdown({ markdown }: { markdown: string }) {
 }
 
 export function Notes({ app, slug, go }: Props) {
+  const [confirmAction, setConfirmAction] = useState<{ message: string; run: () => void } | null>(null);
   const notes = app.state?.notes ?? [];
   const supported = app.site ? notesEnabled(app.site.manifest) : false;
   const notesDir = app.site ? manifestNotesDir(app.site.manifest) : null;
@@ -177,12 +179,16 @@ export function Notes({ app, slug, go }: Props) {
   };
 
   const discard = (noteSlug: string) => {
-    if (!confirm(t("notes.confirmDiscard"))) return;
-    app.discardNoteDraft(noteSlug);
-    if (editingSlug === noteSlug) {
-      dismissUnsavedGuard();
-      go("notes");
-    }
+    setConfirmAction({
+      message: t("notes.confirmDiscard"),
+      run: () => {
+        app.discardNoteDraft(noteSlug);
+        if (editingSlug === noteSlug) {
+          dismissUnsavedGuard();
+          go("notes");
+        }
+      },
+    });
   };
 
   if (!supported) {
@@ -244,7 +250,7 @@ export function Notes({ app, slug, go }: Props) {
         <div className="field">
           <label htmlFor="note-date">{t("notes.date")}</label>
           <div className="row note-date-row">
-            <input
+            <input autoComplete="off" name="note-date"
               id="note-date"
               className="input"
               type="date"
@@ -363,12 +369,16 @@ export function Notes({ app, slug, go }: Props) {
                               disabled={!app.remoteReady}
                               title={app.remoteBlockedReason ?? undefined}
                               onClick={() => {
-                                if (!confirm(t("notes.confirmDelete", { date: note.date }))) return;
-                                app.deleteNote(note.slug);
-                                if (editingSlug === note.slug) {
-                                  dismissUnsavedGuard();
-                                  go("notes");
-                                }
+                                setConfirmAction({
+                                  message: t("notes.confirmDelete", { date: note.date }),
+                                  run: () => {
+                                    app.deleteNote(note.slug);
+                                    if (editingSlug === note.slug) {
+                                      dismissUnsavedGuard();
+                                      go("notes");
+                                    }
+                                  },
+                                });
                               }}
                             >
                               {t("notes.delete")}
@@ -384,6 +394,17 @@ export function Notes({ app, slug, go }: Props) {
           ))
         )}
       </section>
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={t("common.confirm")}
+        message={confirmAction?.message ?? ""}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          action?.run();
+        }}
+      />
     </>
   );
 }

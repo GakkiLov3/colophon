@@ -179,7 +179,7 @@ export function Site({ app }: { app: AppApi }) {
           <div className="field grow">
             <label htmlFor="site-logo">{t("theme.logo")}</label>
             <div className="row">
-              <input
+              <input autoComplete="off" name="site-logo"
                 id="site-logo"
                 className="input grow mono"
                 value={identity.logo}
@@ -213,7 +213,7 @@ export function Site({ app }: { app: AppApi }) {
           <div className="field grow">
             <label htmlFor="site-favicon">{t("theme.favicon")}</label>
             <div className="row">
-              <input
+              <input autoComplete="off" name="site-favicon"
                 id="site-favicon"
                 className="input grow mono"
                 value={identity.favicon}
@@ -262,7 +262,7 @@ export function Site({ app }: { app: AppApi }) {
           <div className="field">
             <label htmlFor="site-share-image">{t("site.shareImage")}</label>
             <div className="row">
-              <input
+              <input autoComplete="off" name="site-share-image"
                 id="site-share-image"
                 className="input grow mono"
                 value={site.shareImage}
@@ -343,7 +343,7 @@ export function Site({ app }: { app: AppApi }) {
           <div className="row" key={`menu-${index}`} style={{ alignItems: "flex-end" }}>
             <div className="field grow">
               <label htmlFor={`menu-label-${index}`}>{t("theme.menuItem")}</label>
-              <input
+              <input autoComplete="off" name="site-field-3"
                 id={`menu-label-${index}`}
                 className="input"
                 value={item.label}
@@ -510,7 +510,7 @@ export function Site({ app }: { app: AppApi }) {
 
         <div className="field">
           <label htmlFor="gc-id">{t("analytics.code")}</label>
-          <input
+          <input autoComplete="off" name="gc-id"
             id="gc-id"
             className="input mono"
             value={site.analyticsId}

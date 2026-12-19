@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.12",
+    "version": "0.6.12",
+    "publishedAt": "2026-12-20T01:10:00Z",
+    "title": {
+      "zh": "P3 边界收口：全工具取消、原生 confirm 替换与核心/主题卫生",
+      "en": "P3 boundary closure: all-tool cancellation, native confirm replacement and core/theme hygiene"
+    },
+    "highlights": {
+      "zh": [
+        "MCP：全部 16 个工具接入 extra.signal 取消（含 staging、读取与丢弃），凭据目录/文件拒绝非当前用户 owner；Core runs 缓存遇到 workflow 404 主动失效并重试，content 文件名/译文错误统一为 CoreError。",
+        "Web：以应用内可访问 ConfirmDialog 替换 Posts/Projects/Notes/PostEditor/ProjectEditor 的原生 confirm()；补表单 name/autoComplete、History/Layout 弹窗背景 inert 与 focusin 拉回；落地页首屏同步 theme-color、Safari 旧版 MediaQueryList 回退；token 端点增加每 isolate 限流。",
+        "主题：Firefly 缺 start 项目不再伪造 1970 日期、清除 transition-all；Constructa loader 启用标记补齐；Sphere 清理未使用 i18n 键；验收文档 §2 历史边界回写并清理已知边界。"
+      ],
+      "en": [
+        "MCP: all 16 tools now honour extra.signal (staging, reads and discard), and credential dir/file ownership is verified. Core invalidates cached workflow ids on 404 with retry, and content filename/translation errors are wrapped as CoreError.",
+        "Web: native confirm() is replaced by an accessible in-app ConfirmDialog across Posts/Projects/Notes/Post and Project editors; form name/autoComplete, History/Layout modal background inert + focusin trapping, initial dark theme-color sync, old-Safari MediaQueryList fallback, and per-isolate token endpoint rate limiting.",
+        "Themes: Firefly no longer fabricates 1970 dates for missing project start, transition-all is removed, Constructa loader-enabled marker is explicit, Sphere unused i18n key removed; acceptance §2 is reconciled."
+      ]
+    }
+  },
+  {
     "id": "0.6.11",
     "version": "0.6.11",
     "publishedAt": "2026-12-19T23:30:00Z",

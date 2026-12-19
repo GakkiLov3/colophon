@@ -85,19 +85,46 @@ function isDeployRun(raw: RawRun): boolean {
   return /(?:^|\/)deploy\.ya?ml$/i.test(filePath) || /deploy|github pages/i.test(`${name} ${filePath}`);
 }
 
+async function fetchWorkflowRuns(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  buildQuery: (workflowId: number | null) => URLSearchParams,
+): Promise<{ workflowId: number | null; data: { workflow_runs: RawRun[] } }> {
+  const key = `${owner}/${repo}`.toLowerCase();
+  let workflowId = await resolveDeployWorkflowId(gh, owner, repo);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const query = buildQuery(workflowId);
+    try {
+      const data = await gh.request<{ workflow_runs: RawRun[] }>(
+        "GET",
+        `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
+      );
+      return { workflowId, data };
+    } catch (error) {
+      // 缓存的 workflow id 可能已被删除重建（runs 端点 404）；主动失效并重新解析一次。
+      if (attempt === 0 && workflowId !== null && error instanceof CoreError && error.code === "not_found") {
+        deployWorkflowCache.delete(key);
+        workflowId = await resolveDeployWorkflowId(gh, owner, repo);
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new CoreError("unknown", "无法解析部署 workflow。");
+}
+
 export async function getLatestRun(
   gh: GitHub,
   owner: string,
   repo: string,
   branch?: string,
 ): Promise<RunInfo | null> {
-  const workflowId = await resolveDeployWorkflowId(gh, owner, repo);
-  const query = new URLSearchParams({ per_page: workflowId === null ? "20" : "1" });
-  if (branch) query.set("branch", branch);
-  const data = await gh.request<{ workflow_runs: RawRun[] }>(
-    "GET",
-    `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
-  );
+  const { workflowId, data } = await fetchWorkflowRuns(gh, owner, repo, (wid) => {
+    const query = new URLSearchParams({ per_page: wid === null ? "20" : "1" });
+    if (branch) query.set("branch", branch);
+    return query;
+  });
   const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
   const first = workflowId === null ? runs.find(isDeployRun) : runs[0];
   return first ? mapRun(first) : null;
@@ -118,13 +145,10 @@ export async function getRunForCommit(
   repo: string,
   commitSha: string,
 ): Promise<RunInfo | null> {
-  const workflowId = await resolveDeployWorkflowId(gh, owner, repo);
   const perPage = 50;
   for (let page = 1; page <= 10; page += 1) {
-    const query = new URLSearchParams({ per_page: String(perPage), page: String(page) });
-    const data = await gh.request<{ workflow_runs: RawRun[] }>(
-      "GET",
-      `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
+    const { workflowId, data } = await fetchWorkflowRuns(gh, owner, repo, (_wid) =>
+      new URLSearchParams({ per_page: String(perPage), page: String(page) }),
     );
     const rawRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
     const runs = rawRuns.filter((run) => workflowId !== null || isDeployRun(run));

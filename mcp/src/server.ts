@@ -206,10 +206,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       inputSchema: {},
       annotations: { ...READ_ONLY, title: "List themes" },
     },
-    async () =>
+    async (_args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.listTemplates(gh, config);
+        return session.listTemplates(gh, config, extra.signal);
       }),
   );
 
@@ -229,10 +229,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...EXTERNAL_WRITE, title: "Create site", destructiveHint: true },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.createSite(gh, config, args);
+        return session.createSite(gh, config, args, extra.signal);
       }),
   );
 
@@ -261,7 +261,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...READ_ONLY, title: "Read site" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
         return session.getSite(gh, args.site, args.include_content ?? true, {
@@ -270,7 +270,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
           ...(args.kinds !== undefined ? { kinds: args.kinds } : {}),
           ...(args.limit !== undefined ? { limit: args.limit } : {}),
           ...(args.offset !== undefined ? { offset: args.offset } : {}),
-        });
+        }, extra.signal);
       }),
   );
 
@@ -285,8 +285,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       inputSchema: { site: SITE_ARG },
       annotations: { ...READ_ONLY, title: "Preview staged changes" },
     },
-    async (args) =>
-      handle(async () => session.previewChanges(getGitHub, args.site)),
+    async (args, extra) =>
+      handle(async () => session.previewChanges(getGitHub, args.site, extra.signal)),
   );
 
   server.registerTool(
@@ -313,10 +313,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, title: "Stage project" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.upsertProject(gh, args as UpsertProjectInput);
+        return session.upsertProject(gh, args as UpsertProjectInput, undefined, extra.signal);
       }),
   );
 
@@ -341,10 +341,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, title: "Stage note" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.upsertNote(gh, args as UpsertNoteInput);
+        return session.upsertNote(gh, args as UpsertNoteInput, undefined, extra.signal);
       }),
   );
 
@@ -365,10 +365,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, idempotentHint: false, title: "Stage image" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.uploadImage(gh, args as UploadImageInput);
+        return session.uploadImage(gh, args as UploadImageInput, extra.signal);
       }),
   );
 
@@ -388,10 +388,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, destructiveHint: true, idempotentHint: false, title: "Stage content deletion" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.deleteContent(gh, args as DeleteContentInput);
+        return session.deleteContent(gh, args as DeleteContentInput, extra.signal);
       }),
   );
 
@@ -417,10 +417,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, title: "Stage post" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.upsertPost(gh, args as UpsertPostInput);
+        return session.upsertPost(gh, args as UpsertPostInput, undefined, extra.signal);
       }),
   );
 
@@ -448,10 +448,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
         .strict(),
       annotations: { ...STAGE_WRITE, title: "Stage profile" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.updateProfile(gh, args as UpdateProfileInput);
+        return session.updateProfile(gh, args as UpdateProfileInput, extra.signal);
       }),
   );
 
@@ -469,10 +469,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...STAGE_WRITE, title: "Stage settings" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.updateOptions(gh, { site: args.site, patch: args.patch });
+        return session.updateOptions(gh, { site: args.site, patch: args.patch }, extra.signal);
       }),
   );
 
@@ -515,10 +515,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       inputSchema: { site: SITE_ARG },
       annotations: { ...READ_ONLY, title: "Validate site" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.validate(gh, args.site);
+        return session.validate(gh, args.site, extra.signal);
       }),
   );
 
@@ -557,10 +557,10 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       },
       annotations: { ...READ_ONLY, title: "Build status" },
     },
-    async (args) =>
+    async (args, extra) =>
       handle(async () => {
         const gh = await getGitHub();
-        return session.getStatus(gh, args.site, args.commit_sha);
+        return session.getStatus(gh, args.site, args.commit_sha, extra.signal);
       }),
   );
 
@@ -572,8 +572,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       inputSchema: { site: SITE_ARG },
       annotations: { ...STAGE_WRITE, title: "Discard staged changes", destructiveHint: false },
     },
-    async (args) =>
-      handle(async () => session.discardChanges(getGitHub, args.site)),
+    async (args, extra) =>
+      handle(async () => session.discardChanges(getGitHub, args.site, extra.signal)),
   );
 
   return server;

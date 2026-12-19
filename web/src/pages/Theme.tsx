@@ -437,7 +437,7 @@ function OptionControl({
           </span>
         </div>
         <div className="hue-card__track">
-          <input
+          <input autoComplete="off" name="theme-field-0"
             id={id}
             className="hue-card__range"
             type="range"
@@ -468,7 +468,7 @@ function OptionControl({
     return (
       <FieldRow label={label} hint={hint} htmlFor={id}>
         <div className="image-option-control">
-          <input
+          <input autoComplete="off" name="uploads-banner-png"
             id={id}
             className="input mono"
             value={String(value)}
@@ -495,7 +495,7 @@ function OptionControl({
   if (option.type === "number") {
     return (
       <FieldRow label={label} hint={hint} htmlFor={id}>
-        <input
+        <input autoComplete="off" name="theme-field-2"
           id={id}
           className="input"
           style={{ width: 120 }}
@@ -532,7 +532,7 @@ function OptionControl({
 
   return (
     <FieldRow label={label} hint={hint} htmlFor={id}>
-      <input
+      <input autoComplete="off" name="theme-field-3"
         id={id}
         className="input"
         style={{ width: 280 }}

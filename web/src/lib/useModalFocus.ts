@@ -24,6 +24,34 @@ function syncBackgroundInert(): void {
   else (root as HTMLElement & { inert?: boolean }).inert = false;
 }
 
+
+/** 给内联（非 portal）弹窗加背景 inert：只让弹窗所在祖先链之外的兄弟节点不可交互。 */
+export function lockModalBackground(node: HTMLElement | null): () => void {
+  if (typeof document === "undefined" || !node) return () => {};
+  const chain = new Set<HTMLElement>();
+  let current: HTMLElement | null = node;
+  while (current) {
+    chain.add(current);
+    if (current === document.body) break;
+    current = current.parentElement;
+  }
+  const changes: { el: HTMLElement; inert: boolean }[] = [];
+  for (const ancestor of chain) {
+    for (const child of Array.from(ancestor.children)) {
+      if (!(child instanceof HTMLElement) || chain.has(child)) continue;
+      const el = child as HTMLElement & { inert?: boolean };
+      const previous = el.inert ?? false;
+      el.inert = true;
+      changes.push({ el: child, inert: previous });
+    }
+  }
+  return () => {
+    for (const change of changes) {
+      (change.el as HTMLElement & { inert?: boolean }).inert = change.inert;
+    }
+  };
+}
+
 export function useModalFocus(open: boolean, onClose: () => void): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);

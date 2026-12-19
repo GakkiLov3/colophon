@@ -44,8 +44,13 @@ export function watchSystem(onChange: () => void): () => void {
       onChange();
     }
   };
-  mql.addEventListener("change", handler);
-  return () => mql.removeEventListener("change", handler);
+  if (typeof mql.addEventListener === "function") {
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }
+  // Safari < 14 只实现了旧的 MediaQueryList.addListener
+  mql.addListener(handler);
+  return () => mql.removeListener(handler);
 }
 
 export const NEXT_MODE: Record<Mode, Mode> = { light: "dark", dark: "system", system: "light" };
