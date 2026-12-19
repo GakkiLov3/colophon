@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.8",
+    "version": "0.6.8",
+    "publishedAt": "2026-12-19T11:30:00Z",
+    "title": {
+      "zh": "Multiterm 加入：终端等宽风格个人站主题",
+      "en": "Multiterm joins: a terminal monospace personal site theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Multiterm 主题：终端等宽排版、深色终端窗口 / 浅色纸面双主题、提示符品牌、窗口标题栏、命令行式导航、下划线链接与终端卡片；themeColorHue 默认 142 终端绿，亮暗模式保持可读对比度。",
+        "完整接入 Colophon 共享地板：顶栏 SearchBox + /search/ 共享搜索、文章 / 作品分享与本地二维码、GitHub 卡片 best-effort、完整 Markdown 文章与作品详情、小笺 365 天热力图、纯归档、标签、逐条译文与双语外壳、内容卡片与 Powered by Colophon。",
+        "新增 colophon-multiterm 示例站；十二套示例站同一人物、同一份内容；落地页主题墙更新为十一套主题并加入 Multiterm 明暗截图。"
+      ],
+      "en": [
+        "New Multiterm theme: terminal monospace typography, dark terminal window and light paper modes, prompt-style brand, window titlebars, command-line navigation, underlined links and terminal cards; themeColorHue defaults to 142 terminal green with readable contrast in both modes.",
+        "Full Colophon floors: top-bar SearchBox plus /search/, post and project share with local QR, best-effort GitHub cards, full Markdown posts and project details, 365-day notes heatmap, pure archive, tags, per-entry translations and bilingual shells, content cards and Powered by Colophon.",
+        "New colophon-multiterm demo; all twelve demos share the same persona and content, and the landing theme wall now shows eleven themes with Multiterm light and dark shots."
+      ]
+    }
+  },
+  {
     "id": "0.6.7",
     "version": "0.6.7",
     "publishedAt": "2026-12-19T10:30:00Z",

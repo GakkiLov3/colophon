@@ -46,6 +46,7 @@
 | [acceptance-0.6.5.md](./acceptance-0.6.5.md) | 0.6.5：Starfolio 现代开发者作品集主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；九套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.6.md](./acceptance-0.6.6.md) | 0.6.6：Misthaven 安静极简博客主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；十套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.7.md](./acceptance-0.6.7.md) | 0.6.7：Zaggonaut 复古高对比个人站主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；十一套示例站；生产双渠道验收与独立复审 |
+| [acceptance-0.6.8.md](./acceptance-0.6.8.md) | 0.6.8：Multiterm 终端等宽风格个人站主题；共享地板；十二套示例站；生产双渠道验收与独立复审 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
