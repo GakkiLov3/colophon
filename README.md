@@ -8,14 +8,14 @@ English | [中文](./README.zh.md)
 Colophon is a personal website publishing platform for anyone. Sign in with GitHub, pick a theme, write your content, and publish to `https://<username>.github.io`. Your content stays as Markdown in your own repository and can be taken with you at any time.
 
 - App: <https://colophonapp.pages.dev> (`/` landing page, `/app/` studio)
-- Demos (same persona, same content, different themes): [Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari (fuwari)](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- Demos (same persona, same content, different themes): [Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari (fuwari)](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - Releases: <https://github.com/GakkiLov3/colophon/releases> · License: MIT
 
 ## Features
 
 - **No terminal or build setup**: GitHub login, guided site creation, themes, writing and publishing in the browser.
 - **Your content, your repository**: posts, projects, notes and profile are plain Markdown / JSON in your own GitHub repo; GitHub Actions builds with Astro and deploys to GitHub Pages.
-- **Six built-in themes**: Fuwari (lightweight classic), Firefly (feature flagship), Gyoza (light, cute hand-crafted), Whono (minimal two-column Chinese writing), Astro Cactus, Astro Sphere, plus a minimal template; switching themes keeps content, links and settings.
+- **Seven built-in themes**: Fuwari (lightweight classic), Firefly (feature flagship), Gyoza (light, cute hand-crafted), Whono (minimal two-column Chinese writing), Constructa (constructivist portfolio), Astro Cactus, Astro Sphere, plus a minimal template; switching themes keeps content, links and settings.
 - **Shared search, share and GitHub cards**: every theme searches posts and projects (never notes), offers copy-link / native share / local QR on post and project pages, and enriches GitHub cards at build time on a best-effort basis.
 - **Notes with an activity heatmap**: `/notes/` shows a 365-day heatmap and a day-jump timeline; notes have no tags.
 - **WYSIWYG + Markdown**: live editing, theme options, publish history and rollback, multi-tab / multi-device conflict protection, bilingual shells (Chinese / English and more).
@@ -29,7 +29,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.6.3** (Agent contract, 16 MCP tools; Whono joins Fuwari, Firefly, Gyoza, Cactus and Sphere; shared search, share and GitHub-card floors; installable macOS / Windows desktop PWA). See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.6.4** (Agent contract, 16 MCP tools; Constructa joins Fuwari, Firefly, Gyoza, Whono, Cactus and Sphere; shared search, share and GitHub-card floors; installable macOS / Windows desktop PWA). See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 

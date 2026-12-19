@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.4",
+    "version": "0.6.4",
+    "publishedAt": "2026-12-19T07:30:00Z",
+    "title": {
+      "zh": "Constructa 加入：构成主义海报风作品集主题",
+      "en": "Constructa joins: a constructivist poster portfolio theme"
+    },
+    "highlights": {
+      "zh": [
+        "新增 Constructa 主题：奶油纸色与炭黑构成主义版画气质、超大展示字、红色圆形与倾斜黑块几何、黑底滚动 marquee、粗边卡片与偏移硬阴影、项目 case file 与可打印样式；themeColorHue 默认 10（朱红），并可用 220 蓝 / 145 绿 / 330 粉 / 24 橙 / 65 荧光黄绿六套色相。",
+        "完整接入 Colophon 共享地板：顶栏 SearchBox + /search/ 页与 ⌘/Ctrl + K 聚焦、共享分享与本地二维码、GitHub 卡片 best-effort、文章 / 作品完整 Markdown、小笺 365 天热力图、纯归档、标签、逐条译文与双语外壳、内容卡片与 Powered by Colophon；不打包 woff / ttf 字体、无独立相册页。",
+        "新增 colophon-constructa 示例站；八套示例站继续保持同一人物、同一份内容；落地页主题墙更新为七套主题并加入 Constructa 明暗截图。"
+      ],
+      "en": [
+        "New Constructa theme: cream paper and charcoal constructivist print feel, oversized display type, red circle and tilted black-block geometry, dark scrolling marquee, thick-bordered cards with offset shadows, project case files and print styles; themeColorHue defaults to 10 (signal red) with 220 blue / 145 green / 330 pink / 24 orange / 65 cyber hues available.",
+        "Full Colophon floors: top-bar SearchBox plus /search/ and ⌘/Ctrl + K focus, shared share with local QR, best-effort GitHub cards, full Markdown posts and projects, 365-day notes heatmap, pure archive, tags, per-entry translations and bilingual shells, content cards and Powered by Colophon; no bundled woff / ttf fonts and no separate gallery page.",
+        "New colophon-constructa demo; all eight demos keep the same persona and content, and the landing theme wall now shows seven themes with Constructa light and dark shots."
+      ]
+    }
+  },
+  {
     "id": "0.6.3",
     "version": "0.6.3",
     "publishedAt": "2026-12-19T06:10:00Z",
