@@ -49,6 +49,7 @@
 | [acceptance-0.6.7.md](./acceptance-0.6.7.md) | 0.6.7：Zaggonaut 复古高对比个人站主题；共享搜索 / 分享 / GitHub 卡片与小笺地板；十一套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.8.md](./acceptance-0.6.8.md) | 0.6.8：Multiterm 终端等宽风格个人站主题；共享地板；十二套示例站；生产双渠道验收与独立复审 |
 | [acceptance-0.6.9.md](./acceptance-0.6.9.md) | 0.6.9：主题能力目录与公开前打磨；Landing / App 主题定位与功能清单、MCP 能力目录、新手引导与文档、生产双渠道验收与独立复审 |
+| [acceptance-0.6.10.md](./acceptance-0.6.10.md) | 0.6.10：人工审核主题修订；Landing 主题功能浮窗对比表、Starfolio 上游视觉重做、Constructa 开屏动画、Firefly / Whono / Misthaven / Zaggonaut / Multiterm 视觉与响应式修复、跨主题主动审计与生产验收 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。 **0.6.10 人工审核修订已交付**：按逐主题人工审核反馈重做 Starfolio 上游视觉对齐、恢复 Constructa 开屏动画、清理 5 套主题页脚巨型字、修复 Firefly / Whono / Misthaven / Multiterm 视觉与响应式问题，并将 Landing 主题功能清单改为独立浮窗对比表（只对比额外能力，固定表头）；跨主题补齐 1440 / 1024 / 768 / 390 主动审计；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。
 
 ## 0. 现状
 
@@ -10,10 +10,10 @@
 |---|---|
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-misthaven`（Misthaven）、`colophon-zaggonaut`（Zaggonaut）、`colophon-multiterm`（Multiterm）、`colophon-cactus`、`colophon-sphere`（十二站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
-| 当前版本 | **0.6.9（已交付）** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing 主题卡与 App Theme / Setup 可展开双语功能清单（地板 vs 额外）、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
+| 当前版本 | **0.6.10（已交付）** —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
 | 下一版 | **1.0 公开准备**（长期候选，不新增主题；见 §3.3） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.3） |
-| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases)（v0.1.0–v0.6.6；v0.6.7 发布后同步）与 [docs/README.md](./docs/README.md) |
+| 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md) |
 
 ## 1. 成功判据
 
@@ -50,6 +50,7 @@
 | 0.6.7 | Zaggonaut 主题（复古高对比个人站，Astro 5 + 原生 CSS）：细横纹纸面、粗描边与偏移硬阴影、像素感等宽标题、切角几何与反色 marquee；`themeColorHue` 默认 152；`configuration.toml` → 站点设置；`cover/link/start/end/order` 映射、纯归档；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；新增 `colophon-zaggonaut` 示例站；十一套示例站内容一致。证据：[acceptance-0.6.7](./docs/acceptance-0.6.7.md)。 |
 | 0.6.8 | Multiterm 主题（终端等宽风格个人站，Astro 5 + 原生 CSS）：深色终端窗口 / 浅色纸面、等宽字体栈、提示符品牌与窗口标题栏、命令行式导航、终端卡片与输出行；`themeColorHue` 默认 142；上游 frontmatter / 配置映射到 Colophon 站点数据与 `cover/link/start/end/order`；纯归档；完整共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon` 地板；新增 `colophon-multiterm` 示例站；十二套示例站内容一致。证据：[acceptance-0.6.8](./docs/acceptance-0.6.8.md)。 |
 | 0.6.9 | 主题能力目录与公开前打磨：`capabilities.json` 单一来源（11 地板 + 6 额外能力，双语名称 / 说明）、checker 校验所有主题只引用已登记 key 且地板齐全、`themes.json` 定位标签与能力同步；Core `getThemeCapabilityCatalog` / `ThemeInfo.role/capabilities`、MCP `list_templates.positioning/positioningEn/capabilityCatalog`；Landing 主题卡与 App Theme / Setup 可展开双语功能清单（地板 / 额外、换主题不丢内容与链接）、原生 `<details>` 键盘可达；工作台概览新手四步引导、草稿本机优先与升级路径；`docs/theme-capabilities.md` 主题能力总表与地板 vs 额外说明。证据：[acceptance-0.6.9](./docs/acceptance-0.6.9.md)。 |
+| 0.6.10 | 人工审核主题修订（不新增主题）：Landing 主题卡移除冗长地板清单，新增独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，固定表头与首列，横纵滑动，键盘 / Escape / 焦点归还 / 双语 / 明暗 / 移动端）；Starfolio 按上游原站重做为居中极简开发者作品集；Constructa 恢复六色板开屏动画并清理页脚巨型字；Firefly / Whono / Misthaven / Zaggonaut / Multiterm 视觉、间距、社交图标、头部响应式修复；11 套主题跨宽度主动审计；7 个受影响示例站同步与生产验收。证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。 |
 
 ## 3. 路线图
 
@@ -513,6 +514,7 @@
 | **0.6.7** | Zaggonaut（`zaggonaut`，已交付） | 复古高对比个人站；`configuration.toml` → 站点设置；原生 blogs/projects 接 Colophon 内容；共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon`；新增 `colophon-zaggonaut` 示例站；证据：[acceptance-0.6.7](./docs/acceptance-0.6.7.md) |
 | **0.6.8** | Multiterm（`multiterm`，已交付） | 终端等宽风格个人站；上游配置 → Colophon 站点设置；共享搜索 / 分享 / GitHub 卡片 / 小笺 / 双语 / 内容卡片 / `Powered by Colophon`；新增 `colophon-multiterm` 示例站；证据：[acceptance-0.6.8](./docs/acceptance-0.6.8.md) |
 | **0.6.9** | 主题能力清单与公开前打磨（已交付） | 见 §3.2.5；不新增主题；证据：[acceptance-0.6.9](./docs/acceptance-0.6.9.md) |
+| **0.6.10** | 人工审核主题修订（已交付） | 见 §3.2.6；不新增主题；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md) |
 
 **每个主题版本（0.6.1–0.6.8）统一定义为 done 的条件**：
 
@@ -527,10 +529,18 @@
 
 - **主题能力目录单一来源**：在 `colophon-themes` 定义统一的能力目录（能力 key、中文 / 英文名称、说明、是否地板 / 额外；主题 `.site.json#capabilities.provides` 只能引用已登记 key，checker 校验；不把额外能力误标为地板；已排除项不进入目录）。
 - **主题定位标签**：在主题功能列表 / Landing / App Theme 页清晰标注定位（轻量经典 / 功能旗舰 / 极简 / 作品集等），突出 Fuwari「轻量经典」与 Firefly「功能旗舰」的并行选择，不按功能数量作为唯一排序。
-- **主题功能列表 / 对比**：Core 暴露主题能力元数据（来自 `.site.json` / 主题清单）；Landing Page 主题卡显示亮点标签与明暗缩略图，可展开查看功能列表；Colophon App Page（工作台 Theme / Setup 主题选择）展示每套主题的地板能力 + 额外能力（如字数统计、音乐、正文图片灯箱等；已排除的评论 / 留言 / 友链 / 动态 / 独立相册 / 赞助 / 追踪不展示），并提示「主题决定外观与附加功能，内容与链接换主题不丢」；提供中英双语文案与无障碍键盘操作。
+- **主题功能列表 / 对比**：Core 暴露主题能力元数据（来自 `.site.json` / 主题清单）；Landing Page 主题卡显示定位与明暗缩略图，额外功能通过独立按钮打开浮窗对比表查看（0.6.10 调整，原可展开清单见 acceptance-0.6.9）；Colophon App Page（工作台 Theme / Setup 主题选择）展示每套主题的地板能力 + 额外能力（如字数统计、音乐、正文图片灯箱等；已排除的评论 / 留言 / 友链 / 动态 / 独立相册 / 赞助 / 追踪不展示），并提示「主题决定外观与附加功能，内容与链接换主题不丢」；提供中英双语文案与无障碍键盘操作。
 - **用户参考文档**：README / README.zh / `docs/` 增加「主题能力总表」与「地板 vs 额外能力」说明，供用户选主题；`colophon-themes/THEMES.md` 与模板保持同步。
 - **公开前基础打磨**：错误文案全量中文化检查、新手引导（首次建站 / 写作 / 发布 / 安装 PWA）、本地优先草稿增强、升级路径（旧站“更新主题文件”说明与失败恢复）、文档与无障碍 / 本地化巡检；不新增服务器、数据库或平台业务。
 - **退出条件**：能力目录与 checker 同步；Landing / App 主题功能列表在真实生产浏览器与 MCP 回归通过；0.6.x 全部主题矩阵无虚假声明；`docs/acceptance-0.6.9.md`、版本 / changelog / Release 完成；对抗式复审 PASS 后进入 1.0 公开准备。
+
+#### 3.2.6 v0.6.10 —— 人工审核主题修订（已交付）
+
+- **来源**：0.6.9 上线后，用户逐主题人工审核指出 Landing 功能清单冗余 / 展开空白、Firefly 关于与作品正文文字颜色及页脚计数无间距、Whono 邮件图标方框、Constructa 缺少开屏动画且页脚「构成」含义不明、Starfolio 与上游原站完全不像、Misthaven 按钮与分割线留白、Zaggonaut 页脚「ZAG 2026」、Multiterm 顶部搜索框排版错乱；并要求举一反三、主动审计同类问题。
+- **Landing**：主题卡只保留缩略图、名称与定位；功能区移入独立按钮打开的浮窗对比表，**不列地板能力**，只对比 6 项额外能力；横向 11 套主题列（固定表头含截图 + 名称 + 定位）、纵向 6 行（首列固定），支持横纵滚动、Escape / 遮罩 / 关闭按钮、焦点陷阱与归还、语言切换、明暗与 390px 移动端；移除旧 `<details>` 功能清单，1B 空白问题随之消失。
+- **主题修订**：Starfolio 放弃此前的 Constructa 脚手架外观，按 `webrating/starfolio` 原站重建布局、字体、配色、项目卡、联系卡与 Dock；Constructa 用原生 JS / CSS / WAAPI 复刻上游六色板 `SiteLoader`（可跳过、减少动效 / 打印 / 恢复 / 7s fail-open、无 JS 直接展示正文）；Constructa / Starfolio / Misthaven / Zaggonaut / Multiterm 移除页脚巨型装饰字；Firefly 显式映射 light / dark `--tw-prose-*` token 并给内容计数加 flex gap 与分隔点；Whono 社交图标去除方框；Misthaven hero 增加底部内边距；Multiterm 补回缺失 `}` 并清理 Misthaven CSS 注释语法告警。
+- **主动审计**：11 套主题 × 1440 / 1024 / 768 / 390 检查横向溢出、搜索图标 / 屏幕阅读器文本、页脚巨型字、内容计数 flex 间距、社交图标边框与明暗自适应；检查全部主题 CSS 花括号 / 注释平衡；星站与受影响页面应用真实浏览器验证。
+- **门禁与交付**：`pnpm sync:kit:check`（29 files × 11 + template）、`pnpm check:theme all`（12 PASS）、Starfolio / Constructa `astro check` 0 errors、Web build / copy-lint 0 FAIL、Core / MCP / Web 测试与 strict unused、MCP standalone 版本 0.6.10 与 16 工具、7 个受影响示例站 Actions + 真实生产浏览器验证、独立只读 subagent 对抗式复审闭环、tag `v0.6.10` 与 GitHub Release 同步；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。
 
 ### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 

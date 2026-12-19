@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.6.9**（Agent 契约，16 个 MCP 工具；Multiterm 加入 Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.6.10**（Agent 契约，16 个 MCP 工具；11 套主题：Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Cactus、Sphere；共享搜索 / 分享 / GitHub 卡片地板；macOS / Windows 可安装桌面 PWA）。最新补丁按上游视觉重做 Starfolio、恢复 Constructa 开屏动画，并把落地页主题功能清单改为独立浮窗对比表。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

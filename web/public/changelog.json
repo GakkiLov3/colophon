@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.6.10",
+    "version": "0.6.10",
+    "publishedAt": "2026-12-19T18:30:00Z",
+    "title": {
+      "zh": "人工审核修订：主题视觉对齐与能力对比表",
+      "en": "Review pass: theme visual alignment and capability comparison"
+    },
+    "highlights": {
+      "zh": [
+        "落地页主题卡去掉冗长的地板能力清单，改为「对比全部主题功能」按钮打开浮窗对比表：横向展示 11 套主题的截图、名称与定位，纵向只对比 6 项额外能力；表头与首列固定，支持横向 / 纵向滑动、键盘关闭与焦点归还、明暗与双语，移动端同样可用。",
+        "Starfolio 按上游原站重新对齐：居中单栏、Outfit + Geist Mono 字体、点阵首屏、双列项目卡片、联系卡片与悬浮 Dock，不再保留此前的海报式占位外观；Constructa 忠实恢复六块色板开屏动画（纯原生实现，可跳过、尊重减少动效，无 JS 时直接展示正文）；Constructa、Starfolio、Misthaven、Zaggonaut 与 Multiterm 页脚移除意义不明的巨型装饰字。",
+        "修复 Firefly 关于页与作品详情正文的明暗文字颜色及页脚内容计数间距；Whono 页脚与关于页邮件图标改用干净的圆形 hover 样式；Misthaven 首屏按钮与分割线留白；Multiterm 修复缺失花括号导致 1024 / 768 宽度下顶部搜索框与图标错位。"
+      ],
+      "en": [
+        "Landing theme cards drop the long Floor checklists in favor of a Compare all theme features button that opens a floating comparison table: 11 theme columns with screenshots, names and positioning, 6 Extra capability rows only. The header and first column stay pinned, with horizontal / vertical scrolling, keyboard close and focus return, light / dark, bilingual copy and a mobile layout.",
+        "Starfolio now faithfully follows the upstream template: centered single column, Outfit + Geist Mono fonts, dotted hero grid, two-column project cards, contact card and floating icon dock — no more poster-style placeholder look. Constructa restores its six-plate opening loader in pure vanilla code with skip, reduced-motion and no-JS fallbacks. Constructa, Starfolio, Misthaven, Zaggonaut and Multiterm no longer render giant decorative footer words.",
+        "Fixes Firefly light / dark prose colors on About and project details plus footer count spacing; Whono removes the stray boxes around footer and About email icons; Misthaven adds breathing room between hero buttons and the divider; Multiterm fixes a missing brace that broke the header search box at 1024 / 768 widths."
+      ]
+    }
+  },
+  {
     "id": "0.6.9",
     "version": "0.6.9",
     "publishedAt": "2026-12-19T17:30:00Z",

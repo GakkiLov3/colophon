@@ -1,6 +1,6 @@
 # 主题能力总表 — 地板能力与额外能力
 
-- 更新：2026-12-19（Colophon 0.6.9）
+- 更新：2026-12-19（Colophon 0.6.10：Landing 主题功能对比移入独立浮窗表，只列额外能力；Starfolio 上游视觉对齐；Constructa 开屏动画恢复；跨主题视觉与响应式修订）
 - 单一来源：`colophon-themes/capabilities.json`（能力 key、双语名称、说明、`tier: floor | extra`）；`colophon-themes/themes.json` 登记每套主题的定位标签（`role` / `roleEn`）与 `capabilities`；主题 `.site.json#capabilities.provides` 只能引用已登记 key，checker 校验且强制全部地板能力齐全。
 - 已排除、不进入能力目录也不在界面展示：评论、留言板、友链、动态 / 说说、独立相册页、赞助 / 打赏、番剧 / 游戏 / 书单 / 影视追踪。
 
@@ -41,8 +41,8 @@
 | **Firefly** | 功能旗舰 / Feature flagship | 主题色相 (`themeColor`)、文章目录 (`toc`)、阅读时间 (`readingTime`)、字数统计 (`wordCount`)、首页横幅 (`banner`) | 功能旗舰 / Pro Max；侧栏卡片、统计、日历、字数与更丰富阅读设置，功能与设置更多。 |
 | **Gyoza** | 轻盈手作风 / Light hand-crafted | 主题色相 (`themeColor`)、阅读时间 (`readingTime`) | 轻盈可爱手作风；圆头像首屏、渐变高亮、胶囊悬浮导航与年份描边归档。 |
 | **Whono** | 中文极简双栏写作 / Minimal Chinese writing | 主题色相 (`themeColor`)、阅读时间 (`readingTime`)、沉浸阅读 (`readingMode`) | 中文极简双栏写作；衬线排印、侧栏手记、沉浸阅读模式与手写感 info 注释。 |
-| **Constructa** | 构成主义作品集 / Constructivist portfolio | 主题色相 (`themeColor`) | 构成主义作品集；海报式排版、项目 case file、粗边硬阴影与可打印样式。 |
-| **Starfolio** | 现代开发者作品集 / Developer portfolio | 主题色相 (`themeColor`) | 现代开发者作品集；渐变姓名、柔和光晕 hero、圆角项目卡片与 journal 列表。 |
+| **Constructa** | 构成主义作品集 / Constructivist portfolio | 主题色相 (`themeColor`) | 构成主义作品集；海报式排版、六色板开屏动画、项目 case file、粗边硬阴影与可打印样式。 |
+| **Starfolio** | 现代开发者作品集 / Developer portfolio | 主题色相 (`themeColor`) | 极简开发者作品集；居中单栏、点阵首屏、Outfit + Geist Mono、双列项目卡片、联系卡片与悬浮 Dock。 |
 | **Misthaven** | 安静极简博客 / Quiet minimal blog | 主题色相 (`themeColor`) | 安静极简博客；雾面留白、窄栏居中、衬线与斜体 tagline。 |
 | **Zaggonaut** | 复古高对比个人站 / Retro high-contrast personal | 主题色相 (`themeColor`) | 复古高对比个人站；粗描边、硬阴影、像素感等宽标题与反色 marquee。 |
 | **Multiterm** | 终端等宽风格 / Terminal monospace | 主题色相 (`themeColor`) | 终端等宽风格；窗口标题栏 hero、提示符导航、浅色纸面与深色荧光终端双主题。 |
@@ -63,3 +63,4 @@
 - **安装 PWA**：桌面 Chrome / Edge 地址栏安装独立窗口或工作台左侧栏「安装到桌面」；Safari 用「文件 → 添加到程序坞…」引导；Firefox 不显示入口。
 - **旧站升级 / 更新主题文件**：Theme 页点击「更新主题文件」把当前主题文件同步到站点仓库并保留文章、作品、小笺、资料、设置、about 与图片；若存在未发布小笺草稿 / 未保存表单需先处理；远端 HEAD 变化或冲突会保留本地并提示，不会覆盖远端。更新后到 GitHub Actions 查看构建日志；失败时（依赖、frontmatter、资源路径等）可修复后在站点重新「发布」或再次更新主题文件，Actions 历史保留每次构建供恢复。
 - **文档与中文化 / 无障碍巡检（0.6.9）**：核对 CLI / 站点 / 工作台错误文案中文主语言与英文提示；主题能力清单使用原生 `<details>` / `<summary>`（≥44px 点击区、键盘聚焦可见），落地页与工作台 ARIA / 键盘 / 明暗 / 双语文案一致；`docs/acceptance-0.6.9.md` 记录真实生产浏览器与 MCP 回归证据。
+- **落地页主题功能对比表（0.6.10）**：主题卡仅保留缩略图、名称与定位，不再展开地板能力；点击「对比全部主题功能」打开浮窗表格，横向为 11 套主题（表头固定展示截图 / 名称 / 定位），纵向仅对比 6 项额外能力（`themeColor`、`toc`、`readingTime`、`readingMode`、`wordCount`、`banner`，首列固定）；支持横纵滑动、Escape / 遮罩 / 关闭按钮、焦点陷阱与归还、中英切换、明暗与 390px 移动端；App Theme / Setup 页仍保留原生 `<details>` 的主题能力清单。证据：[acceptance-0.6.10.md](./acceptance-0.6.10.md)。
