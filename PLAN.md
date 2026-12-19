@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**）
 
 ## 0. 现状
 
@@ -381,7 +381,7 @@
 >
 > **2026-12-19 能力清单复审确认**：站内搜索、分享 / 二维码 / 复制链接升为**主题地板（共享能力）**；GitHub 卡片构建期数据增强按 **best-effort 共享地板**落地（失败回退原卡片，不阻塞构建）；评论系统、留言板、友链、动态/说说、独立相册页、赞助/打赏、番剧/游戏/书单/影视追踪明确排除，动态类原生功能并入小笺，适配主题时直接删除对应页面、路由与依赖。
 >
-> **Fuwari 去留**：0.6.1 先以新主题 `firefly` 落地，不原地把已交付的 `fuwari` 换掉；等 Firefly 通过全部地板检查、示例站验收与对抗式复审后，再决定 Fuwari 保留为“轻量经典款”（推荐，默认方案）还是正式退役。若退役，必须单独写迁移说明并处理 `themes.json`、主题卡固定链接与 `colophon-fuwari` 示例站；不静默顶替已有用户站点。最终可选主题数为 **11 套**（保留 Fuwari）或 **10 套**（退役 Fuwari），均满足 6+ 主题目标。
+> **Fuwari 保留（2026-12-19 用户定案，不再重开）**：Fuwari **不退役**。Firefly 是功能更多的「Pro Max」上位版本，但功能面与设置项也更多，有用户更喜欢简单克制的选择；Fuwari 保留为**轻量经典款**，与 Firefly **并行提供**。0.6.1 以新主题 `firefly` 落地，不原地替换 `fuwari`；`colophon-fuwari` 主题示例站与固定主题卡链接继续保留，与 `colophon-firefly` 示例站并存。最终可选主题数为 **11 套**（Fuwari + Firefly + Cactus + Sphere + Gyoza + Whono + Constructa + Starfolio + Misthaven + Zaggonaut + Multiterm）。0.6.9 主题功能列表 / 工作台需明确区分「轻量经典」与「功能旗舰」定位，不把 Firefly 作为唯一或默认替代项，不静默替换已有用户站点。
 
 #### 3.2.1 全站能力边界：平台能力、主题地板能力与主题额外能力
 
@@ -449,10 +449,10 @@
 
 | 主题（版本 / 状态） | 原生主页 / 上游 | 上游基底与保留的原生亮点（含额外能力） | 主要改造重点 / 地板缺口与删除项 |
 |---|---|---|---|
-| **Fuwari**（已交付，`fuwari`） | Colophon 示例：<https://gakkilov3.github.io/colophon-fuwari/>；上游 <https://github.com/saicaca/fuwari> | Astro 5 + Svelte；原生搜索、目录、阅读时间、分页、Banner、主题色、KaTeX、Swup；已有示例站与固定主题卡链接 | 0.6.0 基线已完成旧地板；**0.6.1 前置补齐搜索共享化、分享 / 二维码、GitHub 卡片 best-effort 增强**；之后决定去留 |
+| **Fuwari**（已交付，`fuwari`，**保留的轻量经典款**） | Colophon 示例：<https://gakkilov3.github.io/colophon-fuwari/>；上游 <https://github.com/saicaca/fuwari> | Astro 5 + Svelte；原生搜索、目录、阅读时间、分页、Banner、主题色、KaTeX、Swup；已有示例站与固定主题卡链接；功能克制、设置项少 | 0.6.0 基线已完成旧地板；**0.6.1 前置补齐搜索共享化、分享 / 二维码、GitHub 卡片 best-effort 增强**；**不退役、不原地替换**，与 Firefly 并行作为轻量经典款 |
 | **Astro Cactus**（已交付，`cactus`） | <https://gakkilov3.github.io/colophon-cactus/>；上游 Astro Cactus | Astro；搜索、分页、目录、阅读时间、KaTeX、主题色；手作极简气质 | 已完成旧地板；0.6.1 前置补齐搜索共享化、分享、GitHub 卡片增强；可作为轻量极简基线 |
 | **Astro Sphere**（已交付，`sphere`） | <https://gakkilov3.github.io/colophon-sphere/>；上游 Astro Sphere | Astro；搜索、分页、阅读时间、KaTeX、作品详情、单色极简；无主题色 / Banner | 已完成旧地板；0.6.1 前置补齐搜索共享化、分享、GitHub 卡片增强；可作为冷静作品集基线 |
-| **Firefly**（**0.6.1** 计划，新 id `firefly`） | <https://firefly.cuteleaf.cn>；<https://github.com/CuteLeaf/Firefly>（MIT，基于 Fuwari，6.17 / Astro 7 / Node ≥22.23.4 / pnpm 12，69 prod + 14 dev 依赖，394 文件约 44.6k 行） | 原生 `/projects/` 列表 + `/projects/[slug]` 作品详情、字数统计 / 站点统计、阅读时间、Pagefind、TOC、Banner / 壁纸模式、主题色、Swup、Mermaid / PlantUML / MDX、音乐播放器（本地 / Meting⚙）、正文内图片展示 | **旗舰精简重构**：作品 schema 从 `image/published/link[]/status/order 降序` 映射为 Colophon `cover/link/start/end/order 升序`；归档去 `?tag/?category/?uncategorized` 筛选改为纯归档；补 notes 热力图、about 译文、作品/文章译文、内容卡片、页脚署名、共享 Markdown；**删除评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 番剧与外部追踪 / Live2D 及对应依赖**（动态并入小笺）；接入共享搜索、分享、GitHub 卡片增强；音乐默认本地可选、Meting 关闭；构建时长 / 依赖体积 / 字体 / 多语言壳评估 |
+| **Firefly**（**0.6.1** 计划，新 id `firefly`，**功能旗舰 / Pro Max**） | <https://firefly.cuteleaf.cn>；<https://github.com/CuteLeaf/Firefly>（MIT，基于 Fuwari，6.17 / Astro 7 / Node ≥22.23.4 / pnpm 12，69 prod + 14 dev 依赖，394 文件约 44.6k 行） | 原生 `/projects/` 列表 + `/projects/[slug]` 作品详情、字数统计 / 站点统计、阅读时间、Pagefind、TOC、Banner / 壁纸模式、主题色、Swup、Mermaid / PlantUML / MDX、音乐播放器（本地 / Meting⚙）、正文内图片展示 | **旗舰精简重构**：作品 schema 从 `image/published/link[]/status/order 降序` 映射为 Colophon `cover/link/start/end/order 升序`；归档去 `?tag/?category/?uncategorized` 筛选改为纯归档；补 notes 热力图、about 译文、作品/文章译文、内容卡片、页脚署名、共享 Markdown；**删除评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 番剧与外部追踪 / Live2D 及对应依赖**（动态并入小笺）；接入共享搜索、分享、GitHub 卡片增强；音乐默认本地可选、Meting 关闭；构建时长 / 依赖体积 / 字体 / 多语言壳评估；**与 Fuwari 并行，不替换 `fuwari`** |
 | **Gyoza**（**0.6.2** 计划，`gyoza`） | <https://gyoza.lxchapu.com>；<https://github.com/lxchapu/astro-gyoza>（MIT，Astro 4.6 + React 18 + Framer Motion + Pagefind） | 可爱插画 / 手作风；原生文章、标签、分类、归档、Pagefind、RSS / sitemap / SEO / OG、深色模式、Framer Motion；`projects/` 仅有 yaml 数据（无详情路由） | 升级到可维护 Astro 基线或确认兼容；projects yaml → Colophon Markdown + 详情页；归档去分类 / 纯归档；**删除评论（Waline）/ 友链及依赖**；补 notes、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown / 设计令牌 / checker；接入共享搜索、分享、GitHub 卡片增强 |
 | **Whono**（**0.6.3** 计划，`whono`） | <https://astro.whono.me>；<https://github.com/cxro/astro-whono>（MIT，Node ≥22.23.4） | 中文极简双栏写作；`essay / bits / memo / about` 内容集合、目录式归档、RSS、Callout / Figure / Gallery（正文内） / 公式、开发期本地 Admin Console（非用户运行时必需） | 把 `essay / bits / memo` 映射到 Colophon 文章 / 小笺；新增作品列表 + 作品详情 + 作品正文；纯归档 / 标签契约；补 notes 热力图、about 译文、逐条译文、多语言壳、内容卡片、页脚、共享 Markdown 与 checker；接入共享搜索、分享、GitHub 卡片增强；清理构建期字体 / 本地后台对主题运行时的依赖 |
 | **Constructa**（**0.6.4** 计划，`constructa`） | <https://mirahikari.github.io/astro-constructivist/>；<https://github.com/MiraHikari/astro-constructivist>（MIT，Astro，无 React 岛） | 构成主义 / 粗体海报风作品集；单文件 `cv.json`（profile / projects / 文案 / 导航 / SEO / 六套配色 + 深色）；项目 case files、作品图片 contact-sheet / 灯箱、Cmd+K 搜索、章节转场、可打印 | **改造量最高**：`cv.json` → Colophon `profile.json` / `projects/*.md` / 站点设置；Cmd+K 搜索接入共享地板契约；补文章系统、标签 / 纯归档 / 小笺热力图 / about 译文 / 逐条译文 / 多语言壳 / 内容卡片 / 页脚 / 共享 Markdown、分享与 GitHub 卡片增强；保留构成主义视觉与动效但控制器需接 `.site.json` options；不保留独立相册页 |
@@ -492,7 +492,7 @@
 
 | 版本 | 主题 / 目标 | 关键交付与专项风险 |
 |---|---|---|
-| **0.6.1** | **前置：共享地板升级** + Firefly（`firefly`，旗舰） | 先完成上述公共前置并让现有主题 / 模板 / checker 通过；再完成 Firefly 精简改造与新地板验收；新增 `colophon-firefly` 示例站与双语内容；作品 schema 映射、纯归档、删除排除模块与依赖（评论 / 留言 / 友链 / 动态→小笺 / 独立相册 / 赞助 / 追番追踪 / Live2D 等）、音乐本地可选 / Meting 关闭、构建时长与依赖体积实测；验收后记录 Fuwari 去留决定（默认保留） |
+| **0.6.1** | **前置：共享地板升级** + Firefly（`firefly`，旗舰） | 先完成上述公共前置并让现有主题 / 模板 / checker 通过；再完成 Firefly 精简改造与新地板验收；新增 `colophon-firefly` 示例站与双语内容；作品 schema 映射、纯归档、删除排除模块与依赖（评论 / 留言 / 友链 / 动态→小笺 / 独立相册 / 赞助 / 追番追踪 / Live2D 等）、音乐本地可选 / Meting 关闭、构建时长与依赖体积实测；Firefly 与 Fuwari 并行：Fuwari 保留为轻量经典款（已定案），`colophon-firefly` 与 `colophon-fuwari` 示例站并存 |
 | **0.6.2** | Gyoza（`gyoza`） | 可爱手作风；projects yaml → Markdown 详情；Astro 4.6 兼容 / 升级评估；删除评论与友链；接入共享搜索 / 分享 / GitHub 卡片增强；完整地板与检查 |
 | **0.6.3** | Whono（`whono`） | 中文极简双栏；essay/bits/memo → posts/notes（动态并入小笺）；补作品详情、共享搜索 / 分享 / GitHub 卡片增强与多语言；开发后台不是用户依赖 |
 | **0.6.4** | Constructa（`constructa`） | 构成主义作品集；`cv.json` → profile/projects 内容文件；补文章 / 小笺 / 标签 / 归档等完整个人站地板与共享搜索 / 分享 / GitHub 卡片增强；保留正文 / 作品图片灯箱但不做独立相册页；改造量最高，先做可行性 spike |
@@ -514,6 +514,7 @@
 #### 3.2.5 v0.6.9 —— 主题能力清单展示与公开前打磨
 
 - **主题能力目录单一来源**：在 `colophon-themes` 定义统一的能力目录（能力 key、中文 / 英文名称、说明、是否地板 / 额外；主题 `.site.json#capabilities.provides` 只能引用已登记 key，checker 校验；不把额外能力误标为地板；已排除项不进入目录）。
+- **主题定位标签**：在主题功能列表 / Landing / App Theme 页清晰标注定位（轻量经典 / 功能旗舰 / 极简 / 作品集等），突出 Fuwari「轻量经典」与 Firefly「功能旗舰」的并行选择，不按功能数量作为唯一排序。
 - **主题功能列表 / 对比**：Core 暴露主题能力元数据（来自 `.site.json` / 主题清单）；Landing Page 主题卡显示亮点标签与明暗缩略图，可展开查看功能列表；Colophon App Page（工作台 Theme / Setup 主题选择）展示每套主题的地板能力 + 额外能力（如字数统计、音乐、正文图片灯箱等；已排除的评论 / 留言 / 友链 / 动态 / 独立相册 / 赞助 / 追踪不展示），并提示「主题决定外观与附加功能，内容与链接换主题不丢」；提供中英双语文案与无障碍键盘操作。
 - **用户参考文档**：README / README.zh / `docs/` 增加「主题能力总表」与「地板 vs 额外能力」说明，供用户选主题；`colophon-themes/THEMES.md` 与模板保持同步。
 - **公开前基础打磨**：错误文案全量中文化检查、新手引导（首次建站 / 写作 / 发布 / 安装 PWA）、本地优先草稿增强、升级路径（旧站“更新主题文件”说明与失败恢复）、文档与无障碍 / 本地化巡检；不新增服务器、数据库或平台业务。
