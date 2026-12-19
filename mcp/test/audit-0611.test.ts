@@ -204,4 +204,20 @@ describe("MCP session hardening", () => {
     await expect(session.discardChanges(gh, "my-site", controller.signal)).rejects.toMatchObject({ code: "invalid_input" });
     expect(session.pendingView()).toEqual([]);
   });
+
+  it("preserves uploaded PNG bytes through publish", async () => {
+    const { gh, state } = createFakeGitHub();
+    const session = new AgentSession();
+    const bytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await session.uploadImage(gh, { site: "my-site", name: "pixel.png", base64: bytes.toString("base64") });
+    const published = await session.publish(gh, "my-site");
+    expect(published.status).toBe("committed");
+    const path = [...state.files.keys()].find((key) => key.startsWith("public/uploads/") && key.endsWith(".png"));
+    expect(path).toBeTruthy();
+    const committed = Buffer.from(state.files.get(path!) ?? "", "latin1");
+    expect(committed.equals(bytes)).toBe(true);
+  });
 });

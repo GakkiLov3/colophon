@@ -1,4 +1,4 @@
-import { GitHub, fromBase64, toBase64 } from "@colophon/core";
+import { GitHub, toBase64 } from "@colophon/core";
 
 export const testManifest = {
   id: "fuwari",
@@ -89,6 +89,7 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
     runs: [],
   };
   const blobs = new Map<string, string>();
+  const binaryPaths = new Set<string>();
   const commits = new Map<string, string>([["head1", "tree0"]]);
   const trees = new Map<string, { path: string; sha?: string | null; content?: string }[]>();
   let blobSeq = 0;
@@ -332,7 +333,8 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
         const body = JSON.parse(String(init?.body ?? "{}")) as { content?: string };
         blobSeq += 1;
         const sha = `blob${blobSeq}`;
-        blobs.set(sha, fromBase64(String(body.content ?? "")));
+        // 按原始字节存成 latin1 字符串，避免二进制图片被 UTF-8 解码破坏。
+        blobs.set(sha, Buffer.from(String(body.content ?? "").replace(/\s+/g, ""), "base64").toString("latin1"));
         return respond(201, { sha });
       }
       if (rest === "git/trees" && method === "POST") {
@@ -351,9 +353,16 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
         const treeSha = body.tree ?? "";
         commits.set(sha, treeSha);
         for (const entry of trees.get(treeSha) ?? []) {
-          if (entry.sha === null) state.files.delete(entry.path);
-          else if (typeof entry.content === "string") state.files.set(entry.path, entry.content);
-          else state.files.set(entry.path, blobs.get(entry.sha ?? "") ?? "");
+          if (entry.sha === null) {
+            state.files.delete(entry.path);
+            binaryPaths.delete(entry.path);
+          } else if (typeof entry.content === "string") {
+            state.files.set(entry.path, entry.content);
+            binaryPaths.delete(entry.path);
+          } else {
+            state.files.set(entry.path, blobs.get(entry.sha ?? "") ?? "");
+            binaryPaths.add(entry.path);
+          }
         }
         const runId = 100 + commitSeq;
         state.runs.push({
@@ -377,12 +386,13 @@ export function createFakeGitHub(options?: { includeActiveSites?: boolean }) {
       if (rest.startsWith("contents/")) {
         const filePath = rest.slice("contents/".length);
         if (state.files.has(filePath)) {
+          const raw = state.files.get(filePath) ?? "";
           return respond(200, {
             type: "file",
             name: filePath.split("/").pop(),
             path: filePath,
             encoding: "base64",
-            content: toBase64(state.files.get(filePath) ?? ""),
+            content: binaryPaths.has(filePath) ? Buffer.from(raw, "latin1").toString("base64") : toBase64(raw),
           });
         }
         const listing = dirListing(filePath);
