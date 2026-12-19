@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；0.5.6 主题交互修订 / 纯归档 / 归档仓库过滤 / 关于页多语言，0.5.7 双语示例内容 / WIG 全量审核修复 / 落地页 MCP 与多语言区块，0.5.8 全量代码审查与健壮性迭代；下一版进入 0.6.0 桌面 PWA；双渠道验收见 AGENTS §5.1）
+修订：2026-12-19（0.5.4–0.5.8 均已交付并完成双渠道验收；0.5.6 主题交互修订 / 纯归档 / 归档仓库过滤 / 关于页多语言，0.5.7 双语示例内容 / WIG 全量审核修复 / 落地页 MCP 与多语言区块，0.5.8 全量代码审查与健壮性迭代；**0.6.0 桌面 PWA 开发计划已细化至 §3.1，分五阶段交付**；双渠道验收见 AGENTS §5.1）
 
 ## 0. 现状
 
@@ -195,17 +195,185 @@
 
 ### 3.1 v0.6.0 —— 桌面 PWA（macOS / Windows，下一版先做）
 
-> 只面向 macOS / Windows 桌面，不做移动端；桌面 PWA 是 0.6 第一个交付，之后进入 0.6.x / 1.0。现状：`manifest.webmanifest` 与图标已就绪，但没有 Service Worker、安装入口或离线处理。
+> 只面向 macOS / Windows 桌面，不做移动端；桌面 PWA 是 0.6 第一个交付，之后进入 0.6.x / 1.0。现状：`manifest.webmanifest`、192 / 512 图标与 `apple-touch-icon` 已就绪，但没有 Service Worker、安装入口、离线提示或更新流程。
+>
+> **2026-12-19 细化**：遵守 AGENTS 已锁定的「浏览器 + PWA」外壳决策，不引入 Electron / Tauri / 原生安装包 / 代码签名 / 公证 / 自动更新器；PWA 只是同一套 `/app/` 的可安装窗口，浏览器仍是完整回退。整个 0.6.0 不改 Core 内容模型、不改主题契约、不改 MCP 工具面（保持 16 个工具），不改 OAuth 交换逻辑与 GitHub 作为唯一事实来源的架构。
 
-- **安装入口**：工作台左下角固定「安装到桌面 / Install app」按钮（中英、明暗、可访问名称），已安装（standalone）时隐藏或显示已安装。
-  - Chrome / Edge：监听并保存 `beforeinstallprompt`，点击调用原生安装；处理 `appinstalled`；不支持的浏览器不显示无效按钮。
-  - macOS Safari：没有 JS 安装 API，点击给出菜单引导（「文件 → 添加到程序坞」），不假装一键安装；Firefox 桌面：隐藏或提示改用 Chrome / Edge。
-- **离线壳（Service Worker）**：预缓存应用壳（HTML / JS / CSS / 字体 / 图标）；导航离线回退到应用壳；版本更新与旧缓存清理；**不缓存** `/api/token`、OAuth 回调、GitHub API 写请求或凭据；验证不干扰 OAuth 与 GitHub API。
-- **离线行为**：监听 `online` / `offline`，显示不挡操作的「当前离线，正在使用本地缓存和草稿，联网后才能发布」提示；离线可读缓存站点状态（`colophon.state.v*`）与本地草稿（`colophon.pending.v1.*`）并继续编辑；Publish、换主题、删除、上传提交、重新拉取等真实 GitHub 操作禁用并说明。恢复网络后先读远端、检查冲突，用户确认后才发布；不做后台同步、自动合并、本地数据库或服务端暂存。
-- **登录边界**：token 继续只存 `sessionStorage`，不持久化；安装后的窗口重开或 token 失效仍需联网登录；GitHub 仓库仍是唯一事实来源。
-- **明确不做**：移动端 / iOS / Android 适配、离线推送 / 后台同步、自动合并、把 token 存进 `localStorage` / IndexedDB、自建评论或数据服务。
-- **验收与退出条件**：真实生产浏览器验证 Chrome / Edge 安装入口 → 独立窗口、断网重开应用壳与离线提示、缓存 / 本地草稿可读可改、离线写操作禁用、恢复后可读取并正常发布；Safari 引导文案与菜单一致、已安装态隐藏、Firefox 无无效入口；检查 Service Worker 更新 / 旧缓存清理 / 敏感路径不缓存、不泄露 token 或草稿、断网重连不重复提交或静默覆盖；Web typecheck / tests / build / strict unused / copy-lint 通过；版本、changelog、README / PLAN / 验收文档更新；独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low；纯浏览器呈现按 [AGENTS.md](./AGENTS.md) §5.1 记录单渠道语义例外并做 MCP 在线回归。本机无 Windows 或 Safari 实机时必须如实列为未测边界，不得用本地模拟冒充通过。
+#### 3.1.1 范围与成功定义
 
+**交付范围**
+
+- 可安装的独立窗口：Chrome / Edge 在 macOS、Windows 上可一键安装，启动后直接进入 `/app/`，使用独立窗口与任务栏 / 程序坞入口；macOS Safari 给出与当前菜单一致的手动「添加到程序坞」引导；Firefox 桌面不显示无效入口。
+- 可离线打开的桌面工作台：Service Worker 只预缓存并更新应用壳；断网、重开窗口或刷新后仍可进入工作台；离线时可查看已缓存的站点状态与本地待发布草稿，并继续编辑、保存本地草稿；所有真实 GitHub 操作禁用并解释原因。
+- 更新可控：新版本发布后，旧窗口不静默中途刷新；显示非阻塞更新提示，由用户确认后切换，并清理旧缓存；有未保存编辑时先走既有未保存守卫。
+- 安全边界不退化：token 仍只存 `sessionStorage`；Service Worker 不缓存凭据、OAuth 回调、GitHub API 响应或用户草稿；不新增服务端、数据库、后台同步或自动合并。
+
+**明确不做**
+
+- 移动端 / iOS / Android / 平板适配；Electron / Tauri / 原生菜单 / 开机自启 / 托盘 / 系统通知 / 自动更新二进制；应用商店上架与签名公证。
+- 离线发布队列、后台同步（Background Sync）、自动合并、离线写入 GitHub、把 token 放进 `localStorage` / IndexedDB / Cache Storage、Service Worker 代理 GitHub API、自建评论 / 统计 / 数据服务。
+- 不改变登录方式（仍走现有 GitHub OAuth + `sessionStorage`）；不新增「离线模式」开关或独立桌面设置页。
+
+**用户视角的成功标准**
+
+1. 在 Chrome / Edge 安装后，从桌面图标打开的是独立 Colophon 窗口，首屏进入工作台且不显示浏览器地址栏。
+2. 在线打开过一次后断网重开，应用壳仍可加载；能看到缓存站点资料和已有本地草稿，能继续改稿并保存为待发布改动；页面明确显示当前离线，不把失败伪装成成功。
+3. 离线时点发布、换主题、删除、上传图片、刷新远端或切换站点，控件不可用且给出原因，不产生半截提交或重复提交。
+4. 联网后先读取远端并走既有冲突流程，确认后才可发布；一次中断的发布不会在恢复网络后自动重复提交。
+5. 新版本部署后，旧窗口提示「新版本已就绪」，用户确认后才刷新，旧版本缓存被清理，OAuth 与 GitHub API 不受 Service Worker 干扰。
+
+#### 3.1.2 技术落点与文件职责
+
+| 文件 / 模块 | 职责 | 关键要求 |
+|---|---|---|
+| `web/public/manifest.webmanifest` | PWA 身份与安装元数据 | 增加固定 `id: "/app/"`；`start_url: "/app/"`、`scope: "/"`（或经验证的最小 scope）、`display: "standalone"`、`lang` / `dir`、分类与主题色；保留 192 / 512 图标，新增独立 `icon-maskable-512.png`（安全区留白，不用原图直接兼作 maskable）；不声明 `file_handlers` / `share_target` 等超出范围能力 |
+| `web/public/icon-maskable-512.png` | 专用 maskable 图标 | 512×512 PNG，主体位于安全区；与现有图标视觉一致 |
+| `web/scripts/build-sw.mjs` | 构建后生成 `dist/app/sw.js` | 读取 Vite manifest（在 `vite.config.ts` 开启 `build.manifest`）收集 `/app/` 入口及其动态导入的 JS / CSS / 字体依赖；生成带构建内容哈希的预缓存清单与缓存名；按白名单排除 landing、MCP、changelog 与敏感路径；把生成结果写到 `dist/app/sw.js`；`pnpm --filter @colophon/web build` 串联执行并在清单异常时让构建失败 |
+| `web/src/lib/pwa.ts`（及纯逻辑模块 `web/src/lib/pwa-policy.ts`） | PWA 运行时控制器 | 在 `main.tsx` 顶层尽早捕获 `beforeinstallprompt`（必须在 React 挂载前）；生产环境注册 `/app/sw.js`；暴露安装状态、standalone 检测、更新状态订阅；不把安装事件或 token 写入存储 |
+| `web/src/components/InstallAppButton.tsx` | 安装入口 UI | 放在工作台左侧栏底部固定位置；显示条件、Safari 引导弹层、已安装 / 不支持态见 §3.1.3；键盘可达、焦点管理、中英双语、明暗两套样式 |
+| `web/src/components/OfflineBanner.tsx` | 离线与更新提示 | 非阻塞状态条：离线提示；Service Worker 有等待更新时显示更新提示与「刷新更新」；`role="status"` / `aria-live="polite"`；不抢焦点、不锁滚动、不覆盖主内容 |
+| `web/src/lib/useOnlineStatus.ts`（或等价 hook） | 在线状态 | 以 `navigator.onLine` 初始化，监听 `online` / `offline`；提供统一的离线能力判断；标记「`navigator.onLine` 只是提示，真实失败仍由既有网络错误处理兜底」 |
+| `web/src/lib/useApp.ts` | 动作层离线守卫 | 对发布、合并发布、重新拉取、切换站点、换主题 / 更新主题文件、回退、删除已发布内容、上传图片等真实 GitHub 动作加统一 `requireOnline` 守卫；UI 禁用之外必须在这里再守一层，防止快捷键 / 过期事件绕过；单纯本地暂存 `stage` / `save*` / 本地草稿操作保持可用 |
+| `web/src/components/Layout.tsx`、`web/src/lib/i18n.ts`、`web/src/styles.css` | 工作台集成 | 在侧栏底部挂载安装入口；在主内容顶部挂载离线 / 更新提示；新增全部文案的中英键与可访问名称；检查明暗、窄桌面宽度与现有 `.inert` / 弹层互不冲突 |
+| `web/test/pwa.test.ts` 与 `web/scripts/build-sw` 的测试 | 自动化回归 | 用 `node --test` 覆盖纯策略：安装模式判定、离线能力矩阵、Service Worker 请求过滤 / 缓存白名单、缓存名版本比较、构建清单排除项；不依赖 jsdom |
+| `web/public/_headers`（如需） | Pages 响应头 | 实测 Pages 默认缓存后，为 `/app/sw.js` 确认 `Cache-Control: no-cache`；必要时为 `/app/index.html` 设置 revalidate，确保新构建能及时拿到新 SW；不添加会缓存 `/api/` 或 OAuth 的规则 |
+
+#### 3.1.3 安装入口
+
+- **位置与名称**：工作台左侧栏底部固定显示；中文「安装到桌面」，英文「Install app」；带下载 / 桌面图标；44px 以上点击目标；明暗主题下使用现有 token。
+- **Chrome / Edge（Chromium）**：
+  - `pwa.ts` 在应用最早期监听 `beforeinstallprompt` 并 `preventDefault()` 保存事件；收到事件后才显示按钮。
+  - 点击后调用保存的 `prompt()` 并读取 `userChoice`；用户接受后进入已安装态并隐藏按钮；用户取消则保留按钮，不反复弹窗；监听 `appinstalled` 清理状态。
+  - 未收到事件、事件过期或环境不满足安装条件时隐藏按钮，不显示点了没反应的入口；已安装（`display-mode: standalone`）时隐藏。
+  - 注册失败 / 浏览器不支持 Service Worker 时降级为普通浏览器工作台，不阻断写作与发布；安装按钮与 SW 注册结果解耦，不显示「安装成功」假状态。
+- **macOS Safari**：
+  - 桌面 Safari 没有 `beforeinstallprompt`；通过 UA 与平台判定为桌面 Safari 时显示入口，点击打开可关闭的引导弹层，说明「文件 → 添加到程序坞」；文案与当前 Safari 菜单一致；若版本没有该菜单则提示在 Safari 中打开网站并通过分享 / 文件菜单添加，不谎称支持一键安装。
+  - 弹层支持 Escape、点击遮罩关闭、焦点回到触发按钮；已通过独立窗口 / standalone 检测到时隐藏入口；Safari 探测逻辑与 standalone 判定抽成纯函数并测试。
+- **Firefox 桌面与其他不支持环境**：不显示安装按钮；不显示 disabled 的永久占位；在验收中确认页面没有无效入口或错位空格。
+- **安装后的窗口**：启动 URL 为 `/app/`；窗口标题仍由现有 `document.title` / 应用状态控制；不新增桌面专属导航或第二套界面。
+
+#### 3.1.4 Service Worker 与缓存策略
+
+**基础原则**
+
+- 作用域只覆盖 `/app/`：`web/scripts/build-sw.mjs` 生成 `dist/app/sw.js`，`pwa.ts` 以 `navigator.serviceWorker.register("/app/sw.js")` 注册；落地页 `/`、`/mcp/**` 与主题示例站不归它控制，避免把落地页或 OAuth 入口卷进离线壳。
+- 只在生产构建注册：开发服务器不注册、不缓存，避免 Vite HMR 资源被旧缓存污染；`import.meta.env.PROD` 或等价构建标记控制。
+- 构建期生成预缓存清单：清单包含 `/app/`（或 `/app/index.html`）、app 入口与其全部动态导入 chunk（编辑器 / Markdown / KaTeX 等）、对应 CSS、实际引用的字体、`manifest.webmanifest`、favicon、192 / 512 / maskable / apple-touch 图标；不手写文件名，不包含 `/mcp/colophon-mcp.mjs`、`/landing/**`、`/og.png`、`/changelog.json` 或任何用户图片。预缓存体积目标 ≤ 6 MB，超出时在构建日志列出明细并决定是否拆分到首次在线访问后运行时缓存，不能默默膨胀。
+- 缓存名带构建内容哈希：`colophon-shell-<buildHash>`；`install` 只在全部预缓存成功后结束，**不调用 `skipWaiting()`**，等待用户确认后由页面发消息触发（见 §3.1.5）；`activate` 删除非当前 `colophon-shell-*` 缓存并 `clients.claim()`。
+- Service Worker 只做应用壳缓存，不保存应用数据：站点状态、待发布草稿、token 继续由应用自身写入 `localStorage` / `sessionStorage`；SW 不读取、不复制也不序列化这些存储。
+
+**请求策略**
+
+| 请求类型 | 策略 | 说明 |
+|---|---|---|
+| 同源 `/app/` 导航请求（无 `code` / `error` 查询） | network-first，超时或离线回退缓存 `/app/index.html` | 在线时拿到新 HTML 并更新壳缓存；断网时仍能打开工作台；不缓存带 OAuth 查询参数的响应 |
+| 构建产物 `/assets/*`（预缓存清单内） | cache-first | 文件名带内容哈希，长期不可变；从缓存返回后不再重复请求 |
+| 字体、图标、`manifest.webmanifest`（预缓存清单内） | cache-first 或 stale-while-revalidate | 体积小、更新少；清单变更通过新 SW 版本整体替换 |
+| 其他同源 GET（如 `/changelog.json`、`/api/**`、未知路径） | 不接管 / 直接走网络 | 不扩大缓存面；`/api/**` 永不缓存 |
+| 跨源请求（GitHub API、头像、上传图等） | 不接管 | `fetch` 事件对跨源请求直接返回，不调用 `respondWith`；不缓存 GitHub 响应 |
+| 任何非 GET 请求（POST / PATCH / PUT / DELETE） | 不接管 | 写请求直接走网络 |
+| 带 `Authorization` 头的请求 | 不接管、不缓存 | 即使同源也跳过；缓存匹配不读取凭据 |
+| 带 `code` / `error` 查询的 `/app/` 请求 | 不接管、不缓存 | OAuth 回调必须直达网络，避免登录被离线壳劫持 |
+
+**缓存与安全红线**
+
+- 严禁缓存或持久化：`/api/token`、OAuth 回调 HTML、GitHub API 响应、token / sessionStorage 数据、待发布草稿、本地站点状态、用户上传图片或任何带凭据的响应。
+- 不缓存第三方脚本或远程图片；不接入外部 CDN / Workbox 远程运行时；所有 precache URL 来自本次构建产物校验。
+- Service Worker 代码不包含 `importScripts` 远程地址、`eval`、`new Function`；缓存清单生成后做一次静态断言，确认不包含 `/api/`、`/mcp/`、`/landing/`、`code=`、`error=` 与绝对跨源 URL。
+
+#### 3.1.5 更新生命周期
+
+- 新 SW 完成 `install` 预缓存后停在 `waiting`，**不自动 `skipWaiting`**、不中断正在写作或发布的窗口。
+- `pwa.ts` 在页面加载、`visibilitychange`（节流，避免每次切页都打网络）和 `registration.update()` 后检查等待中的 worker；收到 `updatefound` 且新 worker 进入 `installed` 时进入「更新已就绪」态。
+- `OfflineBanner` 显示非阻塞更新条：「新版本已就绪 / Update ready」+「刷新更新 / Refresh to update」按钮；用户确认后向等待中的 worker 发送 `SKIP_WAITING`，监听 `controllerchange` 后 `location.reload()`；若当前编辑器 / 小笺 / 站点 / 主题表单处于 dirty 或保存中，先走既有未保存守卫确认，不静默丢稿；刷新后草稿仍来自 localStorage。
+- 用户不点更新时继续使用当前版本；离线状态下不出现「立即更新」误导按钮（离线时新版本本来也未下载完成）；恢复网络后再次检查。
+- `activate` 清理旧的 `colophon-shell-*` 缓存；更新后 DevTools Cache Storage 只剩当前版本，旧哈希资源不可继续命中。
+- 验收时用相邻两次真实构建 / 部署验证：旧窗口出现更新提示 → 点刷新 → 页面与资源变为新版本、旧缓存删除、未保存草稿保留、OAuth 与管理操作正常。
+
+#### 3.1.6 离线行为、提示与动作守卫
+
+- **提示条**：监听 `online` / `offline`；离线时在工作台主内容顶部显示非阻塞提示条，文案沿用「当前离线，正在使用本地缓存和草稿，联网后才能发布」/ "You're offline — using cached site data and local drafts. Connect to publish."；不断网时完全不占位；恢复联网后自动隐藏；不阻塞编辑、不抢焦点、不做模态。
+- **离线能力矩阵**：
+
+| 操作 | 离线是否可用 | 行为 / 说明 |
+|---|---|---|
+| 浏览已加载的当前站点 / 工作台路由 | 允许 | 来自应用壳与 `colophon.state.v*` 本地缓存；不发起远端刷新 |
+| 编辑文章 / 作品 / 小笺 / 资料并保存为本地草稿 | 允许 | 继续走既有 `stage` / `save*` 写入 `colophon.pending.v1.*`；受既有 localStorage 配额失败保护；不伪装成已发布 |
+| 修订 / 查看已有待发布改动 | 允许 | 仅本地操作；界面保持「待发布」而非「已发布」 |
+| 发布 / 合并并发布 | 禁用 | 按钮禁用并说明「当前离线，联网后才能发布」；动作层 `requireOnline` 再拦截一次 |
+| 换主题 / 更新主题文件 / 回退 | 禁用 | 需要重新读取主题模板与远端状态；离线按钮禁用并提示联网后操作 |
+| 删除已发布内容 / 删除条目 | 禁用 | 即使删除只是本地暂存，也按离线规则阻止并说明；待发布本地草稿的放弃 / 撤销按既有本地流程处理 |
+| 上传图片 / 插入新上传 | 禁用 | 依赖 GitHub 上传链路；按钮禁用并提示联网后再上传 |
+| 重新拉取远端、切换站点、创建站点、重新登录 | 禁用 / 走既有登录边界 | `getSite` 需要网络；离线时给出明确网络提示，不清空当前缓存与草稿 |
+| 反馈 / 更新日志 | 不可用则自然失败 | 不发写请求；现有网络错误提示保持可读，不新增加重试队列 |
+
+- **动作层兜底**：不仅禁用按钮，`useApp.ts` 对上述远端动作统一检查在线状态并返回受控错误 / 提示，防止键盘快捷键、过期事件、弹层关闭后的延迟点击绕过；对本地 `stage` / 编辑保存不做离线拦截。
+- **恢复网络**：`online` 事件只恢复 UI 与允许后续操作，**绝不自动发布、不自动合并、不自动重放上传或删除**；用户再次点发布时沿用现有的远端 HEAD 读取、冲突弹窗与确认流程。若离线发生在发布请求进行中，不把失败当成功，也不自动二次提交：沿用 0.5.8 的 pending / publish 对账逻辑，恢复后先重新读取远端确认该 commit 是否已产生，再让用户决定重试或放弃。
+- **边界说明**：`navigator.onLine` 存在误报（连上路由器但 GitHub 不可达），因此界面状态只是提示；真实网络错误仍由 Core / `useApp` 的受控错误展示，不静默缓存失败响应。
+
+#### 3.1.7 登录、安全与数据边界
+
+- token 继续只存 `sessionStorage`；安装后的独立窗口重开、更新刷新或 token 过期后仍需联网重新登录；不提供「记住我 / 保持登录」或 token 持久化。
+- OAuth 流程不变：落地页 `/` 继续处理 `?code=` / `?error=` 并转发 `/app/`；Service Worker 作用域与查询参数排除保证登录回调不被缓存、不被离线壳拦截；安装窗口内登录后仍可用现有守卫与 token 失效回退。
+- Service Worker 不读取 Cookie、Authorization、sessionStorage / localStorage 内容；不向任何第三方发送缓存数据；不新增 IndexedDB、File System Access、WebSQL 或本地数据库。
+- 所有新 UI 文案中英双语、明暗主题齐全；安装弹层与提示条满足焦点管理、Escape、`aria-expanded` / `aria-live`、不打断现有 `inert` 弹层与离开确认。
+- 本次不改 `core/` 内容模型、`mcp/` 协议与工具、主题模板、`.site.json`、发布链路或 Pages Function；如版本号需要同步，只改版本元数据并重建单文件 MCP 后核对 SHA-256 与 16 个工具，不增删除任何工具。
+
+#### 3.1.8 开发拆步与每步退出条件
+
+按可独立验证的小步提交，每步先通过对应自动化检查再进下一步；最后统一版本、changelog、验收文档与独立复审。
+
+1. **步骤 1：PWA 基础与可安装壳**
+   - 细化并更新 `manifest.webmanifest`（含 `id` 与 maskable 图标）；实现 `build-sw.mjs` + Vite manifest 串接；实现 `pwa.ts` 注册与缓存版本管理；补 `build-sw` / manifest 静态测试。
+   - 退出：`pnpm --filter @colophon/web build` 生成合法 `dist/app/sw.js` 且清单只含 app 壳资产；`node --check` 过；单元测试覆盖策略过滤；本地构建后 Chrome 打开 `/app/` 可看到 SW 已激活且资源来自缓存；OAuth 回调 `/app/?code=x` 不被缓存。
+2. **步骤 2：安装入口**
+   - 实现 `InstallAppButton`、Safari 引导弹层、standalone / Firefox 判定、i18n 与样式；`main.tsx` 顶级捕获 `beforeinstallprompt`；补纯函数测试。
+   - 退出：Chrome 桌面出现入口并能安装到独立窗口；已安装态隐藏；Safari 桌面显示真实菜单引导；Firefox 无入口；明暗 / 键盘 / 焦点检查通过；不出现重复安装按钮或控制台报错。
+3. **步骤 3：离线提示、能力矩阵与动作守卫**
+   - 实现在线 hook、`OfflineBanner`、`useApp.ts` 守卫与禁用说明；补离线策略单元测试；检查本地草稿编辑与发布对账分支。
+   - 退出：断网后应用壳可重开；离线提示出现；本地草稿可继续编辑并保存；发布 / 删除 / 换主题 / 上传 / 刷新 / 切换站点全部被 UI 与动作层双重拦住且说明原因；恢复联网不自动同步，手动发布走远端冲突检查；无重复 commit。
+4. **步骤 4：更新流程与安全 / 缓存审计**
+   - 实现 waiting worker 提示、用户确认刷新、未保存守卫衔接、旧缓存清理；加缓存清单静态断言与 DevTools 审查；补更新状态单元测试。
+   - 退出：两次相邻构建验证更新提示 → 确认刷新 → 旧缓存删除；dirty 编辑器不被静默刷新；Cache Storage 无 `/api/`、OAuth、GitHub 响应、token、草稿；跨域与非 GET 请求不被 SW 接管；OAuth 登录与退出正常。
+5. **步骤 5：发布门禁、双渠道验收与文档**
+   - Web typecheck / tests / build / strict unused / copy-lint / layout check；MCP 在线只读回归（`get_site`、`validate`、工具数 16、`--version`）；更新版本 0.6.0、`changelog.json`、README / README.zh、PLAN / AGENTS 相关契约、`docs/acceptance-0.6.0.md`；提交独立只读 subagent 对抗式复审并关闭所有 High / Medium、解释或关闭全部 Low。
+   - 退出：见 §3.1.9；验收文档写清每条证据、未测平台边界与单渠道语义例外。
+
+#### 3.1.9 验收清单
+
+**本地与构建门禁**
+
+- `pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test`（回归，不改 Core 行为）
+- `pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build`（回归 + 核对版本 / 16 工具 / standalone SHA-256）
+- `pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build`
+- `pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters`
+- `node --check web/dist/app/sw.js` 与构建清单静态断言；`copy-lint dist/index.html --kind software` 0 FAIL；layout check 无新增非豁免偏差。
+- 确认 `web/public/mcp/colophon-mcp.mjs`、`web/dist/mcp/colophon-mcp.mjs`、`mcp/dist/colophon-mcp.mjs` 与 `~/.config/colophon-mcp/server.mjs` 一致且 `--version` / 工具数与 0.6.0 约定一致。
+
+**真实生产浏览器验收（ego-browser / CUA Driver）**
+
+- **安装与窗口**：在 macOS Chrome 真实生产环境点击安装入口 → 原生安装确认 → 独立窗口打开 `/app/`；窗口重开、任务栏 / 程序坞启动、已安装态隐藏入口、卸载后重新安装；Edge（Chromium）同路径；如本机没有 Windows 或 Edge 实机，如实记录未测，不以模拟代替。
+- **Safari / Firefox**：macOS Safari 核对引导文案与当前「文件 → 添加到程序坞」菜单一致，并按真实菜单完成一次添加程序坞（有环境时）；Firefox 桌面确认无安装入口、无空位或无效按钮。没有 Safari 实机则列明未测边界。
+- **离线流程**：在线打开工作台并至少进入编辑页一次 → CDP `Network.emulateNetworkConditions` 或真实断网 → 刷新 / 关闭重开应用壳仍加载 → 离线提示可见且不遮挡操作 → 本地草稿可继续编辑保存 → 发布 / 删除 / 换主题 / 上传 / 刷新 / 切换站点禁用并显示原因 → 恢复联网提示消失，手动发布先读远端并正常走冲突 / 确认流程，commit 不重复；离线中断发布后恢复不自动二次提交。
+- **更新流程**：连续两次真实生产部署（或预览部署）：旧窗口收到更新提示 → 有 dirty 草稿时不静默刷新 → 确认后刷新进入新版本、旧缓存清除、草稿保留、发布正常。
+- **OAuth 与安全**：在已安装窗口完成登录 / 退出 / 重新打开（需重新登录）；检查 Cache Storage 无 token、无草稿、无 GitHub 响应、无 `/api/`、无 OAuth 回调页；DevTools Network 确认非 GET 与跨域未被 SW 接管；SW 只控制 `/app/`，落地页不受影响。
+- **双渠道说明**：安装入口、独立窗口、离线壳与更新提示属于**纯浏览器呈现**，按 AGENTS §5.1 记录「无对应 MCP 协议变化」的单渠道例外；同时用真实生产 MCP 做在线只读回归（`get_site` 列表 / 内容、`validate`、版本 16 工具、归档仓库过滤），并确认浏览器在线发布后 MCP 可见最新 commit / 状态；不修改四个示例站内容。若发现任何跨渠道行为差异，按缺陷修复后重新验收。
+
+**退出条件**
+
+- §3.1.1 的成功标准全部满足；安装、离线、更新、安全四条证据链齐全；自动化门禁全绿；独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low；版本、changelog、README / PLAN / 验收文档与实现一致；任何未测平台或无法自动化的边界如实写入验收记录，不用模拟结果冒充真机通过。
+
+#### 3.1.10 主要风险与对策
+
+| 风险 | 对策 |
+|---|---|
+| 旧 Service Worker 把用户锁在旧版本 | SW 文件 no-cache；构建内容哈希缓存名；等待态更新提示 + 用户确认刷新；activate 清理旧缓存；连续两版真实更新验收 |
+| SW 误缓存 OAuth 或 GitHub 数据 / 凭据 | 仅 `/app/` 作用域；跨源、非 GET、`Authorization`、`/api/`、`code` / `error` 查询直接放行；预缓存清单白名单 + 静态断言 + DevTools Cache Storage 审计 |
+| 离线壳与 localStorage 配额 / 并发写入冲突 | 不把草稿放进 SW；沿用现有 pending / pendingBase / 存储失败保护与单飞写入；离线测试覆盖配额失败与恢复后不重复提交 |
+| `navigator.onLine` 误判或发布中途断网 | UI 提示与动作层双重守卫；真实请求失败仍走既有受控错误；不自动重试或自动发布，恢复后重新读远端对账 |
+| 更新提示打断写作 | waiting worker 不自动 skipWaiting；先走未保存守卫确认；只有用户点击刷新才 reload；离线不显示可立即更新 |
+| Windows / Safari 环境缺失导致假通过 | 按实际环境如实记录测试矩阵；不可测边界写明，不用模拟结果冒充真机通过；Safari 引导文案与实机菜单核对 |
+| 预缓存体积膨胀影响启动 | 只收 app 入口及动态依赖；设 ≤ 6 MB 目标并在构建日志列出明细；排除 landing / MCP / 用户图片；安装异步不阻塞首屏 |
 ### 3.2 之后的 0.6.x / 1.0 —— 打磨与公开
 
 - 基础打磨：错误文案全量中文化、新手引导、本地优先草稿增强、文档、6+ 主题、升级路径（离线壳由 §3.1 完成）。
