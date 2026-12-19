@@ -64,6 +64,7 @@
 - MCP：70 tests 通过（版本期望 0.6.10）；typecheck、strict unused、build 通过。
 - Web：100 tests 通过；typecheck、strict unused、build 通过；`node --check web/dist/app/sw.js` 通过；`magpie library sync` 通过。
 - Landing：`copy-lint` 0 FAIL / 9 WARN（既有文案 WARN，无新增 FAIL）；`layout/check.mjs` raw exit 1 为既有 Atelier 基线（非豁免运行，无新增 modal 相关失败）。
+- **后续残留清理（v0.6.10 发布后）**：上述 `copy-lint` 9 WARN 与 `layout/check.mjs` raw exit 1 已在后续维护提交中消除（copy-lint 0 FAIL / 0 WARN；layout check exit 0 / no findings；工作台 reduced-motion 补齐伪元素覆盖；`waivers.json` 清空为 `[]`），证据见 [acceptance-0.6.10-residuals.md](./acceptance-0.6.10-residuals.md)。
 
 ## 5. 真实生产浏览器验收（ego-browser）
 

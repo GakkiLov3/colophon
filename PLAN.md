@@ -540,7 +540,13 @@
 - **Landing**：主题卡只保留缩略图、名称与定位；功能区移入独立按钮打开的浮窗对比表，**不列地板能力**，只对比 6 项额外能力；横向 11 套主题列（固定表头含截图 + 名称 + 定位）、纵向 6 行（首列固定），支持横纵滚动、Escape / 遮罩 / 关闭按钮、焦点陷阱与归还、语言切换、明暗与 390px 移动端；移除旧 `<details>` 功能清单，1B 空白问题随之消失。
 - **主题修订**：Starfolio 放弃此前的 Constructa 脚手架外观，按 `webrating/starfolio` 原站重建布局、字体、配色、项目卡、联系卡与 Dock；Constructa 用原生 JS / CSS / WAAPI 复刻上游六色板 `SiteLoader`（可跳过、减少动效 / 打印 / 恢复 / 7s fail-open、无 JS 直接展示正文）；Constructa / Starfolio / Misthaven / Zaggonaut / Multiterm 移除页脚巨型装饰字；Firefly 显式映射 light / dark `--tw-prose-*` token 并给内容计数加 flex gap 与分隔点；Whono 社交图标去除方框；Misthaven hero 增加底部内边距；Multiterm 补回缺失 `}` 并清理 Misthaven CSS 注释语法告警。
 - **主动审计**：11 套主题 × 1440 / 1024 / 768 / 390 检查横向溢出、搜索图标 / 屏幕阅读器文本、页脚巨型字、内容计数 flex 间距、社交图标边框与明暗自适应；检查全部主题 CSS 花括号 / 注释平衡；星站与受影响页面应用真实浏览器验证。
-- **门禁与交付**：`pnpm sync:kit:check`（29 files × 11 + template）、`pnpm check:theme all`（12 PASS）、Starfolio / Constructa `astro check` 0 errors、Web build / copy-lint 0 FAIL、Core / MCP / Web 测试与 strict unused、MCP standalone 版本 0.6.10 与 16 工具、7 个受影响示例站 Actions + 真实生产浏览器验证、独立只读 subagent 对抗式复审闭环、tag `v0.6.10` 与 GitHub Release 同步；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。
+- **门禁与交付**：`pnpm sync:kit:check`（29 files × 11 + template）、`pnpm check:theme all`（12 PASS）、Starfolio / Constructa `astro check` 0 errors、Web build / copy-lint 0 FAIL / 0 WARN、layout check exit 0 / no findings（残留清理后）、Core / MCP / Web 测试与 strict unused、MCP standalone 版本 0.6.10 与 16 工具、7 个受影响示例站 Actions + 真实生产浏览器验证、独立只读 subagent 对抗式复审闭环、tag `v0.6.10` 与 GitHub Release 同步；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。
+
+#### 3.2.7 v0.6.10 后续残留清理（已完成，维护提交）
+
+- **范围**：不改版本号与已发布 tag，清理 0.6.10 记录在案且可修复的非阻塞项：工作台 `prefers-reduced-motion` 覆盖伪元素；Landing `copy-lint` 9 WARN → 0 FAIL / 0 WARN；Landing `layout/check.mjs` 29 `edge-left` + 3 WARN → exit 0 / no findings（版式对齐 12 栏线、自定义区块声明 `data-family` / `data-own`、waivers 清空为 `[]`）；同步 `.taste-skill/copy.md` 与当前文档口径。
+- **生产验证**：Web 重建部署（预览 `https://e9cb8721.colophonapp.pages.dev` → 生产 `https://colophonapp.pages.dev`），ego-browser 在 1440/1024/768/390 中英文与明暗下确认无横向溢出、hero 900px、对比浮窗 12×6 可用；记录于 [acceptance-0.6.10-residuals](./docs/acceptance-0.6.10-residuals.md)。
+- **保留的真实环境边界**：Edge / Firefox / Windows 无本机实机、Safari 原生添加程序坞与认证后原生安装对话框未自动化（非代码缺陷，历史记录见 acceptance-0.6.0）。
 
 ### 3.3 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 

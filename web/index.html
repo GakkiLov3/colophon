@@ -196,21 +196,21 @@
       .publish-chip small { font-weight: 400; color: var(--muted); }
 
       /* section headers */
-      .section-head { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 40px; align-items: end; margin-bottom: 42px; }
+      .section-head { display: grid; grid-template-columns: minmax(0, 690fr) minmax(0, 486fr); gap: 24px; align-items: end; margin-bottom: 42px; }
       h2 { margin: 0; font: 500 clamp(32px, 3.6vw, 50px)/1.08 var(--serif); letter-spacing: -0.03em; text-wrap: balance; }
-      .section-head p { margin: 0; color: var(--muted); font-size: 17px; max-width: 42ch; justify-self: end; }
+      .section-head p { margin: 0; color: var(--muted); font-size: 17px; max-width: 42ch; justify-self: start; }
 
       /* steps */
-      .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-      .step { padding: 24px 26px 8px 0; border-right: 1px solid var(--line); }
+      .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; border-top: 1px solid var(--line); }
+      .step { padding: 24px 0 8px; border-right: 1px solid var(--line); }
       .step:last-child { border-right: 0; padding-right: 0; }
-      .step + .step { padding-left: 26px; }
+      .step + .step { padding-left: 0; }
       .step .n { font: 500 12px/1 var(--mono); color: var(--accent); margin-bottom: 20px; }
       .step h3 { margin: 0 0 10px; font: 500 25px/1.15 var(--serif); letter-spacing: -0.02em; text-wrap: balance; }
       .step p { margin: 0; color: var(--muted); font-size: 15.5px; max-width: 31ch; }
 
       /* editor section */
-      .editor-grid { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 56px; align-items: center; }
+      .editor-grid { display: grid; grid-template-columns: minmax(0, 486fr) minmax(0, 690fr); gap: 24px; align-items: center; }
       .feature-list { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
       .feature-list li { display: flex; gap: 11px; align-items: flex-start; color: var(--muted); font-size: 15.5px; }
       .feature-list li::before { content: ""; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--accent); flex: none; }
@@ -219,7 +219,7 @@
       .ed-toolbar .pill { height: 21px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--line); display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; }
       .ed-toolbar .pill.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
       .ed-toolbar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
-      .ed-body { padding: 24px 26px 26px; font-size: 13px; }
+      .ed-body { padding: 24px 26px 26px; font-size: 13px; background: var(--panel-strong); }
       .ed-body-title { margin: 0 0 10px; font: 500 24px/1.15 var(--serif); letter-spacing: -0.02em; }
       .ed-body p { margin: 0 0 11px; color: var(--muted); line-height: 1.65; }
       .ed-body .hl { background: color-mix(in srgb, #f6c945 42%, transparent); padding: 0 2px; }
@@ -231,7 +231,7 @@
 
       /* themes */
       .more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-      .more-card { padding: 22px 24px 26px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .more-card { padding: 22px 24px 26px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
       .more-k { display: block; margin-bottom: 18px; font: 500 12px/1 var(--mono); color: var(--accent); }
       .more-card h3 { margin: 0 0 8px; font: 500 22px/1.15 var(--serif); letter-spacing: -0.02em; text-wrap: balance; }
       .more-card p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
@@ -307,7 +307,7 @@
         .caps-foot .btn { width: 100%; }
       }
       /* ownership */
-      .owner-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; }
+      .owner-grid { display: grid; grid-template-columns: minmax(0, 486fr) minmax(0, 690fr); gap: 24px; align-items: center; }
       .owner-list { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
       .owner-list li { display: grid; grid-template-columns: 125px 1fr; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
       .owner-list b { font-weight: 600; }
@@ -366,7 +366,7 @@
       /* agent / mcp */
       .agent-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 44px; align-items: start; }
       .agent-flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-      .agent-step { padding: 20px 22px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .agent-step { padding: 20px 22px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
       .agent-step .n { display: block; margin-bottom: 12px; font: 500 12px/1 var(--mono); color: var(--accent); }
       .agent-step h3 { margin: 0 0 6px; font: 500 21px/1.2 var(--serif); letter-spacing: -0.02em; }
       .agent-step h3 code { font: 500 17px/1.3 var(--mono); color: var(--accent); }
@@ -460,8 +460,6 @@
       .lh-wrap { width: min(100% - 2 * var(--pad), var(--wrap)); margin: 0 auto; flex: 1; display: flex; flex-direction: column; position: relative; z-index: 1; min-width: 0; }
       .lh-grid { flex: 1; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: clamp(32px, 4vw, 52px); align-items: center; padding: 20px 0 14px; }
       .lh-copy { min-width: 0; }
-      .lh-eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 20px; font: 500 11.5px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-      .lh-eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); flex: none; }
       .lh-h1 { margin: 0; font: 700 clamp(40px, 5.6vw, 82px)/.98 var(--font); letter-spacing: -.065em; color: var(--ink); text-wrap: balance; }
       .lh-h1 .line { display: block; margin-top: 8px; }
       .lh-mark { position: relative; display: inline-block; color: var(--accent); z-index: 0; }
@@ -602,12 +600,11 @@
         <div class="lh-wrap">
           <div class="lh-grid">
             <div class="lh-copy">
-              <p class="lh-eyebrow"><i></i><span data-l="zh">COLOPHON · 内容归你，样子随你</span><span data-l="en">COLOPHON · YOUR CONTENT, ANY SKIN</span></p>
               <h1 class="lh-h1" id="hero-title"><span data-l="zh">一份内容，<span class="line">长成<span class="lh-mark">任何样子。</span></span></span><span data-l="en">One story,<span class="line">any <span class="lh-mark">skin.</span></span></span></h1>
               <p class="lh-lede"><span data-l="zh">文章、作品与小笺都以 Markdown 留在你的 GitHub 仓库里。今天喜欢 Fuwari 的杂志感，明天换成 Sphere 的太空感，链接不变，内容一条不丢。</span><span data-l="en">Posts, projects and notes stay as Markdown in your GitHub repository. Prefer Fuwari’s magazine feel today and Sphere’s quiet space tomorrow? Your links stay the same and nothing goes missing.</span></p>
               <div class="lh-actions">
                 <a class="btn btn-primary" href="/app/?signin=1"><span data-l="zh">用 GitHub 登录</span><span data-l="en">Sign in with GitHub</span></a>
-                <a class="btn btn-secondary" href="https://gakkilov3.github.io/colophon-demo/" target="_blank" rel="noopener noreferrer"><span data-l="zh">看一个真实站点 ↗</span><span data-l="en">See a real site ↗</span></a>
+                <a class="btn btn-secondary" href="https://gakkilov3.github.io/colophon-demo/" target="_blank" rel="noopener noreferrer"><span data-l="zh">看一个真实站点</span><span data-l="en">See a real site</span></a>
               </div>
               <div class="lh-facts">
                 <div class="lh-fact"><b><span data-l="zh">11 套主题</span><span data-l="en">11 themes</span></b><span><span data-l="zh">随时切换，内容不搬家</span><span data-l="en">switch without moving content</span></span></div>
@@ -648,33 +645,33 @@
             <span id="hero-meta" aria-live="polite"><b>Fuwari</b> · <span data-l="zh">杂志卡片 · 适合长文与摄影</span><span data-l="en">magazine cards · for long reads and photography</span></span>
           </div>
           <div class="lh-flowbar">
-            <span><em>01</em> <span data-l="zh">写 Markdown</span><span data-l="en">Write Markdown</span></span>
-            <span><em>02</em> <span data-l="zh">一条 commit</span><span data-l="en">One commit</span></span>
-            <span><em>03</em> <span data-l="zh">Actions 构建</span><span data-l="en">Actions build</span></span>
-            <span><em>04</em> <span data-l="zh">自己的网址</span><span data-l="en">Your own URL</span></span>
+            <span><em aria-hidden="true">01</em> <span data-l="zh">写 Markdown</span><span data-l="en">Write Markdown</span></span>
+            <span><em aria-hidden="true">02</em> <span data-l="zh">一条 commit</span><span data-l="en">One commit</span></span>
+            <span><em aria-hidden="true">03</em> <span data-l="zh">Actions 构建</span><span data-l="en">Actions build</span></span>
+            <span><em aria-hidden="true">04</em> <span data-l="zh">自己的网址</span><span data-l="en">Your own URL</span></span>
             <span class="spacer"></span>
             <span><span data-l="zh">内容可带走 · 可迁移 · 可交给 AI Agent</span><span data-l="en">Take it with you · portable · agent-ready</span></span>
           </div>
         </div>
       </section>
 
-      <section class="screen" id="how" aria-labelledby="how-title">
+      <section class="screen" id="how" data-family="steps" aria-labelledby="how-title">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <h2 id="how-title"><span data-l="zh">三步上线：登录、选主题、发布。</span><span data-l="en">3 steps to live: sign in, pick a theme, publish.</span></h2>
+              <h2 id="how-title"><span data-l="zh">三步上线</span><span data-l="en">Live in three steps</span></h2>
             </div>
-            <p><span data-l="zh">从登录到发布都在浏览器里完成，不需要安装软件、写配置文件或记构建命令。</span><span data-l="en">Everything from sign-in to publish happens in the browser, with no software install, config files or build commands.</span></p>
+            <p><span data-l="zh">从登录到发布都在浏览器里完成，不需要安装软件、写配置文件或记构建命令。登录用 GitHub 账号，公开仓库即可。</span><span data-l="en">Everything from sign-in to publish happens in the browser, with no software install, config files or build commands. Use your GitHub account and a public repository.</span></p>
           </div>
           <div class="steps">
-            <div class="step"><div class="n">01</div><h3><span data-l="zh">用 GitHub 登录</span><span data-l="en">Sign in with GitHub</span></h3><p><span data-l="zh">用已有的 GitHub 账号登录一次。我们只读写公开仓库里的内容文件，不碰代码，也不保存 token。</span><span data-l="en">Use the GitHub account you already have. We only read and write content files in your public repository, never your code or your token.</span></p></div>
-            <div class="step"><div class="n">02</div><h3><span data-l="zh">选择主题</span><span data-l="en">Pick a theme</span></h3><p><span data-l="zh">十一套完整的站点主题，一键切换。换主题不会丢文章，原有链接也不需要改动。</span><span data-l="en">11 complete site themes, switched in one click. Changing a theme keeps every post and leaves your URLs intact.</span></p></div>
-            <div class="step"><div class="n">03</div><h3><span data-l="zh">写作并发布</span><span data-l="en">Write and publish</span></h3><p><span data-l="zh">在编辑器里直接写，点发布生成一条 commit；GitHub Actions 自动构建并部署到 GitHub Pages。</span><span data-l="en">Write directly in the editor. Publish creates one commit; GitHub Actions builds and deploys it to GitHub Pages.</span></p></div>
+            <div class="step"><div class="n" aria-hidden="true">01</div><h3><span data-l="zh">用 GitHub 登录</span><span data-l="en">Sign in with GitHub</span></h3><p><span data-l="zh">用已有的 GitHub 账号登录一次。我们只读写公开仓库里的内容文件，不碰代码，也不保存 token。</span><span data-l="en">Use the GitHub account you already have. We only read and write content files in your public repository, never your code or your token.</span></p></div>
+            <div class="step"><div class="n" aria-hidden="true">02</div><h3><span data-l="zh">选择主题</span><span data-l="en">Pick a theme</span></h3><p><span data-l="zh">十一套完整的站点主题，一键切换。换主题不会丢文章，原有链接也不需要改动。</span><span data-l="en">11 complete site themes, switched in one click. Changing a theme keeps every post and leaves your URLs intact.</span></p></div>
+            <div class="step"><div class="n" aria-hidden="true">03</div><h3><span data-l="zh">写作并发布</span><span data-l="en">Write and publish</span></h3><p><span data-l="zh">在编辑器里直接写，点发布生成一条 commit；GitHub Actions 自动构建并部署到 GitHub Pages。</span><span data-l="en">Write directly in the editor. Publish creates one commit; GitHub Actions builds and deploys it to GitHub Pages.</span></p></div>
           </div>
         </div>
       </section>
 
-      <section class="screen" id="editor" aria-labelledby="editor-title">
+      <section class="screen" id="editor" data-family="split" data-own="editor" aria-labelledby="editor-title">
         <div class="wrap editor-grid">
           <div>
             <h2 id="editor-title"><span data-l="zh">直接写，不看见标记</span><span data-l="en">Write directly, with no markup in sight</span></h2>
@@ -703,20 +700,20 @@
       </section>
 
 
-      <section class="screen" id="agent" aria-labelledby="agent-title">
+      <section class="screen" id="agent" data-family="split" aria-labelledby="agent-title">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <h2 id="agent-title"><span data-l="zh">把你的 AI Agent，接成第二位编辑。</span><span data-l="en">Let your AI agent prepare edits for your approval.</span></h2>
+              <h2 id="agent-title"><span data-l="zh">接上你的 AI 助手</span><span data-l="en">Bring your own AI agent</span></h2>
             </div>
             <p><span data-l="zh">Colophon 不自建聊天框。它提供一个开源的 MCP 服务器：你常用的 AI Agent 可以先读站点、按你的要求改写或翻译，把改动暂存并预览给你看，再由你确认发布。不托管 token，不替你发表未经确认的内容。</span><span data-l="en">Colophon does not ship its own chat box. It ships an open-source MCP server: your usual AI agent can read the site, rewrite or translate what you ask, stage the changes and show you a preview before you confirm publishing. No hosted tokens, and nothing goes live without your confirmation.</span></p>
           </div>
           <div class="agent-grid">
             <div class="agent-flow" role="list">
-              <article class="agent-step" role="listitem"><span class="n">01</span><h3><code>get_site</code></h3><p><span data-l="zh">只读站点资料、文章、作品、小笺与设置，连同已有译文。</span><span data-l="en">Read-only access to the profile, posts, projects, notes, settings and existing translations.</span></p></article>
-              <article class="agent-step" role="listitem"><span class="n">02</span><h3><code>upsert_post</code> / <code>upsert_project</code></h3><p><span data-l="zh">把改写或译文暂存在当前会话里，不直接写入仓库；共享字段始终来自主条目。</span><span data-l="en">Stage edits or translations in the current session without writing to the repository; shared fields always come from the primary entry.</span></p></article>
-              <article class="agent-step" role="listitem"><span class="n">03</span><h3><code>preview_changes</code> · <code>validate</code></h3><p><span data-l="zh">展示字段前后值与将写入的完整内容，再检查格式、语言与链接约束。</span><span data-l="en">Show before/after fields and the exact content that would be written, then check format, language and link rules.</span></p></article>
-              <article class="agent-step" role="listitem"><span class="n">04</span><h3><code>publish</code> · <code>confirm: true</code></h3><p><span data-l="zh">只有你确认后才生成一次受控提交；遇到远端新提交会冲突并保留草稿。</span><span data-l="en">Only your confirmation creates one controlled commit; remote changes surface a conflict and keep the draft.</span></p></article>
+              <article class="agent-step" role="listitem"><span class="n" aria-hidden="true">01</span><h3><code>get_site</code></h3><p><span data-l="zh">只读站点资料、文章、作品、小笺与设置，连同已有译文。</span><span data-l="en">Read-only access to the profile, posts, projects, notes, settings and existing translations.</span></p></article>
+              <article class="agent-step" role="listitem"><span class="n" aria-hidden="true">02</span><h3><code>upsert_post</code> / <code>upsert_project</code></h3><p><span data-l="zh">把改写或译文暂存在当前会话里，不直接写入仓库；共享字段始终来自主条目。</span><span data-l="en">Stage edits or translations in the current session without writing to the repository; shared fields always come from the primary entry.</span></p></article>
+              <article class="agent-step" role="listitem"><span class="n" aria-hidden="true">03</span><h3><code>preview_changes</code> · <code>validate</code></h3><p><span data-l="zh">展示字段前后值与将写入的完整内容，再检查格式、语言与链接约束。</span><span data-l="en">Show before/after fields and the exact content that would be written, then check format, language and link rules.</span></p></article>
+              <article class="agent-step" role="listitem"><span class="n" aria-hidden="true">04</span><h3><code>publish</code> · <code>confirm: true</code></h3><p><span data-l="zh">只有你确认后才生成一次受控提交；遇到远端新提交会冲突并保留草稿。</span><span data-l="en">Only your confirmation creates one controlled commit; remote changes surface a conflict and keep the draft.</span></p></article>
             </div>
             <div class="prompt-card">
               <div class="prompt-head">
@@ -727,7 +724,7 @@
               <p class="prompt-note"><span data-l="zh">Agent 会先调用 get_site 找到站点，再用 upsert_post 提交译文、preview_changes 预览、validate 校验，等你确认后才 publish。</span><span data-l="en">The agent calls get_site, stages the translation with upsert_post, previews with preview_changes, validates, and only publishes after you confirm.</span></p>
               <div class="prompt-links">
                 <a href="/mcp/colophon-mcp.mjs" download><span data-l="zh">下载单文件 MCP server ↓</span><span data-l="en">Download single-file MCP server ↓</span></a>
-                <a href="https://github.com/GakkiLov3/colophon/blob/main/mcp/README.md" target="_blank" rel="noopener noreferrer"><span data-l="zh">MCP 接入说明 ↗</span><span data-l="en">MCP setup guide ↗</span></a>
+                <a href="https://github.com/GakkiLov3/colophon/blob/main/mcp/README.md" target="_blank" rel="noopener noreferrer"><span data-l="zh">MCP 接入说明</span><span data-l="en">MCP setup guide</span></a>
               </div>
               <span class="copy-status" id="agent-copy-status" role="status" aria-live="polite"></span>
             </div>
@@ -735,11 +732,11 @@
         </div>
       </section>
 
-      <section class="screen" id="languages" aria-labelledby="languages-title">
+      <section class="screen" id="languages" data-family="feature-grid" aria-labelledby="languages-title">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <h2 id="languages-title"><span data-l="zh">不是只翻按钮，是每篇文章都有自己的语言。</span><span data-l="en">Every post and project can speak its own language.</span></h2>
+              <h2 id="languages-title"><span data-l="zh">每篇文章，都有自己的语言</span><span data-l="en">Every post speaks its language</span></h2>
             </div>
             <p><span data-l="zh">文章、作品和关于页都可以声明主语言并添加任意数量的译文。工作台添加语言时会复制正文、图片与视频，你只需要改文字；主题按当前语言选择译文，缺失时回退主语言，不会出现空白页。</span><span data-l="en">Posts, projects and the About page each declare a primary language and can add any number of translations. Adding a language copies the body, images and video so you only edit the words. Themes pick the translation for the current language and fall back to the primary entry, so the page is never blank.</span></p>
           </div>
@@ -763,27 +760,26 @@
         </div>
       </section>
 
-            <section class="screen" id="more" aria-labelledby="more-title">
+            <section class="screen" id="more" data-family="feature-grid" aria-labelledby="more-title">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <p class="pill-label"><span data-l="zh">更多能力</span><span data-l="en">More capabilities</span></p>
-              <h2 id="more-title"><span data-l="zh">写作与发布需要的，都已经在里面</span><span data-l="en">Everything you need to write and publish is built in</span></h2>
+              <h2 id="more-title"><span data-l="zh">写作发布，一站完成</span><span data-l="en">Write and publish in one place</span></h2>
             </div>
             <p><span data-l="zh">从写作、主题设置到发布和 SEO，都在同一个工作台里完成，不需要安装插件或编写配置。</span><span data-l="en">From writing and theme settings to publishing and SEO, one studio covers it all, with no plugins or config files required.</span></p>
           </div>
           <div class="more-grid">
-            <article class="more-card"><span class="more-k">01</span><h3><span data-l="zh">所见即所得编辑器</span><span data-l="en">WYSIWYG editor</span></h3><p><span data-l="zh">打开就是排版好的文档。标题、列表、引用、表格、代码块、提示块、公式、视频和图片即写即显；粘贴截图自动上传，并询问一句图片说明。</span><span data-l="en">Open a document that already looks finished. Headings, lists, quotes, tables, code, callouts, math, video and images render as you type; pasted screenshots upload and ask for alt text.</span></p></article>
-            <article class="more-card"><span class="more-k">02</span><h3><span data-l="zh">主题与可视化设置</span><span data-l="en">Themes with visual settings</span></h3><p><span data-l="zh">Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Astro Sphere、Astro Cactus 十一套完整主题，一键切换。主题色、头图、分页、RSS 与 KaTeX 等选项由主题声明，在界面里直接调整。</span><span data-l="en">Fuwari, Firefly, Gyoza, Whono, Constructa, Starfolio, Misthaven, Zaggonaut, Multiterm, Astro Sphere and Astro Cactus are eleven complete themes, switched in one click. Theme colour, banner, pagination, RSS and KaTeX options are declared by the theme and edited in the studio.</span></p></article>
-            <article class="more-card"><span class="more-k">03</span><h3><span data-l="zh">一键发布到 GitHub Pages</span><span data-l="en">One-click GitHub Pages publish</span></h3><p><span data-l="zh">点发布只生成一条 commit；GitHub Actions 完成构建与部署，网站出现在你自己的 GitHub Pages 地址下，无需命令行或本地环境。</span><span data-l="en">Publish creates one commit; GitHub Actions builds and deploys it to your own GitHub Pages address, with no command line or local setup.</span></p></article>
-            <article class="more-card"><span class="more-k">04</span><h3><span data-l="zh">内置 SEO 与分享卡片</span><span data-l="en">Built-in SEO and share cards</span></h3><p><span data-l="zh">自动生成 sitemap、RSS、robots.txt、Open Graph、Twitter Card 与 JSON-LD；可上传站点分享图，并提供 Search Console 验证指引。</span><span data-l="en">Automatic sitemap, RSS, robots.txt, Open Graph, Twitter Card and JSON-LD, plus a site share image and Search Console verification guidance.</span></p></article>
-            <article class="more-card"><span class="more-k">05</span><h3><span data-l="zh">属于你的 Markdown 仓库</span><span data-l="en">Your own Markdown repository</span></h3><p><span data-l="zh">文章、作品和站点设置都是 GitHub 仓库里的 Markdown 与 JSON 文件。换主题保留内容，随时可以整包带走。</span><span data-l="en">Posts, projects and site settings are Markdown and JSON files in your GitHub repository. Switching themes keeps everything, and you can take the whole folder with you.</span></p></article>
-            <article class="more-card"><span class="more-k">06</span><h3><span data-l="zh">按访客语言显示</span><span data-l="en">Speaks your visitor’s language</span></h3><p><span data-l="zh">同一份内容按浏览器语言提供多种界面外壳；深色模式、标签、归档、搜索与 RSS 随主题提供。</span><span data-l="en">One set of content builds multiple interface shells based on the visitor’s browser language; dark mode, tags, archive, search and RSS come with the themes.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">01</span><h3><span data-l="zh">所见即所得编辑器</span><span data-l="en">WYSIWYG editor</span></h3><p><span data-l="zh">打开就是排版好的文档。标题、列表、引用、表格、代码块、提示块、公式、视频和图片即写即显；粘贴截图自动上传，并询问一句图片说明。</span><span data-l="en">Open a document that already looks finished. Headings, lists, quotes, tables, code, callouts, math, video and images render as you type; pasted screenshots upload and ask for alt text.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">02</span><h3><span data-l="zh">主题与可视化设置</span><span data-l="en">Themes with visual settings</span></h3><p><span data-l="zh">Fuwari、Firefly、Gyoza、Whono、Constructa、Starfolio、Misthaven、Zaggonaut、Multiterm、Astro Sphere、Astro Cactus 十一套完整主题，一键切换。主题色、头图、分页、RSS 与 KaTeX 等选项由主题声明，在界面里直接调整。</span><span data-l="en">Fuwari, Firefly, Gyoza, Whono, Constructa, Starfolio, Misthaven, Zaggonaut, Multiterm, Astro Sphere and Astro Cactus are eleven complete themes, switched in one click. Theme colour, banner, pagination, RSS and KaTeX options are declared by the theme and edited in the studio.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">03</span><h3><span data-l="zh">一键发布到 GitHub Pages</span><span data-l="en">One-click GitHub Pages publish</span></h3><p><span data-l="zh">点发布只生成一条 commit；GitHub Actions 完成构建与部署，网站出现在你自己的 GitHub Pages 地址下，无需命令行或本地环境。</span><span data-l="en">Publish creates one commit; GitHub Actions builds and deploys it to your own GitHub Pages address, with no command line or local setup.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">04</span><h3><span data-l="zh">内置 SEO 与分享卡片</span><span data-l="en">Built-in SEO and share cards</span></h3><p><span data-l="zh">自动生成 sitemap、RSS、robots.txt、Open Graph、Twitter Card 与 JSON-LD；可上传站点分享图，并提供 Search Console 验证指引。</span><span data-l="en">Automatic sitemap, RSS, robots.txt, Open Graph, Twitter Card and JSON-LD, plus a site share image and Search Console verification guidance.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">05</span><h3><span data-l="zh">属于你的 Markdown 仓库</span><span data-l="en">Your own Markdown repository</span></h3><p><span data-l="zh">文章、作品和站点设置都是 GitHub 仓库里的 Markdown 与 JSON 文件。换主题保留内容，随时可以整包带走。</span><span data-l="en">Posts, projects and site settings are Markdown and JSON files in your GitHub repository. Switching themes keeps everything, and you can take the whole folder with you.</span></p></article>
+            <article class="more-card"><span class="more-k" aria-hidden="true">06</span><h3><span data-l="zh">按访客语言显示</span><span data-l="en">Speaks your visitor’s language</span></h3><p><span data-l="zh">同一份内容按浏览器语言提供多种界面外壳；深色模式、标签、归档、搜索与 RSS 随主题提供。</span><span data-l="en">One set of content builds multiple interface shells based on the visitor’s browser language; dark mode, tags, archive, search and RSS come with the themes.</span></p></article>
           </div>
         </div>
       </section>
 
-<section class="screen" id="themes" aria-labelledby="themes-title">
+<section class="screen" id="themes" data-family="feature-grid" aria-labelledby="themes-title">
         <div class="wrap">
           <div class="section-head">
             <div>
@@ -868,12 +864,12 @@
           </div>
           <div class="theme-foot">
             <span><span data-l="zh">4 种界面语言 · 换主题不丢文章 · 自带归档、标签、搜索与 RSS</span><span data-l="en">4 interface languages · theme switches keep every post · archive, tags, search and RSS built in</span></span>
-            <span><a href="https://github.com/GakkiLov3/colophon-themes" target="_blank" rel="noopener noreferrer"><span data-l="zh">查看主题源码 ↗</span><span data-l="en">Browse theme source ↗</span></a></span>
+            <span><a href="https://github.com/GakkiLov3/colophon-themes" target="_blank" rel="noopener noreferrer"><span data-l="zh">查看主题源码</span><span data-l="en">Browse theme source</span></a></span>
           </div>
         </div>
       </section>
 
-      <section class="screen" id="files" aria-labelledby="files-title">
+      <section class="screen" id="files" data-family="split" data-own="files" aria-labelledby="files-title">
         <div class="wrap owner-grid">
           <div>
             <h2 id="files-title"><span data-l="zh">文章是文件，文件在你自己手里。</span><span data-l="en">Posts are files, in your own hands.</span></h2>

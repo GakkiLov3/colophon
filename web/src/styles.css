@@ -492,8 +492,8 @@ img { max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
-  .card:hover, .browser:hover { transform: none; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .card:hover, .browser:hover, .theme-card:hover { transform: none; }
 }
 
 .theme-grid {
@@ -2049,4 +2049,3 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
 .onboarding-card { margin: 0 0 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius, 14px); background: var(--surface); }
 .onboarding-card h2 { margin: 0 0 8px; font-size: 16px; }
 .onboarding-card ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 1.55; }
-@media (prefers-reduced-motion: reduce) { .theme-card:hover { transform: none; } }

@@ -1,6 +1,8 @@
 # Atelier 重设计与 UX 审查记录
 
 > 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+>
+> 后续状态（2026-12-19）：v0.6.10 之后的残留清理已使 `copy-lint` 达到 0 FAIL / 0 WARN、`layout/check.mjs` 达到 exit 0 / no findings，`web/.taste-skill/waivers.json` 清空为 `[]`；当前门禁以 AGENTS §9 为准，记录见 [acceptance-0.6.10-residuals.md](./acceptance-0.6.10-residuals.md)。
 
 ## 选定方向
 
