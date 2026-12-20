@@ -2433,3 +2433,35 @@ html[data-theme="dark"] {
   margin: 4px 0 0;
   color: var(--muted);
 }
+
+
+/* 站点设置区块级教程外链（0.7.3） */
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.section-head__copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.guide-link:hover { color: var(--ok); }
+.guide-link:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }

@@ -372,6 +372,15 @@ const dict = {
   "site.shareNoImage": ["还没有分享图", "No share image yet"],
   "site.shareDescEmpty": ["这里会显示你的一句话介绍", "Your tagline or bio appears here"],
   "site.shareSiteTitle": ["我的网站", "My site"],
+  "site.guideLink": ["查看教程", "View guide"],
+  "site.seoGuideAria": [
+    "查看搜索引擎设置教程（在新标签页打开）",
+    "Read the search engine setup guide (opens in a new tab)",
+  ],
+  "site.analyticsGuideAria": [
+    "查看 GoatCounter 接入教程（在新标签页打开）",
+    "Read the GoatCounter setup guide (opens in a new tab)",
+  ],
   "theme.compareOpen": ["对比全部主题功能", "Compare all theme features"],
   "theme.compareEyebrow": ["主题能力", "Theme capabilities"],
   "theme.compareTitle": ["对比全部主题功能", "Compare all theme features"],

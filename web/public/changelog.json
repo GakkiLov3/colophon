@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.7.3",
+    "version": "0.7.3",
+    "publishedAt": "2026-12-20T04:05:00Z",
+    "title": {
+      "zh": "站点设置教程直达：搜索引擎验证与 GoatCounter",
+      "en": "Direct guides for search engine verification and GoatCounter"
+    },
+    "highlights": {
+      "zh": [
+        "站点页「搜索引擎」与「访问」两个区块标题旁新增「查看教程 ↗」外链，按当前界面语言跳转到林小满示例站 colophon-demo 对应的中文或英文教程；外链在新标签页打开，不打断未保存的站点设置表单。",
+        "新增两篇中英双语流程教程：Google Search Console / Bing Webmaster Tools 验证码获取、只保存 content 值与发布后验证；GoatCounter 注册、站点代码、只读 API key、阅读数开关与隐私边界。原有 Search Console 三步引导盒与全部字段说明保留。",
+        "网站设置字段、选项结构、全流程导览、MCP 工具与服务端均未改变；教程只保存在 colophon-demo 仓库，App 仅拼接静态地址，不请求教程内容、不发送站点或账号数据。"
+      ],
+      "en": [
+        "The Search engines and Visits sections on the Site page now have a View guide ↗ link next to each section title. It follows the current interface language to the Chinese or English guide on the 林小满 demo site colophon-demo, opens in a new tab, and never interrupts unsaved Site settings.",
+        "Two new bilingual step-by-step guides cover Google Search Console and Bing Webmaster Tools verification (including copying only the content value and verifying after publishing), and GoatCounter signup, site code, read-only API key, read-count switches and privacy boundaries. The existing Search Console three-step box and every field hint stay in place.",
+        "No changes to Site fields, option schemas, the full studio tour, MCP tools or servers. Guides live only in the colophon-demo repository; the app just builds static URLs and never fetches guide content or sends site or account data."
+      ]
+    }
+  },
+  {
     "id": "0.7.2",
     "version": "0.7.2",
     "publishedAt": "2026-12-20T03:18:00Z",

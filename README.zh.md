@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.7.2**（全流程导览与 UX 大优化；16 个 MCP 工具；11 套主题；桌面 PWA）。顶栏「帮助」与概览引导卡打开只看不写的 4 章 17 步全流程导览：工作台全貌 → 内容（文章 / 小笺 / 作品 / 资料）→ 站点（设置 / 主题 / 历史）→ 发布闭环（待发布 / 打开网站 / 安装到桌面 / 收尾）。欢迎与收尾为居中章节卡，其余步骤为页边批注，SVG 遮罩按目标实测圆角挖空（胶囊按钮、卡片、侧栏与方形标题均贴合）；点击或 Tab 接管后折叠为「继续导览」胶囊，目录可跳章或跳过本章。导览绝不创建、修改、删除、切换、保存或发布。顶栏收敛为品牌 / 站点选择器 / 帮助 / 账号菜单（更新日志、反馈、三态外观、语言、账号与退出）；登录与 Setup 共用品牌顶栏，Setup 首屏先展示地址模式、已选主题摘要与创建按钮。同版包含对比度、rem 字号与 12px 下限、高对比 / 强制颜色、危险确认默认取消、冲突默认稍后、发布完成摘要、路由焦点与 390 宽度留白收口；进度只写 `localStorage["colophon.tour.v2.<owner>/<repo>"]`，旧 v1 不迁移；0.7.1 的主题上游 MIT 声明保持不变。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.7.3**（站点设置教程直达；16 个 MCP 工具；11 套主题；桌面 PWA），延续 0.7.2 的全流程导览与 UX 大优化。站点页「搜索引擎」与「访问」两个区块标题旁各新增一个「查看教程 ↗」链接，按当前界面语言在新标签页打开林小满示例站 `colophon-demo` 的中文或英文流程教程：Google Search Console / Bing Webmaster Tools 验证码与收录提交，以及 GoatCounter 注册、站点代码、只读 API key、阅读数开关与隐私边界。原有 Search Console 三步引导盒、全部字段说明与只看不写的 4 章 17 步全流程导览保持不变。教程只保存在 `colophon-demo`，App 仅拼接静态 HTTPS 地址，不请求教程内容、不发送站点或账号数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

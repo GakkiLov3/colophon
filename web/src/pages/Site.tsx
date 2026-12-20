@@ -3,6 +3,7 @@ import type { SiteMenuLink } from "@colophon/core";
 import { UploadButton } from "../components/UploadButton";
 import { dashboardUrl, getAnalyticsKey, setAnalyticsKey } from "../lib/analytics";
 import { useFocusField } from "../lib/focus-field";
+import { buildGuideUrl } from "../lib/guides";
 import { getLocale, t } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { useUnsavedGuard } from "../lib/useUnsavedGuard";
@@ -31,7 +32,8 @@ interface Identity {
 export function Site({ app }: { app: AppApi }) {
   const manifest = app.site?.manifest;
   const saved = app.state?.options ?? {};
-  const zh = getLocale() === "zh";
+  const locale = getLocale();
+  const zh = locale === "zh";
 
   const languages = useMemo(() => manifest?.languages ?? [], [manifest]);
   const routes = useMemo(() => manifest?.routes ?? [], [manifest]);
@@ -435,9 +437,20 @@ export function Site({ app }: { app: AppApi }) {
       </section>
 
       <section className="card stack" style={{ marginTop: 20 }}>
-        <div>
-          <h2 style={{ margin: 0 }}>{t("seo.title")}</h2>
-          <span className="hint">{t("seo.lede")}</span>
+        <div className="section-head">
+          <div className="section-head__copy">
+            <h2 style={{ margin: 0 }}>{t("seo.title")}</h2>
+            <span className="hint">{t("seo.lede")}</span>
+          </div>
+          <a
+            className="guide-link"
+            href={buildGuideUrl("seo", locale)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("site.seoGuideAria")}
+          >
+            {t("site.guideLink")} <span aria-hidden="true">↗</span>
+          </a>
         </div>
 
         <div className="field">
@@ -503,9 +516,20 @@ export function Site({ app }: { app: AppApi }) {
       </section>
 
       <section className="card stack" style={{ marginTop: 20 }}>
-        <div>
-          <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
-          <span className="hint">{t("analytics.siteHint")}</span>
+        <div className="section-head">
+          <div className="section-head__copy">
+            <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
+            <span className="hint">{t("analytics.siteHint")}</span>
+          </div>
+          <a
+            className="guide-link"
+            href={buildGuideUrl("analytics", locale)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("site.analyticsGuideAria")}
+          >
+            {t("site.guideLink")} <span aria-hidden="true">↗</span>
+          </a>
         </div>
 
         <div className="field">
