@@ -60,6 +60,11 @@ export function Overview({
   tourProgress?: TourProgress | null;
 }) {
   const { site, state } = app;
+  const tourButtonLabel = tourProgress && !tourProgress.completed
+    ? t("tour.continue")
+    : tourProgress?.completed
+      ? t("tour.restart")
+      : t("tour.start");
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
 
@@ -170,11 +175,12 @@ export function Overview({
               className="btn btn--primary btn--sm onboarding-tour-btn"
               disabled={tourBlockedReason !== null}
               title={tourBlockedReason ?? t("tour.helpTitle")}
+              aria-label={tourBlockedReason ? `${tourButtonLabel} · ${tourBlockedReason}` : undefined}
               onClick={(event) => onStartTour(event.currentTarget, {
                 kind: tourProgress && !tourProgress.completed ? "resume" : "fresh",
               })}
             >
-              {tourProgress && !tourProgress.completed ? t("tour.continue") : tourProgress?.completed ? t("tour.restart") : t("tour.start")}
+              {tourButtonLabel}
             </button>
           )}
         </section>

@@ -118,7 +118,15 @@ export function Setup({ app }: { app: AppApi }) {
                   <div className="meta mono">https://{login.toLowerCase()}.github.io/…/</div>
                   <div className="meta">{t("setup.subNote")}</div>
                 </div>
-                <span className="badge ok">{t("setup.free")}</span>
+                {mode === "sub" && remoteReady && validName && (
+                  checking ? (
+                    <span className="badge">{t("setup.checking")}</span>
+                  ) : taken === true ? (
+                    <span className="badge bad">{t("setup.taken")}</span>
+                  ) : taken === false ? (
+                    <span className="badge ok">{t("setup.free")}</span>
+                  ) : null
+                )}
               </label>
             </div>
           </div>
@@ -200,7 +208,7 @@ export function Setup({ app }: { app: AppApi }) {
                 type="button"
                 className="btn btn--secondary btn--sm setup-theme-summary__toggle"
                 aria-expanded={themePickerOpen}
-                aria-controls="setup-theme-picker"
+                aria-controls={themePickerOpen ? "setup-theme-picker" : undefined}
                 onClick={() => setThemePickerOpen((open) => !open)}
               >
                 {themePickerOpen ? t("setup.hideTheme") : t("setup.changeTheme")}

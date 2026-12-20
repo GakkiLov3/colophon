@@ -81,7 +81,7 @@ export function AccountMenu({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={t("account.menu")}
+        aria-label={app.needsLogin ? t("account.menu") : `${t("account.menu")} · ${app.user?.login ?? ""}`}
         title={t("account.menu")}
         onClick={() => setOpen((value) => !value)}
       >

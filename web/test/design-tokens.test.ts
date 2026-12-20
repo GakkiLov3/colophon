@@ -215,3 +215,22 @@ test("landing hover scale stays within 1.02 and dead 0.7.2 selectors are removed
     assert.equal(atelier.includes(dead) || landingCssText.includes(dead), false, `dead selector ${dead}`);
   }
 });
+
+test("audit remediation keeps accessible names and event-driven tour measurement", () => {
+  const help = read("../src/components/HelpButton.tsx");
+  const account = read("../src/components/AccountMenu.tsx");
+  const tour = read("../src/components/TourOverlay.tsx");
+  const setup = read("../src/pages/Setup.tsx");
+  const overview = read("../src/pages/Overview.tsx");
+  assert.match(help, /\$\{t\("tour\.help"\)\} · \$\{t\("tour\.helpTitle"\)\}/);
+  assert.match(help, /const onMenuKeyDown/);
+  assert.match(help, /requestAnimationFrame\(\(\) => \{[\s\S]*buttonRef\.current\?\.focus/);
+  assert.match(account, /app\.user\?\.login/);
+  assert.match(tour, /pendingResumeRef/);
+  assert.match(tour, /mutatesModal/);
+  assert.equal(tour.includes("requestAnimationFrame(tick)"), false);
+  assert.match(tour, /role="group" aria-label=\{t\("tour\.directoryTitle"\)\}/);
+  assert.match(atelier, /\.tour-card \{[^}]*transition: transform 160ms/s);
+  assert.match(setup, /aria-controls=\{themePickerOpen \? "setup-theme-picker" : undefined\}/);
+  assert.match(overview, /aria-label=\{tourBlockedReason \?/);
+});

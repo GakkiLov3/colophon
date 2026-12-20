@@ -16,7 +16,7 @@
 | `notes` | 小笺热力图 | 小笺 /notes/ 按日期倒序，365 天热力图与月→日时间线；不进归档、标签、RSS 与搜索。 | Notes heatmap — Notes /notes/ with a 365-day heatmap and month-to-day timeline; excluded from archive, tags, RSS and search. |
 | `projects.detail` | 作品详情 | 作品是完整 Markdown 文章：列表、详情页、本地化起止时段与安全外链。 | Project details — Projects are full Markdown pages with listing, detail page, localized start/end periods and safe links. |
 | `katex` | KaTeX 公式 | 数学公式排版；受 features.katex 开关控制。 | KaTeX math — Math typesetting controlled by features.katex. |
-| `pagination` | 分页导航 | 文章与作品列表分页及 rel=prev/next 链接。 | Pagination — Paginated post and project listings with rel=prev/next links. |
+| `pagination` | 分页导航 | 文章列表分页及 rel=prev/next 链接。 | Pagination — Paginated post listings with rel=prev/next links. |
 | `jsonld` | 结构化数据 | 每页单条 JSON-LD（文章 BlogPosting，其余 WebSite）。 | Structured data — One JSON-LD block per page (BlogPosting for posts, WebSite otherwise). |
 | `shareImage` | 社交分享图 | 文章封面 → 站点 shareImage → 默认分享图，输出 OG / Twitter 卡片。 | Social share image — Article cover, then site shareImage, then default image for OG and Twitter cards. |
 

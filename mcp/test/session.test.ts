@@ -267,6 +267,19 @@ describe("AgentSession", () => {
     expect(await session.discardChanges(gh)).toEqual({ discarded: false, files: 0, summary: [] });
   });
 
+  it("only discards staged changes when the target site identifier matches exactly", async () => {
+    const { gh } = createFakeGitHub();
+    const session = new AgentSession();
+    await session.upsertPost(gh, { slug: "keep", title: "Keep", body: "Mine" });
+    for (const target of ["my", "site", "https://github.com/student/my"]) {
+      await expect(session.discardChanges(gh, target)).rejects.toMatchObject({ code: "invalid_input" });
+      expect(session.hasPending).toBe(true);
+    }
+    const discarded = await session.discardChanges(gh, "https://student.github.io/my-site/");
+    expect(discarded).toMatchObject({ discarded: true, files: 1 });
+    expect(session.hasPending).toBe(false);
+  });
+
   it("rejects secret or unknown site options in update_options, validate and publish", async () => {
     const { gh, calls } = createFakeGitHub();
     const session = new AgentSession();

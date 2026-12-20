@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   authFilePath,
   deviceFlowClientId,
@@ -170,6 +170,26 @@ describe("verifyGitHubToken", () => {
       await verifyGitHubToken("secret-token", bad);
     } catch (error) {
       expect(String(error)).not.toContain("secret-token");
+    }
+  });
+
+  it("keeps the timeout active while reading a stalled response body", async () => {
+    vi.useFakeTimers();
+    try {
+      const stalled = (async (_input: string | URL | Request, init?: RequestInit) =>
+        ({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+            }),
+        }) as unknown as Response) as typeof fetch;
+      const pending = verifyGitHubToken("secret-token", stalled).catch((error) => error);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(pending).resolves.toMatchObject({ code: "auth_failed" });
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

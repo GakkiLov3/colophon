@@ -57,29 +57,28 @@ export function startLogin(): boolean {
 export async function exchangeCode(code: string): Promise<string> {
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), 15_000);
-  let res: Response;
   try {
-    res = await fetch("/api/token", {
+    const res = await fetch("/api/token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({ code }),
     });
+    let data: { access_token?: string; error?: string; description?: string };
+    try {
+      data = (await res.json()) as { access_token?: string; error?: string; description?: string };
+    } catch {
+      throw new Error(t("login.exchangeFailed"));
+    }
+    if (!res.ok || !data.access_token) {
+      throw new Error(t("login.exchangeFailed"));
+    }
+    return data.access_token;
   } catch {
     throw new Error(t("login.exchangeFailed"));
   } finally {
     globalThis.clearTimeout(timer);
   }
-  let data: { access_token?: string; error?: string; description?: string };
-  try {
-    data = (await res.json()) as { access_token?: string; error?: string; description?: string };
-  } catch {
-    throw new Error(t("login.exchangeFailed"));
-  }
-  if (!res.ok || !data.access_token) {
-    throw new Error(t("login.exchangeFailed"));
-  }
-  return data.access_token;
 }
 
 /** 处理回调：校验 state、换 token、清掉 URL 上的 code / error */

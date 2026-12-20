@@ -190,10 +190,21 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 
 const AUTH_FETCH_TIMEOUT_MS = 15_000;
 
-function fetchWithTimeout(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+async function fetchJsonWithTimeout(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<{ response: Response; data: Record<string, unknown> }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AUTH_FETCH_TIMEOUT_MS);
-  return fetchImpl(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+  try {
+    const response = await fetchImpl(url, { ...init, signal: controller.signal });
+    const data = await readJson(response);
+    if (controller.signal.aborted) throw new DOMException("The operation was aborted.", "AbortError");
+    return { response, data };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** GitHub Device Flow：请求一次性 user code 并轮询直到用户授权或超时。 */
@@ -208,16 +219,18 @@ export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
   const scope = options.scope ?? DEVICE_FLOW_SCOPE;
 
   let startResponse: Response;
+  let startData: DeviceCodePayload;
   try {
-    startResponse = await fetchWithTimeout(fetchImpl, "https://github.com/login/device/code", {
+    const result = await fetchJsonWithTimeout(fetchImpl, "https://github.com/login/device/code", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: options.clientId, scope }),
     });
+    startResponse = result.response;
+    startData = result.data as DeviceCodePayload;
   } catch {
     throw new AuthError("auth_failed", "连不上 GitHub 登录服务，检查网络后重试。");
   }
-  const startData = (await readJson(startResponse)) as DeviceCodePayload;
   if (!startResponse.ok) {
     const detail =
       typeof startData.error_description === "string"
@@ -255,8 +268,9 @@ export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
   while (now() < deadline) {
     await sleep(waitSeconds * 1000);
     let response: Response;
+    let data: TokenPayload;
     try {
-      response = await fetchWithTimeout(fetchImpl, "https://github.com/login/oauth/access_token", {
+      const result = await fetchJsonWithTimeout(fetchImpl, "https://github.com/login/oauth/access_token", {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -265,10 +279,11 @@ export async function deviceFlowLogin(options: DeviceFlowOptions): Promise<{
           grant_type: "urn:ietf:params:oauth:grant-type:device_code",
         }),
       });
+      response = result.response;
+      data = result.data as TokenPayload;
     } catch {
       throw new AuthError("auth_failed", "轮询 GitHub 登录状态时网络中断，请重试。");
     }
-    const data = (await readJson(response)) as TokenPayload;
     if (typeof data.access_token === "string" && data.access_token) {
       return {
         accessToken: data.access_token,
@@ -306,14 +321,17 @@ export async function verifyGitHubToken(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ login: string; name: string | null }> {
   let response: Response;
+  let data: { login?: unknown; name?: unknown };
   try {
-    response = await fetchWithTimeout(fetchImpl, "https://api.github.com/user", {
+    const result = await fetchJsonWithTimeout(fetchImpl, "https://api.github.com/user", {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
         "User-Agent": `Colophon-MCP/${SERVER_VERSION}`,
       },
     });
+    response = result.response;
+    data = result.data;
   } catch {
     throw new AuthError("auth_failed", "连不上 GitHub API，检查网络后重试。");
   }
@@ -323,7 +341,6 @@ export async function verifyGitHubToken(
       response.status === 401 ? "GitHub 登录无效或已过期，请重新登录。" : `GitHub 登录验证失败（HTTP ${response.status}）。`,
     );
   }
-  const data = (await readJson(response)) as { login?: unknown; name?: unknown };
   if (typeof data.login !== "string" || !data.login) {
     throw new AuthError("auth_failed", "GitHub 没有返回登录账号。");
   }

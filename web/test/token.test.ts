@@ -31,4 +31,16 @@ test("token endpoint returns hardening headers and enforces a per-isolate rate l
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("Retry-After")) > 0);
   assert.deepEqual(await limited.json(), { error: "rate_limited" });
+
+  const huge = await call("198.51.100.30", JSON.stringify({ code: "x".repeat(20_000) }));
+  assert.equal(huge.status, 413);
+  assert.deepEqual(await huge.json(), { error: "payload_too_large" });
+
+  // 高基数 IP 流量下 Map 仍保持硬上限：最早的桶会被淘汰，新请求不会永久 429。
+  for (let i = 0; i < 2000; i += 1) {
+    const response = await call(`10.0.${Math.floor(i / 250)}.${i % 250}`, "{}");
+    assert.equal(response.status, 400);
+  }
+  const fresh = await call("198.51.100.20", "{}");
+  assert.equal(fresh.status, 400);
 });

@@ -114,6 +114,7 @@ function TourLayer({
   const directoryRef = useRef<HTMLDivElement | null>(null);
   const skippedOptionalRef = useRef<TourStepId | null>(null);
   const pendingNavRef = useRef<{ index: number; action: TourAction } | null>(null);
+  const pendingResumeRef = useRef(false);
 
   const [rect, setRect] = useState<TourRect | null>(null);
   const [radii, setRadii] = useState<TourRadii>(ZERO_TOUR_RADII);
@@ -169,10 +170,30 @@ function TourLayer({
   // 任何系统弹窗（确认框 / 更新日志 / 语言删除 / 守卫等）打开时暂停并藏起导览，
   // 不让遮罩压住或拦截弹窗；弹窗关闭后恢复原步骤。
   useEffect(() => {
+    const MODAL_SELECTOR = ".modal-backdrop, .lock-screen, .conflict-backdrop";
     const check = () => setDomModalOpen(systemModalPresent());
+    const mutatesModal = (node: Node): boolean =>
+      node instanceof Element
+      && (node.matches(MODAL_SELECTOR) || Boolean(node.querySelector(MODAL_SELECTOR)));
     check();
     if (typeof MutationObserver === "undefined") return;
-    const observer = new MutationObserver(check);
+    const observer = new MutationObserver((mutations) => {
+      // 编辑器输入等普通 DOM 变动不应触发全页查询；只有弹窗节点增删才重新计算暂停态。
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (mutatesModal(node)) {
+            check();
+            return;
+          }
+        }
+        for (const node of mutation.removedNodes) {
+          if (mutatesModal(node)) {
+            check();
+            return;
+          }
+        }
+      }
+    });
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
@@ -186,23 +207,43 @@ function TourLayer({
     setRect(null);
     setRadii(ZERO_TOUR_RADII);
     skippedOptionalRef.current = null;
+    pendingResumeRef.current = false;
   }, [step.id]);
 
-  // 持续测量目标位置与圆角（覆盖滚动 / 缩放 / 布局变化 / 延迟渲染）；找不到目标 1.8s 后给 fallback。
+  // 用户从胶囊恢复时若被未保存守卫拦下，等目标路由真正到达再解除暂停，避免抢焦点或短暂错路由。
   useEffect(() => {
-    if (userPaused || !isExpectedTourRoute(step, route)) return;
+    if (!pendingResumeRef.current || userPaused === false) return;
+    if (isExpectedTourRoute(step, route)) {
+      if (modalOpen) return;
+      pendingResumeRef.current = false;
+      setUserPaused(false);
+      return;
+    }
+    if (modalOpen) return;
+    const timer = window.setTimeout(() => {
+      pendingResumeRef.current = false;
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [route, modalOpen, step, userPaused]);
+
+  // 事件驱动地测量目标位置与圆角（滚动 / 缩放 / 布局变化 / 延迟渲染），系统弹窗期间停止测量。
+  useEffect(() => {
+    if (userPaused || modalOpen || !isExpectedTourRoute(step, route)) return;
     if (!step.target) {
       setRect(null);
       setRadii(ZERO_TOUR_RADII);
       setMissing(false);
       return;
     }
+    let disposed = false;
     let raf = 0;
+    let missingTimer = 0;
     let missingSince: number | null = null;
     let scrolled = false;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-    const tick = () => {
+    const measure = (): boolean => {
+      if (disposed) return true;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       setViewport((prev) => (prev.width === vw && prev.height === vh ? prev : { width: vw, height: vh }));
@@ -227,18 +268,42 @@ function TourLayer({
               });
             }
           }
-          raf = requestAnimationFrame(tick);
-          return;
+          return true;
         }
       }
       setRect(null);
       if (missingSince === null) missingSince = performance.now();
       if (performance.now() - missingSince >= MISSING_DELAY_MS) setMissing(true);
-      raf = requestAnimationFrame(tick);
+      return false;
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [step.id, step.target, route, retry, userPaused]);
+
+    const schedule = () => {
+      if (disposed || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (disposed) return;
+        const found = measure();
+        if (!found && missingSince !== null) {
+          window.clearTimeout(missingTimer);
+          missingTimer = window.setTimeout(schedule, 120);
+        }
+      });
+    };
+
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    observer?.observe(document.body);
+    window.addEventListener("scroll", schedule, { passive: true, capture: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      disposed = true;
+      if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(missingTimer);
+      observer?.disconnect();
+      window.removeEventListener("scroll", schedule, { capture: true } as EventListenerOptions);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [step.id, step.target, route, retry, userPaused, modalOpen]);
 
   // 可选步骤（PWA 安装）目标不存在时自动跳过，不显示错误。
   useEffect(() => {
@@ -370,9 +435,14 @@ function TourLayer({
   };
 
   const handleResume = () => {
+    if (!isExpectedTourRoute(step, route)) {
+      if (!onNavigate(navigateTargetForRoute(routeForStep(step)))) {
+        // 守卫拦截时保持胶囊状态，等目标路由真正到达后再解除暂停。
+        pendingResumeRef.current = true;
+        return;
+      }
+    }
     setUserPaused(false);
-    if (!isExpectedTourRoute(step, route)) onNavigate(navigateTargetForRoute(routeForStep(step)));
-    requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true }));
   };
 
   const finishAndGo = (hash: string) => {
@@ -417,7 +487,7 @@ function TourLayer({
   );
 
   const directory = (
-    <div ref={directoryRef} className="tour-directory" role="dialog" aria-label={t("tour.directoryTitle")}>
+    <div ref={directoryRef} className="tour-directory" role="group" aria-label={t("tour.directoryTitle")}>
       <div className="tour-directory__head">
         <strong>{t("tour.directoryTitle")}</strong>
         <button
@@ -527,7 +597,7 @@ function TourLayer({
       <div
         ref={cardRef}
         className={`tour-card${isCenter ? " tour-card--center" : ""}`}
-        style={{ left: placement.left, top: placement.top }}
+        style={{ left: 0, top: 0, transform: `translate3d(${placement.left}px, ${placement.top}px, 0)` }}
         role="dialog"
         aria-modal="false"
         aria-labelledby={titleId}
@@ -635,7 +705,6 @@ function TourLayer({
             <button
               type="button"
               className="btn btn-sm btn-ghost"
-              aria-haspopup="dialog"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
             >

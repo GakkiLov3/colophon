@@ -1941,8 +1941,9 @@ export class AgentSession {
       this.throwIfAborted(signal);
       if (!this.pending) return { discarded: false, files: 0, summary: [] };
       if (target && target.trim()) {
-        // 丢弃本地暂存不应依赖网络或有效 token；按站点标识做纯字符串核对。
-        const needle = target.trim().toLowerCase();
+        // 丢弃本地暂存不应依赖网络或有效 token；站点标识必须精确匹配，避免短名误删其他站点暂存。
+        const normalize = (value: string) => value.trim().toLowerCase().replace(/\/+$/, "");
+        const needle = normalize(target);
         const pending = this.pending.site;
         const candidates = [
           siteId(pending),
@@ -1950,11 +1951,9 @@ export class AgentSession {
           `${pending.owner}/${pending.repo}`,
           pending.url ?? "",
         ]
-          .map((value) => String(value).trim().toLowerCase())
+          .map((value) => normalize(String(value)))
           .filter(Boolean);
-        const matches = candidates.some(
-          (value) => value === needle || value.includes(needle) || needle.includes(value),
-        );
+        const matches = candidates.includes(needle);
         if (!matches) {
           throw new CoreError("invalid_input", `暂存的是 ${siteId(pending)}，不是「${target.trim()}」。`);
         }

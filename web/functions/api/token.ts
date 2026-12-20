@@ -25,19 +25,25 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 // 尽力而为的每 isolate 限流：Pages Function 无共享存储，跨 isolate 仍依赖 Cloudflare/GitHub 层限流。
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 20;
+const RATE_MAX_BUCKETS = 2000;
+const MAX_BODY_BYTES = 16_384;
 const rateHits = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(request: Request): number | null {
   const now = Date.now();
-  if (rateHits.size > 2000) {
-    for (const [key, bucket] of rateHits) if (bucket.resetAt <= now) rateHits.delete(key);
-  }
+  for (const [key, bucket] of rateHits) if (bucket.resetAt <= now) rateHits.delete(key);
   const key =
     request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown";
   const bucket = rateHits.get(key);
   if (!bucket || bucket.resetAt <= now) {
+    // 硬上限：即使高基数活跃流量全是未过期桶，也淘汰最旧的桶，避免 isolate 内存无界增长。
+    while (rateHits.size >= RATE_MAX_BUCKETS) {
+      const oldest = rateHits.keys().next().value;
+      if (oldest === undefined) break;
+      rateHits.delete(oldest);
+    }
     rateHits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
     return null;
   }
@@ -60,9 +66,22 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     return json({ error: "invalid_content_type" }, 415);
   }
 
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    return json({ error: "payload_too_large" }, 413);
+  }
+  let raw: string;
+  try {
+    raw = await request.text();
+  } catch {
+    return json({ error: "invalid_body" }, 400);
+  }
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return json({ error: "payload_too_large" }, 413);
+  }
   let code: unknown;
   try {
-    ({ code } = (await request.json()) as { code?: unknown });
+    ({ code } = JSON.parse(raw) as { code?: unknown });
   } catch {
     return json({ error: "invalid_body" }, 400);
   }

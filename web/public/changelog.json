@@ -1,5 +1,28 @@
 [
   {
+    "id": "0.7.4",
+    "version": "0.7.4",
+    "publishedAt": "2026-12-20T09:25:00Z",
+    "title": {
+      "zh": "全量审计修复：无障碍、导览性能、模板与仓库卫生",
+      "en": "Full-audit remediation: accessibility, tour performance, templates and hygiene"
+    },
+    "highlights": {
+      "zh": [
+        "帮助与账号菜单的无障碍名称包含可见文字与用户名；帮助菜单支持 Tab 圈闭与点外关闭归还焦点；Overview 导览按钮禁用原因可被读屏获取；Setup 主题选择器的 aria-controls 与子路径状态徽标与真实状态一致。",
+        "全流程导览改为按滚动、缩放与布局变化事件测量目标，系统弹窗期间停止测量；弹窗 MutationObserver 只筛选弹窗节点；修复从继续胶囊恢复时被未保存守卫拦截会抢焦点的问题；目录不再嵌套 dialog；提示卡移动改用 transform。",
+        "主题与模板加固：删除 Firefly 锁文件中重复的 pnpm 12 文档；所有主题与模板 .gitignore 补齐密钥与本地产物忽略并在 checker 中强制检查；上游许可 URL 与 themes.json 映射交叉校验；Whono 字体许可、共享 kit 符号链接、锁文件命名、空锁回收、构建输出内容、构建锁释放与模板契约 CI 全部收紧；模板 Base 的 notes 页面判断不再误伤文章与标签；分页能力说明收窄为文章分页。",
+        "MCP 与服务端加固：discard_changes 仅接受精确站点匹配；OAuth / token 交换的响应体读取纳入超时；token 端点每个 isolate 限流桶保持硬上限并限制请求体大小。版本元数据统一为 0.7.4，并发布同步 tag 与 GitHub Release。"
+      ],
+      "en": [
+        "Accessible names for Help and the account menu now include visible text and the username; the Help menu traps Tab and returns focus when dismissed by pointer; disabled tour reasons on Overview are exposed to screen readers; Setup's theme picker aria-controls and subpath status badge match real state.",
+        "The full studio tour now measures targets from scroll, resize and layout-change events and stops while system dialogs are open. The dialog MutationObserver only reacts to dialog nodes; resuming from the Continue chip behind an unsaved guard no longer steals focus; the directory no longer nests dialogs; the tip card moves with transform.",
+        "Theme and template hardening: remove the stray pnpm 12 document from Firefly's lockfile; add secret/local-artifact ignores to every theme and template .gitignore with checker enforcement; cross-check upstream license URLs against themes.json; tighten Whono font licenses, shared-kit symlink rejection, lock namespacing, stale-lock recovery, built-output content checks, build-lock release and template contract CI; fix the template Base notes-page check; narrow the pagination capability wording to posts.",
+        "MCP and server hardening: discard_changes requires an exact site match; OAuth/token body reads stay under the timeout; the token endpoint bounds in-memory rate buckets and request body size. Version metadata is unified at 0.7.4 with a synced tag and GitHub Release."
+      ]
+    }
+  },
+  {
     "id": "0.7.3",
     "version": "0.7.3",
     "publishedAt": "2026-12-20T04:05:00Z",

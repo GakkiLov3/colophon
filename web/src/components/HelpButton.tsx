@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { t } from "../lib/i18n";
 import {
   TOUR_CHAPTERS,
@@ -28,6 +28,12 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
       if (!(event.target instanceof Node)) return;
       if (rootRef.current?.contains(event.target)) return;
       setOpen(false);
+      // 若点到了不可聚焦区域，关闭后把焦点还给帮助按钮，避免焦点落到 body。
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) {
+          buttonRef.current?.focus({ preventScroll: true });
+        }
+      });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -56,9 +62,26 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
     onStart(buttonRef.current, choice);
   };
 
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return;
+    const panel = menuRef.current;
+    if (!panel) return;
+    const items = [...panel.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter((el) => !el.hasAttribute("hidden"));
+    if (items.length === 0) return;
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   const label = disabled
-    ? `${t("tour.helpTitle")}: ${blockedReason}`
-    : t("tour.helpTitle");
+    ? `${t("tour.help")} · ${t("tour.helpTitle")} · ${blockedReason}`
+    : `${t("tour.help")} · ${t("tour.helpTitle")}`;
   const incomplete = progress !== null && !progress.completed;
   const resumeProgress = incomplete ? chapterProgress(resumeIndexFromProgress(progress)) : null;
 
@@ -83,7 +106,7 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
         <span className="help-trigger-label">{t("tour.help")}</span>
       </button>
       {open && (
-        <div ref={menuRef} className="help-menu" role="dialog" aria-label={t("tour.menuTitle")}>
+        <div ref={menuRef} className="help-menu" role="dialog" aria-label={t("tour.menuTitle")} onKeyDown={onMenuKeyDown}>
           <p className="help-menu__title">{t("tour.menuTitle")}</p>
           {resumeProgress && (
             <button
