@@ -634,9 +634,9 @@
 
 - **接口**：新增 `web/src/lib/guides.ts`（`GUIDE_BASE_URL` / `guide` 路径表 / `buildGuideUrl(topic, locale)`）：`seo` → `/posts/colophon-search-console-guide/`（zh）/ `/en/posts/colophon-search-console-guide/`（en）；`analytics` → `/posts/colophon-goatcounter-guide/`（zh）/ `/en/posts/colophon-goatcounter-guide/`（en）；非 zh locale 回退 en。
 - **入口**：`Site.tsx` 两个区块标题行使用 `.section-head` / `.guide-link` 真实 `<a>`，`target="_blank" rel="noopener noreferrer"`，箭头 `↗` `aria-hidden`，各自 `aria-label` 区分上下文（`site.seoGuideAria` / `site.analyticsGuideAria`）；i18n 新增 `site.guideLink`（查看教程 / View guide）；命中热区 ≥36px、hover / focus-visible、390 换行不溢出；保留现有 Search Console 三步盒、全部字段 hint 与报表链接。
-- **教程内容（colophon-demo，通过 Colophon MCP 写入并发布）**：两篇 2026-12-20 文章，中文主条目 `lang: zh_CN` + `translations.en`，标签「指南」，无新增图片 / 封面：
+- **教程内容（colophon-demo，通过 Colophon MCP 写入并发布）**：两篇 2026-12-20 文章，中文主条目 `lang: zh_CN` + `translations.en`，标签「指南」，首版无新增图片 / 封面（后发布按验收文档补充 4 张教程截图）：
   - `colophon-search-console-guide`：Google Search Console 网址前缀 / HTML 标记验证、只复制 `content` 值、保存设置 / 构建 / 验证 / 请求索引；Bing Webmaster Tools 的 `msvalidate.01` 验证与提交；robots 开关与验证后仍搜不到的排查。
-  - `colophon-goatcounter-guide`：GoatCounter 注册与站点代码定义、保存代码并发布、验证脚本请求；Settings → API 只读 key、仅 sessionStorage、记住 / 忘记、概览报表与阅读数开关；隐私边界、常见问题与官方帮助链接。
+  - `colophon-goatcounter-guide`：GoatCounter 注册与 Account name（站点代码）定义、保存代码并发布、验证脚本请求；账号菜单 → Preferences → API（`/user/api`）只读 key（只勾 `Read statistics`）、仅 sessionStorage、记住 / 忘记、概览报表与阅读数开关；隐私边界、常见问题与官方帮助链接。
 - **边界**：不改 Site 字段 / 选项结构 / core / MCP 工具 / 服务端 / 主题 / 模板 / 0.7.2 导览；App 不抓取教程内容、无追踪参数；只有 `colophon-demo` 内容新增两篇（19 posts / 5 projects / 35 notes），其余 11 套示例站保持 17 / 5 / 35；教程与 App 链接必须同时可用，四个 URL 200 后才发布 App。
 - **验收**：`guides.test.ts` 断言 URL 映射 / 语言回退 / 两处外链与无障碍属性 / 保留引导盒；`pnpm verify`、Landing copy-lint / layout 回归；MCP 渠道发布并核验 `get_site` / `validate` / 构建成功 / 四个 URL 200；真实生产浏览器 `/app/#/site` 中英 / 明暗 / 1440 / 390 验证 href、新标签、hover / focus、390 无溢出与现有内容不丢；按 AGENTS §5.1 记录教程内容走 MCP 渠道、App 纯呈现单渠道例外 + MCP 只读回归；独立只读 subagent 对抗式复审 PASS 且 Low 残余关闭；版本 / changelog / README / PLAN / docs / tag `v0.7.3` / GitHub Release 同步。
 

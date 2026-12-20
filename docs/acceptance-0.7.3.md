@@ -11,10 +11,10 @@
 - **i18n**：`web/src/lib/i18n.ts` 新增 `site.guideLink`、`site.seoGuideAria`、`site.analyticsGuideAria` 中英条目；既有 `theme.change` / `theme.update` 文案未改。
 - **教程内容（colophon-demo）**：通过本地 Colophon MCP `0.7.2`（16 工具）在单一会话中 `upsert_post` 两篇中文主条目 + `translations.en`，`preview_changes` / `validate` 后 `publish confirm=true`：
   - `colophon-search-console-guide`（2026-12-20，`lang: zh_CN`，tags `["指南"]`，en 译文）：Google Search Console 网址前缀 / HTML 标记验证、只复制 `content` 值、保存主题设置 / 构建 / 验证 / 请求索引；Bing Webmaster Tools `msvalidate.01`、导入与提交；robots 开关与常见排查。
-  - `colophon-goatcounter-guide`（2026-12-20，`lang: zh_CN`，tags `["指南"]`，en 译文）：GoatCounter 注册与站点代码、填写并保存发布、验证统计脚本请求、Settings → API 只读 key、仅 sessionStorage、记住 / 忘记、概览报表与阅读数开关、隐私边界与 FAQ。
+  - `colophon-goatcounter-guide`（2026-12-20，`lang: zh_CN`，tags `["指南"]`，en 译文）：GoatCounter 注册与 Account name（站点代码）、填写并保存发布、验证统计脚本请求、账号菜单 → Preferences → API（`/user/api`）只读 key、仅 sessionStorage、记住 / 忘记、概览报表与阅读数开关、隐私边界与 FAQ。
   - 发布结果、构建 run 与四个 URL 的 HTTP 验证见 §2 / §3。
 - **版本 / 文档**：`web/src/lib/feedback.ts`、`mcp/package.json`、`mcp/src/config.ts`、`mcp/test/server.test.ts`、`web/public/changelog.json`（首条 0.7.3）同步 `0.7.3`；`README.md` / `README.zh.md` / `PLAN.md`（§0 当前版本 + §3.3.4）/ `docs/README.md` / `web/AGENTS.md` 同步。
-- **本地门禁**（最终代码 `pnpm verify`）：exit 0；arch OK（22 core files）；Core 26 文件 / 314 tests；MCP 5 文件 / 82 tests；Web **137 tests / 0 fail**；三包 typecheck + strict unused；MCP / Web build；SW 缓存 `colophon-shell-1150a87265c2`；Landing `copy-lint` **0 FAIL / 0 WARN**、`layout/check.mjs` 1440×900 **no findings**、390×844 仅已登记 `hero-fold` 豁免；`node --check dist/app/sw.js` 通过。
+- **本地门禁**（最终代码 `pnpm verify`）：exit 0；arch OK（22 core files）；Core 26 文件 / 314 tests；MCP 5 文件 / 82 tests；Web **137 tests / 0 fail**；三包 typecheck + strict unused；MCP / Web build；SW 缓存 `colophon-shell-4e32271df4a3`；Landing `copy-lint` **0 FAIL / 0 WARN**、`layout/check.mjs` 1440×900 **no findings**、390×844 仅已登记 `hero-fold` 豁免；`node --check dist/app/sw.js` 通过。
 
 ## 2. 真实渠道与生产验收
 
@@ -28,11 +28,11 @@
   - `https://gakkilov3.github.io/colophon-demo/en/posts/colophon-search-console-guide/` — “Get Google and Bing to Index Your Site: Verification, Saving and Submission”
   - `https://gakkilov3.github.io/colophon-demo/posts/colophon-goatcounter-guide/` — 《用 GoatCounter 看访问统计：站点代码、只读 key 与隐私》
   - `https://gakkilov3.github.io/colophon-demo/en/posts/colophon-goatcounter-guide/` — “Visitor Stats with GoatCounter: Site Code, Read-Only Key and Privacy”
-- 教程内容与当前 App 文案 / 操作一致：验证码只复制 `content` 值、点「保存主题设置」后等待构建再回 Search Console / Bing 验证；GoatCounter 站点代码与只读 API key 区分、key 只存当前标签页、Settings → API、阅读数开关与隐私边界；含官方帮助链接。
+- 教程内容与当前 App 文案 / 操作一致：验证码只复制 `content` 值、点「保存主题设置」后等待构建再回 Search Console / Bing 验证；GoatCounter 站点代码与只读 API key 区分、key 只存当前标签页、账号菜单 → Preferences → API、阅读数开关与隐私边界；含官方帮助链接。
 
 ### 真实生产浏览器（App 最终构建）
 
-- **最终代码**：`697b77d`（功能）+ `11a6b70`（可访问名称保留可见文案）+ `f5b208e`（修正 GoatCounter 只读 key 的界面说明）；本地 `pnpm verify` exit 0（Web **137 tests / 0 fail**；Core 314、MCP 82；SW `colophon-shell-1150a87265c2`）。**最终部署**：Cloudflare Pages `6ec98fc6`（`https://colophonapp.pages.dev`；预览 `https://6ec98fc6.colophonapp.pages.dev`），产物 `assets/app-C90-etx-.js` / `assets/app-B0XMF_ih.css`，SW `colophon-shell-1150a87265c2`；生产 `/app/` 引用上述资源、`/changelog.json` 首条 `0.7.3`、`/mcp/colophon-mcp.mjs` `an="0.7.3"`。App CI：`697b77d` run `50578211924` success、`11a6b70` run `50578450410` success、`f5b208e` run `50579169407` success。
+- **最终代码**：`697b77d`（功能）+ `11a6b70`（可访问名称保留可见文案）+ `f5b208e`（修正 GoatCounter 只读 key 的界面说明）+ `69617d1`（修正 key 提示为账号菜单 → Preferences → API）；本地 `pnpm verify` exit 0（Web **137 tests / 0 fail**；Core 314、MCP 82；SW `colophon-shell-4e32271df4a3`）。**最终部署**：Cloudflare Pages `60b717d5`（`https://colophonapp.pages.dev`；预览 `https://60b717d5.colophonapp.pages.dev`），产物 `assets/app-DMiR_cjl.js` / `assets/app-B0XMF_ih.css`，SW `colophon-shell-4e32271df4a3`；生产 `/app/` 引用上述资源、`/changelog.json` 首条 `0.7.3`、`/mcp/colophon-mcp.mjs` `an="0.7.3"`。App CI：`697b77d` run `50578211924` success、`11a6b70` run `50578450410` success、`f5b208e` run `50579169407` success、`69617d1` run `50601267799` success。
 - **真实生产浏览器**（`ego-browser` 任务空间 `colophon-073-acceptance`，真实 GitHub 登录 `GakkiLov3`，站点 `colophon-demo`，1440×900 默认）：
   - 中文浅色 `/app/#/site`：两个 `a.guide-link` 分别在「搜索引擎」「访问」标题行右侧，可见「查看教程 ↗」；`href` 分别为 `https://gakkilov3.github.io/colophon-demo/posts/colophon-search-console-guide/` 与 `.../posts/colophon-goatcounter-guide/`；`target="_blank"`、`rel="noopener noreferrer"`；`aria-label` 为「查看教程：搜索引擎设置（在新标签页打开）」/「查看教程：GoatCounter 接入（在新标签页打开）」；计算高度 `36px`、字号 `13px`、下划线、颜色 `rgb(28, 36, 31)`，`overflowX=false`；原有 Search Console 三步盒、`#seo-google` / `#seo-bing` / `#seo-robots` / `#gc-id` / `#gc-show` / `#gc-key` 与 13 条字段 hint 全部保留。
   - 英文浅色 `/app/#/site`（账号菜单切换 English）：链接变为「View guide ↗」，`href` 带 `/en/posts/...`；`aria-label` 为 “View guide: search engine setup (opens in a new tab)” / “View guide: GoatCounter setup (opens in a new tab)”；36px / 13px / `overflowX=false`。悬停时第一处链接颜色变为 `rgb(39, 92, 72)`（`--ok`）。
@@ -41,7 +41,7 @@
   - 外链点击：真实鼠标点击第一处链接后当前 App 标签仍为 `https://colophonapp.pages.dev/app/#/site`、`hash="#/site"`、`modal=false`、`guideBox=true`，未离开站点设置页（`target="_blank"` 由浏览器打开新标签）。
   - 390×844 中文浅色：两处链接均换到区块标题下方，`.section-head` `300×110`，链接 `70×36`、右缘 115 ≤ 390；`overflowX=false`，字段与引导盒仍在。
   - 新标签页打开四个教程 URL：标题正确、`h2` 5 / 5 / 6 / 6、`overflowX=false`（见上）。
-  - 最终部署（`app-C90-etx-.js` / `colophon-shell-1150a87265c2`）复验：中文浅色 `/app/#/site` 两个外链 `href` / `target` / `rel` / `aria-label` 不变，`overflowX=false`、Search Console 引导盒存在、无弹窗；「访问」区关于只读 API key 的提示已变为「只在这个标签页有效，关闭标签页后需重填」，旧文案「刷新标签页就要重填」不再出现。
+  - 最终部署（`app-DMiR_cjl.js` / `colophon-shell-4e32271df4a3`）复验：中文浅色 `/app/#/site` 两个外链 `href` / `target` / `rel` / `aria-label` 不变，`overflowX=false`、Search Console 引导盒存在、无弹窗；「访问」区提示显示「在 GoatCounter 右上角账号名 → Preferences → API 里生成只读 key。不会写进仓库，只在这个标签页有效，关闭标签页后需重填。」；旧文案「刷新标签页就要重填」与「设置 → API」不再出现。
 - **清理**：测试期间只切换过界面语言 / 明暗并最终恢复 `zh-CN` / `light`；未修改站点设置字段、未保存任何设置、未发布 App 内容、未切换主题；`colophon-demo` 仅由 MCP 渠道新增两篇教程。
 
 ## 3. 边界与清理
@@ -64,8 +64,8 @@
 ## 5. 最终提交 / CI / 部署 / tag / Release
 
 - 最终代码提交：`697b77d`（功能）、`11a6b70`（可访问名称）、`f5b208e`（key 提示修正）；教程内容提交：`colophon-demo@7eaa91d`（修订 `c9b25af` 的文案）。
-- 最终 App CI：`50578211924`（`697b77d`）、`50578450410`（`11a6b70`）、`50579169407`（`f5b208e`）均 **success**；教程 Actions：`50577885688`（`c9b25af`）、`50579137509`（`7eaa91d`）均 **success**。
-- 最终 Cloudflare Pages 部署：`6ec98fc6`（`https://colophonapp.pages.dev`），资源与 SW 见 §2；`colophon-demo` 线上最新提交 `7eaa91d`，四篇教程页面 200。
+- 最终 App CI：`50578211924`（`697b77d`）、`50578450410`（`11a6b70`）、`50579169407`（`f5b208e`）、`50601267799`（`69617d1`）均 **success**；教程 Actions：`50577885688`（`c9b25af`）、`50579137509`（`7eaa91d`）、`50580017366`（`09a8fb6`）、`50600178185`（`323d859`）、`50601194450`（`0eddc03`）均 **success**。
+- 最终 Cloudflare Pages 部署：`60b717d5`（`https://colophonapp.pages.dev`），资源 `assets/app-DMiR_cjl.js` / `assets/app-B0XMF_ih.css`、SW `colophon-shell-4e32271df4a3`；`colophon-demo` 线上最新提交 `0eddc03`，四篇教程页面 200。
 - 最终验收文档提交即 `v0.7.3` tag 指向的提交；GitHub Release：`https://github.com/GakkiLov3/colophon/releases/tag/v0.7.3`。本地 `pnpm verify` exit 0、Landing 门禁与真实生产浏览器 / MCP 回归见 §1–§4。
 
 
@@ -78,3 +78,30 @@
 - 中文 SEO 教程：Google「请求建立索引」改为当前界面用语「请求编入索引」；中英文开头明确「不填验证码也能正常访问，搜索引擎仍可能自行发现收录；验证不是上线或收录前提」，避免误导。
 - 两篇教程继续核对 App 实际控件与文案一致（保存主题设置、验证码字段、只读 API key、记住到本标签页 / 忘记、打开完整报表、GoatCounter 子域名与 sessionStorage 生命周期）；其余字段、选项、导览、core / MCP / 服务端 / 主题未改。
 - 本次为已发布教程内容热修，不改变版本号；`v0.7.3` tag 仍指向发布时的 `7ee4094`。
+
+
+## 后发布教程截图与实机界面校正（2026-12-20，`v0.7.3` tag 之后）
+
+用户选择补 4–6 张关键界面截图后，使用真实生产浏览器（`ego-browser`，用户已登录的 Google Search Console / Bing Webmaster Tools / GoatCounter 账号）截取真实控制台界面，脱敏压缩后通过 Colophon MCP 上传并与正文同一次提交发布：
+
+- `colophon-demo` commit `323d859ab01432495a061ebb26008616e811b847`（previous `09a8fb6a9dfb4fe604fe2f3bc637632ae9a33b48`，8 files：4 篇正文更新 + 4 张图片新建）；`preview_changes` 显示 4 条 post/update + 4 条 image/create；`validate` `ok:true` / errors 0 / warnings 0 / issues 0；`publish confirm=true`；Actions run `50600178185` **success**；`get_site` 仍为 19 posts / 5 projects / 35 notes / pending 0，`lastRun` `323d859` success。
+- 4 张截图（均存 `public/uploads/`，随站点构建同步到 `/colophon-demo/uploads/` 与 `/colophon-demo/en/uploads/`，全部 HTTP 200 且字节一致）：
+  - `guide-search-console-html-tag-2026-12-20.png`（242,965 bytes）：Search Console「验证所有权」窗口展开「其他验证方法 → HTML 标记」；插入 SEO 中英教程 Google 段落。
+  - `guide-bing-meta-tag-2026-12-20.png`（140,392 bytes）：Bing Webmaster Tools「HTML Meta Tag」验证方式展开并显示 `msvalidate.01` meta 标签；插入 SEO 中英教程 Bing 段落。
+  - `guide-goatcounter-signup-2026-12-20.png`（47,052 bytes）：GoatCounter 注册页（Account name / Site domain 说明）；插入 GoatCounter 中英教程第一步。
+  - `guide-goatcounter-api-token-2026-12-20.png`（75,377 bytes）：GoatCounter「Add new API Token」表单，Name `colophon-studio`、仅勾选 `Read statistics`；插入 GoatCounter 中英教程第三步。
+- 实机核对发现并修正的教程准确性问题：
+  - GoatCounter 当前注册页字段是 **Account name**（决定 `https://[account-name].goatcounter.com`），不是「Site code / subdomain」；正文改为 Account name，并说明已有账号可在 Settings 页查看 Code。
+  - GoatCounter API 实际位于右上角账号菜单 → Preferences → **API**（`https://<code>.goatcounter.com/user/api`），不是「Settings → API」；正文改为点击右上角账号名进入 Preferences → API（或直接打开 `/user/api`），在 Add new API Token 填 Name、Permissions **只勾选 `Read statistics`**、Access to sites 保持默认 `All sites`（或只选自己的站点）、点 Add new 生成并复制 token；明确无需 Record pageviews / Create sites / Update sites 等写权限。
+  - SEO 中英教程补充「截图来自当前版本、后台界面可能更新」提示；四篇渲染页均含对应图片（`src` 为 `/colophon-demo/uploads/...` 或 `/colophon-demo/en/uploads/...`）、双语 alt 与图注；浏览器实测首图 `naturalWidth 1000`、显示宽 800（390 下 348，页面无横向溢出）。
+- 隐私与清理：截图均裁掉 / 遮盖个人账号与站点标识（Google 头像裁出对话框、Bing 顶栏个人名称裁出对话框、GoatCounter 顶栏裁出且 `gakkilov3.goatcounter.com` 站点标签遮盖）；GoatCounter 页面仅填写表单未提交、未创建 token、未改动账号；Google Search Console 临时添加 `https://gakkilov3.github.io/colophon-demo/` 未验证资源用于取图后已通过「移除资源」删除（页面提示已成功移除）；Bing Webmaster Tools 临时添加 `https://gakkilov3.github.io/colophon-demo/` 未验证站点用于取图（未点击验证，站点保留在用户 Bing 账户中待按需移除）；未点击任何「验证」按钮。
+- 本次同样为已发布教程内容热修，不改变版本号；`v0.7.3` tag 仍指向发布时的 `7ee4094`。
+
+
+### 截图补充后的独立复审与 Low 收尾
+
+- 同一只读 reviewer 复审 `323d859`（4 张截图 + 正文 + 验收文档），结论 **PASS**，无 High / Medium；隐私核验确认 4 张 PNG 无个人账号、邮箱、API key 或私有 token，发布副本与本地字节一致（sha256 匹配），GoatCounter API 页面仅显示空 token 列表与示例表单（`colophon-studio` + 仅勾选 `Read statistics`），无 EXIF / 文本元数据。
+- 2 个 Low 已全部修复：
+  1. **SEO 图注与正文矛盾**：图注原写「复制显示的 meta 标签」与正文「只复制 content 值」不一致；已通过 Colophon MCP 修正并发布 `colophon-demo` commit `0eddc033cd6d3809d342dfef1dbe1b67a099dc5f`（previous `323d859`，2 files：SEO zh/en），`validate` 0 issues，Actions run `50601194450` **success**；线上中英页面图注已改为「只复制 meta 标签里 content 的值 / copy only the value inside content…」，旧图注消失。
+  2. **残留「Settings → API」**：App `analytics.keyHint` 改为「在 GoatCounter 右上角账号名 → Preferences → API 里生成只读 key… / Create a read-only key under your GoatCounter account name → Preferences → API…」（`69617d1`），`guides.test.ts` 锁定新文案并断言旧文案不存在；`pnpm verify` exit 0（Web 137 / Core 314 / MCP 82，SW `colophon-shell-4e32271df4a3`）；App CI run `50601267799` success；Cloudflare Pages 部署 `60b717d5`（`app-DMiR_cjl.js` / `app-B0XMF_ih.css` / SW `colophon-shell-4e32271df4a3`）；真实生产浏览器 `/app/#/site` 已加载最终 JS 并确认新提示出现、旧「设置 → API」消失、两个教程外链仍在、无横向溢出。`PLAN.md` 与验收文档的对应描述同步为账号菜单 → Preferences → API / `/user/api`；文档中仅保留一句「不是 Settings → API」的历史对比说明。
+- 上述两项 Low 修复后由同一只读 reviewer 逐项复核：SEO 图注 **CLOSED**、残留「Settings → API」 **CLOSED**；线上中英页面、App 产物 `app-DMiR_cjl.js` / SW `colophon-shell-4e32271df4a3`、测试与工作区文档均核对一致；**最终结论 PASS，无剩余可验证问题**。本次为内容与文案热修，不改变版本号；`v0.7.3` tag 仍指向 `7ee4094`。
