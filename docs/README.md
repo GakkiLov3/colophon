@@ -55,9 +55,9 @@
 | [acceptance-0.6.12.md](./acceptance-0.6.12.md) | 0.6.12：P3 边界收口（MCP 全工具取消与 owner 校验、Core workflow 缓存失效、Web ConfirmDialog/无障碍/限流、主题清理与发布证据） |
 | [acceptance-0.6.13.md](./acceptance-0.6.13.md) | 0.6.13：工作台表单收尾（字段标题/说明分行、全工作台 7 处下拉框自定义箭头与右侧留白、disabled 态；不改主题操作文案） |
 | [acceptance-0.7.0.md](./acceptance-0.7.0.md) | 0.7.0：全局新手教程（顶栏帮助 / 概览入口、六步到发布按钮、遮罩高亮与点击目标、未保存 / 锁屏 / 离线 / 刷新边界、真实生产浏览器与 MCP 只读回归、独立复审） |
-| [acceptance-0.7.3.md](./acceptance-0.7.3.md) | 0.7.3：站点页「搜索引擎」「访问」区块标题的「查看教程 ↗」按中英界面跳转到 colophon-demo 两篇双语流程教程（Google / Bing 验证与提交、GoatCounter 站点代码与只读 key）；保留现有引导盒与字段 hint；仅 colophon-demo 新增教程内容 |
-| [acceptance-0.7.2.md](./acceptance-0.7.2.md) | 0.7.2：全流程只看不写导览（4 章 17 步替换六步教程、实测圆角高亮、接管胶囊与目录）、账号菜单与三态外观、Setup 首屏、Landing / 对比度 / rem 字号 / 焦点与高对比收口；双渠道真实生产验收与独立复审 |
 | [acceptance-0.7.1.md](./acceptance-0.7.1.md) | 0.7.1：主题上游 MIT 声明随站点仓库保留（11 套主题 LICENSE / LICENSE.upstream 校验、建站 / 换主题 / 更新主题文件生成 THIRD_PARTY_NOTICES.md、生产双渠道验收） |
+| [acceptance-0.7.2.md](./acceptance-0.7.2.md) | 0.7.2：全流程只看不写导览（4 章 17 步替换六步教程、实测圆角高亮、接管胶囊与目录）、账号菜单与三态外观、Setup 首屏、Landing / 对比度 / rem 字号 / 焦点与高对比收口；双渠道真实生产验收与独立复审 |
+| [acceptance-0.7.3.md](./acceptance-0.7.3.md) | 0.7.3：站点页「搜索引擎」「访问」区块标题的「查看教程 ↗」按中英界面跳转到 colophon-demo 两篇双语流程教程（Google / Bing 验证与提交、GoatCounter 站点代码与只读 key）；保留现有引导盒与字段 hint；仅 colophon-demo 新增教程内容 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

@@ -14,20 +14,56 @@
   - `colophon-goatcounter-guide`（2026-12-20，`lang: zh_CN`，tags `["指南"]`，en 译文）：GoatCounter 注册与站点代码、填写并保存发布、验证统计脚本请求、Settings → API 只读 key、仅 sessionStorage、记住 / 忘记、概览报表与阅读数开关、隐私边界与 FAQ。
   - 发布结果、构建 run 与四个 URL 的 HTTP 验证见 §2 / §3。
 - **版本 / 文档**：`web/src/lib/feedback.ts`、`mcp/package.json`、`mcp/src/config.ts`、`mcp/test/server.test.ts`、`web/public/changelog.json`（首条 0.7.3）同步 `0.7.3`；`README.md` / `README.zh.md` / `PLAN.md`（§0 当前版本 + §3.3.4）/ `docs/README.md` / `web/AGENTS.md` 同步。
-- **本地门禁**（最终代码 `pnpm verify`）：exit 0；arch OK（22 core files）；Core 26 文件 / 314 tests；MCP 5 文件 / 82 tests；Web **137 tests / 0 fail**；三包 typecheck + strict unused；MCP / Web build；SW 缓存 `colophon-shell-b200d6787a0f`；Landing `copy-lint` / `layout/check.mjs` 无回归（见 §3 最终记录）。
+- **本地门禁**（最终代码 `pnpm verify`）：exit 0；arch OK（22 core files）；Core 26 文件 / 314 tests；MCP 5 文件 / 82 tests；Web **137 tests / 0 fail**；三包 typecheck + strict unused；MCP / Web build；SW 缓存 `colophon-shell-1150a87265c2`；Landing `copy-lint` **0 FAIL / 0 WARN**、`layout/check.mjs` 1440×900 **no findings**、390×844 仅已登记 `hero-fold` 豁免；`node --check dist/app/sw.js` 通过。
 
 ## 2. 真实渠道与生产验收
 
-（待 colophon-demo 构建完成、App 最终部署与真实生产浏览器复验后回写。）
+### Colophon MCP 真实渠道（教程内容）
+
+- 通过本地 Colophon MCP（发布时 `0.7.2` / 16 工具；发布后已同步 `0.7.3`）在单一 MCP 会话中暂存两篇 `upsert_post`（中文主条目 + `translations.en`），`preview_changes` 返回 4 条 `post / create`；`validate` → `ok:true`、`errors:0`、`warnings:0`、`issues:0`；`publish confirm=true` → `colophon-demo` commit `c9b25af8f148eab8cf36adfacc21982b59fe2a91`（4 files，previous `c562571c6cc2953d0bb08eb92dfeea851e00d20e`）；Actions run `50577885688` **success**。
+- 发布前 `get_site colophon-demo`：17 posts / 5 projects / 35 notes / pending 0；发布后：**19 posts / 5 projects / 35 notes / pending 0**，`lastRun` 为 `c9b25af` completed success；`validate` `ok:true`、`errors:0`、`warnings:0`、`issues:0`；既有 17 篇内容未改。其余 11 套示例站未触碰。
+- **复审后的内容准确性修订**（同一 MCP 会话，`upsert_post` 更新两篇主条目 + 两篇英文译文，`preview_changes` 4 条 `post / update`，`validate` 报 `ok:true`、`errors:0`、`warnings:0`、`issues:0`）→ `colophon-demo` commit `7eaa91dd9b569765bc39a33a3e4c6fa001dd045b`（4 files，previous `c9b25af8f148eab8cf36adfacc21982b59fe2a91`）；Actions run `50579137509` **success**；`get_site` 仍为 19 posts / 5 projects / 35 notes / pending 0、`lastRun` `7eaa91d` success。修订内容：GoatCounter 只读 key 明确为「刷新页面后仍保留，关闭标签页后需重填 / survives page reloads, closing the tab means entering it again」，FAQ 相应改为仅在点过「忘记」或关闭标签页后重填；Google / Bing 验证排查移除「前后空格导致失败」的错误说法（App 输入时会 `.trim()`），改为只提醒不要粘贴整个 `<meta>` 标签或引号。线上四个页面均 200 并已核对新文案、旧文案消失。
+- 四篇页面（两个 slug × zh / en）HTTP 200 且标题 / 正文正确；正文中 `h2` 数量：搜索引擎中文 / 英文 5 / 5、GoatCounter 中文 / 英文 6 / 6；1440 宽度无横向溢出：
+  - `https://gakkilov3.github.io/colophon-demo/posts/colophon-search-console-guide/` — 《让 Google 和 Bing 收录你的站：验证码、保存与提交》
+  - `https://gakkilov3.github.io/colophon-demo/en/posts/colophon-search-console-guide/` — “Get Google and Bing to Index Your Site: Verification, Saving and Submission”
+  - `https://gakkilov3.github.io/colophon-demo/posts/colophon-goatcounter-guide/` — 《用 GoatCounter 看访问统计：站点代码、只读 key 与隐私》
+  - `https://gakkilov3.github.io/colophon-demo/en/posts/colophon-goatcounter-guide/` — “Visitor Stats with GoatCounter: Site Code, Read-Only Key and Privacy”
+- 教程内容与当前 App 文案 / 操作一致：验证码只复制 `content` 值、点「保存主题设置」后等待构建再回 Search Console / Bing 验证；GoatCounter 站点代码与只读 API key 区分、key 只存当前标签页、Settings → API、阅读数开关与隐私边界；含官方帮助链接。
+
+### 真实生产浏览器（App 最终构建）
+
+- **最终代码**：`697b77d`（功能）+ `11a6b70`（可访问名称保留可见文案）+ `f5b208e`（修正 GoatCounter 只读 key 的界面说明）；本地 `pnpm verify` exit 0（Web **137 tests / 0 fail**；Core 314、MCP 82；SW `colophon-shell-1150a87265c2`）。**最终部署**：Cloudflare Pages `6ec98fc6`（`https://colophonapp.pages.dev`；预览 `https://6ec98fc6.colophonapp.pages.dev`），产物 `assets/app-C90-etx-.js` / `assets/app-B0XMF_ih.css`，SW `colophon-shell-1150a87265c2`；生产 `/app/` 引用上述资源、`/changelog.json` 首条 `0.7.3`、`/mcp/colophon-mcp.mjs` `an="0.7.3"`。App CI：`697b77d` run `50578211924` success、`11a6b70` run `50578450410` success、`f5b208e` run `50579169407` success。
+- **真实生产浏览器**（`ego-browser` 任务空间 `colophon-073-acceptance`，真实 GitHub 登录 `GakkiLov3`，站点 `colophon-demo`，1440×900 默认）：
+  - 中文浅色 `/app/#/site`：两个 `a.guide-link` 分别在「搜索引擎」「访问」标题行右侧，可见「查看教程 ↗」；`href` 分别为 `https://gakkilov3.github.io/colophon-demo/posts/colophon-search-console-guide/` 与 `.../posts/colophon-goatcounter-guide/`；`target="_blank"`、`rel="noopener noreferrer"`；`aria-label` 为「查看教程：搜索引擎设置（在新标签页打开）」/「查看教程：GoatCounter 接入（在新标签页打开）」；计算高度 `36px`、字号 `13px`、下划线、颜色 `rgb(28, 36, 31)`，`overflowX=false`；原有 Search Console 三步盒、`#seo-google` / `#seo-bing` / `#seo-robots` / `#gc-id` / `#gc-show` / `#gc-key` 与 13 条字段 hint 全部保留。
+  - 英文浅色 `/app/#/site`（账号菜单切换 English）：链接变为「View guide ↗」，`href` 带 `/en/posts/...`；`aria-label` 为 “View guide: search engine setup (opens in a new tab)” / “View guide: GoatCounter setup (opens in a new tab)”；36px / 13px / `overflowX=false`。悬停时第一处链接颜色变为 `rgb(39, 92, 72)`（`--ok`）。
+  - 英文深色（账号菜单选夜间）：`data-theme="dark"`；两处链接颜色分别 `rgb(164, 216, 182)`（hover）与 `rgb(238, 233, 220)`，均清晰可见；随后恢复浅色 + 中文。
+  - 键盘 / 焦点：对 `a.guide-link` 聚焦并键盘 Tab / Shift+Tab 往返后 `:focus-visible` 生效，computed `outline: solid 2px rgb(39, 92, 72)`。
+  - 外链点击：真实鼠标点击第一处链接后当前 App 标签仍为 `https://colophonapp.pages.dev/app/#/site`、`hash="#/site"`、`modal=false`、`guideBox=true`，未离开站点设置页（`target="_blank"` 由浏览器打开新标签）。
+  - 390×844 中文浅色：两处链接均换到区块标题下方，`.section-head` `300×110`，链接 `70×36`、右缘 115 ≤ 390；`overflowX=false`，字段与引导盒仍在。
+  - 新标签页打开四个教程 URL：标题正确、`h2` 5 / 5 / 6 / 6、`overflowX=false`（见上）。
+  - 最终部署（`app-C90-etx-.js` / `colophon-shell-1150a87265c2`）复验：中文浅色 `/app/#/site` 两个外链 `href` / `target` / `rel` / `aria-label` 不变，`overflowX=false`、Search Console 引导盒存在、无弹窗；「访问」区关于只读 API key 的提示已变为「只在这个标签页有效，关闭标签页后需重填」，旧文案「刷新标签页就要重填」不再出现。
+- **清理**：测试期间只切换过界面语言 / 明暗并最终恢复 `zh-CN` / `light`；未修改站点设置字段、未保存任何设置、未发布 App 内容、未切换主题；`colophon-demo` 仅由 MCP 渠道新增两篇教程。
 
 ## 3. 边界与清理
 
-（待回写。）
+- 未改 Site 字段、选项结构、`core/`、MCP 工具逻辑、服务端、主题、模板仓或 0.7.2 全流程导览；`useApp` 无改动。
+- App 仅拼接静态 HTTPS 地址，无运行时抓取教程、无追踪参数、无新增网络请求；外链点击不离开当前未保存表单页面。
+- 只有 `colophon-demo` 新增教程（17 → 19 posts），其余 11 套示例站未变；`colophon-demo` 的既有 17 posts / 5 projects / 35 notes 未被改写。
+- 未在真实 Windows / Edge / Firefox / Safari 或 VoiceOver 真机执行；无后端 / 服务端变更。
+- **MCP 只读回归（本地 `0.7.3` / 16 工具）**：`tools/list` 与 0.7.2 一致（16 个工具）；`get_site colophon-demo` 返回 林小满 / Fuwari / 19 posts、5 projects、35 notes、pending 0；`validate` `ok:true`、`errors:0`、`warnings:0`、`issues:0`；逐站只读核对 12 套示例站：只有 `colophon-demo` 为 19 posts，其余 11 套（`colophon-fuwari` / `firefly` / `gyoza` / `whono` / `constructa` / `starfolio` / `misthaven` / `zaggonaut` / `multiterm` / `cactus` / `sphere`）均为 17 posts / 5 projects / 35 notes / pending 0，主题与人物不变。
 
 ## 4. 独立只读 subagent 对抗式复审
 
-（待复审后回写。）
+- 独立只读 subagent（session `ses_d6e63880affeMQIy350F72MesA`）审查 `965d06d..11a6b70`、工作区、部署与已发布教程，结论 **PASS**：无 High / Medium；确认 URL 契约与语言回退、两条真实 `<a>` 的 `target="_blank"` / `rel` / 可访问名称（含可见文案）与 `focus-visible`、390 换行、无网络请求 / 追踪、未改 Site 字段结构 / core / MCP / 服务端 / 主题 / 导览、版本与 changelog、部署资源与验收证据一致。
+- 复审指出的 3 个 Low 已全部修复并回归：
+  1. **GoatCounter key 生命周期文案错误**：两篇教程（zh/en）改为「刷新页面后仍保留，关闭标签页后需重填」；App `analytics.keyHint` 中文同步改为「只在这个标签页有效，关闭标签页后需重填」、英文同步澄清（`f5b208e`），新增静态断言；线上教程与 App 构建均已核对。
+  2. **SEO 教程空格错误说法**：两篇 SEO 教程排查改为只提醒不要粘贴整个 `<meta>` 标签或引号（App 输入框会 `.trim()` 空白），线上核对旧说法消失。
+  3. **验收目录版本顺序**：`docs/README.md` 的 0.7.x 行整理为 0.7.0 → 0.7.1 → 0.7.2 → 0.7.3。
+- 3 个 Low 修复后由同一只读 reviewer 逐项复核：GoatCounter key 生命周期文案（App + 两篇教程 + 线上页面）**CLOSED**、SEO 教程空格说法（两篇教程 + 线上页面）**CLOSED**、`docs/README.md` 版本顺序 **CLOSED**；**最终结论 PASS，无剩余可验证问题**（仅注明本轮 tag / Release 属于发布流程收尾，非阻塞项）。
 
 ## 5. 最终提交 / CI / 部署 / tag / Release
 
-（待最终部署与发布后回写。）
+- 最终代码提交：`697b77d`（功能）、`11a6b70`（可访问名称）、`f5b208e`（key 提示修正）；教程内容提交：`colophon-demo@7eaa91d`（修订 `c9b25af` 的文案）。
+- 最终 App CI：`50578211924`（`697b77d`）、`50578450410`（`11a6b70`）、`50579169407`（`f5b208e`）均 **success**；教程 Actions：`50577885688`（`c9b25af`）、`50579137509`（`7eaa91d`）均 **success**。
+- 最终 Cloudflare Pages 部署：`6ec98fc6`（`https://colophonapp.pages.dev`），资源与 SW 见 §2；`colophon-demo` 线上最新提交 `7eaa91d`，四篇教程页面 200。
+- 最终验收文档提交即 `v0.7.3` tag 指向的提交；GitHub Release：`https://github.com/GakkiLov3/colophon/releases/tag/v0.7.3`。本地 `pnpm verify` exit 0、Landing 门禁与真实生产浏览器 / MCP 回归见 §1–§4。
