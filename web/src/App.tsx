@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BootSkeleton } from "./components/BootSkeleton";
 import { Layout } from "./components/Layout";
 import { getLocale, setLocale, t, type Locale } from "./lib/i18n";
-import { AuthTools } from "./components/AuthTools";
+import { AuthTopbar } from "./components/AuthTopbar";
 import { AppApi, useApp } from "./lib/useApp";
 import { navigateHash } from "./lib/useUnsavedGuard";
 import { runGuardedAction } from "./lib/unsaved-guard";
@@ -25,12 +25,21 @@ import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type Cha
 import { consumeLoginUpdatesMarker } from "./lib/session";
 import {
   INITIAL_TOUR_STATE,
-  readTourOutcome,
+  TOUR_STEPS,
+  firstStepIndexForChapter,
+  navigateTargetForRoute,
+  progressFromState,
+  readTourProgress,
+  resumeIndexFromProgress,
+  routeForStep,
+  routeMatchesRoute,
+  shouldPersistTourProgress,
   tourBlockedMessageKey,
   tourReducer,
   tourStartGate,
-  writeTourOutcome,
+  writeTourProgress,
   type TourOutcome,
+  type TourStartChoice,
 } from "./lib/tour";
 
 function useRoute(): string {
@@ -71,9 +80,14 @@ export function App() {
   const [locale, setLocaleState] = useState<Locale>(getLocale());
   const [recentUpdates, setRecentUpdates] = useState<RecentUpdatesState | null>(null);
   const [tour, dispatchTour] = useReducer(tourReducer, INITIAL_TOUR_STATE);
+  const tourActiveRef = useRef(tour.status === "active");
+  tourActiveRef.current = tour.status === "active";
+  const prevRouteRef = useRef(route);
+  const titleBaseRef = useRef("Colophon");
   const tourTriggerRef = useRef<HTMLElement | null>(null);
   const tourScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
   const tourScopeRef = useRef(tourScope);
+  const tourStateScopeRef = useRef("");
   const [autoAttempt, setAutoAttempt] = useState(0);
   const autoContextRef = useRef<{ login: string; previous: string | null } | null>(null);
   const updatesChecked = useRef(false);
@@ -95,11 +109,22 @@ export function App() {
   useEffect(() => {
     if (tourScopeRef.current === tourScope) return;
     tourScopeRef.current = tourScope;
-    if (tour.status === "active") dispatchTour({ type: "reset" });
+    tourStateScopeRef.current = "";
+    if (tour.status !== "idle") dispatchTour({ type: "reset" });
   }, [tourScope, tour.status]);
   useEffect(() => {
-    if (app.phase !== "ready" && tour.status === "active") dispatchTour({ type: "reset" });
+    if (app.phase === "ready") return;
+    tourStateScopeRef.current = "";
+    if (tour.status !== "idle") dispatchTour({ type: "reset" });
   }, [app.phase, tour.status]);
+
+  // 导览只读进度按站点持久化：只写回启动它的站点，切站那一帧的旧状态不能落到新站点键上。
+  useEffect(() => {
+    if (!app.site) return;
+    if (!shouldPersistTourProgress(tour.status, tourStateScopeRef.current, tourScope)) return;
+    const progress = progressFromState(tour);
+    if (progress) writeTourProgress(app.site.owner, app.site.repo, progress);
+  }, [app.site, tour, tourScope]);
 
   useEffect(() => {
     const first = route.split("/")[0];
@@ -112,8 +137,41 @@ export function App() {
       first === "site" ? t("nav.site") :
       first === "history" ? t("nav.history") :
       first === "theme" ? t("nav.theme") : t("nav.overview");
-    document.title = `${label} · Colophon`;
+    titleBaseRef.current = `${label} · Colophon`;
+    document.title = document.hidden && appRef.current.progress?.stage === "done"
+      ? t("publish.tabDone")
+      : titleBaseRef.current;
   }, [route, locale]);
+
+  // 发布完成时若标签页在后台，用标题标记结果；回到标签页恢复当前路由标题，不抢焦点、不出声。
+  useEffect(() => {
+    if (app.progress?.stage !== "done") return;
+    const onVisibility = () => {
+      document.title = document.hidden ? t("publish.tabDone") : titleBaseRef.current;
+    };
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.title = document.hidden && appRef.current.progress?.stage === "done"
+        ? t("publish.tabDone")
+        : titleBaseRef.current;
+    };
+  }, [app.progress?.stage, locale]);
+
+  // 非导览触发的路由切换把焦点移到主内容，读屏用户不用从顶栏重新 Tab 一遍。
+  useEffect(() => {
+    const previous = prevRouteRef.current;
+    prevRouteRef.current = route;
+    if (previous === route || tourActiveRef.current) return;
+    if (app.phase !== "ready") return;
+    if (document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")) return;
+    requestAnimationFrame(() => {
+      if (tourActiveRef.current) return;
+      if (document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")) return;
+      document.getElementById("main-content")?.focus({ preventScroll: true });
+    });
+  }, [route, app.phase]);
 
   // 刚完成一次 GitHub 登录：等站点加载和租约/冲突/远端更新处理后，弹一次“最近更新”。
   useEffect(() => {
@@ -195,10 +253,19 @@ export function App() {
     hasRemoteUpdate: Boolean(app.remoteUpdate),
   });
   const tourBlockedReason = tourGate.ok ? null : t(tourBlockedMessageKey(tourGate.reason));
-  const tourSeen = app.site ? readTourOutcome(app.site.owner, app.site.repo) !== null : false;
+  const storedTourProgress = app.site ? readTourProgress(app.site.owner, app.site.repo) : null;
+  const liveTourProgress = tour.status === "idle" || tourStateScopeRef.current !== tourScope
+    ? null
+    : progressFromState(tour);
+  // 进度写入在 effect 中完成；当前会话优先用状态机结果，避免刚完成 / 跳过时帮助菜单仍显示旧的“继续导览”。
+  const tourProgress = app.site
+    ? liveTourProgress
+      ? { ...liveTourProgress, updatedAt: storedTourProgress?.updatedAt ?? new Date().toISOString() }
+      : storedTourProgress
+    : null;
   const tourPaused = Boolean(app.conflict) || app.tabLock.status !== "active" || Boolean(app.remoteUpdate);
 
-  const startTour = useCallback((trigger: HTMLElement | null) => {
+  const startTour = useCallback((trigger: HTMLElement | null, choice: TourStartChoice = { kind: "fresh" }) => {
     const gate = tourStartGate({
       phase: app.phase,
       hasSite: Boolean(app.site),
@@ -207,19 +274,30 @@ export function App() {
       hasConflict: Boolean(app.conflict),
       hasRemoteUpdate: Boolean(app.remoteUpdate),
     });
-    if (!gate.ok) return;
+    if (!gate.ok || !app.site) return;
     const origin = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    // 有未保存表单时走现有确认框；确认放弃 / 保存并离开后再启动教程。
+    const stored = readTourProgress(app.site.owner, app.site.repo);
+    let index = 0;
+    // 重新开始或直接选章节都清空章节完成标记；只有“继续导览”沿用已保存的进度。
+    let completedChapters = choice.kind === "resume" && stored ? stored.completedChapters : [];
+    if (choice.kind === "resume" && stored) {
+      index = resumeIndexFromProgress(stored);
+    } else if (choice.kind === "chapter") {
+      index = firstStepIndexForChapter(choice.chapter);
+    }
+    const firstStep = TOUR_STEPS[index] ?? TOUR_STEPS[0]!;
+    // 有未保存表单时走现有确认框；确认放弃 / 保存并离开后再启动全流程导览。
     runGuardedAction("tour", () => {
       tourTriggerRef.current = origin;
-      if (!/^#\/?$/.test(window.location.hash)) navigateHash("#/");
-      dispatchTour({ type: "start" });
+      tourStateScopeRef.current = tourScope;
+      if (!routeMatchesRoute(firstStep.route, route)) {
+        navigateHash(navigateTargetForRoute(routeForStep(firstStep)));
+      }
+      dispatchTour({ type: "startAt", index, completedChapters });
     });
-  }, [app.phase, app.site, app.tabLock.status, app.busy, app.conflict, app.remoteUpdate]);
+  }, [app.phase, app.site, app.tabLock.status, app.busy, app.conflict, app.remoteUpdate, route, tourScope]);
 
   const finishTour = useCallback((outcome: TourOutcome, options?: { restoreFocus?: boolean }) => {
-    const site = app.site;
-    if (site) writeTourOutcome(site.owner, site.repo, outcome);
     dispatchTour({ type: outcome === "completed" ? "complete" : "skip" });
     if (options?.restoreFocus !== false) {
       requestAnimationFrame(() => {
@@ -231,7 +309,7 @@ export function App() {
     } else {
       tourTriggerRef.current = null;
     }
-  }, [app.site]);
+  }, []);
 
   const handleTourNavigate = useCallback((hash: string) => navigateHash(hash), []);
 
@@ -241,19 +319,17 @@ export function App() {
 
   if (app.phase === "login") {
     return (
-      <>
-        <AuthTools locale={locale} onLocale={changeLocale} />
+      <AuthTopbar locale={locale} onLocale={changeLocale}>
         <Login app={app} />
-      </>
+      </AuthTopbar>
     );
   }
 
   if (app.phase === "setup") {
     return (
-      <>
-        <AuthTools locale={locale} onLocale={changeLocale} />
+      <AuthTopbar locale={locale} onLocale={changeLocale}>
         <Setup app={app} />
-      </>
+      </AuthTopbar>
     );
   }
 
@@ -266,13 +342,14 @@ export function App() {
         onLocale={changeLocale}
         onStartTour={startTour}
         tourBlockedReason={tourBlockedReason}
+        tourProgress={tourProgress}
       >
         <Router
           app={app}
           route={route}
           onStartTour={startTour}
           tourBlockedReason={tourBlockedReason}
-          tourSeen={tourSeen}
+          tourProgress={tourProgress}
         />
       </Layout>
       <UnsavedChangesDialog />
@@ -302,12 +379,12 @@ export function App() {
 interface RouterProps {
   app: ReturnType<typeof useApp>;
   route: string;
-  onStartTour: (trigger: HTMLElement | null) => void;
+  onStartTour: (trigger: HTMLElement | null, choice?: TourStartChoice) => void;
   tourBlockedReason: string | null;
-  tourSeen: boolean;
+  tourProgress: ReturnType<typeof readTourProgress>;
 }
 
-function Router({ app, route, onStartTour, tourBlockedReason, tourSeen }: RouterProps) {
+function Router({ app, route, onStartTour, tourBlockedReason, tourProgress }: RouterProps) {
   const [first, second] = route.split("/");
   const siteScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
 
@@ -347,5 +424,5 @@ function Router({ app, route, onStartTour, tourBlockedReason, tourSeen }: Router
     );
   }
 
-  return <Overview app={app} go={go} onStartTour={onStartTour} tourBlockedReason={tourBlockedReason} tourSeen={tourSeen} />;
+  return <Overview app={app} go={go} onStartTour={onStartTour} tourBlockedReason={tourBlockedReason} tourProgress={tourProgress} />;
 }

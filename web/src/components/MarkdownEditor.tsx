@@ -58,7 +58,7 @@ const markerHiding = new Compartment();
 
 const theme = EditorView.theme({
   "&": {
-    fontSize: "15px",
+    fontSize: "0.9375rem",
     color: "var(--ink)",
     backgroundColor: "transparent",
   },

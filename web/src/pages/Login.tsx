@@ -21,6 +21,10 @@ export function Login({ app }: { app: AppApi }) {
             {app.error}
           </div>
         )}
+        <details className="auth-tour-hint">
+          <summary>{t("tour.authHintTitle")}</summary>
+          <p className="hint">{t("tour.authHintBody")}</p>
+        </details>
       </div>
     </div>
   );

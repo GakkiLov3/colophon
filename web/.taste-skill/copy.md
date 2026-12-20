@@ -68,6 +68,7 @@ H2: Write directly, with no markup in sight
 Body: The editor shows the finished layout while you write Markdown, images and math.
 H2: Bring your own AI agent
 Body: Connect Colophon MCP so an agent can stage, preview and validate changes before you confirm a publish.
+Agent steps: Read the site (get_site) → Stage edits and translations (upsert_post · upsert_project) → Preview and validate (preview_changes · validate) → Publish after you confirm (publish · confirm: true).
 H2: Every post speaks its language
 Body: Add translations beside the primary Markdown file; missing languages fall back to the primary entry.
 H2: Write and publish in one place

@@ -4,8 +4,10 @@ import { getLocale, t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
 import { AgentConnectSection } from "../components/AgentConnectSection";
 import { RunSteps } from "../components/RunSteps";
+import { InstallAppButton } from "../components/InstallAppButton";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
+import type { TourProgress, TourStartChoice } from "../lib/tour";
 
 const ActivityHeatmap = lazy(() =>
   import("../components/ActivityHeatmap").then((module) => ({ default: module.ActivityHeatmap })),
@@ -49,13 +51,13 @@ export function Overview({
   app,
   onStartTour,
   tourBlockedReason = null,
-  tourSeen = false,
+  tourProgress = null,
 }: {
   app: AppApi;
   go?: (path: string) => void;
-  onStartTour?: (trigger: HTMLElement | null) => void;
+  onStartTour?: (trigger: HTMLElement | null, choice?: TourStartChoice) => void;
   tourBlockedReason?: string | null;
-  tourSeen?: boolean;
+  tourProgress?: TourProgress | null;
 }) {
   const { site, state } = app;
   const [stats, setStats] = useState<SiteStats | null>(null);
@@ -168,14 +170,16 @@ export function Overview({
               className="btn btn--primary btn--sm onboarding-tour-btn"
               disabled={tourBlockedReason !== null}
               title={tourBlockedReason ?? t("tour.helpTitle")}
-              onClick={(event) => onStartTour(event.currentTarget)}
+              onClick={(event) => onStartTour(event.currentTarget, {
+                kind: tourProgress && !tourProgress.completed ? "resume" : "fresh",
+              })}
             >
-              {tourSeen ? t("tour.restart") : t("tour.start")}
+              {tourProgress && !tourProgress.completed ? t("tour.continue") : tourProgress?.completed ? t("tour.restart") : t("tour.start")}
             </button>
           )}
         </section>
 
-        <figure className="browser">
+        <figure className="browser" data-tour="overview-preview">
           <div className="browser__bar">
             <span className="dots" aria-hidden="true">
               <i />
@@ -184,7 +188,7 @@ export function Overview({
             </span>
             <span className="mono muted">{site.url.replace("https://", "")}</span>
             <span className="grow" />
-            <a className="small muted" href={site.url} target="_blank" rel="noreferrer">
+            <a className="small muted" href={site.url} target="_blank" rel="noreferrer" data-tour="open-site">
               {t("overview.openSite")} ↗
             </a>
           </div>
@@ -196,7 +200,7 @@ export function Overview({
         </Suspense>
       </div>
 
-      <aside className="inspect" aria-label={t("overview.inspect")}>
+      <aside className="inspect" aria-label={t("overview.inspect")} data-tour="overview-inspect">
         {state?.broken && state.broken.length > 0 && (
           <section>
             <div className="banner warn" role="alert">
@@ -212,7 +216,7 @@ export function Overview({
           </section>
         )}
 
-        <section className="publish-section" data-section="publish">
+        <section className="publish-section" data-section="publish" data-tour="publish-status">
           <p className="label">{t("overview.last")}</p>
           <div className="publish-head">
             <span className={`badge ${badgeClass}`.trim()}>
@@ -234,6 +238,19 @@ export function Overview({
               postCount={state?.posts.length ?? 0}
               report={isFailed && site ? <ReportIssue app={app} site={site} run={last} jobs={jobs} compact /> : null}
             />
+          )}
+          {isSuccess && last && (
+            <div className="publish-done" data-published-summary>
+              <p className="publish-done__title">{t("overview.published")}</p>
+              <p className="publish-done__time small muted">{t("overview.publishedAt", { time: time.full || time.short })}</p>
+              <p className="hint publish-done__hint">{t("overview.doneHint")}</p>
+              <div className="publish-done__actions">
+                <a className="btn btn--primary btn--sm" href={site.url} target="_blank" rel="noreferrer">
+                  {t("overview.openSite")} ↗
+                </a>
+                <InstallAppButton compact />
+              </div>
+            </div>
           )}
         </section>
 

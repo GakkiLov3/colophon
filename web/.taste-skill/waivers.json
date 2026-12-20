@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "check": "hero-fold",
+    "target": "#hero",
+    "reason": "At 390x844 the landing hero keeps the title, lead, both CTAs, facts and the start of the preview; forcing the whole preview into 844px would hide required first-screen content."
+  }
+]

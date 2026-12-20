@@ -2,24 +2,24 @@ import { notesEnabled, prePublishWarnings, type PrePublishWarning, type SiteStat
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { goToField } from "../lib/focus-field";
 import { SiteSwitcher } from "./SiteSwitcher";
-import { UpdatesButton } from "./UpdatesButton";
-import { FeedbackButton } from "./FeedbackButton";
+import { AccountMenu } from "./AccountMenu";
 import { HelpButton } from "./HelpButton";
 import { t, type Locale } from "../lib/i18n";
-import { applyMode, getMode, NEXT_MODE, setMode, watchSystem, type Mode } from "../lib/theme";
 import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
 import { InstallAppButton } from "./InstallAppButton";
 import { OfflineBanner } from "./OfflineBanner";
 import { lockModalBackground } from "../lib/useModalFocus";
+import type { TourProgress, TourStartChoice } from "../lib/tour";
 
 interface Props {
   app: AppApi;
   route: string;
   locale: Locale;
   onLocale: (next: Locale) => void;
-  onStartTour: (trigger: HTMLElement | null) => void;
+  onStartTour: (trigger: HTMLElement | null, choice?: TourStartChoice) => void;
   tourBlockedReason: string | null;
+  tourProgress: TourProgress | null;
   children: ReactNode;
 }
 
@@ -34,32 +34,7 @@ const STAGE_LABEL = {
 
 const STAGE_WIDTH = { queued: 12, building: 50, deploying: 82, done: 100, failed: 100, cancelled: 100 };
 
-function ModeIcon({ mode }: { mode: Mode }) {
-  if (mode === "dark") {
-    return (
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (mode === "light") {
-    return (
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <rect x="3" y="4.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M12 4.5v13" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M8 21h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedReason, children }: Props) {
+export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedReason, tourProgress, children }: Props) {
   const root = route.split("/")[0] ?? "";
   const tab =
     root === "" ? "overview"
@@ -90,18 +65,6 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
     conflict,
     resolveConflict,
   } = app;
-
-  const [mode, setModeState] = useState<Mode>(getMode());
-  useEffect(() => {
-    applyMode();
-    return watchSystem(() => setModeState(getMode()));
-  }, []);
-
-  const cycleMode = () => {
-    const next = NEXT_MODE[mode];
-    setMode(next);
-    setModeState(next);
-  };
 
   const [selfCheck, setSelfCheck] = useState<PrePublishWarning[] | null>(null);
   const selfCheckDialog = useRef<HTMLDivElement | null>(null);
@@ -186,7 +149,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
     const focusables = () => [
       ...(node?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []),
     ];
-    (focusables()[0] ?? node)?.focus();
+    (node?.querySelector<HTMLElement>("[data-autofocus]") ?? focusables()[0] ?? node)?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -324,47 +287,19 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
         </a>
         {site && <SiteSwitcher app={app} site={site} />}
         <span className="spacer" />
-        <UpdatesButton />
-        {!app.needsLogin && <FeedbackButton app={app} />}
-        <HelpButton onStart={onStartTour} blockedReason={tourBlockedReason} />
-        <button
-          className="icon-btn"
-          onClick={cycleMode}
-          aria-label={`${t("mode.label")}: ${t(`mode.${mode}`)}`}
-          title={`${t("mode.label")}: ${t(`mode.${mode}`)}`}
-        >
-          <ModeIcon mode={mode} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          style={{ width: "auto", padding: "0 8px", fontSize: 13, fontWeight: 600 }}
-          aria-label={locale === "zh" ? "Switch to English" : "切换到中文"}
-          title={locale === "zh" ? "Switch to English" : "切换到中文"}
-          onClick={() => onLocale(locale === "zh" ? "en" : "zh")}
-        >
-          {locale === "zh" ? "EN" : "中文"}
-        </button>
-        <span className="who">{app.user?.login}</span>
-        {app.needsLogin ? (
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!online}
-            title={online ? undefined : t("offline.blocked")}
-            onClick={() => runGuardedAction("login", app.login)}
-          >
-            {t("login.button")}
-          </button>
-        ) : (
-          <button className="btn btn--secondary btn--sm" onClick={() => runGuardedAction("logout", app.logout)}>
-            {t("nav.logout")}
-          </button>
-        )}
+        <HelpButton progress={tourProgress} onStart={onStartTour} blockedReason={tourBlockedReason} />
+        <AccountMenu
+          app={app}
+          locale={locale}
+          onLocale={onLocale}
+          online={online}
+          onLogin={() => runGuardedAction("login", app.login)}
+          onLogout={() => runGuardedAction("logout", app.logout)}
+        />
       </header>
 
       <div className="body">
-        <nav className="side" aria-label={t("nav.main")}>
+        <nav className="side" aria-label={t("nav.main")} data-tour="nav-map">
           <a href="#/" aria-current={tab === "overview" ? "page" : undefined}>
             {t("nav.overview")}
           </a>
@@ -394,7 +329,9 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
           <a href="#/theme" aria-current={tab === "theme" ? "page" : undefined}>
             {t("nav.theme")}
           </a>
-          <InstallAppButton />
+          <div className="side-install-slot" data-tour="install-pwa">
+            <InstallAppButton />
+          </div>
         </nav>
 
         <main id="main-content" tabIndex={-1} className={route === "" ? "main main--wide" : "main"}>
@@ -600,7 +537,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
                   <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("remote")}>
                     {t("conflict.useRemote")}
                   </button>
-                  <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("later")}>
+                  <button type="button" className="btn btn--secondary" data-autofocus onClick={() => resolveConflict("later")}>
                     {t("conflict.later")}
                   </button>
                   <button type="button" className="btn btn--primary" onClick={() => resolveConflict("mine")}>
@@ -609,7 +546,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
                 </>
               ) : (
                 <>
-                  <button type="button" className="btn btn--secondary" onClick={() => resolveConflict("later")}>
+                  <button type="button" className="btn btn--secondary" data-autofocus onClick={() => resolveConflict("later")}>
                     {t("conflict.later")}
                   </button>
                   <button type="button" className="btn btn--primary" onClick={() => resolveConflict("mine")}>

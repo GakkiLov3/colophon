@@ -1,92 +1,261 @@
 import type { MessageKey } from "./i18n";
 
-/** 新手教程的纯逻辑：步骤定义、状态机、启动门禁、存储与定位计算；不读取 DOM。 */
+/** 全流程只看不写导览的纯逻辑：章节 / 步骤定义、状态机、启动门禁、存储与定位计算；不读取 DOM。 */
 
-export type TourStepId = "welcome" | "nav-posts" | "new-post" | "editor" | "save-draft" | "publish";
-export type TourAdvance = "manual" | "navigate" | "action" | "terminal";
+export type TourChapterId = "overview" | "content" | "site" | "publish";
+export type TourStepId =
+  | "welcome"
+  | "overview-preview"
+  | "nav-map"
+  | "overview-status"
+  | "posts"
+  | "post-editor"
+  | "post-save"
+  | "notes"
+  | "projects"
+  | "profile"
+  | "site"
+  | "theme"
+  | "history"
+  | "publish-flow"
+  | "open-site"
+  | "install-pwa"
+  | "finish";
 export type TourOutcome = "completed" | "skipped";
 export type TourStatus = "idle" | "active" | "completed" | "skipped";
 
+export interface TourChapter {
+  id: TourChapterId;
+  number: number;
+  titleKey: MessageKey;
+}
+
+export const TOUR_CHAPTERS: readonly TourChapter[] = [
+  { id: "overview", number: 1, titleKey: "tour.chapter.overview" },
+  { id: "content", number: 2, titleKey: "tour.chapter.content" },
+  { id: "site", number: 3, titleKey: "tour.chapter.site" },
+  { id: "publish", number: 4, titleKey: "tour.chapter.publish" },
+];
+
 export interface TourStep {
   id: TourStepId;
-  /** 当前步骤允许的路由模式：`*` 任意，`posts/*` 匹配 posts 下一段，空串匹配概览。 */
+  chapter: TourChapterId;
+  /** 该步骤所在路由（空串为概览）；`下一步` / 跳章会自动导航到这里。 */
   route: string;
-  target: string;
+  /** 稳定锚点；欢迎与收尾的居中卡片为 null。 */
+  target: string | null;
   titleKey: MessageKey;
   bodyKey: MessageKey;
-  advanceOn: TourAdvance;
-  toRoute?: string;
+  /** 可选步骤（例如 PWA 安装）：目标不存在时自动跳过。 */
+  optional?: boolean;
 }
 
 export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: "welcome",
+    chapter: "overview",
     route: "",
-    target: '[data-tour="overview-heading"]',
+    target: null,
     titleKey: "tour.welcome.title",
     bodyKey: "tour.welcome.body",
-    advanceOn: "manual",
   },
   {
-    id: "nav-posts",
+    id: "overview-preview",
+    chapter: "overview",
     route: "",
-    target: '[data-tour="nav-posts"]',
-    titleKey: "tour.navPosts.title",
-    bodyKey: "tour.navPosts.body",
-    advanceOn: "navigate",
-    toRoute: "posts",
+    target: '[data-tour="overview-preview"]',
+    titleKey: "tour.overviewPreview.title",
+    bodyKey: "tour.overviewPreview.body",
   },
   {
-    id: "new-post",
+    id: "nav-map",
+    chapter: "overview",
+    route: "",
+    target: '[data-tour="nav-map"]',
+    titleKey: "tour.navMap.title",
+    bodyKey: "tour.navMap.body",
+  },
+  {
+    id: "overview-status",
+    chapter: "overview",
+    route: "",
+    target: '[data-tour="overview-inspect"]',
+    titleKey: "tour.overviewStatus.title",
+    bodyKey: "tour.overviewStatus.body",
+  },
+  {
+    id: "posts",
+    chapter: "content",
     route: "posts",
     target: '[data-tour="new-post"]',
-    titleKey: "tour.newPost.title",
-    bodyKey: "tour.newPost.body",
-    advanceOn: "navigate",
-    toRoute: "posts/new",
+    titleKey: "tour.posts.title",
+    bodyKey: "tour.posts.body",
   },
   {
-    id: "editor",
-    route: "posts/*",
+    id: "post-editor",
+    chapter: "content",
+    route: "posts/new",
     target: '[data-tour="editor-form"]',
-    titleKey: "tour.editor.title",
-    bodyKey: "tour.editor.body",
-    advanceOn: "manual",
+    titleKey: "tour.postEditor.title",
+    bodyKey: "tour.postEditor.body",
   },
   {
-    id: "save-draft",
-    route: "posts/*",
+    id: "post-save",
+    chapter: "content",
+    route: "posts/new",
     target: '[data-tour="post-save"]',
-    titleKey: "tour.saveDraft.title",
-    bodyKey: "tour.saveDraft.body",
-    advanceOn: "action",
+    titleKey: "tour.postSave.title",
+    bodyKey: "tour.postSave.body",
   },
   {
-    id: "publish",
-    route: "*",
-    target: '[data-tour="publish-button"]',
-    titleKey: "tour.publish.title",
-    bodyKey: "tour.publish.body",
-    advanceOn: "terminal",
+    id: "notes",
+    chapter: "content",
+    route: "notes",
+    target: '[data-tour="notes-composer"]',
+    titleKey: "tour.notes.title",
+    bodyKey: "tour.notes.body",
+  },
+  {
+    id: "projects",
+    chapter: "content",
+    route: "projects",
+    target: '[data-tour="new-project"]',
+    titleKey: "tour.projects.title",
+    bodyKey: "tour.projects.body",
+  },
+  {
+    id: "profile",
+    chapter: "content",
+    route: "profile",
+    target: '[data-tour="profile-form"]',
+    titleKey: "tour.profile.title",
+    bodyKey: "tour.profile.body",
+  },
+  {
+    id: "site",
+    chapter: "site",
+    route: "site",
+    target: '[data-tour="site-identity"]',
+    titleKey: "tour.site.title",
+    bodyKey: "tour.site.body",
+  },
+  {
+    id: "theme",
+    chapter: "site",
+    route: "theme",
+    target: '[data-tour="theme-current"]',
+    titleKey: "tour.theme.title",
+    bodyKey: "tour.theme.body",
+  },
+  {
+    id: "history",
+    chapter: "site",
+    route: "history",
+    target: '[data-tour="history-list"]',
+    titleKey: "tour.history.title",
+    bodyKey: "tour.history.body",
+  },
+  {
+    id: "publish-flow",
+    chapter: "publish",
+    route: "",
+    target: '[data-tour="publish-status"]',
+    titleKey: "tour.publishFlow.title",
+    bodyKey: "tour.publishFlow.body",
+  },
+  {
+    id: "open-site",
+    chapter: "publish",
+    route: "",
+    target: '[data-tour="open-site"]',
+    titleKey: "tour.openSite.title",
+    bodyKey: "tour.openSite.body",
+  },
+  {
+    id: "install-pwa",
+    chapter: "publish",
+    route: "",
+    target: '[data-tour="install-pwa"]',
+    titleKey: "tour.installPwa.title",
+    bodyKey: "tour.installPwa.body",
+    optional: true,
+  },
+  {
+    id: "finish",
+    chapter: "publish",
+    route: "",
+    target: null,
+    titleKey: "tour.finish.title",
+    bodyKey: "tour.finish.body",
   },
 ];
 
 export const TOUR_TOTAL = TOUR_STEPS.length;
+export const TOUR_STEP_IDS: readonly TourStepId[] = TOUR_STEPS.map((step) => step.id);
+export const TOUR_CHAPTER_IDS: readonly TourChapterId[] = TOUR_CHAPTERS.map((chapter) => chapter.id);
 const LAST_STEP_INDEX = TOUR_TOTAL - 1;
+
+function clampIndex(index: number): number {
+  if (!Number.isFinite(index)) return 0;
+  return Math.min(LAST_STEP_INDEX, Math.max(0, Math.trunc(index)));
+}
+
+function normalizeChapters(chapters: readonly TourChapterId[] | undefined): TourChapterId[] {
+  if (!chapters) return [];
+  const unique: TourChapterId[] = [];
+  for (const chapter of chapters) {
+    if (TOUR_CHAPTER_IDS.includes(chapter) && !unique.includes(chapter)) unique.push(chapter);
+  }
+  return unique;
+}
+
+function addChapter(chapters: readonly TourChapterId[], chapter: TourChapterId): TourChapterId[] {
+  return chapters.includes(chapter) ? [...chapters] : normalizeChapters([...chapters, chapter]);
+}
+
+export function chapterById(id: TourChapterId): TourChapter {
+  return TOUR_CHAPTERS.find((chapter) => chapter.id === id) ?? TOUR_CHAPTERS[0]!;
+}
+
+export function stepsForChapter(id: TourChapterId): TourStep[] {
+  return TOUR_STEPS.filter((step) => step.chapter === id);
+}
+
+export function firstStepIndexForChapter(id: TourChapterId): number {
+  const index = TOUR_STEPS.findIndex((step) => step.chapter === id);
+  return index < 0 ? 0 : index;
+}
+
+export function stepIndexById(id: TourStepId): number {
+  const index = TOUR_STEPS.findIndex((step) => step.id === id);
+  return index < 0 ? 0 : index;
+}
+
+export function lastStepIndexForChapter(id: TourChapterId): number {
+  let last = firstStepIndexForChapter(id);
+  TOUR_STEPS.forEach((step, index) => {
+    if (step.chapter === id) last = index;
+  });
+  return last;
+}
 
 export interface TourState {
   status: TourStatus;
   index: number;
-  savedSlug: string | null;
+  completedChapters: TourChapterId[];
+  /** 每次开始 / 继续 / 跳章都换一次运行标识，让覆盖层重置本地接管与焦点状态。 */
+  runId: number;
 }
 
-export const INITIAL_TOUR_STATE: TourState = { status: "idle", index: 0, savedSlug: null };
+export const INITIAL_TOUR_STATE: TourState = { status: "idle", index: 0, completedChapters: [], runId: 0 };
 
 export type TourAction =
   | { type: "start" }
+  | { type: "startAt"; index: number; completedChapters?: readonly TourChapterId[] }
   | { type: "advance" }
   | { type: "back" }
-  | { type: "saved"; slug: string }
+  | { type: "jump"; index: number }
+  | { type: "skipChapter" }
   | { type: "skip" }
   | { type: "complete" }
   | { type: "reset" };
@@ -94,44 +263,114 @@ export type TourAction =
 export function tourReducer(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case "start":
-      return { status: "active", index: 0, savedSlug: null };
-    case "advance":
+      return { status: "active", index: 0, completedChapters: [], runId: state.runId + 1 };
+    case "startAt":
+      return {
+        status: "active",
+        index: clampIndex(action.index),
+        completedChapters: normalizeChapters(action.completedChapters),
+        runId: state.runId + 1,
+      };
+    case "advance": {
       if (state.status !== "active") return state;
       if (state.index >= LAST_STEP_INDEX) {
-        return { ...state, status: "completed", index: LAST_STEP_INDEX };
+        return { ...state, status: "completed", completedChapters: [...TOUR_CHAPTER_IDS] };
       }
-      return { ...state, index: state.index + 1 };
-    case "back":
+      const current = TOUR_STEPS[state.index];
+      const nextIndex = state.index + 1;
+      const next = TOUR_STEPS[nextIndex];
+      const completedChapters =
+        current && next && current.chapter !== next.chapter
+          ? addChapter(state.completedChapters, current.chapter)
+          : state.completedChapters;
+      return { ...state, index: nextIndex, completedChapters };
+    }
+    case "back": {
       if (state.status !== "active" || state.index <= 0) return state;
-      return { ...state, index: state.index - 1 };
-    case "saved":
+      const current = TOUR_STEPS[state.index];
+      const previousIndex = state.index - 1;
+      const previous = TOUR_STEPS[previousIndex];
+      const completedChapters =
+        current && previous && current.chapter !== previous.chapter
+          ? normalizeChapters(state.completedChapters.filter((chapter) => chapter !== previous.chapter))
+          : state.completedChapters;
+      return { ...state, index: previousIndex, completedChapters };
+    }
+    case "jump":
       if (state.status !== "active") return state;
-      return { ...state, savedSlug: action.slug };
+      return { ...state, index: clampIndex(action.index) };
+    case "skipChapter": {
+      if (state.status !== "active") return state;
+      const current = TOUR_STEPS[state.index];
+      if (!current) return state;
+      const last = lastStepIndexForChapter(current.chapter);
+      if (last >= LAST_STEP_INDEX) {
+        // 发布章跳过剩余步骤落在收尾卡，由用户自己完成导览，不替用户记录完成。
+        return { ...state, index: LAST_STEP_INDEX };
+      }
+      return {
+        ...state,
+        index: last + 1,
+        completedChapters: addChapter(state.completedChapters, current.chapter),
+      };
+    }
     case "skip":
       if (state.status !== "active") return state;
       return { ...state, status: "skipped" };
     case "complete":
       if (state.status !== "active") return state;
-      return { ...state, status: "completed" };
+      return { ...state, status: "completed", completedChapters: [...TOUR_CHAPTER_IDS] };
     case "reset":
       return INITIAL_TOUR_STATE;
   }
 }
 
+/** 导览进度只能写回启动它的站点；切站那一帧里的旧状态不得落到新站点键上。 */
+export function shouldPersistTourProgress(status: TourStatus, stateScope: string, currentScope: string): boolean {
+  return status !== "idle" && stateScope !== "" && stateScope === currentScope;
+}
+
 export function currentTourStep(state: TourState): TourStep | null {
   if (state.status !== "active") return null;
-  return TOUR_STEPS[state.index] ?? null;
+  return TOUR_STEPS[clampIndex(state.index)] ?? null;
 }
 
 export function previousTourStep(state: TourState): TourStep | null {
   if (state.status !== "active" || state.index <= 0) return null;
-  return TOUR_STEPS[state.index - 1] ?? null;
+  return TOUR_STEPS[clampIndex(state.index - 1)] ?? null;
 }
 
 export function stepProgress(index: number): { current: number; total: number } {
   const total = TOUR_TOTAL;
-  const current = Math.min(total, Math.max(1, index + 1));
+  const current = clampIndex(index) + 1;
   return { current, total };
+}
+
+export interface TourChapterProgress {
+  chapter: TourChapter;
+  chapterIndex: number;
+  currentInChapter: number;
+  totalInChapter: number;
+  globalCurrent: number;
+  globalTotal: number;
+  step: TourStep;
+}
+
+export function chapterProgress(index: number): TourChapterProgress {
+  const safeIndex = clampIndex(index);
+  const step = TOUR_STEPS[safeIndex]!;
+  const chapterSteps = stepsForChapter(step.chapter);
+  const position = chapterSteps.findIndex((item) => item.id === step.id);
+  const chapter = chapterById(step.chapter);
+  return {
+    chapter,
+    chapterIndex: TOUR_CHAPTERS.findIndex((item) => item.id === step.chapter),
+    currentInChapter: Math.max(1, position + 1),
+    totalInChapter: chapterSteps.length,
+    globalCurrent: safeIndex + 1,
+    globalTotal: TOUR_TOTAL,
+    step,
+  };
 }
 
 function cleanRoute(route: string): string {
@@ -153,25 +392,13 @@ export function navigateTargetForRoute(route: string): string {
   return cleaned === "" ? "#/" : `#/${cleaned}`;
 }
 
-/** 回退或跨步骤时该步骤应停留的路由；保存过草稿后优先打开刚保存的文章。 */
-export function routeForStep(step: TourStep, savedSlug: string | null): string {
-  if (step.id === "editor" || step.id === "save-draft") {
-    return savedSlug ? `posts/${savedSlug}` : "posts/new";
-  }
-  return step.route === "*" ? "" : step.route;
+export function routeForStep(step: TourStep): string {
+  return step.route;
 }
 
-/** 当前步骤的合法路由：导航步骤允许目标路由，保存步骤允许保存成功后的文章列表路由。 */
+/** 当前步骤的合法路由：精确匹配步骤声明的路由。 */
 export function isExpectedTourRoute(step: TourStep, route: string): boolean {
-  if (routeMatchesRoute(step.route, route)) return true;
-  if (step.advanceOn === "navigate" && step.toRoute && routeMatchesRoute(step.toRoute, route)) return true;
-  if (step.id === "save-draft" && routeMatchesRoute("posts", route)) return true;
-  return false;
-}
-
-export function backRouteForCurrentStep(state: TourState): string | null {
-  const previous = previousTourStep(state);
-  return previous ? routeForStep(previous, state.savedSlug) : null;
+  return routeMatchesRoute(step.route, route);
 }
 
 export type TourBlockReason = "notReady" | "noSite" | "lock" | "busy" | "conflict" | "remoteUpdate";
@@ -217,13 +444,18 @@ export interface TourStorageLike {
   setItem(key: string, value: string): void;
 }
 
-export interface TourStorageRecord {
-  outcome: TourOutcome;
+export interface TourProgress {
+  lastChapterId: TourChapterId;
+  lastStepId: TourStepId;
+  completedChapters: TourChapterId[];
+  completed: boolean;
   updatedAt: string;
 }
 
+export type TourProgressInput = Omit<TourProgress, "updatedAt">;
+
 export function tourStorageKey(owner: string, repo: string): string {
-  return `colophon.tour.v1.${owner}/${repo}`;
+  return `colophon.tour.v2.${owner}/${repo}`;
 }
 
 function defaultTourStorage(): TourStorageLike | null {
@@ -234,41 +466,89 @@ function defaultTourStorage(): TourStorageLike | null {
   }
 }
 
-export function readTourOutcome(
+function isChapterId(value: unknown): value is TourChapterId {
+  return typeof value === "string" && (TOUR_CHAPTER_IDS as readonly string[]).includes(value);
+}
+
+function isStepId(value: unknown): value is TourStepId {
+  return typeof value === "string" && (TOUR_STEP_IDS as readonly string[]).includes(value);
+}
+
+export function readTourProgress(
   owner: string,
   repo: string,
   storage?: TourStorageLike | null,
-): TourOutcome | null {
+): TourProgress | null {
   const store = storage === undefined ? defaultTourStorage() : storage;
   if (!store) return null;
   try {
     const raw = store.getItem(tourStorageKey(owner, repo));
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<TourStorageRecord> | null;
-    if (parsed && (parsed.outcome === "completed" || parsed.outcome === "skipped")) return parsed.outcome;
+    const parsed = JSON.parse(raw) as Partial<TourProgress> | null;
+    if (!parsed || !isStepId(parsed.lastStepId)) return null;
+    const step = TOUR_STEPS[stepIndexById(parsed.lastStepId)]!;
+    const lastChapterId = isChapterId(parsed.lastChapterId) ? parsed.lastChapterId : step.chapter;
+    return {
+      lastChapterId,
+      lastStepId: parsed.lastStepId,
+      completedChapters: normalizeChapters(Array.isArray(parsed.completedChapters) ? parsed.completedChapters : []),
+      completed: parsed.completed === true,
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+    };
   } catch {
-    // 存储禁用或内容损坏时按“未看过教程”处理
+    // 存储禁用或内容损坏时按“未看过导览”处理
   }
   return null;
 }
 
-export function writeTourOutcome(
+export function writeTourProgress(
   owner: string,
   repo: string,
-  outcome: TourOutcome,
+  progress: TourProgressInput,
   storage?: TourStorageLike | null,
   now: Date = new Date(),
 ): boolean {
   const store = storage === undefined ? defaultTourStorage() : storage;
   if (!store) return false;
   try {
-    const record: TourStorageRecord = { outcome, updatedAt: now.toISOString() };
+    const step = TOUR_STEPS[stepIndexById(progress.lastStepId)] ?? TOUR_STEPS[0]!;
+    const record: TourProgress = {
+      lastChapterId: isChapterId(progress.lastChapterId) ? progress.lastChapterId : step.chapter,
+      lastStepId: progress.lastStepId,
+      completedChapters: normalizeChapters(progress.completedChapters),
+      completed: progress.completed === true,
+      updatedAt: now.toISOString(),
+    };
     store.setItem(tourStorageKey(owner, repo), JSON.stringify(record));
     return true;
   } catch {
     return false;
   }
 }
+
+export function progressFromState(state: TourState, options?: { completed?: boolean }): TourProgressInput | null {
+  if (state.status === "idle") return null;
+  const step = TOUR_STEPS[clampIndex(state.index)] ?? TOUR_STEPS[0]!;
+  const completed = options?.completed ?? state.status === "completed";
+  return {
+    lastChapterId: step.chapter,
+    lastStepId: step.id,
+    completedChapters: completed ? [...TOUR_CHAPTER_IDS] : normalizeChapters(state.completedChapters),
+    completed,
+  };
+}
+
+export function resumeIndexFromProgress(progress: TourProgress | null): number {
+  if (!progress) return 0;
+  const byStep = TOUR_STEPS.findIndex((step) => step.id === progress.lastStepId);
+  if (byStep >= 0) return byStep;
+  return firstStepIndexForChapter(progress.lastChapterId);
+}
+
+export type TourStartChoice =
+  | { kind: "fresh" }
+  | { kind: "resume" }
+  | { kind: "chapter"; chapter: TourChapterId };
 
 export interface TourRect {
   x: number;
@@ -298,9 +578,71 @@ export interface TourViewport {
   height: number;
 }
 
+export interface TourRadii {
+  topLeft: number;
+  topRight: number;
+  bottomRight: number;
+  bottomLeft: number;
+}
+
+export const ZERO_TOUR_RADII: TourRadii = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
+
 function clamp(value: number, min: number, max: number): number {
   if (max < min) return min;
   return Math.min(max, Math.max(min, value));
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function clampTourRadii(radii: TourRadii, width: number, height: number): TourRadii {
+  const max = Math.max(0, Math.min(width, height) / 2);
+  const normalize = (value: number) => clamp(Number.isFinite(value) ? value : 0, 0, max);
+  const next: TourRadii = {
+    topLeft: normalize(radii.topLeft),
+    topRight: normalize(radii.topRight),
+    bottomRight: normalize(radii.bottomRight),
+    bottomLeft: normalize(radii.bottomLeft),
+  };
+  // 与 CSS 相邻圆角半径求和限制一致，避免绘制出无法闭合的弧线。
+  const scale = Math.min(
+    1,
+    next.topLeft + next.topRight > width && next.topLeft + next.topRight > 0 ? width / (next.topLeft + next.topRight) : 1,
+    next.bottomLeft + next.bottomRight > width && next.bottomLeft + next.bottomRight > 0 ? width / (next.bottomLeft + next.bottomRight) : 1,
+    next.topLeft + next.bottomLeft > height && next.topLeft + next.bottomLeft > 0 ? height / (next.topLeft + next.bottomLeft) : 1,
+    next.topRight + next.bottomRight > height && next.topRight + next.bottomRight > 0 ? height / (next.topRight + next.bottomRight) : 1,
+  );
+  if (scale >= 1) return next;
+  return {
+    topLeft: round(next.topLeft * scale),
+    topRight: round(next.topRight * scale),
+    bottomRight: round(next.bottomRight * scale),
+    bottomLeft: round(next.bottomLeft * scale),
+  };
+}
+
+/** 生成单个（或带圆角洞的复合）SVG 路径，用来让高亮描边与遮罩挖空共享同一轮廓。 */
+export function roundedRectPath(rect: TourRect, radii: TourRadii): string {
+  const x = round(rect.x);
+  const y = round(rect.y);
+  const w = Math.max(0, round(rect.width));
+  const h = Math.max(0, round(rect.height));
+  const r = clampTourRadii(radii, w, h);
+  const right = round(x + w);
+  const bottom = round(y + h);
+  return [
+    `M ${round(x + r.topLeft)} ${y}`,
+    `H ${round(x + w - r.topRight)}`,
+    r.topRight > 0 ? `A ${round(r.topRight)} ${round(r.topRight)} 0 0 1 ${right} ${round(y + r.topRight)}` : `L ${right} ${y}`,
+    `V ${round(y + h - r.bottomRight)}`,
+    r.bottomRight > 0 ? `A ${round(r.bottomRight)} ${round(r.bottomRight)} 0 0 1 ${round(x + w - r.bottomRight)} ${bottom}` : `L ${right} ${bottom}`,
+    `H ${round(x + r.bottomLeft)}`,
+    r.bottomLeft > 0 ? `A ${round(r.bottomLeft)} ${round(r.bottomLeft)} 0 0 1 ${x} ${round(y + h - r.bottomLeft)}` : `L ${x} ${bottom}`,
+    `V ${round(y + r.topLeft)}`,
+    r.topLeft > 0 ? `A ${round(r.topLeft)} ${round(r.topLeft)} 0 0 1 ${round(x + r.topLeft)} ${y}` : `L ${x} ${y}`,
+    "Z",
+  ].join(" ");
 }
 
 function positionInViewport(
@@ -326,7 +668,7 @@ export function placeTourCard({
   anchor,
   card,
   viewport,
-  gap = 14,
+  gap = 18,
   margin = 16,
 }: {
   anchor: TourRect | null;
@@ -396,8 +738,6 @@ export function placeTourCard({
     };
   }
 
-  // 四周都放不下（例如很高的编辑表单）：选择可用空间最大的一侧并夹在视口内；
-  // 若仍与目标重叠明显，就退化为居中说明卡，避免箭头指向被遮住的元素。
   const largest = order.reduce((best, side) => (spaces[side] > spaces[best] ? side : best), "bottom" as Exclude<TourSide, "center">);
   let left = (viewport.width - width) / 2;
   let top = (viewport.height - height) / 2;
@@ -408,7 +748,7 @@ export function placeTourCard({
   const clamped = positionInViewport(left, top, size, viewport, margin);
   const cardRect = { x: clamped.left, y: clamped.top, width, height };
   if (rectsOverlap(cardRect, anchor)) {
-    // 大目标（例如很高的编辑表单）没有四周空位时停靠右下角，尽量让标题 / 正文等上半区可操作。
+    // 大目标（例如很高的编辑表单）没有四周空位时停靠右下角，保留页面主体可读、可交互。
     const docked = positionInViewport(viewport.width - width - margin, viewport.height - height - margin, size, viewport, margin);
     return {
       ...docked,
@@ -428,98 +768,4 @@ export function placeTourCard({
     arrowOffset,
     card: cardRect,
   };
-}
-
-export interface TourBlockers {
-  top: TourRect;
-  bottom: TourRect;
-  left: TourRect;
-  right: TourRect;
-}
-
-/** 四块 blocker 围出目标挖空；目标不可见 / 完全离屏时返回 null（调用方用整屏遮罩）。 */
-export function computeTourBlockers(
-  anchor: TourRect | null,
-  viewport: TourViewport,
-  padding = 4,
-): TourBlockers | null {
-  if (!anchor || anchor.width <= 0 || anchor.height <= 0) return null;
-  const x = clamp(anchor.x - padding, 0, viewport.width);
-  const y = clamp(anchor.y - padding, 0, viewport.height);
-  const right = clamp(anchor.x + anchor.width + padding, 0, viewport.width);
-  const bottom = clamp(anchor.y + anchor.height + padding, 0, viewport.height);
-  if (right <= x || bottom <= y) return null;
-  return {
-    top: { x: 0, y: 0, width: viewport.width, height: y },
-    bottom: { x: 0, y: bottom, width: viewport.width, height: viewport.height - bottom },
-    left: { x: 0, y, width: x, height: bottom - y },
-    right: { x: right, y, width: viewport.width - right, height: bottom - y },
-  };
-}
-
-export interface TourTabInput {
-  activeZone: "card" | "target" | "outside";
-  activeIndex: number;
-  targetCount: number;
-  cardCount: number;
-  shiftKey: boolean;
-}
-
-export interface TourTabMove {
-  preventDefault: boolean;
-  zone: "card" | "target" | null;
-  index: number;
-}
-
-/**
- * Tab 焦点圈闭：目标内允许原生 Tab 逐项移动（保留编辑器等自定义 Tab 行为），
- * 只在目标首尾边界或卡片按钮首尾循环时接管，绝不把焦点送到被遮罩挡住的后台控件。
- */
-export function resolveTourTab({ activeZone, activeIndex, targetCount, cardCount, shiftKey }: TourTabInput): TourTabMove {
-  if (activeZone === "target" && targetCount > 0) {
-    if (activeIndex < 0) {
-      return { preventDefault: true, zone: "target", index: shiftKey ? targetCount - 1 : 0 };
-    }
-    if (shiftKey && activeIndex === 0) {
-      return cardCount > 0
-        ? { preventDefault: true, zone: "card", index: cardCount - 1 }
-        : { preventDefault: true, zone: null, index: -1 };
-    }
-    if (!shiftKey && activeIndex === targetCount - 1) {
-      return cardCount > 0
-        ? { preventDefault: true, zone: "card", index: 0 }
-        : { preventDefault: true, zone: null, index: -1 };
-    }
-    return { preventDefault: false, zone: null, index: -1 };
-  }
-  if (cardCount === 0) return { preventDefault: true, zone: null, index: -1 };
-  if (activeZone === "card" && activeIndex >= 0 && activeIndex < cardCount) {
-    if (shiftKey && activeIndex === 0) return { preventDefault: true, zone: "card", index: cardCount - 1 };
-    if (!shiftKey && activeIndex === cardCount - 1) return { preventDefault: true, zone: "card", index: 0 };
-    return { preventDefault: false, zone: null, index: -1 };
-  }
-  return { preventDefault: true, zone: "card", index: shiftKey ? cardCount - 1 : 0 };
-}
-
-/**
- * 保存步骤只在「真实保存成功」后前进：需要同时满足
- * 1) 应用内刚收到一次成功的 post-saved 信号（不是单纯路由变化或已有待发布草稿），
- * 2) 本层确实观察到从编辑路由迁移到文章列表路由。
- * 返回刚保存的 slug；否则返回 null（路由回退 / 取消 / 保存失败都不推进）。
- */
-export function savedTransitionSlug(
-  previousRoute: string | null,
-  route: string,
-  savedSignal: string | null,
-): string | null {
-  if (!savedSignal || !savedSignal.trim()) return null;
-  if (previousRoute === null || routeMatchesRoute("posts", previousRoute)) return null;
-  if (!routeMatchesRoute("posts", route)) return null;
-  return savedSignal;
-}
-
-export function pointerPoint(anchor: TourRect, viewport: TourViewport): { x: number; y: number } {
-  const x = clamp(anchor.x + anchor.width * 0.62, 8, Math.max(8, viewport.width - 44));
-  const y = clamp(anchor.y + anchor.height * 0.56, 8, Math.max(8, viewport.height - 44));
-  return { x: Math.round(x), y: Math.round(y) };
 }

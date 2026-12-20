@@ -173,7 +173,7 @@ export function Site({ app }: { app: AppApi }) {
       <p className="lede">{t("site.lede")}</p>
 
       <fieldset className="plain-fieldset" disabled={app.busy === "options"}>
-      <section className="card stack">
+      <section className="card stack" data-tour="site-identity">
         <h2 style={{ margin: 0 }}>{t("theme.identity")}</h2>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">

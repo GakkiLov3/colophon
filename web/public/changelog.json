@@ -1,5 +1,28 @@
 [
   {
+    "id": "0.7.2",
+    "version": "0.7.2",
+    "publishedAt": "2026-12-20T03:18:00Z",
+    "title": {
+      "zh": "全流程导览与 UX 大优化：按 Apple HIG 收口",
+      "en": "Full studio tour and UX overhaul"
+    },
+    "highlights": {
+      "zh": [
+        "全流程只看不写导览替换原六步教程：4 章 17 步从工作台全貌、内容创作（文章 / 小笺 / 作品 / 资料）、站点（设置 / 主题 / 历史）到发布闭环；欢迎 / 收尾为居中章节卡，其余为页边批注；SVG 遮罩按目标实测圆角挖空（胶囊按钮 / 卡片 / 侧栏链接 / 无圆角标题精确贴合），点击或 Tab 接管后折叠为「继续导览」胶囊，目录可跳章或跳过本章，不创建 / 修改 / 删除内容、不切换主题、不保存或发布。",
+        "顶栏收敛为品牌 / 站点选择器 / 帮助 / 账号菜单：更新日志、反馈、三态外观控件（日间 / 夜间 / 跟随系统）、语言、用户名与退出收进账号菜单；帮助菜单提供继续（章节进度）/ 从头开始 / 选择章节；Overview 引导卡同步。",
+        "登录与 Setup 使用统一品牌顶栏并包进 main#main-content；Setup 首屏先展示地址模式、已选主题摘要卡与创建按钮，11 套主题网格、能力清单与默认主题入口收进可展开层；Landing Agent 流程改为动作短语标题并降级工具名，390 宽度收紧留白。",
+        "对比度与字号收口：Landing 浅色 muted 加深、`.caps-no` 去掉半透明；三份样式字号改用 rem 并以 0.75rem 为下限（热力图、图例、caption 均达 12px）；危险确认默认聚焦取消、冲突弹窗默认「稍后处理」；高对比 / 强制颜色、按压与 reduced-motion、发布完成摘要与后台标签页标题标记、路由切换焦点移入主内容同步。新进度只写入 `localStorage[\"colophon.tour.v2.<owner>/<repo>\"]`，旧 v1 不迁移。"
+      ],
+      "en": [
+        "A read-only full studio tour replaces the six-step getting-started flow: 4 chapters and 17 steps cover the whole studio, content (posts, notes, projects, profile), site tools (settings, theme, history) and publishing; Welcome and Finish are centered chapter cards while the rest use margin notes. An SVG mask cuts the target using its measured border radii, so pill buttons, cards, sidebar links and square titles match exactly. Clicking or tabbing away collapses the tour into a Continue chip; the contents menu jumps chapters or skips one. Nothing is created, changed or deleted, and nothing is switched, saved or published.",
+        "The top bar now keeps only brand, site switcher, Help and an account menu; changelog, feedback, a three-state appearance control (light / dark / system), language, username and sign-out live in the menu. Help offers Continue with chapter progress, Start over and chapter selection; the Overview guide card follows.",
+        "Login and Setup share a branded top bar inside main#main-content. Setup shows the address choice, a selected theme summary card and the Create button first, with the 11-theme grid, capability list and default-theme entry in an expandable section. Landing agent steps use action headings with tool names demoted, and 390px spacing is tightened.",
+        "Contrast and type close-out: Landing light muted is darker and `.caps-no` loses its opacity; all three CSS sheets use rem font sizes with a 0.75rem floor (heatmap, legend and captions reach 12px). Destructive confirmations focus Cancel and the conflict dialog focuses Later; high-contrast / forced-colors, active press states, reduced motion, a persistent published summary, background-tab title completion markers and route-change focus to main content are covered. New progress is stored only in `localStorage[\"colophon.tour.v2.<owner>/<repo>\"]`; v1 is not migrated."
+      ]
+    }
+  },
+  {
     "id": "0.7.1",
     "version": "0.7.1",
     "publishedAt": "2026-12-20T02:45:00Z",

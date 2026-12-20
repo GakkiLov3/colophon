@@ -229,7 +229,7 @@ export function Theme({ app }: { app: AppApi }) {
       <p className="lede">{t("theme.lede")}</p>
       <p className="theme-preserve-notice" role="note">{t("theme.preserveNotice")}</p>
 
-      <section className="theme-current-card" aria-labelledby="theme-current-title">
+      <section className="theme-current-card" aria-labelledby="theme-current-title" data-tour="theme-current">
         <div className="theme-current-shot">
           {preview ? (
             <img
@@ -344,7 +344,7 @@ export function Theme({ app }: { app: AppApi }) {
           <fieldset className="plain-fieldset stack" disabled={app.busy === "options" || themeSwitching || Boolean(pendingId)}>
             {grouped.map(({ group, items }) => (
               <div key={group} className="field">
-                <h3 style={{ margin: "4px 0 2px", fontSize: 15 }}>{t(GROUP_LABEL[group] as never)}</h3>
+                <h3 style={{ margin: "4px 0 2px", fontSize: "0.9375rem" }}>{t(GROUP_LABEL[group] as never)}</h3>
                 {items.map((option) => (
                   <OptionControl
                     key={option.key}

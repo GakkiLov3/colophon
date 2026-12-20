@@ -15,6 +15,7 @@ export function Setup({ app }: { app: AppApi }) {
   const [name, setName] = useState(SUGGESTED_REPO);
   const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
   const [existing, setExisting] = useState("");
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   useEffect(() => {
     void app.ensureThemes();
@@ -69,9 +70,11 @@ export function Setup({ app }: { app: AppApi }) {
     remoteReady &&
     (mode === "root" ? rootAvailable : validName && !checking && taken === false);
 
+  const selectedCapSummary = selectedCaps.slice(0, 3).map((item) => (locale === "en" ? item.labelEn : item.label));
+
   return (
     <div className="center">
-      <div className="card auth-card" style={{ maxWidth: 560 }}>
+      <div className="card auth-card setup-card">
         {app.site && (
           <button
             type="button"
@@ -87,33 +90,38 @@ export function Setup({ app }: { app: AppApi }) {
         <p>{app.site ? t("setup.newLede") : t("setup.lede")}</p>
 
         <div className="stack">
-          <label className="item" style={{ cursor: rootAvailable ? "pointer" : "not-allowed" }}>
-            <input
-              type="radio"
-              name="mode"
-              checked={mode === "root"}
-              disabled={!rootAvailable}
-              onChange={() => setMode("root")}
-            />
-            <div className="grow">
-              <div className="title">{t("setup.rootLabel")}</div>
-              <div className="meta mono">https://{rootRepo.toLowerCase()}/</div>
-              <div className="meta">{t("setup.rootNote")}</div>
-            </div>
-            <span className={`badge ${rootAvailable ? "ok" : "bad"}`}>
-              {rootAvailable ? t("setup.free") : t("setup.taken")}
-            </span>
-          </label>
+          <div className="field" role="radiogroup" aria-labelledby="setup-address-label">
+            <span id="setup-address-label" className="field-label">{t("setup.rootLabel")} / {t("setup.subLabel")}</span>
+            <div className="stack stack--tight">
+              <label className="item" style={{ cursor: rootAvailable ? "pointer" : "not-allowed" }}>
+                <input
+                  type="radio"
+                  name="mode"
+                  checked={mode === "root"}
+                  disabled={!rootAvailable}
+                  onChange={() => setMode("root")}
+                />
+                <div className="grow">
+                  <div className="title">{t("setup.rootLabel")}</div>
+                  <div className="meta mono">https://{rootRepo.toLowerCase()}/</div>
+                  <div className="meta">{t("setup.rootNote")}</div>
+                </div>
+                <span className={`badge ${rootAvailable ? "ok" : "bad"}`}>
+                  {rootAvailable ? t("setup.free") : t("setup.taken")}
+                </span>
+              </label>
 
-          <label className="item" style={{ cursor: "pointer" }}>
-            <input type="radio" name="mode" checked={mode === "sub"} onChange={() => setMode("sub")} />
-            <div className="grow">
-              <div className="title">{t("setup.subLabel")}</div>
-              <div className="meta mono">https://{login.toLowerCase()}.github.io/…/</div>
-              <div className="meta">{t("setup.subNote")}</div>
+              <label className="item" style={{ cursor: "pointer" }}>
+                <input type="radio" name="mode" checked={mode === "sub"} onChange={() => setMode("sub")} />
+                <div className="grow">
+                  <div className="title">{t("setup.subLabel")}</div>
+                  <div className="meta mono">https://{login.toLowerCase()}.github.io/…/</div>
+                  <div className="meta">{t("setup.subNote")}</div>
+                </div>
+                <span className="badge ok">{t("setup.free")}</span>
+              </label>
             </div>
-            <span className="badge ok">{t("setup.free")}</span>
-          </label>
+          </div>
 
           {mode === "sub" && (
             <div className="field">
@@ -136,6 +144,8 @@ export function Setup({ app }: { app: AppApi }) {
                 <span className="hint grow mono">{previewUrl}</span>
                 {!remoteReady ? (
                   <span className="badge">{remoteBlockedReason}</span>
+                ) : !validName ? (
+                  <span className="badge">{t("setup.invalidName")}</span>
                 ) : checking ? (
                   <span className="badge">{t("setup.checking")}</span>
                 ) : taken === true ? (
@@ -161,64 +171,121 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           )}
 
-          <div className="field" role="group" aria-labelledby="setup-theme-label">
-            <label id="setup-theme-label" className="field-label">{t("nav.theme")}</label>
-            <div className="theme-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              {app.themes.map((theme) => (
-                <button
-                  key={theme.id}
-                  type="button"
-                  className={`theme-card ${themeId === theme.id ? "is-current" : ""}`}
-                  aria-pressed={themeId === theme.id}
-                  onClick={() => setThemeId(theme.id)}
-                >
-                  {themePreviewSrc(theme) ? (
-                    <img
-                      src={themePreviewSrc(theme)}
-                      alt={`${theme.name} ${t("theme.preview")}`}
-                      width={THEME_THUMB_WIDTH}
-                      height={THEME_THUMB_HEIGHT}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
-                    />
-                  ) : (
-                    <div style={{ aspectRatio: "16/10", background: "var(--surface)" }} />
-                  )}
-                  <div className="body">
-                    <div className="name">{theme.name}</div>
-                    {roleOf(theme) && <div className="theme-role">{roleOf(theme)}</div>}
-                    {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
-                  </div>
-                </button>
-              ))}
-            </div>
-            {app.themes.length === 0 && <span className="hint">{t("theme.loadingThemes")}</span>}
-            {selectedTheme && selectedCaps.length > 0 && (
-              <div className="theme-selected-caps">
-                <p className="small"><strong>{t("theme.selectedCapabilities")}</strong> · {selectedTheme.name}</p>
-                <ul className="theme-cap-list">
-                  {selectedCaps.map((item) => (
-                    <li key={item.key} className={`theme-cap theme-cap--${item.tier}`}>
-                      <span className="theme-cap-tier">{item.tier === "floor" ? t("theme.floor") : t("theme.extra")}</span>
-                      <strong>{locale === "en" ? item.labelEn : item.label}</strong>
-                      <span className="theme-cap-desc">{locale === "en" ? item.descriptionEn : item.description}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          <section className="setup-theme-summary" aria-labelledby="setup-theme-summary-title">
+            {selectedTheme && themePreviewSrc(selectedTheme) ? (
+              <img
+                className="setup-theme-summary__thumb"
+                src={themePreviewSrc(selectedTheme)}
+                alt={`${selectedTheme.name} ${t("theme.preview")}`}
+                width={THEME_THUMB_WIDTH}
+                height={THEME_THUMB_HEIGHT}
+                loading="lazy"
+                decoding="async"
+                onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
+              />
+            ) : (
+              <div className="setup-theme-summary__thumb setup-theme-summary__thumb--empty" aria-hidden="true" />
             )}
-            <p className="theme-preserve-notice small" role="note">{t("theme.preserveNotice")}</p>
-          </div>
+            <div className="setup-theme-summary__body">
+              <p className="label" id="setup-theme-summary-title">{t("nav.theme")}</p>
+              <div className="title">{selectedTheme?.name ?? t("theme.loadingThemes")}</div>
+              {selectedTheme && roleOf(selectedTheme) && <p className="meta">{roleOf(selectedTheme)}</p>}
+              {selectedCapSummary.length > 0 && (
+                <p className="meta">
+                  {selectedCapSummary.join(" · ")}
+                  {selectedCaps.length > selectedCapSummary.length ? ` · +${selectedCaps.length - selectedCapSummary.length}` : ""}
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm setup-theme-summary__toggle"
+                aria-expanded={themePickerOpen}
+                aria-controls="setup-theme-picker"
+                onClick={() => setThemePickerOpen((open) => !open)}
+              >
+                {themePickerOpen ? t("setup.hideTheme") : t("setup.changeTheme")}
+              </button>
+            </div>
+          </section>
 
           <button
-            className="btn btn-primary btn-lg"
+            type="button"
+            className="btn btn-primary btn-lg setup-create"
             disabled={!canCreate}
             title={remoteBlockedReason}
             onClick={() => void app.create(mode === "root" ? rootRepo : cleanName, themeId)}
           >
             {app.busy === "create" ? t("setup.creating") : t("setup.create")}
           </button>
+
+          {app.error && (
+            <div id="setup-error" className="banner bad" role="alert">
+              {app.error}
+            </div>
+          )}
+
+          {themePickerOpen && (
+            <div id="setup-theme-picker" className="setup-theme-picker">
+              <div className="field" role="group" aria-labelledby="setup-theme-label">
+                <div className="row row--between">
+                  <label id="setup-theme-label" className="field-label">{t("setup.chooseTheme")}</label>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setThemeId(DEFAULT_THEME)}
+                  >
+                    {t("theme.default")}
+                  </button>
+                </div>
+                <div className="theme-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+                  {app.themes.map((theme) => (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      className={`theme-card ${themeId === theme.id ? "is-current" : ""}`}
+                      aria-pressed={themeId === theme.id}
+                      onClick={() => setThemeId(theme.id)}
+                    >
+                      {themePreviewSrc(theme) ? (
+                        <img
+                          src={themePreviewSrc(theme)}
+                          alt={`${theme.name} ${t("theme.preview")}`}
+                          width={THEME_THUMB_WIDTH}
+                          height={THEME_THUMB_HEIGHT}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
+                        />
+                      ) : (
+                        <div style={{ aspectRatio: "16/10", background: "var(--surface)" }} />
+                      )}
+                      <div className="body">
+                        <div className="name">{theme.name}</div>
+                        {roleOf(theme) && <div className="theme-role">{roleOf(theme)}</div>}
+                        {(theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description) && <div className="desc">{theme.descriptionEn && locale === "en" ? theme.descriptionEn : theme.description}</div>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                {app.themes.length === 0 && <span className="hint">{t("theme.loadingThemes")}</span>}
+                {selectedTheme && selectedCaps.length > 0 && (
+                  <div className="theme-selected-caps">
+                    <p className="small"><strong>{t("theme.selectedCapabilities")}</strong> · {selectedTheme.name}</p>
+                    <ul className="theme-cap-list">
+                      {selectedCaps.map((item) => (
+                        <li key={item.key} className={`theme-cap theme-cap--${item.tier}`}>
+                          <span className="theme-cap-tier">{item.tier === "floor" ? t("theme.floor") : t("theme.extra")}</span>
+                          <strong>{locale === "en" ? item.labelEn : item.label}</strong>
+                          <span className="theme-cap-desc">{locale === "en" ? item.descriptionEn : item.description}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <p className="theme-preserve-notice small" role="note">{t("theme.preserveNotice")}</p>
+              </div>
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="setup-connect">{t("setup.connect")}</label>
@@ -236,6 +303,7 @@ export function Setup({ app }: { app: AppApi }) {
                 inputMode="url"
               />
               <button
+                type="button"
                 className="btn"
                 disabled={!existing.trim() || app.busy !== "" || !remoteReady}
                 title={remoteBlockedReason}
@@ -246,15 +314,14 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           </div>
 
-          {app.error && (
-            <div id="setup-error" className="banner bad" role="alert">
-              {app.error}
-            </div>
-          )}
-
           <p className="hint">
             {t("setup.url")}: <span className="mono">{previewUrl}</span>
           </p>
+
+          <details className="auth-tour-hint">
+            <summary>{t("tour.authHintTitle")}</summary>
+            <p className="hint">{t("tour.authHintBody")}</p>
+          </details>
         </div>
       </div>
     </div>

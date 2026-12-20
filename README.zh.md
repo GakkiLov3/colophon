@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.7.1**（主题上游 MIT 声明随站点仓库保留；16 个 MCP 工具；11 套主题；桌面 PWA）。每套非模板主题保留 Colophon 适配主题的 `LICENSE` 与 `LICENSE.upstream`（上游仓库 URL、版权声明与完整 MIT 许可全文）；Colophon 新建站点、换主题与「更新主题文件」时会把当前主题的许可与上游声明写入用户仓库根目录的 `THIRD_PARTY_NOTICES.md`。0.7.0 的顶栏「帮助」与概览引导卡六步教程保持不变。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.7.2**（全流程导览与 UX 大优化；16 个 MCP 工具；11 套主题；桌面 PWA）。顶栏「帮助」与概览引导卡打开只看不写的 4 章 17 步全流程导览：工作台全貌 → 内容（文章 / 小笺 / 作品 / 资料）→ 站点（设置 / 主题 / 历史）→ 发布闭环（待发布 / 打开网站 / 安装到桌面 / 收尾）。欢迎与收尾为居中章节卡，其余步骤为页边批注，SVG 遮罩按目标实测圆角挖空（胶囊按钮、卡片、侧栏与方形标题均贴合）；点击或 Tab 接管后折叠为「继续导览」胶囊，目录可跳章或跳过本章。导览绝不创建、修改、删除、切换、保存或发布。顶栏收敛为品牌 / 站点选择器 / 帮助 / 账号菜单（更新日志、反馈、三态外观、语言、账号与退出）；登录与 Setup 共用品牌顶栏，Setup 首屏先展示地址模式、已选主题摘要与创建按钮。同版包含对比度、rem 字号与 12px 下限、高对比 / 强制颜色、危险确认默认取消、冲突默认稍后、发布完成摘要、路由焦点与 390 宽度留白收口；进度只写 `localStorage["colophon.tour.v2.<owner>/<repo>"]`，旧 v1 不迁移；0.7.1 的主题上游 MIT 声明保持不变。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

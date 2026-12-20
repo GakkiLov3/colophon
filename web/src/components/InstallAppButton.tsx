@@ -4,7 +4,7 @@ import { Modal } from "./Modal";
 import { getPwaSnapshot, promptInstall, subscribePwa } from "../lib/pwa";
 
 /** 工作台左下角安装入口：Chromium 走原生提示，Safari 给真实菜单引导，其余环境不渲染。 */
-export function InstallAppButton() {
+export function InstallAppButton({ compact = false }: { compact?: boolean } = {}) {
   const snapshot = useSyncExternalStore(subscribePwa, getPwaSnapshot, getPwaSnapshot);
   const [guideOpen, setGuideOpen] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -31,7 +31,7 @@ export function InstallAppButton() {
     <>
       <button
         type="button"
-        className="side-install"
+        className={compact ? "btn btn--secondary btn--sm publish-done__install" : "side-install"}
         onClick={() => void onClick()}
         disabled={installing}
         aria-haspopup={snapshot.installMode === "guide" ? "dialog" : undefined}

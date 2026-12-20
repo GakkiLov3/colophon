@@ -7,34 +7,35 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type Dispatch,
 } from "react";
 import { createPortal } from "react-dom";
 import type { AppApi } from "../lib/useApp";
 import { t } from "../lib/i18n";
-import { POST_SAVED_EVENT, type PostSavedDetail } from "../lib/app-events";
 import { unsavedGuard } from "../lib/unsaved-guard";
 import {
+  TOUR_CHAPTERS,
   TOUR_STEPS,
   TOUR_TOTAL,
-  computeTourBlockers,
+  ZERO_TOUR_RADII,
+  chapterProgress,
+  clampTourRadii,
   currentTourStep,
+  firstStepIndexForChapter,
   isExpectedTourRoute,
+  lastStepIndexForChapter,
   navigateTargetForRoute,
   placeTourCard,
-  pointerPoint,
-  previousTourStep,
-  resolveTourTab,
+  roundedRectPath,
   routeForStep,
-  routeMatchesRoute,
-  savedTransitionSlug,
-  stepProgress,
+  stepsForChapter,
   type TourAction,
   type TourOutcome,
+  type TourRadii,
   type TourRect,
   type TourState,
   type TourStep,
+  type TourStepId,
 } from "../lib/tour";
 
 interface Props {
@@ -48,17 +49,6 @@ interface Props {
 }
 
 const MISSING_DELAY_MS = 1800;
-const TOUR_FOCUSABLE =
-  'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
-
-function visibleFocusables(root: HTMLElement | null): HTMLElement[] {
-  if (!root) return [];
-  return [...root.querySelectorAll<HTMLElement>(TOUR_FOCUSABLE)].filter(
-    (element) => element.getClientRects().length > 0
-      && getComputedStyle(element).visibility !== "hidden"
-      && !element.closest("[inert]"),
-  );
-}
 
 /** 同步检查 DOM 中是否已有系统弹窗；用于补齐 MutationObserver 回调前的一帧竞态。 */
 function systemModalPresent(): boolean {
@@ -73,19 +63,37 @@ function sameRect(a: TourRect, b: TourRect): boolean {
     && Math.abs(a.height - b.height) < 0.5;
 }
 
-function rectStyle(rect: TourRect): CSSProperties {
+function sameRadii(a: TourRadii, b: TourRadii): boolean {
+  return Math.abs(a.topLeft - b.topLeft) < 0.1
+    && Math.abs(a.topRight - b.topRight) < 0.1
+    && Math.abs(a.bottomRight - b.bottomRight) < 0.1
+    && Math.abs(a.bottomLeft - b.bottomLeft) < 0.1;
+}
+
+/** 读取目标实际的四角圆角，让高亮描边与遮罩挖空跟随胶囊按钮 / 卡片 / 侧栏链接 / 无圆角标题。 */
+function readRadii(element: HTMLElement): TourRadii {
+  const style = getComputedStyle(element);
+  const box = element.getBoundingClientRect();
+  const percentBase = Math.max(0, Math.min(box.width, box.height));
+  const parse = (value: string | undefined): number => {
+    if (!value) return 0;
+    const first = value.trim().split(/\s+/)[0] ?? "0";
+    const number = parseFloat(first);
+    if (!Number.isFinite(number)) return 0;
+    return first.endsWith("%") ? (number / 100) * percentBase : number;
+  };
   return {
-    left: rect.x,
-    top: rect.y,
-    width: Math.max(0, rect.width),
-    height: Math.max(0, rect.height),
+    topLeft: parse(style.borderTopLeftRadius),
+    topRight: parse(style.borderTopRightRadius),
+    bottomRight: parse(style.borderBottomRightRadius),
+    bottomLeft: parse(style.borderBottomLeftRadius),
   };
 }
 
-/** 全局新手教程覆盖层：挂在 App 根部，跨路由保持；暂停 / 退出时不残留遮罩。 */
+/** 全流程只看不写导览覆盖层：挂在 App 根部，跨路由保持；暂停 / 退出时不残留遮罩。 */
 export function TourOverlay(props: Props) {
   if (props.state.status !== "active" || props.paused) return null;
-  return <TourLayer {...props} />;
+  return <TourLayer key={props.state.runId} {...props} />;
 }
 
 function TourLayer({
@@ -97,24 +105,27 @@ function TourLayer({
   onFinish,
 }: Props) {
   const step: TourStep = currentTourStep(state) ?? TOUR_STEPS[0]!;
+  const progress = chapterProgress(state.index);
+  const isLast = state.index === TOUR_TOTAL - 1;
+  const isCenter = step.target === null;
   const titleId = useId();
   const descId = useId();
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const savedSignalRef = useRef<string | null>(null);
-  const pendingBackRef = useRef<{ targetRoute: string } | null>(null);
-  const pendingBackModalRef = useRef(false);
-  const lastRouteRef = useRef<string | null>(null);
+  const directoryRef = useRef<HTMLDivElement | null>(null);
+  const skippedOptionalRef = useRef<TourStepId | null>(null);
+  const pendingNavRef = useRef<{ index: number; action: TourAction } | null>(null);
 
   const [rect, setRect] = useState<TourRect | null>(null);
+  const [radii, setRadii] = useState<TourRadii>(ZERO_TOUR_RADII);
   const [missing, setMissing] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [userPaused, setUserPaused] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const [cardSize, setCardSize] = useState(() => ({
-    width: Math.min(360, Math.max(0, window.innerWidth - 32)),
-    height: 220,
+    width: Math.min(isCenter ? 520 : 360, Math.max(0, window.innerWidth - 32)),
+    height: isCenter ? 360 : 220,
   }));
-  const [actionTry, setActionTry] = useState(0);
-  const [actionError, setActionError] = useState(false);
   const [domModalOpen, setDomModalOpen] = useState(false);
 
   const guardSnapshot = useSyncExternalStore(
@@ -124,12 +135,41 @@ function TourLayer({
   );
   const modalOpen = Boolean(guardSnapshot.pending) || domModalOpen;
 
-  // 任何系统弹窗（确认框 / 更新日志 / 语言删除 / 表格编辑 / 守卫等）打开时暂停并藏起教程，
+  const goToStep = useCallback((targetIndex: number, action: TourAction): boolean => {
+    const target = TOUR_STEPS[targetIndex];
+    if (target && !isExpectedTourRoute(target, route)) {
+      if (!onNavigate(navigateTargetForRoute(routeForStep(target)))) {
+        // 离开被未保存守卫拦下：等用户确认后再在目标路由到达时推进当前步骤；取消则丢弃意图。
+        pendingNavRef.current = { index: targetIndex, action };
+        return false;
+      }
+    }
+    pendingNavRef.current = null;
+    dispatch(action);
+    return true;
+  }, [route, onNavigate, dispatch]);
+
+  useEffect(() => {
+    const pending = pendingNavRef.current;
+    if (!pending) return;
+    const target = TOUR_STEPS[pending.index];
+    if (target && isExpectedTourRoute(target, route)) {
+      pendingNavRef.current = null;
+      dispatch(pending.action);
+      return;
+    }
+    if (modalOpen) return;
+    const timer = window.setTimeout(() => {
+      const still = pendingNavRef.current;
+      if (still && !isExpectedTourRoute(TOUR_STEPS[still.index]!, route)) pendingNavRef.current = null;
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [route, modalOpen, dispatch]);
+
+  // 任何系统弹窗（确认框 / 更新日志 / 语言删除 / 守卫等）打开时暂停并藏起导览，
   // 不让遮罩压住或拦截弹窗；弹窗关闭后恢复原步骤。
   useEffect(() => {
-    const check = () => {
-      setDomModalOpen(systemModalPresent());
-    };
+    const check = () => setDomModalOpen(systemModalPresent());
     check();
     if (typeof MutationObserver === "undefined") return;
     const observer = new MutationObserver(check);
@@ -137,44 +177,36 @@ function TourLayer({
     return () => observer.disconnect();
   }, []);
 
-  // 步骤切换时重置动作错误与保存信号；保存信号只认可真实成功的 savePost 事件
+  // 步骤切换时重置局部状态；可选步骤跳过标记按步骤清空。
   useEffect(() => {
-    setActionError(false);
-    setActionTry(0);
-    savedSignalRef.current = null;
-    return () => {
-      savedSignalRef.current = null;
-    };
+    setMenuOpen(false);
+    setMissing(false);
+    setRetry(0);
+    setUserPaused(false);
+    setRect(null);
+    setRadii(ZERO_TOUR_RADII);
+    skippedOptionalRef.current = null;
   }, [step.id]);
 
+  // 持续测量目标位置与圆角（覆盖滚动 / 缩放 / 布局变化 / 延迟渲染）；找不到目标 1.8s 后给 fallback。
   useEffect(() => {
-    const onPostSaved = (event: Event) => {
-      // 只在本步骤收集真实保存信号；即使信号来自未保存守卫的「保存并离开」也要保留，
-      // 前进仍由路由迁移 + 弹窗关闭后的保存效果决定。
-      if (step.id !== "save-draft") return;
-      const detail = (event as CustomEvent<Partial<PostSavedDetail>>).detail;
-      if (detail && typeof detail.slug === "string" && detail.slug.trim()) {
-        savedSignalRef.current = detail.slug;
-      }
-    };
-    window.addEventListener(POST_SAVED_EVENT, onPostSaved);
-    return () => window.removeEventListener(POST_SAVED_EVENT, onPostSaved);
-  }, [step.id]);
-
-  // 持续测量目标位置（同时覆盖滚动 / 缩放 / 布局变化 / 延迟渲染）；找不到目标 1.8s 后给 fallback
-  useEffect(() => {
+    if (userPaused || !isExpectedTourRoute(step, route)) return;
+    if (!step.target) {
+      setRect(null);
+      setRadii(ZERO_TOUR_RADII);
+      setMissing(false);
+      return;
+    }
     let raf = 0;
     let missingSince: number | null = null;
     let scrolled = false;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    setMissing(false);
-    setRect(null);
 
     const tick = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       setViewport((prev) => (prev.width === vw && prev.height === vh ? prev : { width: vw, height: vh }));
-      const element = document.querySelector<HTMLElement>(step.target);
+      const element = document.querySelector<HTMLElement>(step.target as string);
       if (element) {
         const box = element.getBoundingClientRect();
         if (box.width > 0 && box.height > 0) {
@@ -182,12 +214,14 @@ function TourLayer({
           setMissing(false);
           const next: TourRect = { x: box.x, y: box.y, width: box.width, height: box.height };
           setRect((prev) => (prev && sameRect(prev, next) ? prev : next));
+          const nextRadii = readRadii(element);
+          setRadii((prev) => (sameRadii(prev, nextRadii) ? prev : nextRadii));
           if (!scrolled) {
             scrolled = true;
             const fullyVisible = box.top >= 70 && box.bottom <= vh - 16 && box.left >= 12 && box.right <= vw - 12;
             if (!fullyVisible) {
               element.scrollIntoView({
-                block: box.height > vh - 120 ? "start" : "center",
+                block: box.height > vh - 140 ? "start" : "center",
                 inline: "nearest",
                 behavior: reduce ? "auto" : "smooth",
               });
@@ -204,10 +238,30 @@ function TourLayer({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [step.id, step.target, route, retry]);
+  }, [step.id, step.target, route, retry, userPaused]);
 
-  // 卡片自身尺寸变化（语言切换、错误提示、窗口缩放）时重新定位
+  // 可选步骤（PWA 安装）目标不存在时自动跳过，不显示错误。
+  useEffect(() => {
+    if (!missing || !step.optional || userPaused || modalOpen) return;
+    if (skippedOptionalRef.current === step.id) return;
+    skippedOptionalRef.current = step.id;
+    if (state.index < TOUR_TOTAL - 1) {
+      const started = goToStep(state.index + 1, { type: "advance" });
+      if (!started) setUserPaused(true);
+    }
+  }, [missing, step.optional, step.id, state.index, userPaused, modalOpen, goToStep]);
+
+  // 页面发生意外路由变化（例如浏览器后退）就折叠成继续胶囊，不退出导览，也不留遮罩卡死。
+  useEffect(() => {
+    if (userPaused || modalOpen) return;
+    if (isExpectedTourRoute(step, route)) return;
+    const timer = window.setTimeout(() => setUserPaused(true), 500);
+    return () => window.clearTimeout(timer);
+  }, [userPaused, modalOpen, step, route]);
+
+  // 卡片自身尺寸变化（语言切换、目录展开、窗口缩放）时重新定位。
   useLayoutEffect(() => {
+    if (userPaused) return;
     const element = cardRef.current;
     if (!element) return;
     const measure = () => {
@@ -226,197 +280,104 @@ function TourLayer({
       observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [step.id, missing, actionError, modalOpen, app.remoteReady, app.remoteBlockedReason]);
+  }, [step.id, userPaused, missing, menuOpen, app.remoteReady, app.remoteBlockedReason]);
 
-  // 步骤切换时把焦点放到说明卡；编辑时用户可主动进入目标输入区。
-  // 不依赖 modalOpen：系统弹窗关闭后把焦点交还它自己的触发元素，不抢回卡片。
+  // 步骤切换时把焦点放到说明卡；用户接管或系统弹窗期间不抢焦点。
   useEffect(() => {
-    if (systemModalPresent()) return;
+    if (userPaused || systemModalPresent()) return;
     cardRef.current?.focus({ preventScroll: true });
-  }, [step.id]);
+  }, [step.id, userPaused]);
 
-  // 路由型步骤：到达目标路由后自动前进一步
   useEffect(() => {
-    if (modalOpen) return;
-    if (step.advanceOn === "navigate" && step.toRoute && routeMatchesRoute(step.toRoute, route)) {
-      dispatch({ type: "advance" });
-    }
-  }, [modalOpen, step.advanceOn, step.toRoute, route, dispatch]);
+    if (!menuOpen) return;
+    const first = directoryRef.current?.querySelector<HTMLElement>("button");
+    first?.focus({ preventScroll: true });
+  }, [menuOpen]);
 
-  // 保存成功（从编辑路由进入文章列表）后：记住刚保存文章的 slug 并前进到发布步骤。
-  // 必须同时观察到真实 savePost 成功信号与路由迁移；单纯浏览器后退 / 已有待发布草稿不推进。
+  // 目标外页面可自由操作：一点击 / Tab 离开卡片就立即让出控制权，折叠为继续胶囊。
   useEffect(() => {
-    const previousRoute = lastRouteRef.current;
-    lastRouteRef.current = route;
-    if (step.id !== "save-draft" || modalOpen || systemModalPresent()) return;
-    const slug = savedTransitionSlug(previousRoute, route, savedSignalRef.current);
-    if (!slug) return;
-    savedSignalRef.current = null;
-    if (slug !== state.savedSlug) dispatch({ type: "saved", slug });
-    dispatch({ type: "advance" });
-  }, [step.id, modalOpen, route, state.savedSlug, dispatch]);
-
-  // 后退遇到未保存守卫：确认放弃并离开后，路由到达再真正回退步骤；
-  // 若弹窗关闭后一小段时间内没有到达目标路由（取消 / 保存失败），清掉待回退意图。
-  useEffect(() => {
-    if (modalOpen) {
-      pendingBackModalRef.current = true;
-      return;
-    }
-    const pending = pendingBackRef.current;
-    if (!pending) {
-      pendingBackModalRef.current = false;
-      return;
-    }
-    const prev = previousTourStep(state);
-    if (!prev) {
-      pendingBackRef.current = null;
-      pendingBackModalRef.current = false;
-      return;
-    }
-    if (routeMatchesRoute(prev.route, route) && routeMatchesRoute(pending.targetRoute, route)) {
-      pendingBackRef.current = null;
-      pendingBackModalRef.current = false;
-      dispatch({ type: "back" });
-      return;
-    }
-    if (pendingBackModalRef.current) {
-      pendingBackModalRef.current = false;
-      const timer = window.setTimeout(() => {
-        pendingBackRef.current = null;
-      }, 500);
-      return () => window.clearTimeout(timer);
-    }
-  }, [route, state, modalOpen, dispatch]);
-
-  // 意外路由变化安全退出（给正常路由更新留 500ms 缓冲）
-  useEffect(() => {
-    if (modalOpen || isExpectedTourRoute(step, route)) return;
-    const timer = window.setTimeout(() => {
-      onFinish("skipped", { restoreFocus: true });
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [modalOpen, step, route, onFinish]);
-
-  // 保存动作的失败提示：点击后仍停留原步骤则显示错误
-  useEffect(() => {
-    if (actionTry === 0 || step.id !== "save-draft" || routeMatchesRoute("posts", route)) return;
-    const timer = window.setTimeout(() => setActionError(true), 700);
-    return () => window.clearTimeout(timer);
-  }, [actionTry, step.id, route]);
-
-  const markActionAttempt = useCallback(() => {
-    setActionError(false);
-    setActionTry((value) => value + 1);
-  }, []);
-
-  // 用户直接点击高亮目标：保存动作记录尝试；发布目标先结束教程再放行真实发布
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (modalOpen || systemModalPresent() || !(event.target instanceof Element)) return;
-      if (!event.target.closest(step.target)) return;
-      if (step.id === "save-draft") markActionAttempt();
-      else if (step.advanceOn === "terminal") onFinish("completed", { restoreFocus: false });
+    const onPointerDown = (event: Event) => {
+      if (modalOpen || systemModalPresent() || !(event.target instanceof Node)) return;
+      const card = cardRef.current;
+      if (card && card.contains(event.target)) return;
+      setUserPaused(true);
     };
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
-  }, [modalOpen, step, markActionAttempt, onFinish]);
+    const onFocusIn = (event: FocusEvent) => {
+      if (modalOpen || systemModalPresent() || userPaused) return;
+      if (!(event.target instanceof Node)) return;
+      const card = cardRef.current;
+      if (card && card.contains(event.target)) return;
+      setUserPaused(true);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("focusin", onFocusIn, true);
+    };
+  }, [modalOpen, userPaused]);
 
-  // Esc 退出 + 焦点圈闭；编辑步骤允许焦点进入目标表单，但 Tab 不越出「目标 + 卡片」
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalOpen || systemModalPresent()) return;
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === "Escape") {
+      if (event.key !== "Escape") return;
+      if (menuOpen) {
         event.preventDefault();
         event.stopPropagation();
-        onFinish("skipped", { restoreFocus: true });
+        setMenuOpen(false);
+        requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true }));
         return;
       }
-      if (event.key !== "Tab") return;
-      const card = cardRef.current;
-      if (!card) return;
-      const target = document.querySelector<HTMLElement>(step.target);
-      const cardFocusables = visibleFocusables(card);
-      const targetFocusables = visibleFocusables(target);
+      // 帮助菜单 / 账号菜单 / 站点菜单打开时，Escape 先关菜单，不把整段导览退掉。
       const active = document.activeElement;
-      let activeZone: "card" | "target" | "outside" = "outside";
-      let activeIndex = -1;
-      if (target && active instanceof HTMLElement && target.contains(active)) {
-        activeZone = "target";
-        activeIndex = targetFocusables.findIndex((element) => element === active || element.contains(active));
-      } else if (active instanceof HTMLElement && card.contains(active)) {
-        activeZone = "card";
-        activeIndex = cardFocusables.indexOf(active);
-      }
-      const move = resolveTourTab({
-        activeZone,
-        activeIndex,
-        targetCount: targetFocusables.length,
-        cardCount: cardFocusables.length,
-        shiftKey: event.shiftKey,
-      });
-      if (!move.preventDefault) return;
+      if (
+        (active instanceof Element && active.closest(".help-menu, .account-menu__panel, .site-menu, .nav-mobile-panel"))
+        || document.querySelector(".help-menu, .site-menu, .nav-mobile-panel, .account-menu__panel:not([hidden])")
+      ) return;
       event.preventDefault();
-      if (move.zone === "target" && move.index >= 0) {
-        targetFocusables[move.index]?.focus();
-      } else if (move.zone === "card" && move.index >= 0) {
-        (cardFocusables[move.index] ?? card).focus();
-      } else {
-        card.focus();
-      }
+      event.stopPropagation();
+      onFinish("skipped", { restoreFocus: true });
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [modalOpen, step.target, onFinish]);
-
-  const progress = stepProgress(state.index);
-  const isLast = state.index === TOUR_TOTAL - 1;
-  const placement = useMemo(
-    () => placeTourCard({ anchor: rect, card: cardSize, viewport }),
-    [rect, cardSize, viewport],
-  );
-  const blockers = useMemo(() => computeTourBlockers(rect, viewport, 4), [rect, viewport]);
-  const pointer = useMemo(() => (rect ? pointerPoint(rect, viewport) : null), [rect, viewport]);
+  }, [modalOpen, menuOpen, onFinish]);
 
   const handleNext = () => {
-    if (missing) return;
-    if (step.advanceOn === "manual") {
-      dispatch({ type: "advance" });
-      return;
-    }
-    if (step.advanceOn === "navigate" && step.toRoute) {
-      onNavigate(navigateTargetForRoute(step.toRoute));
-      return;
-    }
-    if (step.advanceOn === "action") {
-      markActionAttempt();
-      document.querySelector<HTMLElement>(step.target)?.click();
-    }
+    if (state.index >= TOUR_TOTAL - 1) return;
+    goToStep(state.index + 1, { type: "advance" });
   };
 
   const handlePrev = () => {
     if (state.index <= 0) return;
-    const prev = previousTourStep(state);
-    if (!prev) return;
-    const targetRoute = routeForStep(prev, state.savedSlug);
-    if (!routeMatchesRoute(prev.route, route)) {
-      pendingBackRef.current = { targetRoute };
-      const started = onNavigate(navigateTargetForRoute(targetRoute));
-      if (!started) return;
-      pendingBackRef.current = null;
-    }
-    dispatch({ type: "back" });
+    goToStep(state.index - 1, { type: "back" });
   };
 
-  const focusTargetInput = () => {
-    const input = document.querySelector<HTMLElement>("#title");
-    if (input) {
-      input.scrollIntoView({ block: "center", inline: "nearest" });
-      input.focus();
-    } else {
-      document.querySelector<HTMLElement>(step.target)?.focus();
+  const handleJump = (index: number) => {
+    if (!goToStep(index, { type: "jump", index })) return;
+    setMenuOpen(false);
+    setUserPaused(false);
+  };
+
+  const handleSkipChapter = () => {
+    const last = lastStepIndexForChapter(step.chapter);
+    setMenuOpen(false);
+    if (last >= TOUR_TOTAL - 1) {
+      dispatch({ type: "skipChapter" });
+      return;
     }
+    goToStep(last + 1, { type: "skipChapter" });
+  };
+
+  const handleResume = () => {
+    setUserPaused(false);
+    if (!isExpectedTourRoute(step, route)) onNavigate(navigateTargetForRoute(routeForStep(step)));
+    requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true }));
+  };
+
+  const finishAndGo = (hash: string) => {
+    if (!onNavigate(hash)) return;
+    onFinish("completed", { restoreFocus: false });
   };
 
   const retryTarget = () => {
@@ -424,10 +385,114 @@ function TourLayer({
     setRetry((value) => value + 1);
   };
 
-  const title = missing && step.id !== "publish" ? t("tour.missingTitle") : t(step.titleKey);
-  const body = missing
-    ? step.id === "publish" ? t("tour.missingSave") : t("tour.missingBody")
-    : t(step.bodyKey);
+  const hole = useMemo(() => {
+    if (!rect || missing || userPaused) return null;
+    return { x: rect.x - 4, y: rect.y - 4, width: rect.width + 8, height: rect.height + 8 };
+  }, [rect, missing, userPaused]);
+
+  const holeRadii = useMemo(() => {
+    if (!hole) return ZERO_TOUR_RADII;
+    return clampTourRadii(
+      {
+        topLeft: radii.topLeft + 4,
+        topRight: radii.topRight + 4,
+        bottomRight: radii.bottomRight + 4,
+        bottomLeft: radii.bottomLeft + 4,
+      },
+      hole.width,
+      hole.height,
+    );
+  }, [hole, radii]);
+
+  const highlightPath = useMemo(() => (hole ? roundedRectPath(hole, holeRadii) : null), [hole, holeRadii]);
+
+  const shadePath = useMemo(() => {
+    if (!highlightPath) return null;
+    return `M 0 0 H ${viewport.width} V ${viewport.height} H 0 Z ${highlightPath}`;
+  }, [highlightPath, viewport]);
+
+  const placement = useMemo(
+    () => placeTourCard({ anchor: rect, card: cardSize, viewport, gap: 22 }),
+    [rect, cardSize, viewport],
+  );
+
+  const directory = (
+    <div ref={directoryRef} className="tour-directory" role="dialog" aria-label={t("tour.directoryTitle")}>
+      <div className="tour-directory__head">
+        <strong>{t("tour.directoryTitle")}</strong>
+        <button
+          type="button"
+          className="tour-close"
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          onClick={() => {
+            setMenuOpen(false);
+            requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true }));
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <ul className="tour-directory__list">
+        {TOUR_CHAPTERS.map((item) => {
+          const steps = stepsForChapter(item.id);
+          const first = firstStepIndexForChapter(item.id);
+          const active = item.id === progress.chapter.id;
+          const done = state.completedChapters.includes(item.id) || (isLast && !active);
+          const doneCount = done ? steps.length : active ? Math.max(0, progress.currentInChapter - 1) : 0;
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                className={`tour-directory__item${active ? " is-current" : ""}`}
+                aria-current={active ? "step" : undefined}
+                onClick={() => handleJump(first)}
+              >
+                <span className="tour-directory__num" aria-hidden="true">{item.number}</span>
+                <span className="tour-directory__title">{t(item.titleKey)}</span>
+                <span className="tour-directory__meta">
+                  {done && <span className="tour-directory__done">{t("tour.completed")} · </span>}
+                  {t("tour.chapterProgress", { done: doneCount, total: steps.length })}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {progress.currentInChapter < progress.totalInChapter && (
+        <div className="tour-directory__foot">
+          <button type="button" className="btn btn-sm" onClick={handleSkipChapter}>
+            {t("tour.skipChapter")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  if (userPaused) {
+    return createPortal(
+      <button
+        type="button"
+        className="tour-chip"
+        data-tour-chip
+        style={modalOpen ? { visibility: "hidden" } : undefined}
+        onClick={handleResume}
+      >
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.6 9.2a2.5 2.5 0 1 1 4.2 1.8c-.8.6-1.6 1.1-1.6 2.2" />
+          <circle cx="12.1" cy="16.5" r=".8" fill="currentColor" stroke="none" />
+        </svg>
+        <span>{t("tour.chip", { chapter: progress.chapter.number, current: progress.currentInChapter, total: progress.totalInChapter })}</span>
+      </button>,
+      document.body,
+    );
+  }
+
+  const title = t(step.titleKey);
+  const body = t(step.bodyKey);
 
   const overlay = (
     <div
@@ -435,51 +500,40 @@ function TourLayer({
       data-tour-root
       style={modalOpen ? { visibility: "hidden" } : undefined}
     >
-      {blockers ? (
-        <>
-          <div className="tour-blocker" style={rectStyle(blockers.top)} />
-          <div className="tour-blocker" style={rectStyle(blockers.bottom)} />
-          <div className="tour-blocker" style={rectStyle(blockers.left)} />
-          <div className="tour-blocker" style={rectStyle(blockers.right)} />
-        </>
-      ) : (
-        <div className="tour-blocker tour-blocker--full" />
-      )}
-      {rect && blockers && !missing && (
-        <div
-          className="tour-highlight"
-          style={{
-            left: rect.x - 4,
-            top: rect.y - 4,
-            width: rect.width + 8,
-            height: rect.height + 8,
-          }}
+      <svg
+        className="tour-shade-svg"
+        width={viewport.width}
+        height={viewport.height}
+        viewBox={`0 0 ${viewport.width} ${viewport.height}`}
+        aria-hidden="true"
+      >
+        {shadePath ? (
+          <path d={shadePath} fillRule="evenodd" />
+        ) : (
+          <rect width={viewport.width} height={viewport.height} />
+        )}
+      </svg>
+      {highlightPath && (
+        <svg
+          className="tour-highlight-svg"
+          width={viewport.width}
+          height={viewport.height}
+          viewBox={`0 0 ${viewport.width} ${viewport.height}`}
           aria-hidden="true"
-        />
-      )}
-      {rect && blockers && !missing && pointer && (
-        <div className="tour-pointer" style={{ left: pointer.x, top: pointer.y }} aria-hidden="true">
-          <span className="tour-pointer__ripple" />
-          <svg viewBox="0 0 28 28" width="28" height="28">
-            <path
-              d="M6 3.5l14.2 8.8-6.1 1.5 2.6 6.6-2.5 1-2.7-6.7-4.8 4.1L6 3.5Z"
-              fill="var(--accent)"
-              stroke="var(--ink)"
-              strokeWidth="1.4"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
+        >
+          <path d={highlightPath} />
+        </svg>
       )}
       <div
         ref={cardRef}
-        className={`tour-card${placement.side === "center" ? " tour-card--center" : ""}`}
+        className={`tour-card${isCenter ? " tour-card--center" : ""}`}
         style={{ left: placement.left, top: placement.top }}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
+        data-tour-step={step.id}
       >
         {placement.side !== "center" && placement.arrowOffset !== null && (
           <span
@@ -491,12 +545,10 @@ function TourLayer({
           />
         )}
         <div className="tour-head">
-          <span className="tour-step-label">{t("tour.step", { current: progress.current, total: progress.total })}</span>
-          <span className="tour-dots" aria-hidden="true">
-            {TOUR_STEPS.map((item, index) => (
-              <span key={item.id} className={`tour-dot${index === state.index ? " is-current" : ""}${index < state.index ? " is-done" : ""}`} />
-            ))}
+          <span className="tour-chapter-label">
+            {t("tour.chapterLabel", { chapter: progress.chapter.number, title: t(progress.chapter.titleKey) })}
           </span>
+          <span className="tour-step-count">{`${progress.currentInChapter} / ${progress.totalInChapter}`}</span>
           <button
             type="button"
             className="tour-close"
@@ -509,32 +561,127 @@ function TourLayer({
             </svg>
           </button>
         </div>
+        <div className="tour-progress" aria-hidden="true">
+          {TOUR_CHAPTERS.map((item, index) => {
+            const done = state.completedChapters.includes(item.id) || index < progress.chapterIndex;
+            return (
+              <span
+                key={item.id}
+                className={`tour-progress__seg${index === progress.chapterIndex ? " is-current" : ""}${done ? " is-done" : ""}`}
+              />
+            );
+          })}
+        </div>
         <h2 id={titleId} className="tour-title">{title}</h2>
         <p id={descId} className="tour-body">{body}</p>
-        {!missing && step.id === "publish" && !app.remoteReady && app.remoteBlockedReason && (
+        {step.id === "publish-flow" && !app.remoteReady && app.remoteBlockedReason && (
           <p className="tour-note">{app.remoteBlockedReason}</p>
         )}
-        {!missing && actionError && (
-          <p className="tour-error" role="alert">{t("tour.saveNeedsInput")}</p>
+        {isCenter && (
+          <>
+            {step.id === "welcome" && (
+              <>
+                {app.site && (
+                  <p className="tour-site">{t("tour.welcomeSite", { site: app.site.url.replace(/^https?:\/\//, "") })}</p>
+                )}
+                <p className="tour-promise">{t("tour.promise")}</p>
+              </>
+            )}
+            <ol className="tour-map">
+              {TOUR_CHAPTERS.map((item) => {
+                const steps = stepsForChapter(item.id);
+                const first = firstStepIndexForChapter(item.id);
+                const active = item.id === progress.chapter.id;
+                const done = state.completedChapters.includes(item.id) || (isLast && !active);
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`tour-map__item${active ? " is-current" : ""}`}
+                      aria-current={active ? "step" : undefined}
+                      onClick={() => handleJump(first)}
+                    >
+                      <span className="tour-map__num" aria-hidden="true">{item.number}</span>
+                      <span className="tour-map__body">
+                        <span className="tour-map__title">{t(item.titleKey)}</span>
+                        <span className="tour-map__meta">
+                          {done ? t("tour.completed") : t("tour.chapterSteps", { n: steps.length })}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
         )}
+        {missing && step.target && (
+          <p className="tour-error" role="alert">
+            {t("tour.missingTitle")} — {t("tour.missingBody")}
+          </p>
+        )}
+        {menuOpen && directory}
         <div className="tour-actions">
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost tour-skip"
-            onClick={() => onFinish("skipped", { restoreFocus: true })}
-          >
-            {t("tour.skip")}
-          </button>
+          {!isLast && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost tour-exit"
+              onClick={() => onFinish("skipped", { restoreFocus: true })}
+            >
+              {t("tour.exit")}
+            </button>
+          )}
+          {!isCenter && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {t("tour.directory")}
+            </button>
+          )}
           <span className="grow" />
-          {missing ? (
+          {step.id === "welcome" ? (
+            <button type="button" className="btn btn-sm btn-primary" onClick={handleNext}>
+              {t("tour.startTour")}
+            </button>
+          ) : missing && step.target ? (
             <>
               {state.index > 0 && (
                 <button type="button" className="btn btn-sm" onClick={handlePrev}>
-                  {step.id === "publish" ? t("tour.goSave") : t("tour.prev")}
+                  {t("tour.prev")}
+                </button>
+              )}
+              {!isLast && (
+                <button type="button" className="btn btn-sm" onClick={handleNext}>
+                  {t("tour.missingNext")}
                 </button>
               )}
               <button type="button" className="btn btn-sm btn-primary" onClick={retryTarget}>
                 {t("tour.retry")}
+              </button>
+            </>
+          ) : step.id === "finish" ? (
+            <>
+              {state.index > 0 && (
+                <button type="button" className="btn btn-sm" onClick={handlePrev}>
+                  {t("tour.prev")}
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={() => finishAndGo("#/posts/new")}>
+                {t("tour.finishWrite")}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => finishAndGo("#/theme")}>
+                {t("tour.finishTheme")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => onFinish("completed", { restoreFocus: true })}
+              >
+                {t("tour.finish")}
               </button>
             </>
           ) : (
@@ -544,30 +691,14 @@ function TourLayer({
                   {t("tour.prev")}
                 </button>
               )}
-              {step.id === "editor" && (
-                <button type="button" className="btn btn-sm btn--secondary" onClick={focusTargetInput}>
-                  {t("tour.editAction")}
-                </button>
-              )}
-              {step.id === "save-draft" && actionError && (
-                <button type="button" className="btn btn-sm btn--secondary" onClick={handlePrev}>
-                  {t("tour.backToEdit")}
-                </button>
-              )}
-              {isLast ? (
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => onFinish("completed", { restoreFocus: true })}>
-                  {t("tour.finish")}
-                </button>
-              ) : (
-                <button type="button" className="btn btn-sm btn-primary" onClick={handleNext}>
-                  {t("tour.next")}
-                </button>
-              )}
+              <button type="button" className="btn btn-sm btn-primary" onClick={handleNext}>
+                {t("tour.next")}
+              </button>
             </>
           )}
         </div>
         <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {`${t("tour.step", { current: progress.current, total: progress.total })} — ${title}`}
+          {`${t("tour.chapterLabel", { chapter: progress.chapter.number, title: t(progress.chapter.titleKey) })} — ${title}`}
         </div>
       </div>
     </div>

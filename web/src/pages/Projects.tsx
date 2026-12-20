@@ -13,7 +13,7 @@ export function Projects({ app }: { app: AppApi; go?: (path: string) => void }) 
         <h1 className="grow" style={{ margin: 0 }}>
           {t("projects.title")}
         </h1>
-        <a className="btn btn-primary btn-sm" href="#/projects/new">
+        <a className="btn btn-primary btn-sm" href="#/projects/new" data-tour="new-project">
           {t("projects.new")}
         </a>
       </div>

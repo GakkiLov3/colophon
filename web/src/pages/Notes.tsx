@@ -196,7 +196,7 @@ export function Notes({ app, slug, go }: Props) {
       <>
         <h1>{t("notes.title")}</h1>
         <p className="lede">{t("notes.lede")}</p>
-        <section className="card stack">
+        <section className="card stack" data-tour="notes-composer">
           <h2 style={{ margin: 0 }}>{t("notes.unsupportedTitle")}</h2>
           <p style={{ margin: 0 }}>{t("notes.unsupportedBody")}</p>
           <div className="row">
@@ -235,7 +235,7 @@ export function Notes({ app, slug, go }: Props) {
       </div>
       <p className="lede">{t("notes.lede")}</p>
 
-      <section className="card stack note-composer" aria-labelledby="note-composer-title">
+      <section className="card stack note-composer" aria-labelledby="note-composer-title" data-tour="notes-composer">
         <div className="row row--between" style={{ alignItems: "baseline" }}>
           <h2 id="note-composer-title" style={{ margin: 0 }}>
             {editingSlug ? t("notes.editTitle") : t("notes.composerTitle")}

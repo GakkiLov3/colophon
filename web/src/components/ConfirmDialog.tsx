@@ -37,13 +37,13 @@ export function ConfirmDialog({
       <h2 id={titleId} style={{ marginTop: 0 }}>{title}</h2>
       <p id={messageId} className="hint" style={{ marginTop: 0 }}>{message}</p>
       <div className="modal-foot">
-        <button type="button" className="btn btn--secondary" onClick={onCancel}>
+        <button type="button" className="btn btn--secondary" data-autofocus={danger ? true : undefined} onClick={onCancel}>
           {cancelLabel ?? t("common.cancel")}
         </button>
         <button
           type="button"
-          className={`btn ${danger ? "btn-danger" : "btn--primary"}`}
-          data-autofocus
+          className={`btn ${danger ? "btn-danger-solid" : "btn--primary"}`}
+          data-autofocus={danger ? undefined : true}
           onClick={onConfirm}
         >
           {confirmLabel ?? t("common.delete")}

@@ -234,7 +234,7 @@ export function History({ app }: { app: AppApi }) {
       )}
 
       {app.history.length === 0 ? (
-        <p className="hint" role={!app.remoteReady ? "status" : undefined}>
+        <p className="hint" role={!app.remoteReady ? "status" : undefined} data-tour="history-list">
           {!app.remoteReady
             ? app.online
               ? t("history.loginRequired")
@@ -242,7 +242,7 @@ export function History({ app }: { app: AppApi }) {
             : t("history.empty")}
         </p>
       ) : (
-        <ul className="history">
+        <ul className="history" data-tour="history-list">
           {app.history.map((entry) => {
             const planning = planningSha === entry.sha;
             return (

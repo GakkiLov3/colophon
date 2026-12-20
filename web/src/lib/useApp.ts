@@ -80,7 +80,6 @@ import { errorCode, isPermanentSiteError, isUnauthorizedError } from "./boot-pol
 import { pendingNoteSlugs } from "./notes-view";
 import { pollPublishRun } from "./publish-poll";
 import { t } from "./i18n";
-import { POST_SAVED_EVENT, type PostSavedDetail } from "./app-events";
 import { useOnlineStatus } from "./useOnlineStatus";
 import { isBrowserOnline, type OfflineAction } from "./pwa-policy";
 import {
@@ -1116,9 +1115,6 @@ export function useApp(): AppApi {
       const posts = prev.posts.filter((item) => item.slug !== post.slug && item.slug !== oldSlug);
       return { ...prev, posts: [...posts, post].sort((a, b) => b.published.localeCompare(a.published)) };
     });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent<PostSavedDetail>(POST_SAVED_EVENT, { detail: { slug: post.slug } }));
-    }
     return true;
   }, [site, stageMany]);
 

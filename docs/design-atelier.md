@@ -44,3 +44,17 @@
 - `/app/` 返回 200 并加载含 Atelier 样式的新构建；真实登录态下打开概览、主题、编辑文章、站点页面，暖纸背景、衬线标题、森林绿主色与 WYSIWYG 均正常，无错误提示。
 - 本地检查：`@colophon/web` typecheck、build、14 项测试通过，`@colophon/core` 154 项测试通过；落地页 `copy-lint` 0 FAIL（2 条非阻断 WARN）。
 - Cactus 演示站导航纯中文已在线上复核。
+
+
+## HIG 收口（v0.7.2，2026-12-20）
+
+> 本节记录 0.7.2 的 Apple HIG 导向 UX 大优化；规则以 [web/AGENTS.md](../web/AGENTS.md) 为准，证据见 [acceptance-0.7.2.md](./acceptance-0.7.2.md)。
+
+- **可读性与对比度**：Landing 浅色 `--muted` 调为 `#565f57`、`.caps-no` 去掉半透明；三份样式（Landing、`styles.css`、`atelier.css`）字号统一为 rem，`html { font-size: 100% }`，元信息 / 图例 / caption 下限 12px；`web/test/design-tokens.test.ts` 解析明暗 token 断言正文 ≥ 7:1、次要文字 ≥ 4.5:1、强调按钮 ≥ 4.5:1，并扫描字号声明禁止 px 与低于 0.75rem。
+- **语义与可访问**：危险确认框默认聚焦取消（`.btn-danger-solid` 作为确认按钮），冲突弹窗默认聚焦「稍后处理」；模态框默认按 `[data-autofocus]` 选首个焦点目标；`prefers-contrast: more` 加深边线并收窄次要文字，`forced-colors: active` 为控件 / 选中态 / 导览高亮提供系统色可见性；hash 路由切换把焦点移到 `main#main-content`，非教程 / 弹窗场景不抢焦点。
+- **登录 / Setup / 顶栏**：登录与 Setup 共用品牌顶栏（品牌回 `/`、更新日志、三态外观、语言）并包进 `main#main-content`；工作台顶栏收敛为「品牌 / 站点选择器 / 帮助 / 账号菜单」，账号菜单收纳更新日志、反馈、日间 / 夜间 / 跟随系统三态外观、语言、用户名与退出；保留仓库规定的外观开关，默认跟随系统，Landing 保持两态快速切换并写同一 `colophon.mode`。
+- **Setup 首屏**：地址模式、已选主题摘要卡（缩略图、定位、能力摘要）与创建按钮先出现；11 套主题网格、能力清单、保留说明与默认主题入口收进可展开层；连接已有站点保持次要；不改变建站逻辑与默认主题选择。
+- **Landing**：Agent 流程改为动作短语标题（读取站点 / 暂存改写与译文 / 预览并校验 / 确认后发布），工具名降为等宽补充；删除 `#more` 功能卡装饰性 01–06 编号；静态容器去掉 hover 抬升；390×844 收紧分区留白，`empty-band` 清零，`hero-fold` 为保留首屏必需内容的已登记豁免。
+- **视觉与动效**：可交互图标按钮、选择器、导览按钮补按压反馈；`.btn--sm` / `.tour-close` 等目标 ≥ 36px；`prefers-reduced-motion` 覆盖新增过渡与按压位移；发布完成补持久摘要（打开网站 / 安装到桌面）与后台标签页标题完成标记。
+- **全流程只看不写导览**：4 章 17 步替换 0.7.0 六步教程；欢迎 / 收尾为居中章节卡与四章地图；其余为页边批注，不做全屏拦截，点击或 Tab 接管后折叠为「继续导览」胶囊；SVG 遮罩按目标实测四角圆角挖空并绘制 2px 高亮；目录可跳章 / 跳过本章；目标缺失 1.8s 提醒重试 / 上一步 / 下一步，`install-pwa` 可选自动跳过；系统弹窗 / 锁屏 / 冲突 / 远端更新暂停并隐藏；不调用保存 / 发布 / 换主题，不发起教程自己的网络请求；进度只写 `localStorage["colophon.tour.v2.<owner>/<repo>"]`，旧 v1 不迁移。
+- **门禁与边界**：Core / MCP / Web typecheck + tests + build、strict unused；`copy-lint` 0 FAIL / 0 WARN；layout check `1440x900` exit 0 / no findings，`390x844` 仅 `hero-fold` 豁免；真实生产浏览器与 Colophon MCP 只读回归按 AGENTS §5.1 记录；Windows / Edge / Firefox / Safari 与 VoiceOver 真机边界如实写入验收文档。

@@ -47,7 +47,7 @@ export function ProfileEditor({ app }: { app: AppApi }) {
       <h1>{t("profile.title")}</h1>
       <p className="lede">{t("overview.tip")}</p>
 
-      <section className="card stack">
+      <section className="card stack" data-tour="profile-form">
         <div className="field">
           <label htmlFor="name">{t("profile.name")}</label>
           <input autoComplete="off" name="name"
