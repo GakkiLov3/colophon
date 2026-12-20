@@ -769,8 +769,8 @@ const dict = {
   "analytics.open": ["打开完整报表", "Open the full report"],
   "analytics.key": ["只读 API key（只存在这台电脑的这个标签页）", "Read-only API key (kept in this tab only)"],
   "analytics.keyHint": [
-    "在 GoatCounter 的「设置 → API」里生成。不会写进仓库，只在这个标签页有效，关闭标签页后需重填。",
-    "Create it under GoatCounter settings → API. Never written to the repo; kept for this tab and lost when the tab closes.",
+    "在 GoatCounter 右上角账号名 → Preferences → API 里生成只读 key。不会写进仓库，只在这个标签页有效，关闭标签页后需重填。",
+    "Create a read-only key under your GoatCounter account name → Preferences → API. Never written to the repo; kept for this tab and lost when the tab closes.",
   ],
   "analytics.keySave": ["记住到本标签页", "Keep for this tab"],
   "analytics.keySaved": ["已记住", "Kept"],
