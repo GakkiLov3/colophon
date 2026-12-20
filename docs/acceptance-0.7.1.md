@@ -25,7 +25,17 @@
 
 ## 3. 生产验收（双渠道）
 
-（部署后填写真实生产浏览器与 Colophon MCP 证据。）
+- **发布内容与端点**：`colophon-themes` 推送 `6c49082`（`feat(themes): enforce full upstream MIT license notices`）；Colophon 代码提交 `e15a89c`（`feat(core): keep theme upstream MIT notices in generated sites (0.7.1)`）推送 `origin/main`，App CI run `50570579334` `success`。Cloudflare Pages 手动部署 `1ca9b87b`（preview `https://1ca9b87b.colophonapp.pages.dev`，production `https://colophonapp.pages.dev`；产物 `assets/app-j7nwmkAt.js` / `assets/app-BQT3vIbp.css`，SW 缓存 `colophon-shell-5f2d42f35070`）。生产 `/changelog.json` 首条为 `0.7.1`「主题上游 MIT 声明随站点仓库保留」；生产 `/mcp/colophon-mcp.mjs` 含 `an="0.7.1"`（664.8K）；`pnpm mcp:sync-local` 安装 `/Users/gyk/.config/colophon-mcp/server.mjs` 680748 bytes / SHA-256 `73090ec57bb15b79…` / `version: 0.7.1` / 16 工具。
+- **真实生产浏览器渠道（ego-browser，GakkiLov3 生产登录态）**：
+  - 验收前 `colophon-demo` HEAD `8d92f94`，根 `README.md` SHA `41e6f0492e0e28b9e277d605638f3b82be4de88d`、`LICENSE` SHA `08fa51c1bf4ff798cb4d3a77c5a85b727f891a35`，根 `THIRD_PARTY_NOTICES.md` 不存在（GitHub API 404）。
+  - 打开 `https://colophonapp.pages.dev/app/?v=071#/theme`（无横向溢出），点击当前主题 Fuwari 的「更新主题文件」；按钮与帮助入口进入 busy 禁用态，约 11 秒后出现 `已更新，约一分钟后生效。`，按钮恢复可用、帮助入口恢复可用。
+  - 生成 commit `c562571c6cc2953d0bb08eb92dfeea851e00d20e`（`colophon: update theme fuwari`，2026-12-20T02:32:02Z）；该 commit 的 Actions run `50570848040` `success`，生产演示站 `https://gakkilov3.github.io/colophon-demo/` HTTP 200。
+  - 仓库根新增 `THIRD_PARTY_NOTICES.md`（2976 bytes）：含 Fuwari（`fuwari`）说明、`Copyright (c) 2026 Colophon contributors` 完整 MIT、`Upstream theme: https://github.com/saicaca/fuwari`、`Copyright (c) 2024 saicaca` 与完整上游 MIT；根 `README.md` / `LICENSE` SHA 与验收前完全一致；`AGENTS.md` 含 `THIRD_PARTY_NOTICES.md`（随主题同步的许可与上游声明）受管标记。
+- **Colophon MCP 渠道（本地 0.7.1 / 16 工具）**：
+  - `create_site` 创建临时站 `GakkiLov3/colophon-mit-notice-accept-1220`（主题 `fuwari`，提交 `20f10f8` `colophon: apply theme fuwari`）：根 `THIRD_PARTY_NOTICES.md` 含 Fuwari / `Upstream theme: https://github.com/saicaca/fuwari` / `Copyright (c) 2024 saicaca` / `Copyright (c) 2026 Colophon contributors` 与完整 MIT；根 `LICENSE` 为 Colophon contributors MIT、`README.md` 为 Colophon 站点骨架说明；Actions run `50570933069` `success`。
+  - `set_theme` 切换为 `cactus`：提交 `5fd143a57cb05cd1d9409b58bd6538e5e92474cc`（`colophon: switch theme to cactus`）成功；根 `THIRD_PARTY_NOTICES.md` 更新为 Astro Cactus（`cactus`）/ `Upstream theme: https://github.com/chrismwilliams/astro-theme-cactus` / `Copyright (c) 2022 Chris Williams` / 完整 MIT，旧 `fuwari` / `saicaca` 引用数为 0；根 `LICENSE` SHA `471c59c829b17b8fe3c0e0a3ae3fa18e843d9fc2` 与 `README.md` SHA `2bf57d35f78d415802500296e3e2d763fd0d67e5` 与初始提交 `e9f44e8` 完全相同；Actions run `50570989586` `success`。
+  - 清理临时仓 `colophon-mit-notice-accept-1220`：DELETE 返回 HTTP 204，随后 GET 返回 404。
+  - 生产只读回归：`get_site colophon-demo` 返回 profile `林小满`、主题 `fuwari`、17 posts / 5 projects / 35 notes、`lastRun` completed `c562571`；`validate colophon-demo` 为 `ok: true / issues: 0`。
 
 ## 4. 独立复审
 
@@ -37,4 +47,8 @@
 
 ## 5. 最终提交、部署与发布
 
-（最终推送 / CI / 部署 / tag / Release 完成后回写。）
+- 代码 / 主题提交：`colophon-themes` `6c49082`、`Colophon` `e15a89c` 已推送 `main`；App CI run `50570579334` `success`。
+- 生产部署：Cloudflare Pages 手动部署 `1ca9b87b`（`https://colophonapp.pages.dev`，产物 `assets/app-j7nwmkAt.js` / `assets/app-BQT3vIbp.css`，SW 缓存 `colophon-shell-5f2d42f35070`）。
+- 文档回写：本验收文档与 `PLAN.md` / `docs/README.md` 的 0.7.1 交付记录作为 `e15a89c` 之后的文档提交推送；`v0.7.1` tag 指向该最终文档提交。
+- GitHub Release：`https://github.com/GakkiLov3/colophon/releases/tag/v0.7.1`（中英文摘要、验收文档链接、已知边界）；用 `gh release view v0.7.1` 与 `git ls-remote --tags origin v0.7.1` 核对 tag 指向最终提交。
+- 已知边界：既有站点仅在下次通过真实渠道切换主题 /「更新主题文件」时获得 `THIRD_PARTY_NOTICES.md`（不在打开工作台或发布内容时隐式写入）；不追溯重写历史站点；只保证主题源码保留上游声明并在每个站点仓库生成根通知文件，不要求在渲染页面展示可见署名；本次未修改 `colophon-themes` 主题视觉与 0.7.0 教程行为。
