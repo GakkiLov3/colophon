@@ -2,7 +2,7 @@
 
 > 只写**接下来做什么、做到什么程度算完**。已完成版本的细节在 git 历史、GitHub Releases 与 `docs/acceptance-*.md`；约束在 [AGENTS.md](./AGENTS.md)，踩坑在 [LESSONS.md](./LESSONS.md)。
 
-修订：2026-12-20（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。 **0.6.10 人工审核修订已交付**：按逐主题人工审核反馈重做 Starfolio 上游视觉对齐、恢复 Constructa 开屏动画、清理 5 套主题页脚巨型字、修复 Firefly / Whono / Misthaven / Multiterm 视觉与响应式问题，并将 Landing 主题功能清单改为独立浮窗对比表（只对比额外能力，固定表头）；跨主题补齐 1440 / 1024 / 768 / 390 主动审计；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。**0.6.13 界面收尾已交付**：字段标题/说明分行与全工作台下拉框自定义 chevron。**0.7.0 全局新手教程已交付**（2026-12-20）：顶栏 Help / 概览入口、六步从概览到发布按钮、遮罩 / 高亮 / 指针 / 定位 / 目标缺失兜底、未保存与锁屏 / 冲突 / 离线 / 刷新安全暂停、localStorage 进度，真实生产浏览器与独立复审见 [acceptance-0.7.0](./docs/acceptance-0.7.0.md)；下一步 1.0 公开准备范围待确认（§4）。**0.7.1 主题上游 MIT 声明已交付**（2026-12-20）：colophon-themes 全套非模板主题统一 `LICENSE` + `LICENSE.upstream`（上游 URL / 版权行 / 完整 MIT 全文）并由 `check:theme` 强制校验；Colophon 建站、换主题、更新主题文件时在用户仓库根生成 / 替换 `THIRD_PARTY_NOTICES.md`，不覆盖用户根 README / LICENSE；证据见 [acceptance-0.7.1](./docs/acceptance-0.7.1.md)。
+修订：2026-12-20（0.5.4–0.5.8 均已交付并完成双渠道验收；**0.6.0 桌面 PWA 已交付，通过真实生产浏览器 / MCP 回归与四轮独立对抗式复审（最终 PASS）**，验收见 [docs/acceptance-0.6.0.md](./docs/acceptance-0.6.0.md)；双渠道验收见 AGENTS §5.1；**0.6.x 路线细化为 0.6.1–0.6.8 八个逐主题版本 + 0.6.9 主题能力清单与公开打磨，并补齐全站能力边界与 11 套主题横向对比（§3.2）；**能力清单复审已确认：站内搜索、分享 / 二维码 / 复制链接、GitHub 卡片 best-effort 构建增强升为共享地板，评论 / 留言板 / 友链 / 动态 / 独立相册页 / 赞助 / 追番影视追踪明确排除**；**Fuwari 明确保留不退役，与 Firefly 并行作为轻量经典 / 功能旗舰选择**；**0.6.1 Firefly 旗舰主题与共享搜索 / 分享 / GitHub 卡片地板已交付**，验收见 [docs/acceptance-0.6.1.md](./docs/acceptance-0.6.1.md)）；**0.6.1 Firefly、0.6.2 Gyoza、0.6.3 Whono 与 0.6.4 Constructa 均已交付并完成生产双渠道验收**（见 [acceptance-0.6.1](./docs/acceptance-0.6.1.md)、[acceptance-0.6.2](./docs/acceptance-0.6.2.md)、[acceptance-0.6.3](./docs/acceptance-0.6.3.md)、[acceptance-0.6.4](./docs/acceptance-0.6.4.md)），**0.6.1–0.6.9 全部交付**：八个逐主题版本 + 主题能力目录 / Landing 与 App 主题功能清单 / 公开前打磨；下一阶段为 1.0 公开准备（不新增主题或平台业务）。 **0.6.10 人工审核修订已交付**：按逐主题人工审核反馈重做 Starfolio 上游视觉对齐、恢复 Constructa 开屏动画、清理 5 套主题页脚巨型字、修复 Firefly / Whono / Misthaven / Multiterm 视觉与响应式问题，并将 Landing 主题功能清单改为独立浮窗对比表（只对比额外能力，固定表头）；跨主题补齐 1440 / 1024 / 768 / 390 主动审计；证据：[acceptance-0.6.10](./docs/acceptance-0.6.10.md)。**0.6.13 界面收尾已交付**：字段标题/说明分行与全工作台下拉框自定义 chevron。**0.7.0 全局新手教程已交付**（2026-12-20）：顶栏 Help / 概览入口、六步从概览到发布按钮、遮罩 / 高亮 / 指针 / 定位 / 目标缺失兜底、未保存与锁屏 / 冲突 / 离线 / 刷新安全暂停、localStorage 进度，真实生产浏览器与独立复审见 [acceptance-0.7.0](./docs/acceptance-0.7.0.md)；下一步 1.0 公开准备范围待确认（§4）。**0.7.1 主题上游 MIT 声明已交付**（2026-12-20）：colophon-themes 全套非模板主题统一 `LICENSE` + `LICENSE.upstream`（上游 URL / 版权行 / 完整 MIT 全文）并由 `check:theme` 强制校验；Colophon 建站、换主题、更新主题文件时在用户仓库根生成 / 替换 `THIRD_PARTY_NOTICES.md`，不覆盖用户根 README / LICENSE；证据见 [acceptance-0.7.1](./docs/acceptance-0.7.1.md)。**v0.7.2（计划）已编排**：Apple HIG 设计审查与全流程导览 UX 大优化（§3.3.2），合并必修、体验收口、达标项进阶（含替换 0.7.0 六步教程的 4 章 17 步只看不写全流程导览）与验收护栏，作为公开前 UX / 设计收口版本。
 
 ## 0. 现状
 
@@ -11,7 +11,7 @@
 | 应用 / 仓库 | <https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台） / [GakkiLov3/colophon](https://github.com/GakkiLov3/colophon)（MIT） |
 | 演示站 | `colophon-demo`（Fuwari）、`colophon-fuwari`（Fuwari）、`colophon-firefly`（Firefly）、`colophon-gyoza`（Gyoza）、`colophon-whono`（Whono）、`colophon-constructa`（Constructa）、`colophon-starfolio`（Starfolio）、`colophon-misthaven`（Misthaven）、`colophon-zaggonaut`（Zaggonaut）、`colophon-multiterm`（Multiterm）、`colophon-cactus`、`colophon-sphere`（十二站同一人物内容，仅主题不同）、`colophon-theme-template`（模板） |
 | 当前版本 | **0.7.1（主题上游 MIT 声明随站点仓库保留）** —— colophon-themes 每套非模板主题统一保留 Colophon 适配 `LICENSE`（Colophon contributors）与 `LICENSE.upstream`（首行上游仓库 URL + 上游版权声明 + 完整 MIT 许可全文），Fuwari / Firefly / Astro Cactus / Astro Sphere 补齐 `LICENSE.upstream`、Whono 补上游 URL，`check:theme` 强制校验；新建站点、换主题与「更新主题文件」时在用户站点仓库根生成 / 替换 `THIRD_PARTY_NOTICES.md`（Colophon 适配许可 + 当前主题上游声明），不覆盖用户根 README / LICENSE，无上游声明的主题删除旧声明；生成站点 `AGENTS.md` 标记受管；详见 [acceptance-0.7.1](./docs/acceptance-0.7.1.md)；上一版 **0.7.0（全局新手教程）** —— 顶栏「帮助 / Help」与 Overview 引导卡随时启动六步教程（概览 → 文章 → 写新文章 → 编辑区 → 保存到待发布 → 高亮发布按钮）；半透明灰遮罩 + 四块 blocker 挖空目标、高亮 / 指针 / 涟漪、自动定位与 1.8s 目标缺失兜底；点击高亮目标或上一步 / 下一步 / 跳过推进，不自动发布、不增删内容；未保存表单 / 锁屏 / 冲突 / 远端更新 / 系统弹窗 / 刷新 / 路由变化安全暂停或退出；`localStorage` 进度；支持中英 / 明暗 / reduced-motion / 键盘焦点 / 1440–390；详见 [acceptance-0.7.0](./docs/acceptance-0.7.0.md)；上一版 0.6.13（工作台界面收尾） —— Site / Theme 设置字段标题与说明纵向分行（`.field-copy`，3px 间距 / 1.5 行高），修复「头图」等标题与说明粘连；全工作台 7 处 `<select>` 统一自定义 chevron 与右侧留白、补 disabled 态辨识度，不改主题操作文案；详见 [acceptance-0.6.13](./docs/acceptance-0.6.13.md)；0.6.12（P3 边界收口） —— 收口 0.6.11 保留的 P3 项（MCP 全工具取消、Web ConfirmDialog/无障碍/theme-color/旧 Safari、Core workflow 缓存 404 失效、Firefly 1970/transition-all、Constructa loader、Sphere 未使用键、token 端每 isolate 限流与文档回写）；详见 [acceptance-0.6.12](./docs/acceptance-0.6.12.md)；0.6.11（对抗性审查修复） —— 修复 2026-12-19 全量只读对抗性审查发现并保留 `v0.6.10` 历史 tag；详见 §3.2.9 与 [acceptance-0.6.11](./docs/acceptance-0.6.11.md)；上一版 0.6.10（已交付） —— 人工审核修订：Landing 主题卡移除冗长地板功能清单，改为独立「对比全部主题功能」浮窗对比表（11 套主题截图 / 名称 / 定位 × 6 项额外能力，横向 / 纵向滑动、表头与首列固定、键盘 / 双语 / 明暗 / 移动端）；Starfolio 按上游 `webrating/starfolio` 视觉重做（Outfit + Geist Mono、居中单栏、点阵首屏、双列项目卡片、联系卡片、悬浮 Dock）；Constructa 恢复六色板开屏动画（原生 JS / CSS / WAAPI、跳过、减少动效与无 JS 兜底）；Firefly 明暗正文颜色与页脚计数间距、Whono 社交图标、Misthaven 首屏留白、Multiterm 缺花括号导致的 1024 / 768 头部错位、5 套主题页脚巨型装饰字清理；**0.6.9 交付记录** —— 主题能力目录 `capabilities.json` 单一来源、`themes.json` 定位标签与能力登记、Core / MCP `capabilityCatalog`、Landing / App 主题功能展示、新手四步引导、主题能力总表与升级恢复文档；**0.6.8 交付记录** —— Multiterm 终端等宽风格主题；**0.6.7 交付记录** —— Zaggonaut 复古高对比个人站；**0.6.6 交付记录** —— Misthaven 安静极简博客；**0.6.5 交付记录** —— Starfolio 现代开发者作品集；**0.6.4 交付记录** —— Constructa 构成主义作品集；**0.6.3 交付记录** —— Whono 中文极简双栏写作；**0.6.2 交付记录** —— Gyoza 轻盈手作风；**0.6.1 交付记录** —— Firefly 功能旗舰与共享搜索 / 分享 / GitHub 卡片地板；**0.6.0 交付记录** —— 桌面 PWA；0.5.x 历史见 docs/README。 |
-| 下一版 | **待定** —— 0.7.0 / 0.7.1 已交付；新手教程流程后续讨论；1.0 公开准备范围待确认（§4） |
+| 下一版 | **v0.7.2（计划）** —— Apple HIG 设计审查与全流程导览 UX 大优化（§3.3.2）：必修 / 体验收口 / 达标项进阶（4 章 17 步只看不写全流程导览替换 0.7.0 六步教程）/ 验收护栏；1.0 公开准备范围待确认（§4） |
 | 之后 | **1.0 公开准备**（已确认方向：真实 GitHub 账号生产全链路验收硬门槛，不新增主题或平台业务；范围与启动条件待定） |
 | 1.0 之后 | 长期候选：**活的个人作品集**（只记要点，不排期，§3.4） |
 | 历史版本 | [GitHub Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md) |
@@ -30,6 +30,7 @@
 | 可安装、可离线 | manifest / 图标 / 独立窗口安装入口、离线壳与离线提示、用户确认更新 | ✅ 0.6.0 |
 | 数据归用户 | 内容在自己仓库；统计浏览器直连自己的 GoatCounter | ✅ |
 | 小笺 / 活动 | `/notes/` 365 天热力图 + 点击跳当天；工作台概览每日活动热力图 | ✅ 全部主题地板 |
+| 可访问性与阅读 | HIG 文本对比度 / 字号下限 / 键盘与读屏 / 缩放与高对比达标 | ⏳ 0.7.2（计划） |
 
 ## 2. 已交付能力
 
@@ -576,6 +577,49 @@
 - **Core（Colophon）**：新增 `renderThemeNotices` / `themeNoticesChange` 与 `THIRD_PARTY_NOTICES_PATH = "THIRD_PARTY_NOTICES.md"`；`createSite` 与 `applyThemeWithResult` 从主题 `LICENSE` + `LICENSE.upstream` 生成 / 更新用户仓库根 `THIRD_PARTY_NOTICES.md`（含主题名、id、Colophon 适配许可与上游声明全文），换主题时替换为新主题声明，目标主题无 `LICENSE.upstream` 时删除旧声明；`keepPath` 保护该路径并保留根 README / LICENSE 不被覆盖；生成站点 `AGENTS.md` 将该文件列为受管。新增 `core/test/theme-licenses.test.ts` 覆盖渲染、建站、换主题替换 / 删除与根文档保护。
 - **文档与发布**：主仓 README / README.zh / docs/THEME_CONTRACT / PLAN / docs/README / changelog 更新；`web/src/lib/feedback.ts`、`mcp/package.json`、`mcp/src/config.ts`、MCP 测试与产物同步 `0.7.1`；colophon-themes 推送后验证生产新建 / 换主题 / 更新主题文件渠道；docs/acceptance-0.7.1.md、tag / Release 同步。
 
+### 3.3.2 v0.7.2 —— Apple HIG 设计审查与全流程导览 UX 大优化（计划）
+
+> **状态（2026-12-20）**：待执行；已确认编入同一版本，定位为公开前 **UX 大优化版本**。依据 2026-12-20 只读设计审查（Landing Page + Studio App，对照 Apple HIG；参考 `dickwu/apple-design-skill` 方法，未安装）以及同一日审阅确认的新全流程导览设计（替换 0.7.0 的六步真实操作教程）。按 **A 必修 → B 体验收口 → C 达标项进阶（含全新导览）→ D 验收与文档** 执行；A / B 优先，B / C 中改动较小的项可合并提交，但全部纳入 v0.7.2 验收。范围只改 `web/` 的 HTML / CSS / TSX、测试与文档；不改 `core/`、`mcp/`、`colophon-themes`、模板仓或服务端，不改主题契约与桌面优先边界（`useApp` 仅移除仅供旧教程使用的 `POST_SAVED_EVENT` 派发）。
+
+**A. 必修（第一批）**
+
+- **对比度**：Landing 浅色 `--muted` 由 `#626c63` 调为 `#565f57`（与 Atelier 对齐；`--bg-soft #eae3d5` 上 5.19:1、`--bg` 上 5.77:1、`--panel` 上 6.25:1）；能力对比表 `.caps-no`（`web/index.html:297`）去掉 `opacity: .55`，`—` 用满强度 `--muted`（浅 5.77:1 / 深 7.79:1），保留 `.sr-only`；扫描两份 CSS 中 `--muted` 在 `--bg-soft` / 半透明表面上的其它用法。新增 `web/test/design-tokens.test.ts`（沿用 `node --test test/*.test.ts`，不加依赖）：解析三份样式中的明暗 token，断言正文主配对 ≥ 7:1、次要文字在每个声明表面 ≥ 4.5:1（muted 目标 ≥ 5:1）、非文字 / focus ≥ 3:1，并静态断言 `.caps-no` 无 <1 opacity。
+- **模态焦点**：`ConfirmDialog`（`web/src/components/ConfirmDialog.tsx:46`）在危险操作时把 `data-autofocus` 移到取消按钮，确认按钮改用 `.btn-danger-solid`（`styles.css:1466`）；冲突弹窗（`Layout.tsx:597-609`）默认聚焦“稍后处理”而非“使用远端版本”；全量审计 `data-autofocus` 与首个可聚焦控件，破坏性动作永不自动聚焦，Esc 取消、关闭归还焦点；补焦点策略回归（优先抽纯函数 / 配置写单测，至少加静态源码断言）。
+- **字号下限与热力图**：建立 type token——元信息 / 图例 / 月份与星期标签 / caption 下限 12px，功能标签 13px，App 正文 16px、Landing 正文 17px。`atelier.css`：热力图单元由 9–10px 提到 12px（≤1100px 降 11px，沿用 `.activity-scroll` 横向滚动）；月份 / 星期 / 图例 / 总计 / tooltip / 说明全部 12px；格子保留 `role="gridcell"`、方向键与 tooltip。按“数据标记”处理命中区，不做 20–24px 大热区（53 列 × 365 天在 1440 主栏下需要约 1060px，会强制横向滚动；若后续需要大命中区另立近 6 个月 / 横向滚动改版）。Landing `.lh-caption` / `.lh-flowbar` 由 10.5px 提到 12px、`.lh-chip` 文字 ≥ 12px，复核 1440 hero 仍 ≤ 900px；App 11–11.5px 界面小字统一上调（`.eyebrow`、`.site-picker__link`、`.updates-eyebrow`、`.update-version`、`.feedback-counter`、`.tour-step-label`、`.activity-total`、`.note-day__label`、`.site-menu__url` 等）。
+- **登录 / Setup 壳层**：新增统一 Auth 顶栏（左侧品牌链接回 `/`，右侧沿用更新日志 / 外观 / 语言）；`Login` / `Setup` 外层改为 `<main id="main-content">`（`tabIndex={-1}`）并在 `App.tsx` 的 boot / login / setup 分支统一套壳；清理登录卡 `.auth-card--split` 的 `gap: 36px` 视觉空隙；不改变登录与建站逻辑。
+
+**B. 体验收口（第二批）**
+
+- **外观控件**：App 顶栏单图标三态循环改为显式三选控件（跟随系统 / 浅色 / 深色，显示选中态，`aria-checked` / `aria-pressed`），沿用 `colophon.mode` 与 `watchSystem`；可并入顶栏账号 / 更多菜单，但展开后必须一眼看到当前状态与三个选项。Landing 保持两态快速预览并写同一 `colophon.mode`。`web/AGENTS.md` 记录偏差：按仓库规定保留外观开关，默认跟随系统，控件显式化（HIG 建议不提供应用专属外观设置）。
+- **Setup 首屏**：`Setup.tsx` 主题区改为已选主题摘要卡（缩略图 + 名称 + 定位 + 当前能力摘要）+ “更换主题”展开层；11 张主题卡网格、已选能力清单与保留说明收进展开层；创建按钮移到摘要卡之后、完整网格之前，“连接已有站点”保持次要位置；保持 `app.themes[0]?.id ?? DEFAULT_THEME` 默认逻辑；1440×900 与 390×844 首次加载不滚动即可看到地址模式、主题摘要与创建按钮。
+- **Landing Agent 文案**：`web/index.html:719-722` 的 `h3` 由 `get_site` / `upsert_post` 等工具名改为中英动作短语（读取站点、暂存改动、预览并校验、确认发布），工具名降为次要等宽补充；同步 `.taste-skill/copy.md`，`copy-lint` 0 FAIL / 0 WARN。
+- **Landing 390 布局**：`@media (max-width: 620px)` 收紧 `.screen` 上下 padding 与 split 区块间距，消除 `#editor` 尾部约 296px 连续空白带；hero 保留 390×844 首屏的标题 / 导语 / 双 CTA / 数据行 / 预览开头，不强行压进 844；在 1440×900 之外追加 390×844 的 `layout/check` 运行，`empty-band` 清零，`hero-fold` 若确认误报按既有规则写入 `web/.taste-skill/waivers.json`（附理由，≤5 条）并更新 `web/AGENTS.md` 命令。
+- **rem 字号体系**：`html { font-size: 100% }`（16px 基准）；`index.html` / `styles.css` / `atelier.css` 的 `font-size` 与 `font` 简写字号改为 rem 或引用 type token，展示标题用 `clamp(rem, vw, rem)`，行高无单位，border / radius / 间距不强制转换；新增字号下限测试扫描 CSS 字号声明，断言 ≥ 0.75rem（仅装饰元素带理由例外）；200% 页面缩放与 150% 文字设置下无裁切 / 横向溢出。
+- **视觉与交互反馈**：删除 `#more` 功能卡的装饰性 `01–06` 编号（保留 steps / agent-flow / flowbar 的真实序列编号）；移除静态容器 hover 抬升（`.card:hover`、`figure.browser:hover`，`styles.css` 与 `atelier.css` 两处），可点击卡片保留反馈；给 `.icon-btn`、`.modal-close`、`.tour-close`、`.updates-trigger`、`.feedback-trigger`、`.help-trigger`、`.site-picker__toggle` 补 `:active` 按压态；保持 `prefers-reduced-motion` 覆盖新增过渡。
+- **顶栏收敛**：常驻品牌 / 站点选择器 / 帮助 / 账号菜单；更新日志、反馈、外观（三态控件）、语言、用户名、退出收进菜单（`aria-haspopup`、键盘导航、Esc、点击外关闭、焦点归还）；“安装到桌面”继续留在侧栏；帮助入口承载全流程导览的开始 / 继续（第 N 章 · x/y）/ 从头开始 / 选择章节，Overview 引导卡同步。
+- **高对比与强制颜色**：Landing 与 App 补 `@media (prefers-contrast: more)`（加深 `--line` / `--line-strong`、收窄 `--muted` 至接近正文对比、focus outline 3px、禁用态不只靠 0.5 透明度）与 `@media (forced-colors: active)`（控件可见边框用 `currentColor` / 系统色、SVG 用 `currentColor`、选中态不单靠背景色）。
+
+**C. 达标项进阶（同版收尾）**
+
+- **发布完成闭环**：先核对现有 `publishbar` 完成态；补持久“已上线”摘要（发布时间、“打开网站”、“安装到桌面”），标签页在后台时用 `document.title` 加完成标记并在返回时恢复；不抢焦点、不加声音；失败态沿用 `role=alert` 与重试入口；真实发布验收后清理测试内容。
+- **全流程只看不写导览（替换 0.7.0 六步教程）**：定位“从工作台到网站上线，先看一遍再动手”；4 章 17 步覆盖工作台全貌、内容创作（文章 / 小笺 / 作品 / 资料）、站点（设置 / 主题 / 历史）、发布闭环（待发布 / 上线 / 打开网站 / 安装 PWA / 收尾）。**绝不在教程中创建 / 修改 / 删除内容、切换主题、保存草稿或发布**；移除旧 `action` / `terminal` / `POST_SAVED_EVENT` / `savedTransitionSlug` / 保存与待发布依赖，`下一步` 永远可用并自动切换路由（脏表单先走现有未保存守卫）。
+  - **视觉**：欢迎 / 收尾用居中章节卡（带站点名与四章地图），其余为“页边批注”模式；高亮描边与遮罩挖空使用目标实测四角 `border-radius`（胶囊按钮 / 卡片 / 侧栏链接 / 无圆角标题均精确贴合），以 SVG mask 挖洞、2px 强调色 + 柔和光晕；去掉假鼠标指针与点击涟漪；提示卡细连接线自动避让并 clamp 视口；用现有 accent / panel token、rem 字号、reduced-motion / 高对比 / 强制颜色。
+  - **用户接管与安全**：目标外页面轻压暗但不拦截交互；用户点击或 Tab 离开后立即折叠为右下角 `继续导览 · 第 N 章 x/y` 胶囊，用户正常操作，点胶囊恢复；`目录` popover 显示四章、当前章与完成状态，可跳章 / 跳过本章；退出 / 上一步 / 下一步 / 目录按钮 ≥36px；目标缺失约 1.8s 显示重试 / 上一章 / 跳到下一步（仅 `install-pwa` 可选步骤自动跳过）；系统弹窗 / 锁屏 / 冲突 / 远端更新暂停并隐藏，恢复后继续；刷新不续播、无残留遮罩；不发起教程自己的网络请求。
+  - **入口与持久化**：顶栏帮助菜单与 Overview 引导卡手动进入，不在登录 / Setup / 首次访问自动弹全屏；启动门禁沿用 `phase==="ready"` + 站点 + 编辑锁，busy / 冲突 / 远端更新禁用并说明。新键 `localStorage["colophon.tour.v2.<owner>/<repo>"]`（`lastChapterId` / `lastStepId` / `completedChapters` / `updatedAt`），异常吞掉；旧 `v1` 不迁移；登录 / Setup 仅保留一行可展开提示。
+  - **锚点与代码**：保留现有 `data-tour`（`overview-heading` / `nav-posts` / `new-post` / `editor-form` / `post-save` / `publish-button`）并补新增锚点：`overview-preview`、`nav-map`、`overview-inspect`、`publish-status`、`open-site`、`install-pwa`、`notes-composer`、`new-project`、`profile-form`、`site-identity`、`theme-current`、`history-list`。重写 `web/src/lib/tour.ts`（`TOUR_CHAPTERS` / 步骤状态机 / 进度）、`TourOverlay.tsx`、`HelpButton.tsx`（菜单）、`Overview.tsx` 入口、`App.tsx` 控制器、`i18n.ts`（中英全量章节 / 步骤 / 菜单文案）、`atelier.css`（`.tour-*` v2），同步 `web/test/tour.test.ts` 与新增锚点 / 只读断言。
+  - **完成标准**：只用 `下一步` 从帮助走完 4 章 17 步且不输入 / 不保存 / 不发布、`colophon-demo` HEAD 与 pending 不变；胶囊 / 卡片 / 侧栏链接 / 标题四类高亮圆角与 computed radius 一致；页面接管暂停 / 恢复、目录跳章、Esc 焦点归还、键盘 / 读屏、中英明暗、1440 / 1280 / 1024 / 768 / 390、200% 缩放 / 150% 文字、reduced-motion / 高对比 / 强制颜色、系统弹窗 / 锁屏 / 冲突 / 离线 / 脏表单守卫全部验证；独立只读复审 PASS。
+- **读屏与路由焦点**：VoiceOver 实测（Landing 跳转正文、换肤按钮、能力对比与更新日志弹窗；`/app/` 登录页；工作台 Overview / 文章 / 编辑器 / 教程）并记录；hash 路由切换（非初始、非教程驱动场景需专门处理）后把焦点移到 `<main id="main-content">` 或页面 h1，保留 `document.title` 更新，且不与保存锁 / 冲突弹窗 / 教程定位抢焦点；核对所有 icon-only 控件有可访问名称与按压态。
+- **字体跨平台**：审计 Windows 下中文衬线回退（当前 `Georgia, "Songti SC", "STSong", "Noto Serif SC", serif` 可能落到 SimSun），评估打包 Noto Serif SC 中文子集（WOFF2、`font-display: swap`、控制资产体积）或补 `"Source Han Serif SC"` / `"SimSun"` 回退；核对 Windows 中文无衬线回退与 DM Mono 小尺寸可读性；无 Windows 真机则如实记录验证边界。
+- **控件与文案**：`.tour-close` 32→36、`.btn--sm` 34→36、`.md-tool` 保持 30 视觉但工具条间距提到 6px 并按需扩热区（≥36px 目标）；核对 1024 宽度工具条换行；统一 Landing / App 术语与按钮文案（登录 CTA、外观命名、`guard.keepChoosing`、`feedback.tooShort` 的“我们”口吻），保留品牌语气，中英文同步。
+- **平台 / 窗口矩阵**：常规验收补 1280×720、1024×640、150% 页面缩放；App 保持桌面优先、不扩张移动端范围；继续记录 Edge / Firefox / Windows / Safari 安装对话框等真实环境边界。
+
+**D. 护栏、文档与验收**
+
+- **文档**：`web/AGENTS.md` 对齐实际主色（浅色深绿 `#275c48` / 深色薄荷 `#a4d8b6`，注明 `styles.css` 基础层与 Atelier 覆盖层关系），清理与主题无关的旧主色兜底（landing `--lh-stage` 默认、`styles.css` 主色兜底；保留 `--md-note` 等语义色）；写入 type token 与 12px 下限、对比度预算与测试命令、Landing layout check 1440+390、模态初始焦点规则、装饰性编号不用于非序列内容、静态容器不做 hover 抬升、外观开关偏差规则。`docs/design-atelier.md` 增补 HIG 口径；`.taste-skill/copy.md` 随文案同步。
+- **自动门禁**：Core / MCP / Web typecheck + test + build（Core / MCP 虽不改仍回归）；`web/test/design-tokens.test.ts` 与字号下限测试全绿；strict unused；`node --check web/dist/app/sw.js`；Landing `copy-lint` **0 FAIL / 0 WARN**；`layout/check.mjs --sizes 1440x900` **exit 0 / no findings**，追加 390×844 运行（`hero-fold` 豁免按 B 的规则处理）。
+- **真实浏览器验收**：Landing 1440×900（中英 × 明暗）、1024×768、768×1024、390×844（中英 × 明暗）+ 200% 缩放 / 150% 文字，弹窗键盘焦点 / 换肤按钮 / 无横向溢出与空白带；App 1440×900、1280×720、1024×768，登录 / Setup（品牌顶栏、首屏创建按钮、主题摘要 / 展开层、返回 `/`）、工作台（顶栏菜单、三态外观、删除确认默认焦点、冲突弹窗默认焦点、热力图键盘与字号、发布完成闭环、全流程只看不写导览 4 章 17 步与接管暂停 / 目录跳章 / 高亮圆角）、明暗两套；VoiceOver 抽查；按 AGENTS §5.1 做真实生产双渠道验收并分别留存证据（纯呈现按规则记录单渠道语义例外与替代验证）。
+- **退出条件**：独立只读 subagent 对抗式复审 PASS，无未解释 High / Medium / Low；`docs/acceptance-0.7.2.md`、版本 `0.7.2`、`APP_VERSION` / `changelog.json`、README / PLAN / docs、`tag v0.7.2` 与 GitHub Release 同步；如拆批执行，最终验收以全部 A–D 完成为准。
+
 ### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
 > 只保留这个长期方向；放在 1.0 之后，不进入 0.5 / 0.6 / 1.0 的范围。这里只记要点。
@@ -606,6 +650,7 @@
 | 改主题 / 换主题丢内容 | 迁移 + 删除旧主题文件 + 跨主题拒绝；每次真站验证；小笺目录跨主题保护 |
 | 国内访问 GitHub 慢 | GraphQL + 缓存，冷启动 1.7s；接受为前提 |
 | 并发保护拖慢发布 | 只在写路径校验 `expectedParentSha`；远端仅改不同文件时合并确认；冲突保留草稿并给明确选择 |
+| 设计规范回退（对比度 / 小字号 / 布局空白） | `design-tokens` 与字号下限测试、Landing 1440+390 layout check、每版验收清单（0.7.2 起） |
 
 ## 6. 验收（每版通用）
 
@@ -616,6 +661,7 @@
 5. 换主题：内容不丢、URL 不变、设置仍生效。
 6. 每个子阶段由独立 subagent 做对抗式验收并留存证据。
 7. 双渠道验收：真实生产浏览器（Ego Browser / CUA Driver）与 Colophon MCP 都必须覆盖并分别留存证据；只有 [AGENTS.md](./AGENTS.md) §5.1 的两类显式单渠道语义例外可豁免对应渠道，且必须在验收记录写明理由与替代验证。
+8. 设计 / 可访问性门禁：`design-tokens` / 字号下限测试；Landing `copy-lint` 0 FAIL / 0 WARN 与 layout check 1440×900（0.7.2 起追加 390×844，`hero-fold` 豁免须写明理由）；真实浏览器 1440 / 1280×720 / 1024 / 768 / 390 × 明暗 × 中英 + 200% 缩放 / 150% 文字 + VoiceOver 抽查。
 
 各版本证据归档在 `docs/acceptance-*.md`，索引见 [docs/README.md](./docs/README.md)；全仓审计加固见 [docs/audit-0.4.x.md](./docs/audit-0.4.x.md)。已完成版本的过程与数字不重复写进本文件。
 
