@@ -67,3 +67,14 @@
 - 最终 App CI：`50578211924`（`697b77d`）、`50578450410`（`11a6b70`）、`50579169407`（`f5b208e`）均 **success**；教程 Actions：`50577885688`（`c9b25af`）、`50579137509`（`7eaa91d`）均 **success**。
 - 最终 Cloudflare Pages 部署：`6ec98fc6`（`https://colophonapp.pages.dev`），资源与 SW 见 §2；`colophon-demo` 线上最新提交 `7eaa91d`，四篇教程页面 200。
 - 最终验收文档提交即 `v0.7.3` tag 指向的提交；GitHub Release：`https://github.com/GakkiLov3/colophon/releases/tag/v0.7.3`。本地 `pnpm verify` exit 0、Landing 门禁与真实生产浏览器 / MCP 回归见 §1–§4。
+
+
+## 后发布内容修正（2026-12-20，`v0.7.3` tag 之后）
+
+用户复查两篇教程时发现中文 SEO 教程的站外链接错误：裸 URL 紧邻中文标点与文字时被 Markdown 自动链接吞入标点（例如 Bing 链接实际指向 `https://www.bing.com/webmasters），用`），同时人工复核补充了若干准确性问题。已通过 Colophon MCP 修正并发布：
+
+- `colophon-demo` commit `09a8fb6a9dfb4fe604fe2f3bc637632ae9a33b48`（previous `7eaa91dd9b569765bc39a33a3e4c6fa001dd045b`，4 files：两篇主条目 + 两篇英文译文），`preview_changes` 4 条 update，`validate` `ok:true` / errors 0 / warnings 0 / issues 0，`publish confirm=true`；Actions run `50580017366` **success**；`get_site` 19 posts / 5 projects / 35 notes / pending 0，`lastRun` `09a8fb6` success。
+- 四篇教程的所有站外 URL 改为显式 Markdown 链接；线上核对 `<article>` 内 10 处外部 `<a>` 的 `href` 与链接文字完全一致、无标点/文字混入（SEO zh / en 各 2 处，GoatCounter zh / en 各 3 处），5 个官方目标 URL 均 HTTP 200。
+- 中文 SEO 教程：Google「请求建立索引」改为当前界面用语「请求编入索引」；中英文开头明确「不填验证码也能正常访问，搜索引擎仍可能自行发现收录；验证不是上线或收录前提」，避免误导。
+- 两篇教程继续核对 App 实际控件与文案一致（保存主题设置、验证码字段、只读 API key、记住到本标签页 / 忘记、打开完整报表、GoatCounter 子域名与 sessionStorage 生命周期）；其余字段、选项、导览、core / MCP / 服务端 / 主题未改。
+- 本次为已发布教程内容热修，不改变版本号；`v0.7.3` tag 仍指向发布时的 `7ee4094`。
