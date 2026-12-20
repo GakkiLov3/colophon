@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.7.0**（全局新手教程；16 个 MCP 工具；11 套主题；桌面 PWA）。顶栏「帮助」与概览引导卡可随时打开六步新手教程，从概览一路走到高亮的「发布」按钮：高亮真实控件、跟随真实导航与保存推进，绝不自动发布或改动内容，跳过 / 完成也不会清理待发布草稿。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.7.1**（主题上游 MIT 声明随站点仓库保留；16 个 MCP 工具；11 套主题；桌面 PWA）。每套非模板主题保留 Colophon 适配主题的 `LICENSE` 与 `LICENSE.upstream`（上游仓库 URL、版权声明与完整 MIT 许可全文）；Colophon 新建站点、换主题与「更新主题文件」时会把当前主题的许可与上游声明写入用户仓库根目录的 `THIRD_PARTY_NOTICES.md`。0.7.0 的顶栏「帮助」与概览引导卡六步教程保持不变。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 
@@ -66,7 +66,7 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 
 ## License
 
-MIT（见 [LICENSE](./LICENSE)）。主题是各自上游项目的 MIT fork；你写的站点内容归你自己。
+MIT（见 [LICENSE](./LICENSE)）。主题基于各自以 MIT 许可发布的上游项目改造：每套主题保留 Colophon 适配主题的 `LICENSE` 与 `LICENSE.upstream`；每个由 Colophon 生成的站点在根目录 `THIRD_PARTY_NOTICES.md` 携带当前主题的许可与上游版权声明（换主题 / 更新主题文件时同步更新）。你写的站点内容归你自己。
 
 ## 主题能力
 

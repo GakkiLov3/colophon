@@ -29,7 +29,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.7.0** (Global getting-started tour release with 16 MCP tools, 11 themes and an installable desktop PWA). Click **Help** in the studio topbar or **Start the tour** on the Overview guide card for a six-step walkthrough from the studio to the highlighted Publish button: the tour highlights real controls, advances only on navigation, real saves or explicit steps, never publishes on its own, and leaves pending drafts untouched. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.7.1** (Theme upstream MIT notices release with 16 MCP tools, 11 themes and an installable desktop PWA). Every non-template theme keeps its Colophon adaptation `LICENSE` and `LICENSE.upstream` (upstream URL, copyright notice and full MIT text), and Colophon now writes the current theme's license and upstream notice into each generated site's `THIRD_PARTY_NOTICES.md` on site creation, theme switch and theme-file update. The 0.7.0 guided tour from **Help** in the topbar or **Start the tour** on the Overview guide card is unchanged. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 
@@ -66,7 +66,7 @@ Maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are in Chinese.
 
 ## License
 
-MIT (see [LICENSE](./LICENSE)). Themes are MIT-licensed forks of their upstream projects; the content you write belongs to you.
+MIT (see [LICENSE](./LICENSE)). Themes are adapted from MIT-licensed upstream projects: each theme keeps its Colophon adaptation `LICENSE` and `LICENSE.upstream`, and every Colophon-generated site carries the current theme's license and upstream copyright notice in `THIRD_PARTY_NOTICES.md` (updated on theme switch / theme-file update). The content you write belongs to you.
 
 ## Theme capabilities
 

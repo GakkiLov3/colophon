@@ -22,7 +22,7 @@ import {
 import { getLatestRun } from "./runs";
 import { commitChanges, commitChangesDetailed, type CommitOptions, type CommitResult, type FileChange } from "./publish";
 import { getBranchHead } from "./concurrency";
-import { getThemeFiles, getThemePaths, getThemeRegistry } from "./themes";
+import { getThemeFiles, getThemePaths, getThemeRegistry, type ThemeInfo } from "./themes";
 import { getSiteStateGraphQL } from "./graphql-site";
 import { parseManifestText, parseManifestValue } from "./validate";
 import type { Site, SiteManifest, SiteState } from "./types";
@@ -155,13 +155,64 @@ export async function listSites(gh: GitHub): Promise<SiteSummary[]> {
 }
 
 export const THEME_SNAPSHOT_PATH = ".colophon/theme-files.json";
+export const THIRD_PARTY_NOTICES_PATH = "THIRD_PARTY_NOTICES.md";
+
+function isThemeNoticesPath(path: string): boolean {
+  return !path.includes("/") && /^third[-_ ]party[-_ ]notices\.md$/i.test(path);
+}
 
 /** 主题目录里的根 README/LICENSE 属于主题源码说明，不能覆盖用户站点的根文档。 */
 function isThemeRootDoc(path: string): boolean {
   return (
     !path.includes("/") &&
-    (/^readme(?:\.[^/]*)?\.md$/i.test(path) || /^(?:license|copying)(?:\.[^/]*)?$/i.test(path))
+    (/^readme(?:\.[^/]*)?\.md$/i.test(path) ||
+      /^(?:license|copying)(?:\.[^/]*)?$/i.test(path) ||
+      isThemeNoticesPath(path))
   );
+}
+
+interface ThemeFile {
+  path: string;
+  content: { base64: string };
+}
+
+function themeRootFile(files: ThemeFile[], path: string): string | null {
+  const target = path.toLowerCase();
+  const file = files.find((item) => !item.path.includes("/") && item.path.toLowerCase() === target);
+  if (!file) return null;
+  const text = fromBase64(file.content.base64).trim();
+  return text ? `${text}\n` : null;
+}
+
+/**
+ * 生成用户站点随仓库保留的主题许可与上游声明。
+ * 主题代码会从 colophon-themes 复制进每个用户站点仓库，因此不能只把上游 LICENSE
+ * 留在主题源仓库的根目录里被 root-doc 过滤掉；这里把当前主题及其上游声明写成
+ * 仓库根目录的独立文件，切换 / 更新主题时由 applyTheme 一并替换。
+ */
+export function renderThemeNotices(theme: Pick<ThemeInfo, "id" | "name">, files: ThemeFile[]): string | null {
+  const upstreamLicense = themeRootFile(files, "LICENSE.upstream");
+  if (!upstreamLicense) return null;
+  const themeLicense = themeRootFile(files, "LICENSE");
+  if (!themeLicense) {
+    throw new CoreError("template_unavailable", `主题 ${theme.id} 缺少 LICENSE，无法生成上游许可声明。`);
+  }
+  const lines = [
+    "# 主题许可与第三方声明 / Theme License & Third-Party Notices",
+    "",
+    `本仓库包含基于上游开源项目改造的 Colophon 主题 **${theme.name}**（\`${theme.id}\`）代码，按 MIT 许可分发。以下保留 Colophon 适配主题的许可，以及上游项目的版权声明与完整 MIT 许可全文；本仓库自身的许可同时见根目录 \`LICENSE\`。`,
+    "",
+    `This repository contains code for the Colophon theme **${theme.name}** (\`${theme.id}\`), adapted from an upstream open-source project under the MIT License. The Colophon adaptation license and the upstream copyright notice with the full MIT license text are reproduced below. The repository's own license is also in the root \`LICENSE\`.`,
+    "",
+  ];
+  lines.push("## Colophon 适配主题许可 / Colophon theme license", "", themeLicense.trim(), "");
+  lines.push("## 上游项目许可 / Upstream license", "", upstreamLicense.trim(), "");
+  return `${lines.join("\n")}\n`;
+}
+
+export function themeNoticesChange(theme: Pick<ThemeInfo, "id" | "name">, files: ThemeFile[]): FileChange | null {
+  const content = renderThemeNotices(theme, files);
+  return content === null ? null : { path: THIRD_PARTY_NOTICES_PATH, content };
 }
 
 function themeSnapshotContent(themeId: string, files: string[]): string {
@@ -301,6 +352,8 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
       .filter((file) => file.path !== AGENTS_GUIDE_PATH)
       .map((file) => ({ path: file.path, content: file.content }));
     if (guide) changes.push(guide);
+    const notices = themeNoticesChange(theme, allFiles);
+    if (notices) changes.push(notices);
     changes.push({
       path: THEME_SNAPSHOT_PATH,
       content: themeSnapshotContent(theme.id, files.map((file) => file.path)),
@@ -505,9 +558,9 @@ export async function applyThemeWithResult(
   if (state.broken?.some((item) => item.path === OPTIONS_PATH)) {
     throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON 对象，请先修复后再换主题或更新主题文件。");
   }
-  const files = (await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir)).filter(
-    (file) => !isThemeRootDoc(file.path),
-  );
+  const allFiles = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
+  const files = allFiles.filter((file) => !isThemeRootDoc(file.path));
+  const notices = themeNoticesChange(theme, allFiles);
 
   const manifestFile = files.find((file) => file.path === ".site.json");
   if (!manifestFile) throw new CoreError("invalid_manifest", "目标主题缺少 .site.json。");
@@ -587,6 +640,20 @@ export async function applyThemeWithResult(
     const merged = normalizeLangOption(pruneOptionsForManifest(state.options ?? {}, target), target);
     if (JSON.stringify(merged) !== JSON.stringify(state.options ?? {})) {
       changes.push({ path: "src/data/site.json", content: `${JSON.stringify(merged, null, 2)}\n` });
+    }
+  }
+
+  // 当前主题随仓库携带的上游许可声明：有则更新，目标主题没有时删除旧声明（不覆盖用户根文档）。
+  // 用现有 blob 列表做大小写不敏感匹配，历史仓库里不同大小写 / 分隔符的根通知文件也要替换或清理。
+  const existingNoticePaths = existingBlobs.filter((entry) => isThemeNoticesPath(entry.path)).map((entry) => entry.path);
+  if (notices) {
+    changes.push(notices);
+    for (const path of existingNoticePaths) {
+      if (path !== THIRD_PARTY_NOTICES_PATH) changes.push({ path, content: null });
+    }
+  } else {
+    for (const path of existingNoticePaths) {
+      changes.push({ path, content: null });
     }
   }
 

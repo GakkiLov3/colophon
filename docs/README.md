@@ -55,6 +55,7 @@
 | [acceptance-0.6.12.md](./acceptance-0.6.12.md) | 0.6.12：P3 边界收口（MCP 全工具取消与 owner 校验、Core workflow 缓存失效、Web ConfirmDialog/无障碍/限流、主题清理与发布证据） |
 | [acceptance-0.6.13.md](./acceptance-0.6.13.md) | 0.6.13：工作台表单收尾（字段标题/说明分行、全工作台 7 处下拉框自定义箭头与右侧留白、disabled 态；不改主题操作文案） |
 | [acceptance-0.7.0.md](./acceptance-0.7.0.md) | 0.7.0：全局新手教程（顶栏帮助 / 概览入口、六步到发布按钮、遮罩高亮与点击目标、未保存 / 锁屏 / 离线 / 刷新边界、真实生产浏览器与 MCP 只读回归、独立复审） |
+| [acceptance-0.7.1.md](./acceptance-0.7.1.md) | 0.7.1：主题上游 MIT 声明随站点仓库保留（11 套主题 LICENSE / LICENSE.upstream 校验、建站 / 换主题 / 更新主题文件生成 THIRD_PARTY_NOTICES.md、生产双渠道验收） |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

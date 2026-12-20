@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.7.1",
+    "version": "0.7.1",
+    "publishedAt": "2026-12-20T02:45:00Z",
+    "title": {
+      "zh": "主题上游 MIT 声明随站点仓库保留",
+      "en": "Theme upstream MIT notices travel with every site repository"
+    },
+    "highlights": {
+      "zh": [
+        "colophon-themes 每套非模板主题统一保留 `LICENSE`（Colophon 适配主题的 MIT 许可）与 `LICENSE.upstream`（上游仓库 URL、版权声明与完整 MIT 许可全文）；Fuwari / Firefly / Astro Cactus / Astro Sphere 补齐 `LICENSE.upstream`，Whono 补上上游 URL，`check:theme` 强制校验两份许可与完整 MIT 文本。",
+        "新建站点、换主题与「更新主题文件」时，Colophon 会在用户仓库根目录生成或更新 `THIRD_PARTY_NOTICES.md`，携带当前主题的 Colophon 适配许可与上游项目的版权声明和完整 MIT 许可全文，不再因主题根文档过滤而丢失；切换主题时同步替换为新主题声明，没有上游声明的主题会删除旧声明，不覆盖用户自己的根 README / LICENSE。",
+        "用户站点 `AGENTS.md` 将 `THIRD_PARTY_NOTICES.md` 标记为随主题维护的受管文件；主仓 README / THEME_CONTRACT 与 colophon-themes 文档同步说明上游 MIT 声明义务。0.7.0 新手教程行为不变。"
+      ],
+      "en": [
+        "Every non-template theme in colophon-themes now keeps a Colophon adaptation `LICENSE` and `LICENSE.upstream` (upstream repository URL, copyright notice and full MIT license text). Fuwari, Firefly, Astro Cactus and Astro Sphere gain `LICENSE.upstream`; Whono gains its upstream URL; `check:theme` enforces both license files and the complete MIT text.",
+        "On site creation, theme switch and theme-file update, Colophon writes or replaces `THIRD_PARTY_NOTICES.md` in the user's repository root with the current theme's Colophon adaptation license and the upstream copyright notice and full MIT license text, so the notice is no longer lost to theme root-doc filtering. Switching themes replaces the notice; themes without an upstream notice remove the stale file; user root README / LICENSE files are never overwritten.",
+        "Generated site `AGENTS.md` marks `THIRD_PARTY_NOTICES.md` as a theme-managed file, and the main README / THEME_CONTRACT and colophon-themes docs explain the upstream MIT attribution obligation. The 0.7.0 guided tour behaviour is unchanged."
+      ]
+    }
+  },
+  {
     "id": "0.7.0",
     "version": "0.7.0",
     "publishedAt": "2026-12-20T02:40:00Z",
