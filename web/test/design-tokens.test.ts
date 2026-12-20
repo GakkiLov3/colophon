@@ -129,6 +129,16 @@ test("0.7.2 shells and controls are present with keyboard-sized targets", () => 
   assert.match(tourClose, /height:\s*36px/);
 });
 
+test("account menu row actions reset native button chrome and align with the topbar trigger", () => {
+  const account = read("../src/components/AccountMenu.tsx");
+  assert.match(account, /<UpdatesButton className="icon-btn account-menu__item" \/>/);
+  const rows = /\.account-menu__panel \.updates-trigger,\s*\.account-menu__panel \.feedback-trigger\s*\{([^}]*)\}/.exec(atelier)?.[1] ?? "";
+  assert.match(rows, /border:\s*0;/);
+  assert.match(rows, /background:\s*transparent;/);
+  assert.match(rows, /color:\s*var\(--muted\);/);
+  assert.match(rows, /cursor:\s*pointer;/);
+});
+
 test("destructive dialogs keep cancel focused and auth shells wrap main landmarks", () => {
   const confirm = read("../src/components/ConfirmDialog.tsx");
   const layout = read("../src/components/Layout.tsx");

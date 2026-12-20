@@ -128,7 +128,7 @@ export function AccountMenu({
           </button>
         </div>
         <div className="account-menu__links">
-          <UpdatesButton className="account-menu__item" />
+          <UpdatesButton className="icon-btn account-menu__item" />
           {!app.needsLogin && <FeedbackButton app={app} />}
         </div>
         <div className="account-menu__foot">
