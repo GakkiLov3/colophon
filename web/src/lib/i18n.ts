@@ -374,12 +374,12 @@ const dict = {
   "site.shareSiteTitle": ["我的网站", "My site"],
   "site.guideLink": ["查看教程", "View guide"],
   "site.seoGuideAria": [
-    "查看搜索引擎设置教程（在新标签页打开）",
-    "Read the search engine setup guide (opens in a new tab)",
+    "查看教程：搜索引擎设置（在新标签页打开）",
+    "View guide: search engine setup (opens in a new tab)",
   ],
   "site.analyticsGuideAria": [
-    "查看 GoatCounter 接入教程（在新标签页打开）",
-    "Read the GoatCounter setup guide (opens in a new tab)",
+    "查看教程：GoatCounter 接入（在新标签页打开）",
+    "View guide: GoatCounter setup (opens in a new tab)",
   ],
   "theme.compareOpen": ["对比全部主题功能", "Compare all theme features"],
   "theme.compareEyebrow": ["主题能力", "Theme capabilities"],

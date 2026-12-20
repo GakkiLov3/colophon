@@ -61,6 +61,6 @@ test("Site page exposes two section-level external guide links with distinct lab
   assert.match(guide, /font-size:\s*0\.8125rem/);
   const i18n = read("../src/lib/i18n.ts");
   assert.match(i18n, /"site\.guideLink": \["查看教程", "View guide"\]/);
-  assert.match(i18n, /"site\.seoGuideAria":/);
-  assert.match(i18n, /"site\.analyticsGuideAria":/);
+  assert.match(i18n, /"site\.seoGuideAria": \[\s*"查看教程：搜索引擎设置（在新标签页打开）",\s*"View guide: search engine setup \(opens in a new tab\)",/);
+  assert.match(i18n, /"site\.analyticsGuideAria": \[\s*"查看教程：GoatCounter 接入（在新标签页打开）",\s*"View guide: GoatCounter setup \(opens in a new tab\)",/);
 });
