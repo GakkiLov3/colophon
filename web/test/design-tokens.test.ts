@@ -129,6 +129,14 @@ test("0.7.2 shells and controls are present with keyboard-sized targets", () => 
   assert.match(tourClose, /height:\s*36px/);
 });
 
+test("share preview image uses its 1200/630 aspect ratio instead of the HTML height hint", () => {
+  const image = /\.share-card__image\s*\{([^}]*)\}/.exec(styles)?.[1] ?? "";
+  assert.match(image, /height:\s*auto/);
+  assert.match(image, /object-fit:\s*cover/);
+  const box = /\.share-card__image,\s*\.share-card__placeholder\s*\{([^}]*)\}/.exec(styles)?.[1] ?? "";
+  assert.match(box, /aspect-ratio:\s*1200\s*\/\s*630/);
+});
+
 test("account menu row actions reset native button chrome and align with the topbar trigger", () => {
   const account = read("../src/components/AccountMenu.tsx");
   assert.match(account, /<UpdatesButton className="icon-btn account-menu__item" \/>/);

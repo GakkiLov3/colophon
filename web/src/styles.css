@@ -1537,7 +1537,7 @@ html[data-theme="dark"] .btn-danger-solid { color: #171716; }
   aspect-ratio: 1200 / 630;
   background: var(--surface);
 }
-.share-card__image { object-fit: cover; }
+.share-card__image { height: auto; object-fit: cover; }
 .share-card__placeholder {
   display: flex;
   flex-direction: column;
