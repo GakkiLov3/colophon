@@ -63,4 +63,7 @@ test("Site page exposes two section-level external guide links with distinct lab
   assert.match(i18n, /"site\.guideLink": \["查看教程", "View guide"\]/);
   assert.match(i18n, /"site\.seoGuideAria": \[\s*"查看教程：搜索引擎设置（在新标签页打开）",\s*"View guide: search engine setup \(opens in a new tab\)",/);
   assert.match(i18n, /"site\.analyticsGuideAria": \[\s*"查看教程：GoatCounter 接入（在新标签页打开）",\s*"View guide: GoatCounter setup \(opens in a new tab\)",/);
+  // 只读 key 存在 sessionStorage（刷新保留、关标签页清除），提示不能误导为刷新即丢。
+  assert.match(i18n, /"analytics\.keyHint": \[\s*"在 GoatCounter 的「设置 → API」里生成。不会写进仓库，只在这个标签页有效，关闭标签页后需重填。",\s*"Create it under GoatCounter settings → API\. Never written to the repo; kept for this tab and lost when the tab closes\."/);
+  assert.doesNotMatch(i18n, /刷新标签页就要重填/);
 });
