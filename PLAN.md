@@ -626,7 +626,7 @@
 - **A 必修**：对比度 token 与 `.caps-no` 去透明；rem 字号体系与 12px 下限；`web/test/design-tokens.test.ts` 自动断言；危险确认默认取消 / 冲突默认稍后；登录 / Setup 品牌顶栏与 `main#main-content`。
 - **B 体验收口**：三态外观（`aria-pressed`）与账号菜单；Setup 首屏地址 / 主题摘要与创建按钮、可展开主题网格；Landing Agent 动作标题、390 `empty-band` 清零与 `hero-fold` 豁免；静态容器去 hover 抬升、装饰编号清理、按压反馈；帮助菜单与全流程导览。
 - **C 达标项进阶**：4 章 17 步只看不写导览（`tour.ts` / `TourOverlay.tsx` / `HelpButton.tsx` / `Overview.tsx` / `App.tsx` / `i18n.ts` / `atelier.css`），SVG 实测圆角、页边批注、接管胶囊、目录跳章、1.8s 兜底、optional 自动跳过、守卫确认后继续推进、系统弹窗 / 锁屏 / 远端更新暂停、脏表单守卫、离线本地导览；发布完成摘要与后台标签页标题标记；hash 路由焦点移入主内容；热力图 12px 与键盘方向键；控件 ≥36px 目标与跨平台字体回退；术语 / 按钮文案统一。
-- **D 验收**：`pnpm verify`、Landing `copy-lint` 0 FAIL / 0 WARN、`layout/check.mjs` 1440×900 无发现与 390×844 仅 `hero-fold` 豁免；真实生产浏览器覆盖 Landing 16 组合、App 1440/1280/1024/768/390、明暗 / 中英 / reduced-motion、Setup / Login、账号菜单、三态外观、17 步导览、接管、目录、未保存守卫、系统弹窗、锁屏接管、离线；MCP 只读回归（0.7.2 / 16 工具 / `get_site` / `validate`）；独立只读复审与 `v0.7.2` tag / GitHub Release 同步。
+- **D 验收**：`pnpm verify`、Landing `copy-lint` 0 FAIL / 0 WARN、`layout/check.mjs` 1440×900 无发现与 390×844 仅 `hero-fold` 豁免；真实生产浏览器覆盖 Landing 16 组合、App 1440/1280/1024/768/390 + 1024×640 / 150% 文字、明暗 / 中英 / reduced-motion、Setup / Login、账号菜单、三态外观、17 步导览、接管、目录（含发布章跳过本章）、未保存守卫、系统弹窗、锁屏接管、离线、热力图 12px / 11px 与方向键；MCP 只读回归（0.7.2 / 16 工具 / `get_site` / `validate`）；独立只读复审首轮 3 Medium / 10 Low 全部修复后复审 PASS；最终提交 `0a4adb6`、CI、部署 `d8923ee7`、`v0.7.2` tag / GitHub Release 与 [acceptance-0.7.2](./docs/acceptance-0.7.2.md) 同步。
 
 ### 3.4 1.0 之后（长期候选，不排期）—— 活的个人作品集（Live Portfolio）
 
