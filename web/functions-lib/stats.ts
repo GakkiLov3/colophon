@@ -29,6 +29,7 @@ export interface StatsEnv {
   STATS_DB?: D1DatabaseLike;
   STATS_HASH_SECRET?: string;
   STATS_ADMIN_TOKEN?: string;
+  GOATCOUNTER_API_TOKEN?: string;
 }
 
 export interface PagesContext {
@@ -505,4 +506,221 @@ export async function buildStatsReport(
       },
     },
   };
+}
+
+export const GOATCOUNTER_SITE_CODE = "colophonapp";
+export const GOATCOUNTER_DASHBOARD_URL = `https://${GOATCOUNTER_SITE_CODE}.goatcounter.com`;
+const GOATCOUNTER_API_BASE = `${GOATCOUNTER_DASHBOARD_URL}/api/v0`;
+const GOATCOUNTER_LIMIT = 10;
+const GOATCOUNTER_TIMEOUT_MS = 5_000;
+const GOATCOUNTER_MIN_INTERVAL_MS = 300;
+
+export interface GoatCounterEntry {
+  name: string;
+  count: number;
+}
+
+export interface GoatCounterPage {
+  path: string;
+  title: string;
+  count: number;
+}
+
+export interface GoatCounterDaily {
+  day: string;
+  count: number;
+}
+
+export interface GoatCounterPanel {
+  configured: boolean;
+  available: boolean;
+  code: string;
+  dashboardUrl: string;
+  total: number | null;
+  daily: GoatCounterDaily[];
+  pages: GoatCounterPage[];
+  refs: GoatCounterEntry[];
+  browsers: GoatCounterEntry[];
+  systems: GoatCounterEntry[];
+  locations: GoatCounterEntry[];
+  languages: GoatCounterEntry[];
+  reason?: "not_configured" | "unavailable";
+}
+
+function nonNegativeCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+}
+
+export function parseGoatCounterTotal(
+  payload: unknown,
+  startDay?: string,
+  endDay?: string,
+): { total: number; daily: GoatCounterDaily[] } | null {
+  if (!isRecord(payload)) return null;
+  if (payload.total === undefined && !Array.isArray(payload.stats)) return null;
+  const parsedTotal = payload.total === undefined ? null : nonNegativeCount(payload.total);
+  if (payload.total !== undefined && parsedTotal === null) return null;
+  const daily: GoatCounterDaily[] = [];
+  const rawStats = Array.isArray(payload.stats) ? payload.stats : [];
+  for (const row of rawStats) {
+    if (!isRecord(row)) continue;
+    const day = typeof row.day === "string" ? row.day : "";
+    const count = nonNegativeCount(row.daily);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || count === null) continue;
+    if (startDay && day < startDay) continue;
+    if (endDay && day > endDay) continue;
+    daily.push({ day, count });
+  }
+  daily.sort((a, b) => a.day.localeCompare(b.day));
+  const total = parsedTotal ?? daily.reduce((sum, row) => sum + row.count, 0);
+  return { total, daily };
+}
+
+export function parseGoatCounterStats(payload: unknown): GoatCounterEntry[] {
+  if (!isRecord(payload) || !Array.isArray(payload.stats)) return [];
+  const entries: GoatCounterEntry[] = [];
+  for (const row of payload.stats) {
+    if (!isRecord(row)) continue;
+    const name = typeof row.name === "string" ? row.name.trim() : "";
+    const count = nonNegativeCount(row.count);
+    if (name && count !== null) entries.push({ name, count });
+  }
+  return entries.slice(0, GOATCOUNTER_LIMIT);
+}
+
+export function parseGoatCounterHits(payload: unknown): GoatCounterPage[] {
+  if (!isRecord(payload) || !Array.isArray(payload.hits)) return [];
+  const entries: GoatCounterPage[] = [];
+  for (const row of payload.hits) {
+    if (!isRecord(row)) continue;
+    const path = typeof row.path === "string" ? row.path.trim() : "";
+    const title = typeof row.title === "string" ? row.title.trim() : "";
+    const count = nonNegativeCount(row.count);
+    if (path && count !== null) entries.push({ path, title, count });
+  }
+  return entries.slice(0, GOATCOUNTER_LIMIT);
+}
+
+async function requestGoatCounterJson(
+  path: string,
+  params: Record<string, string>,
+  token: string,
+  fetchImpl: typeof fetch,
+  sleep: (ms: number) => Promise<void>,
+): Promise<unknown> {
+  const url = new URL(`${GOATCOUNTER_API_BASE}${path}`);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), GOATCOUNTER_TIMEOUT_MS);
+    let retryWait = 0;
+    try {
+      const response = await fetchImpl(url.toString(), {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          "User-Agent": "colophon-stats/0.8.1",
+        },
+        signal: controller.signal,
+      });
+      if (response.status === 429 && attempt === 0) {
+        const retryAfter = Number(response.headers.get("retry-after") ?? "");
+        const reset = Number(response.headers.get("x-rate-limit-reset") ?? "");
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1_000
+          : Number.isFinite(reset) && reset > 0
+            ? reset * 1_000
+            : 1_000;
+        retryWait = Math.min(Math.max(waitMs, 250), 2_000);
+      } else if (!response.ok) {
+        throw new Error("goatcounter_unavailable");
+      } else {
+        return await response.json();
+      }
+    } catch (error) {
+      if (retryWait === 0) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    await sleep(retryWait);
+  }
+  throw new Error("goatcounter_unavailable");
+}
+
+/**
+ * Reads the Colophon-owned GoatCounter site with a read-only token. Failures
+ * degrade to `available:false` so the D1 report and admin dashboard keep
+ * working when GoatCounter is slow, ratelimited, or unconfigured.
+ */
+export async function fetchGoatCounterPanel(
+  token: string | undefined,
+  days: number,
+  now: Date = new Date(),
+  options: {
+    fetchImpl?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    minIntervalMs?: number;
+  } = {},
+): Promise<GoatCounterPanel> {
+  const base = {
+    code: GOATCOUNTER_SITE_CODE,
+    dashboardUrl: GOATCOUNTER_DASHBOARD_URL,
+  };
+  const unavailable = (configured: boolean, reason: GoatCounterPanel["reason"]): GoatCounterPanel => ({
+    ...base,
+    configured,
+    available: false,
+    total: null,
+    daily: [],
+    pages: [],
+    refs: [],
+    browsers: [],
+    systems: [],
+    locations: [],
+    languages: [],
+    ...(reason ? { reason } : {}),
+  });
+  if (!token) return unavailable(false, "not_configured");
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const minIntervalMs = options.minIntervalMs ?? GOATCOUNTER_MIN_INTERVAL_MS;
+  const startDay = utcDayStart(days, now);
+  const endDay = utcDay(now);
+  const range = { start: `${startDay}T00:00:00Z`, end: `${endDay}T23:59:59Z` };
+  const limited = { ...range, limit: String(GOATCOUNTER_LIMIT) };
+  try {
+    const calls: { path: string; params: Record<string, string> }[] = [
+      { path: "/stats/total", params: range },
+      { path: "/stats/hits", params: limited },
+      { path: "/stats/toprefs", params: limited },
+      { path: "/stats/browsers", params: limited },
+      { path: "/stats/systems", params: limited },
+      { path: "/stats/locations", params: limited },
+      { path: "/stats/languages", params: limited },
+    ];
+    const payloads: unknown[] = [];
+    for (let i = 0; i < calls.length; i += 1) {
+      if (i > 0 && minIntervalMs > 0) await sleep(minIntervalMs);
+      const call = calls[i]!;
+      payloads.push(await requestGoatCounterJson(call.path, call.params, token, fetchImpl, sleep));
+    }
+    const total = parseGoatCounterTotal(payloads[0], startDay, endDay);
+    if (!total) throw new Error("goatcounter_unavailable");
+    return {
+      ...base,
+      configured: true,
+      available: true,
+      total: total.total,
+      daily: total.daily,
+      pages: parseGoatCounterHits(payloads[1]),
+      refs: parseGoatCounterStats(payloads[2]),
+      browsers: parseGoatCounterStats(payloads[3]),
+      systems: parseGoatCounterStats(payloads[4]),
+      locations: parseGoatCounterStats(payloads[5]),
+      languages: parseGoatCounterStats(payloads[6]),
+    };
+  } catch {
+    return unavailable(true, "unavailable");
+  }
 }

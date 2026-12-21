@@ -1,0 +1,326 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { onRequest as onStats } from "../functions/api/stats.ts";
+import {
+  GOATCOUNTER_DASHBOARD_URL,
+  GOATCOUNTER_SITE_CODE,
+  fetchGoatCounterPanel,
+  parseGoatCounterHits,
+  parseGoatCounterStats,
+  parseGoatCounterTotal,
+  type GoatCounterPanel,
+} from "../functions-lib/stats.ts";
+import {
+  PLATFORM_GOATCOUNTER_ENDPOINT,
+  PLATFORM_GOATCOUNTER_SCRIPT_URL,
+  loadPlatformGoatCounter,
+  trackGoatCounter,
+  trackGoatCounterAppOpen,
+  trackGoatCounterRoute,
+  type GoatCounterWindow,
+} from "../src/lib/visits.ts";
+
+const ORIGIN = "https://colophonapp.pages.dev";
+
+function makeGoatCounterFetch() {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const payloadFor = (url: string) => {
+    const parsed = new URL(url);
+    switch (parsed.pathname) {
+      case "/api/v0/stats/total":
+        return {
+          total: 5,
+          stats: [
+            { day: "2026-12-14", daily: 99 },
+            { day: "2026-12-20", daily: 2 },
+            { day: "2026-12-21", daily: 3 },
+            { day: "2026-12-22", daily: 88 },
+          ],
+        };
+      case "/api/v0/stats/hits":
+        return {
+          hits: [
+            { path: "/app/posts", title: "Posts", count: 3 },
+            { path: "/", title: "Colophon", count: 2 },
+            { path: "", title: "skip", count: 9 },
+          ],
+        };
+      case "/api/v0/stats/toprefs":
+        return { stats: [{ name: "Google", count: 4 }, { name: "", count: 1 }] };
+      case "/api/v0/stats/browsers":
+        return { stats: [{ name: "Chrome", count: 5 }] };
+      case "/api/v0/stats/systems":
+        return { stats: [{ name: "macOS", count: 5 }] };
+      case "/api/v0/stats/locations":
+        return { stats: [{ name: "Hong Kong", count: 3 }] };
+      case "/api/v0/stats/languages":
+        return { stats: [{ name: "zh", count: 4 }] };
+      default:
+        return { error: "not found" };
+    }
+  };
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    return new Response(JSON.stringify(payloadFor(url)), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  return { calls, fetchImpl };
+}
+
+function assertPanelSafe(panel: GoatCounterPanel, token: string): void {
+  const serialized = JSON.stringify(panel);
+  assert.equal(serialized.includes(token), false);
+  assert.equal(serialized.includes("Bearer"), false);
+}
+
+test("GoatCounter parsers validate totals, daily bounds, entries, and hits", () => {
+  assert.deepEqual(
+    parseGoatCounterTotal(
+      { total: 5, stats: [{ day: "2026-12-20", daily: 2 }, { day: "2026-12-21", daily: 3 }, { day: "bad", daily: 1 }] },
+      "2026-12-20",
+      "2026-12-21",
+    ),
+    { total: 5, daily: [{ day: "2026-12-20", count: 2 }, { day: "2026-12-21", count: 3 }] },
+  );
+  assert.equal(parseGoatCounterTotal({ total: -1 }), null);
+  assert.deepEqual(parseGoatCounterTotal({ stats: [{ day: "2026-12-21", daily: 2 }] }), {
+    total: 2,
+    daily: [{ day: "2026-12-21", count: 2 }],
+  });
+  assert.deepEqual(parseGoatCounterStats({ stats: [{ name: "Chrome", count: 2 }, { name: "Firefox", count: -1 }, { name: "", count: 3 }] }), [
+    { name: "Chrome", count: 2 },
+  ]);
+  assert.deepEqual(parseGoatCounterHits({ hits: [{ path: "/", title: "Home", count: 1 }, { path: "", count: 2 }] }), [
+    { path: "/", title: "Home", count: 1 },
+  ]);
+  assert.deepEqual(parseGoatCounterStats(null), []);
+});
+
+test("GoatCounter panel returns not_configured without a token and never fetches", async () => {
+  let calls = 0;
+  const panel = await fetchGoatCounterPanel(undefined, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl: (async () => {
+      calls += 1;
+      return new Response("{}");
+    }) as typeof fetch,
+  });
+  assert.equal(calls, 0);
+  assert.equal(panel.configured, false);
+  assert.equal(panel.available, false);
+  assert.equal(panel.reason, "not_configured");
+  assert.equal(panel.code, GOATCOUNTER_SITE_CODE);
+  assert.equal(panel.dashboardUrl, GOATCOUNTER_DASHBOARD_URL);
+  assert.deepEqual(panel.pages, []);
+});
+
+test("GoatCounter panel fetches bounded read-only stats and parses the dashboard payload", async () => {
+  const { calls, fetchImpl } = makeGoatCounterFetch();
+  const token = "gc-readonly-secret";
+  const panel = await fetchGoatCounterPanel(token, 2, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl,
+    minIntervalMs: 0,
+    sleep: async () => {},
+  });
+  assert.equal(panel.configured, true);
+  assert.equal(panel.available, true);
+  assert.equal(panel.total, 5);
+  assert.deepEqual(panel.daily, [{ day: "2026-12-20", count: 2 }, { day: "2026-12-21", count: 3 }]);
+  assert.deepEqual(panel.pages, [
+    { path: "/app/posts", title: "Posts", count: 3 },
+    { path: "/", title: "Colophon", count: 2 },
+  ]);
+  assert.deepEqual(panel.refs, [{ name: "Google", count: 4 }]);
+  assert.deepEqual(panel.browsers, [{ name: "Chrome", count: 5 }]);
+  assert.deepEqual(panel.systems, [{ name: "macOS", count: 5 }]);
+  assert.deepEqual(panel.locations, [{ name: "Hong Kong", count: 3 }]);
+  assert.deepEqual(panel.languages, [{ name: "zh", count: 4 }]);
+  assert.equal(calls.length, 7);
+  for (const call of calls) {
+    const url = new URL(call.url);
+    assert.equal(url.origin, "https://colophonapp.goatcounter.com");
+    assert.equal(url.pathname.startsWith("/api/v0/"), true);
+    assert.equal(url.searchParams.get("start"), "2026-12-20T00:00:00Z");
+    assert.equal(url.searchParams.get("end"), "2026-12-21T23:59:59Z");
+    if (url.pathname !== "/api/v0/stats/total") assert.equal(url.searchParams.get("limit"), "10");
+    const headers = call.init?.headers as Record<string, string>;
+    assert.equal(headers.Authorization, `Bearer ${token}`);
+    assert.equal(headers.Accept, "application/json");
+    assert.equal(call.init?.method, "GET");
+  }
+  assertPanelSafe(panel, token);
+});
+
+test("GoatCounter panel retries one 429 and degrades safely when GoatCounter fails", async () => {
+  const token = "gc-retry-secret";
+  let calls = 0;
+  const fetchImpl = (async (input: string | URL | Request) => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify({ error: "rate limited" }), {
+        status: 429,
+        headers: { "Retry-After": "0.01" },
+      });
+    }
+    const path = new URL(String(input)).pathname;
+    if (path === "/api/v0/stats/total") return new Response(JSON.stringify({ total: 1, stats: [] }));
+    if (path === "/api/v0/stats/hits") return new Response(JSON.stringify({ hits: [] }));
+    return new Response(JSON.stringify({ stats: [] }));
+  }) as typeof fetch;
+  const retried = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl,
+    minIntervalMs: 0,
+    sleep: async () => {},
+  });
+  assert.equal(retried.available, true);
+  assert.equal(retried.total, 1);
+  assert.equal(calls, 8);
+
+  const failing = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl: (async () => new Response("no", { status: 500 })) as typeof fetch,
+    minIntervalMs: 0,
+  });
+  assert.equal(failing.configured, true);
+  assert.equal(failing.available, false);
+  assert.equal(failing.reason, "unavailable");
+  assert.equal(failing.total, null);
+  assertPanelSafe(failing, token);
+
+  const malformed = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl: (async () => new Response(JSON.stringify({ nonsense: true }))) as typeof fetch,
+    minIntervalMs: 0,
+  });
+  assert.equal(malformed.available, false);
+  assert.equal(malformed.reason, "unavailable");
+});
+
+test("stats API includes the GoatCounter panel without leaking its token or failing D1 when GoatCounter is down", async () => {
+  // Build the minimal D1 shim inline so this test stays independent of stats.test.ts.
+  const { DatabaseSync } = await import("node:sqlite");
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(readFileSync(new URL("../migrations/0001_stats.sql", import.meta.url), "utf8"));
+  const db = {
+    prepare(query: string) {
+      const values: unknown[] = [];
+      const statement = {
+        bind(...next: unknown[]) {
+          values.push(...next);
+          return statement;
+        },
+        async run() {
+          return { success: true };
+        },
+        async all() {
+          return { success: true, results: raw.prepare(query).all(...values) as Record<string, unknown>[] };
+        },
+      };
+      return statement;
+    },
+  };
+  const env = {
+    STATS_DB: db,
+    STATS_HASH_SECRET: "hash-secret",
+    STATS_ADMIN_TOKEN: "admin-token",
+    GOATCOUNTER_API_TOKEN: "gc-api-secret",
+  };
+  const request = new Request(`${ORIGIN}/api/stats?days=7`, {
+    headers: { Authorization: "Bearer admin-token", "CF-Connecting-IP": "203.0.113.77" },
+  });
+  const originalFetch = globalThis.fetch;
+  try {
+    const { fetchImpl } = makeGoatCounterFetch();
+    globalThis.fetch = fetchImpl;
+    const response = await onStats({ request, env });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.goatcounter.configured, true);
+    assert.equal(body.goatcounter.available, true);
+    assert.equal(body.goatcounter.total, 5);
+    assert.equal(JSON.stringify(body).includes("gc-api-secret"), false);
+
+    globalThis.fetch = (async () => new Response("down", { status: 500 })) as typeof fetch;
+    const degraded = await onStats({ request, env });
+    assert.equal(degraded.status, 200);
+    const degradedBody = await degraded.json();
+    assert.equal(degradedBody.goatcounter.available, false);
+    assert.equal(degradedBody.days, 7);
+    assert.equal(degradedBody.landing.views, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  const noGc = await onStats({ request, env: { ...env, GOATCOUNTER_API_TOKEN: undefined } });
+  assert.equal((await noGc.json()).goatcounter.reason, "not_configured");
+});
+
+test("GoatCounter browser loader injects count.js once on the production host and queues SPA paths", () => {
+  // The fake environment keeps the script insertion and onload queue deterministic.
+  const calls: string[] = [];
+  const appended: Array<Record<string, unknown>> = [];
+  let loadHandler: (() => void) | null = null;
+  let existing = false;
+  const doc = {
+    querySelector(selector: string) {
+      return existing && selector.includes("data-colophon-goatcounter") ? {} : null;
+    },
+    createElement() {
+      const el: Record<string, unknown> = {
+        attrs: {},
+        setAttribute(key: string, value: string) {
+          (el.attrs as Record<string, string>)[key] = value;
+        },
+        addEventListener(type: string, handler: () => void) {
+          if (type === "load") loadHandler = handler;
+        },
+      };
+      return el;
+    },
+    head: {
+      appendChild(el: Record<string, unknown>) {
+        appended.push(el);
+        existing = true;
+      },
+    },
+  } as unknown as Document;
+  const win = {} as GoatCounterWindow;
+
+  assert.equal(loadPlatformGoatCounter({ allowed: false, win, doc }), false);
+  assert.equal(appended.length, 0);
+  assert.equal(trackGoatCounterAppOpen({ allowed: true, win, doc }), true);
+  assert.equal(appended.length, 1);
+  const script = appended[0]!;
+  assert.equal(script.async, true);
+  assert.equal(script.src, PLATFORM_GOATCOUNTER_SCRIPT_URL);
+  assert.deepEqual(script.attrs, {
+    "data-goatcounter": PLATFORM_GOATCOUNTER_ENDPOINT,
+    "data-goatcounter-settings": JSON.stringify({ no_onload: true }),
+    "data-colophon-goatcounter": "true",
+  });
+  assert.equal(PLATFORM_GOATCOUNTER_ENDPOINT, "https://colophonapp.goatcounter.com/count");
+  // Queue until count.js defines window.goatcounter, then flush without dropping the first path.
+  win.goatcounter = { count: (options) => calls.push(options.path ?? "") };
+  loadHandler?.();
+  assert.deepEqual(calls, ["/app/"]);
+  assert.equal(trackGoatCounterRoute("posts", { allowed: true, win, doc }), true);
+  assert.equal(trackGoatCounter("/app/site", { allowed: true, win, doc }), true);
+  assert.equal(trackGoatCounter("/app/hidden", { allowed: false, win, doc }), false);
+  assert.deepEqual(calls, ["/app/", "/app/posts", "/app/site"]);
+  assert.equal(appended.length, 1);
+
+  const landing = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(landing, /https:\/\/gc\.zgo\.at\/count\.js/);
+  assert.match(landing, /data-goatcounter/);
+  assert.match(landing, /https:\/\/colophonapp\.goatcounter\.com\/count/);
+  assert.match(landing, /no_onload/);
+  assert.match(landing, /window\.goatcounter\.count\(\{ path: "\/" \}\)/);
+  const appSource = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(appSource, /trackGoatCounterAppOpen\(\)/);
+  assert.match(appSource, /trackGoatCounterRoute\(category\)/);
+
+  const dashboard = readFileSync(new URL("../admin/stats/index.html", import.meta.url), "utf8");
+  assert.match(dashboard, /id="gc-title"/);
+  assert.match(dashboard, /id="gc-total"/);
+  assert.match(dashboard, /GoatCounter/);
+  assert.match(dashboard, /target="_blank" rel="noopener noreferrer"/);
+  assert.equal(dashboard.includes("gc-api-secret"), false);
+  assert.equal(/localStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);
+});

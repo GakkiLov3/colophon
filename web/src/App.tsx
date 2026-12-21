@@ -23,7 +23,14 @@ import { UpdatesDialog } from "./components/UpdatesDialog";
 import { TourOverlay } from "./components/TourOverlay";
 import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type ChangelogEntry } from "./lib/changelog";
 import { consumeLoginUpdatesMarker } from "./lib/session";
-import { normalizeAppRoute, trackAppOpen, trackAppRoute, type AppRouteCategory } from "./lib/visits";
+import {
+  normalizeAppRoute,
+  trackAppOpen,
+  trackAppRoute,
+  trackGoatCounterAppOpen,
+  trackGoatCounterRoute,
+  type AppRouteCategory,
+} from "./lib/visits";
 import {
   INITIAL_TOUR_STATE,
   TOUR_STEPS,
@@ -113,6 +120,7 @@ export function App() {
     if (appOpenTracked.current) return;
     appOpenTracked.current = true;
     void trackAppOpen();
+    trackGoatCounterAppOpen();
   }, []);
 
   const trackedRouteKey =
@@ -126,6 +134,7 @@ export function App() {
     else if (app.phase === "setup") category = "setup";
     else category = normalizeAppRoute(route);
     void trackAppRoute(category);
+    trackGoatCounterRoute(category);
   }, [trackedRouteKey, app.phase, route, tour.status]);
 
   // 切站 / 退出登录 / 离开工作台时安全收起教程，不把半途状态写给新站点

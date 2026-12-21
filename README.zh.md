@@ -21,7 +21,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
 - **可安装的桌面 PWA**：在 macOS / Windows 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。
-- **我们不做后端**：只有一个极小的 OAuth token 交换函数；没有数据库、会话或访客分析。可选统计从浏览器直连你自己的 GoatCounter。
+- **我们只保留最小后端**：极小的 OAuth token 交换函数，加上平台自身的匿名聚合统计（D1）与生产页 GoatCounter 只读补充统计；没有会话。用户站点统计仍从浏览器直连你自己的 GoatCounter。
 
 ## 快速开始
 
@@ -29,7 +29,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.8.0**（匿名平台访问 / 建站统计，含 D1、受保护看板与只读 CLI 报告；并入 0.7.5 的落地页 CI 门禁与仓库卫生；16 个 MCP 工具；11 套主题；桌面 PWA），延续 0.7.4 的全量审计修复。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.8.1**（在 0.8.0 的匿名平台 D1 统计、只读 CLI 报告、落地页 CI 门禁与仓库卫生基础上，为受保护看板新增 GoatCounter 只读补充统计，并只在生产 Landing / App 加载 GoatCounter 采集；16 个 MCP 工具；11 套主题；桌面 PWA），延续 0.7.4 的全量审计修复。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

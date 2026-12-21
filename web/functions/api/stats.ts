@@ -4,6 +4,7 @@ import {
   clientKey,
   constantTimeEqual,
   createRateLimiter,
+  fetchGoatCounterPanel,
   jsonResponse,
   type PagesContext,
 } from "../../functions-lib/stats.ts";
@@ -40,8 +41,11 @@ async function handleStats({ request, env }: PagesContext): Promise<Response> {
   if (days === null) return jsonResponse({ error: "invalid_days" }, 400);
 
   try {
-    const report = await buildStatsReport(env.STATS_DB, days);
-    return jsonResponse(report, 200);
+    const [report, goatcounter] = await Promise.all([
+      buildStatsReport(env.STATS_DB, days),
+      fetchGoatCounterPanel(env.GOATCOUNTER_API_TOKEN, days),
+    ]);
+    return jsonResponse({ ...report, goatcounter }, 200);
   } catch {
     return jsonResponse({ error: "stats_unavailable" }, 503);
   }

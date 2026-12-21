@@ -1,5 +1,28 @@
 [
   {
+    "id": "0.8.1",
+    "version": "0.8.1",
+    "publishedAt": "2026-12-21T04:30:00Z",
+    "title": {
+      "zh": "管理员看板接入 GoatCounter 补充统计",
+      "en": "GoatCounter supplement in the admin dashboard"
+    },
+    "highlights": {
+      "zh": [
+        "生产域名 Landing `/` 与 App `/app/` 在允许统计时加载 Colophon 自有 GoatCounter（`colophonapp.goatcounter.com`）的 `count.js`；App 使用 `no_onload` 按规范化路由 `/app/` 与 `/app/<category>` 计数，不含文章 slug、查询串或草稿；本地、预览域名与 DNT/GPC 访问不加载。",
+        "管理员数据 `GET /api/stats` 新增 `goatcounter` 只读面板字段（总访问、按日、热门页面、来源、浏览器、系统、国家/地区、语言），由服务端用只读 `GOATCOUNTER_API_TOKEN` 读取 7 个 GoatCounter API 端点并限速/超时/单次 429 重试；GoatCounter 不可用或未配置时只降级该面板，D1 第一方统计与看板不受影响。",
+        "受保护看板 `/admin/stats/` 新增「GoatCounter 补充统计」区块（中英、明暗、响应式）与「打开 GoatCounter」外链；API token 仅存 Cloudflare secret，不进前端、不入库、不在日志或响应中输出。用户站点 GoatCounter 保持用户自接、浏览器直连、不代理。",
+        "补齐浏览器加载器、解析/限流/降级、接口与看板接线测试；版本同步 0.8.1。边界：GoatCounter 使用其自身统计口径（页面浏览/会话等，与 D1 事件不完全相同），广告拦截/断网/DNT 会少计；`pnpm stats:report` CLI 仍只读 D1 第一方报表。"
+      ],
+      "en": [
+        "On the production host, Landing `/` and App `/app/` load Colophon's own GoatCounter (`colophonapp.goatcounter.com`) `count.js` when stats are allowed; the App uses `no_onload` to count normalized `/app/` and `/app/<category>` paths without slugs, query strings, or drafts; local/preview hosts and DNT/GPC visits do not load it.",
+        "`GET /api/stats` adds a read-only `goatcounter` panel field (total, daily, top pages, referrers, browsers, systems, locations, languages) fetched server-side with a read-only `GOATCOUNTER_API_TOKEN` across seven GoatCounter API endpoints with pacing, timeouts, and one retry on 429; if GoatCounter is unconfigured or unavailable only this panel degrades, leaving D1 first-party stats and the dashboard intact.",
+        "The protected `/admin/stats/` dashboard gains a localized, light/dark, responsive GoatCounter panel and an external GoatCounter link; the API token lives only in a Cloudflare secret and never enters frontend bundles, the repo, logs, or responses. User-site GoatCounter remains user-managed, browser-direct, and unproxied.",
+        "Adds tests for the browser loader, parsers, rate-limit fallback, API wiring, and dashboard; version synced to 0.8.1. Boundaries: GoatCounter uses its own counting model (pageviews/sessions, not identical to D1 events), and ad blockers/offline/DNT can undercount; `pnpm stats:report` remains D1 first-party only."
+      ]
+    }
+  },
+  {
     "id": "0.8.0",
     "version": "0.8.0",
     "publishedAt": "2026-12-21T03:35:00Z",

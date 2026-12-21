@@ -1,6 +1,6 @@
-# 平台访问与建站统计（v0.8.0）
+# 平台访问与建站统计（v0.8.1）
 
-Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` 有多少访问、App `/app/` 被打开与各页面类别使用情况、有多少网站通过 Colophon 成功创建。用户自己站点的 GoatCounter 不受影响：仍由用户自接、浏览器直连读取，Colophon 不代理、不读取、不修改。
+Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` 有多少访问、App `/app/` 被打开与各页面类别使用情况、有多少网站通过 Colophon 成功创建。0.8.1 起，受保护看板还通过服务端只读读取平台自有的 GoatCounter 站点，补充来源、设备、国家/地区、语言与热门页面；GoatCounter 只作为补充面板，不替代 D1 的匿名聚合口径。用户自己站点的 GoatCounter 不受影响：仍由用户自接、浏览器直连读取，Colophon 不代理、不读取、不修改。
 
 ## 口径
 
@@ -18,7 +18,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 - 建站创建者：`HMAC-SHA256(STATS_HASH_SECRET, "github:<numeric-id>")`，跨日稳定；用于精确累计独立创建者。
 - D1 只保存聚合行：不存原始 IP、User-Agent、GitHub token、GitHub 数字 ID、用户内容或明细事件。
 - 默认尊重 DNT / GPC：`navigator.doNotTrack === "1"` / `"yes"` 或 `navigator.globalPrivacyControl === true` 时客户端不发送事件。
-- 不写访客 cookie 或 localStorage 标识；不加载第三方 analytics；不记录请求体或 token 到日志。
+- 第一方 D1 事件不写访客 cookie 或 localStorage 标识、不记录请求体或 token 到日志；D1 本身不加载第三方脚本。平台自有 Landing / App 在 0.8.1 起仅在生产域名且 DNT/GPC 未启用时加载 GoatCounter `count.js`（第三方统计，见下方「GoatCounter 补充统计」）；DNT/GPC 访问既不发送 D1 事件也不加载 GoatCounter。
 - 历史建站不回填；公开仓库扫描仅作人工参考，不写入 D1。
 - MCP 上报凭据边界：`mcp/src/visit-stats.ts` + `mcp/src/session.ts` + `mcp/src/server.ts` 在 `create_site` 成功后调用可注入的 `reportSiteCreated(gh.token)`，生产默认 POST `https://colophonapp.pages.dev/api/site-created` `{token, source:"mcp"}`（3 s 超时、失败静默、不打印 token）；**只有 Colophon Device Flow 保存的本地 token 才上报，`GITHUB_TOKEN` 环境变量（可能是权限更宽的 PAT / CI 逃生舱）不上报**。
 
@@ -52,11 +52,27 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
     "daily": [{ "day": "2026-12-21", "created": 0, "creators": 0 }],
     "bySource": [{ "source": "app", "created": 0 }],
     "allTime": { "created": 0, "creators": 0 }
+  },
+  "goatcounter": {
+    "configured": true,
+    "available": true,
+    "code": "colophonapp",
+    "dashboardUrl": "https://colophonapp.goatcounter.com",
+    "total": 0,
+    "daily": [{ "day": "2026-12-21", "count": 0 }],
+    "pages": [{ "path": "/", "title": "Colophon", "count": 0 }],
+    "refs": [{ "name": "Google", "count": 0 }],
+    "browsers": [{ "name": "Chrome", "count": 0 }],
+    "systems": [{ "name": "macOS", "count": 0 }],
+    "locations": [{ "name": "Hong Kong", "count": 0 }],
+    "languages": [{ "name": "zh", "count": 0 }]
   }
 }
 ```
 
-`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。
+`goatcounter` 为 0.8.1 新增补充字段：未配置 `GOATCOUNTER_API_TOKEN` 时返回 `configured:false, available:false, reason:"not_configured"` 与空数组；读取失败时返回 `configured:true, available:false, reason:"unavailable"` 与空数组。两种降级都不影响上方 D1 字段与 HTTP 200。
+
+`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。`fetchGoatCounterPanel` 依次请求 7 个 GoatCounter 端点（`total`、`hits`、`toprefs`、`browsers`、`systems`、`locations`、`languages`），间隔 300ms 以遵守 4 次/秒限流，单请求 5s 超时，遇 429 最多重试一次（按 `Retry-After` / `X-Rate-Limit-Reset` 退避，上限 2s）；token 不进入响应、日志或错误文本。
 
 ## D1
 
@@ -68,15 +84,16 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 ## Secrets
 
-在 Cloudflare Pages 项目 `colophonapp` 设置两个独立高熵 secret（不写进仓库 / 前端 bundle / 文档 / 日志）：
+在 Cloudflare Pages 项目 `colophonapp` 设置三个独立高熵 secret（不写进仓库 / 前端 bundle / 文档 / 日志）：
 
 ```bash
 cd web
 npx wrangler pages secret put STATS_HASH_SECRET --project-name colophonapp
 npx wrangler pages secret put STATS_ADMIN_TOKEN --project-name colophonapp
+npx wrangler pages secret put GOATCOUNTER_API_TOKEN --project-name colophonapp
 ```
 
-本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于 HMAC；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板。
+本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于 HMAC；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。
 
 ## CLI 报告
 
@@ -87,11 +104,20 @@ pnpm stats:report --days 30 --json
 
 脚本 `scripts/stats-report.mjs` 通过本机 `wrangler` 登录执行只读 SELECT，与 `/api/stats` 共用 `buildStatsReport` 聚合逻辑；不读取 secret，不输出跨日合并 UV。未登录时提示 `npx wrangler login`。
 
+## GoatCounter 补充统计（0.8.1）
+
+- 平台自有站点：GoatCounter 账号下独立站点 `colophonapp`（`https://colophonapp.goatcounter.com`，站点域名 `colophonapp.pages.dev`），与用户的 `gakkilov3` 等站点数据互相隔离；GoatCounter 一个账号支持在「设置 → 站点」创建多个独立站点，一个 site 也可接收多个域名。
+- 采集（仅生产）：Landing `web/index.html` 与 App 通过 `web/src/lib/visits.ts` 只在 `colophonapp.pages.dev` 且 DNT/GPC 未启用时加载 `https://gc.zgo.at/count.js`，`data-goatcounter` 指向 `https://colophonapp.goatcounter.com/count`；本地、预览域名、DNT/GPC 均不加载。Landing 自动记录 `/`；App 使用 `data-goatcounter-settings='{"no_onload":true}'`，打开时记录 `/app/`，每个规范化路由记录 `/app/<category>`（仅白名单类别，不含 slug / 查询串；只读导览激活期间不记录路由），与 D1 的 `app_open` / `app_route` 并行。
+- 读取：`GET /api/stats` 除 D1 字段外返回 `goatcounter` 对象（总访问、按日、热门页面、来源、浏览器、系统、国家/地区、语言），由服务端以 `GOATCOUNTER_API_TOKEN` 只读请求 GoatCounter API；不返回 token、原始明细或用户内容。GoatCounter 超时、限流重试失败或未配置时只把 `goatcounter.available` 置 false，不使 `/api/stats` 失败。
+- 看板：`/admin/stats/` 新增「GoatCounter 补充统计」区块（中英、明暗、响应式）和「打开 GoatCounter」外链；仍以 `STATS_ADMIN_TOKEN` 保护，无公开入口。
+- 口径差异：GoatCounter 的访问量按其自身口径统计（页面浏览 / 会话 / 自动过滤机器人等），与 D1 的 `landing_view` / `app_open` / `app_route` 事件不完全相同；两者并列展示，不互相回填或替换。
+- 边界：GoatCounter 是第三方脚本，可能被广告拦截器拦截；断网、DNT/GPC、禁用 JS 或 GoatCounter 瞬时不可用会少计。`pnpm stats:report` CLI 仍只输出 D1 第一方报表；GoatCounter 面板只在受保护看板与 `/api/stats` 中提供。
+
 ## 受保护看板 `/admin/stats/`
 
 - 公开可到达的页面壳，但**不含数据或 token**；`<meta name="robots" content="noindex,nofollow">`，不在 Landing / App / MCP / 公开导航放入口。
 - 输入管理员 token 后调 `GET /api/stats`；token 只保存在当前标签页 `sessionStorage["colophon.statsKey"]`，支持清除 / 替换，不进入 URL、localStorage、cookie、HTML 或 JS bundle，不打印到 console。
-- 支持 7 / 30 / 90 天切换、刷新、中英切换、明暗（沿用 `colophon.locale` / `colophon.mode`）、加载 / 401 / 网络错误 / 空数据态，以及 1440 / 1024 / 768 / 390 响应式。
+- 支持 7 / 30 / 90 天切换、刷新、中英切换、明暗（沿用 `colophon.locale` / `colophon.mode`）、加载 / 401 / 网络错误 / 空数据态，以及 1440 / 1024 / 768 / 390 响应式；0.8.1 增加 GoatCounter 补充区块，未配置 / 不可用 / 空数据均有独立提示，不影响 D1 区块。
 - v1 用 `STATS_ADMIN_TOKEN` 保护，不依赖 Cloudflare Access；后续可在外层叠加 Access。无第三方图表库。
 
 ## 限制与边界
@@ -100,4 +126,4 @@ pnpm stats:report --days 30 --json
 - 限流是每 isolate 内存限流，不跨 isolate 共享；写接口均可被刷，故 `/api/stats` 不暴露明细、D1 只存聚合行。
 - 当前只统计 `colophonapp.pages.dev`；未来若启用自定义域名需同步调整生产 host 白名单。
 - 尚未自动清理历史聚合行；隐私保留期限以后按需加迁移。
-- 平台统计不替代、不代理用户站点的 GoatCounter；用户站点 Google Search Console / Bing / GoatCounter 指南保持不变。
+- 平台统计的 GoatCounter 补充只针对 Colophon 自有的 `colophonapp.goatcounter.com`；不替代、不代理用户站点的 GoatCounter，用户站点 Google Search Console / Bing / GoatCounter 指南保持不变。

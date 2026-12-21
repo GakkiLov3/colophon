@@ -41,7 +41,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 | 托管 / 登录 | GitHub Actions → Pages；GitHub OAuth App + 一个 serverless 回调（不用 PAT） |
 | 入口 | 根地址 `/` 是静态落地页，工作台在 `/app/` |
 | 组织内容 | 只用标签，不做分类；小笺不支持标签 |
-| 统计 | 平台自身只做匿名聚合访问 / 建站统计（见 §3）；用户站点 GoatCounter 仍由用户自接，不代持、不代理 |
+| 统计 | 平台自身做匿名聚合访问 / 建站统计，并在生产 Landing / App 加载自有 GoatCounter、由服务端只读读取作为补充维度；用户站点 GoatCounter 仍由用户自接，不代持、不代理 |
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站；不自研浏览器内渲染器 |
 | AI | 不自建：没有 API key、模型选择或聊天框；走 MCP + 用户自带的 agent |
 | 优先级 | 好看 > 速度；不为了少等一会儿牺牲成品站 |
@@ -69,10 +69,10 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 
 - `core/` 不 import DOM、React、环境变量；浏览器和 Node 都能跑。新能力先写进 core，工作台与 MCP 共用同一套校验与写入口。
 - `web/` 只做“取数据 → 渲染 → 调 core”，不直接写 GitHub API。
-- 服务端 Pages Functions 只做 OAuth token 交换与匿名平台统计（`/api/events`、`/api/site-created`、`/api/stats` 与受保护看板）；无会话、不存 GitHub token；D1 只存匿名聚合行，不存原始 IP / UA / token / GitHub id / 用户内容。
+- 服务端 Pages Functions 只做 OAuth token 交换与匿名平台统计（`/api/events`、`/api/site-created`、`/api/stats` 与受保护看板）；`/api/stats` 另以 `GOATCOUNTER_API_TOKEN` 只读拉取平台自有 GoatCounter 补充维度；无会话、不存 GitHub token；D1 只存匿名聚合行，不存原始 IP / UA / token / GitHub id / 用户内容。
 - 回退是新增一次 commit，只碰内容区（posts / projects / profile / site.json），不 `reset --hard`、不 force push、不改写历史；跨主题回退必须先切回那套主题。
 - 主题会被**复制**进用户仓库，不是引用；老站点靠「更新主题文件」升级。
-- 用户站点统计从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。平台统计的 `STATS_HASH_SECRET` 与 `STATS_ADMIN_TOKEN` 只存 Cloudflare / 本地 `.dev.vars`，不入库、不进前端 bundle、日志或 URL。
+- 用户站点统计从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。平台自有 Landing / App 的 GoatCounter **只在生产域名且 DNT/GPC 未启用时加载**，预览 / 本地不加载；服务端只读 `GOATCOUNTER_API_TOKEN` 读取 `colophonapp.goatcounter.com`。`STATS_HASH_SECRET`、`STATS_ADMIN_TOKEN` 与 `GOATCOUNTER_API_TOKEN` 只存 Cloudflare / 本地 `.dev.vars`，不入库、不进前端 bundle、日志或 URL。
 - 一次发布：`Change[] → ref/tree → blobs → tree(base_tree) → commit → PATCH ref → Actions（install → build → deploy-pages）→ 按 commit sha 找 run → 轮询 jobs → 三段进度（准备 / 渲染 / 上线）`。
 - OAuth scope 只有 `public_repo`；模板走“从骨架仓生成”，不需要 `workflow` scope。
 
@@ -81,7 +81,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 组织管理后台、评分与进度系统；表单式建模（每套模板配一份表单）
 - 自定义域名向导、自研静态站生成器
 - 构建时转 WebP / 构建后改写用户 Markdown 里的图片地址（要省流量就在上传时转）
-- 自建评论、第三方或用户站点统计代理；平台自身仅做匿名聚合访问 / 建站统计；应用内 LLM / API key / 模型选择 / 聊天框
+- 自建评论、第三方或用户站点统计代理；平台自身仅做匿名聚合访问 / 建站统计与生产页 GoatCounter 补充；应用内 LLM / API key / 模型选择 / 聊天框
 - 替用户写内容并直接发布（AI 生成内容必须用户看过、自己确认发布）
 - 微信小程序、多租户托管、移动端适配、CSP（会牵动 GitHub 头像等外链，等有真实需求再说）
 

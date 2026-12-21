@@ -1545,6 +1545,19 @@
           try {
             if (location.hostname !== "colophonapp.pages.dev") return;
             if (navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || navigator.globalPrivacyControl === true) return;
+            // GoatCounter（仅生产域名）：提供来源、设备、地域等补充维度；DNT/GPC 时不加载。
+            var gc = document.createElement("script");
+            gc.async = true;
+            gc.src = "https://gc.zgo.at/count.js";
+            gc.setAttribute("data-goatcounter", "https://colophonapp.goatcounter.com/count");
+            gc.setAttribute("data-goatcounter-settings", '{"no_onload":true}');
+            gc.setAttribute("data-colophon-goatcounter", "true");
+            gc.addEventListener("load", function () {
+              try {
+                if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "/" });
+              } catch (e) {}
+            });
+            document.head.appendChild(gc);
             fetch("/api/events", {
               method: "POST",
               headers: { "Content-Type": "application/json" },

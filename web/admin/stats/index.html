@@ -106,6 +106,12 @@
       .stat-note { color: var(--muted); font-size: 0.75rem; margin: 6px 0 0; }
       .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
       .panel h2 { margin: 0 0 12px; font-size: 1rem; }
+      .panel h3 { margin: 0 0 8px; font-size: 0.9375rem; }
+      .panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .panel-head h2 { margin: 0 0 4px; }
+      .panel-head .note { margin: 0; }
+      .gc-panel { margin-bottom: 16px; }
+      .gc-summary { grid-template-columns: minmax(0, 320px); }
       .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
       table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
       caption { text-align: left; color: var(--muted); font-size: 0.75rem; padding: 0 0 8px; }
@@ -260,7 +266,92 @@
               </div>
             </section>
           </div>
-          <p class="note" data-i18n="privacyNote">统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。DNT / GPC 访问不会发送事件。</p>
+          <section class="card panel gc-panel" aria-labelledby="gc-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="gc-title" data-i18n="gcTitle">GoatCounter 补充统计</h2>
+                <p class="note" data-i18n="gcCaption">来自 colophonapp.goatcounter.com 的只读数据：页面、来源、设备、国家/地区与语言。</p>
+              </div>
+              <a id="gc-dashboard-link" class="btn" href="https://colophonapp.goatcounter.com" target="_blank" rel="noopener noreferrer" data-i18n="gcOpen">打开 GoatCounter</a>
+            </div>
+            <p id="gc-status" class="status" role="status"></p>
+            <div id="gc-content" class="hidden">
+              <div class="summary gc-summary">
+                <div class="card stat">
+                  <p class="stat-label" data-i18n="gcTotal">GoatCounter 区间访问</p>
+                  <p class="stat-value" id="gc-total">—</p>
+                  <p class="stat-note" data-i18n="gcTotalNote">按 GoatCounter 统计口径；与上方 Colophon 第一方事件的计数方式不同。</p>
+                </div>
+              </div>
+              <div class="grid">
+                <section aria-labelledby="gc-pages-title">
+                  <h3 id="gc-pages-title" data-i18n="gcPagesTitle">热门页面</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colPage">页面</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-pages-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-pages-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+                <section aria-labelledby="gc-refs-title">
+                  <h3 id="gc-refs-title" data-i18n="gcRefsTitle">来源</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colName">名称</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-refs-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-refs-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+              </div>
+              <div class="grid">
+                <section aria-labelledby="gc-browsers-title">
+                  <h3 id="gc-browsers-title" data-i18n="gcBrowsersTitle">浏览器</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colName">名称</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-browsers-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-browsers-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+                <section aria-labelledby="gc-systems-title">
+                  <h3 id="gc-systems-title" data-i18n="gcSystemsTitle">系统</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colName">名称</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-systems-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-systems-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+              </div>
+              <div class="grid">
+                <section aria-labelledby="gc-locations-title">
+                  <h3 id="gc-locations-title" data-i18n="gcLocationsTitle">国家/地区</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colName">名称</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-locations-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-locations-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+                <section aria-labelledby="gc-languages-title">
+                  <h3 id="gc-languages-title" data-i18n="gcLanguagesTitle">语言</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th data-i18n="colName">名称</th><th data-i18n="colVisits">访问</th></tr></thead>
+                      <tbody id="gc-languages-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="gc-languages-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+                </section>
+              </div>
+            </div>
+          </section>
+          <p class="note" data-i18n="privacyNote">上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。下方 GoatCounter 面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。</p>
         </section>
       </main>
     </div>
@@ -302,7 +393,23 @@
             colUv: "每日 UV 合计",
             sourcesTitle: "建站来源",
             colSource: "来源",
-            privacyNote: "统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。DNT / GPC 访问不会发送事件。",
+            gcTitle: "GoatCounter 补充统计",
+            gcCaption: "来自 colophonapp.goatcounter.com 的只读数据：页面、来源、设备、国家/地区与语言。",
+            gcOpen: "打开 GoatCounter",
+            gcTotal: "GoatCounter 区间访问",
+            gcTotalNote: "按 GoatCounter 统计口径；与上方 Colophon 第一方事件的计数方式不同。",
+            gcPagesTitle: "热门页面",
+            gcRefsTitle: "来源",
+            gcBrowsersTitle: "浏览器",
+            gcSystemsTitle: "系统",
+            gcLocationsTitle: "国家/地区",
+            gcLanguagesTitle: "语言",
+            colPage: "页面",
+            colName: "名称",
+            colVisits: "访问",
+            gcNotConfigured: "GoatCounter 尚未配置只读 API token。",
+            gcUnavailable: "GoatCounter 暂时无法读取，上方第一方统计不受影响。",
+            privacyNote: "上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。下方 GoatCounter 面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。",
             noData: "暂无数据",
             updated: "更新于",
             statusLoading: "正在加载…",
@@ -349,7 +456,23 @@
             colUv: "Daily UV sum",
             sourcesTitle: "Site creation sources",
             colSource: "Source",
-            privacyNote: "Stats live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. DNT / GPC visits send no events.",
+            gcTitle: "GoatCounter supplement",
+            gcCaption: "Read-only data from colophonapp.goatcounter.com: pages, referrers, devices, locations and languages.",
+            gcOpen: "Open GoatCounter",
+            gcTotal: "GoatCounter range views",
+            gcTotalNote: "Uses GoatCounter's counting method; not identical to the first-party Colophon events above.",
+            gcPagesTitle: "Top pages",
+            gcRefsTitle: "Referrers",
+            gcBrowsersTitle: "Browsers",
+            gcSystemsTitle: "Systems",
+            gcLocationsTitle: "Locations",
+            gcLanguagesTitle: "Languages",
+            colPage: "Page",
+            colName: "Name",
+            colVisits: "Visits",
+            gcNotConfigured: "GoatCounter read-only API token is not configured.",
+            gcUnavailable: "GoatCounter is temporarily unavailable; the first-party stats above are unaffected.",
+            privacyNote: "The D1 first-party stats above live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. The GoatCounter panel below reads Colophon's own GoatCounter site with a read-only token; DNT / GPC visits send no D1 events and do not load GoatCounter.",
             noData: "No data yet",
             updated: "Updated",
             statusLoading: "Loading…",
@@ -505,6 +628,48 @@
           document.getElementById("stat-all-sites").textContent = t("allSites") + report.sites.allTime.created;
           document.getElementById("updated-at").textContent = t("updated") + " " + new Date(report.generatedAt).toLocaleString(t("dateLocale"));
         }
+        function renderGcList(bodyId, emptyId, rows, kind) {
+          clearRows(bodyId);
+          document.getElementById(emptyId).classList.toggle("hidden", rows.length > 0);
+          var body = document.getElementById(bodyId);
+          rows.forEach(function (row) {
+            var tr = document.createElement("tr");
+            if (kind === "page") {
+              tr.appendChild(cell(row.path));
+              tr.appendChild(cell(row.count, "num"));
+            } else {
+              tr.appendChild(cell(row.name));
+              tr.appendChild(cell(row.count, "num"));
+            }
+            body.appendChild(tr);
+          });
+        }
+        function renderGoatCounter(report) {
+          var gc = report && report.goatcounter;
+          var status = document.getElementById("gc-status");
+          var content = document.getElementById("gc-content");
+          var link = document.getElementById("gc-dashboard-link");
+          if (link && gc && gc.dashboardUrl) link.href = gc.dashboardUrl;
+          if (!gc) {
+            content.classList.add("hidden");
+            status.textContent = t("gcUnavailable");
+            return;
+          }
+          if (!gc.available) {
+            content.classList.add("hidden");
+            status.textContent = gc.reason === "not_configured" ? t("gcNotConfigured") : t("gcUnavailable");
+            return;
+          }
+          status.textContent = "";
+          content.classList.remove("hidden");
+          document.getElementById("gc-total").textContent = String(gc.total === null || gc.total === undefined ? "—" : gc.total);
+          renderGcList("gc-pages-body", "gc-pages-empty", gc.pages || [], "page");
+          renderGcList("gc-refs-body", "gc-refs-empty", gc.refs || [], "name");
+          renderGcList("gc-browsers-body", "gc-browsers-empty", gc.browsers || [], "name");
+          renderGcList("gc-systems-body", "gc-systems-empty", gc.systems || [], "name");
+          renderGcList("gc-locations-body", "gc-locations-empty", gc.locations || [], "name");
+          renderGcList("gc-languages-body", "gc-languages-empty", gc.languages || [], "name");
+        }
         function renderAll() {
           if (!state.report) {
             statusLine.textContent = state.loading ? t("statusLoading") : "";
@@ -513,6 +678,7 @@
           renderSummary(state.report);
           renderDaily(state.report);
           renderRoutes(state.report);
+          renderGoatCounter(state.report);
           document.querySelectorAll(".range-btn").forEach(function (button) {
             button.setAttribute("aria-pressed", button.getAttribute("data-days") === String(state.days) ? "true" : "false");
           });

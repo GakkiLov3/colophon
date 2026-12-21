@@ -21,7 +21,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - **WYSIWYG + Markdown**: live editing, theme options, publish history and rollback, multi-tab / multi-device conflict protection, bilingual shells (Chinese / English and more).
 - **Bring your own AI agent**: copy a setup prompt in Studio to connect `@colophon/mcp` from your own agent; changes are staged, validated, shown for confirmation, then published as one commit. History rollback stays in the browser.
 - **Installable desktop PWA**: add the studio to your desktop on macOS / Windows, keep editing local drafts offline, and confirm updates yourself; tokens never enter the offline cache.
-- **No backend of ours**: only a tiny OAuth token-exchange function; no database, no session storage, no visitor analytics. Optional stats connect directly from your browser to your own GoatCounter.
+- **Minimal backend of ours**: a tiny OAuth token-exchange function plus anonymous platform stats (D1) and a read-only GoatCounter supplement for the platform's own pages; no session storage. User sites' GoatCounter still connects directly from your browser to your own account.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.8.0** (Anonymous platform stats with D1, protected admin dashboard and read-only CLI report; includes the 0.7.5 landing CI guard and repository hygiene; 16 MCP tools, 11 themes and an installable desktop PWA), building on 0.7.4's full-audit remediation. The **Search engines** and **Visits** sections of Site settings each have a **View guide ↗** link to the matching bilingual guide on `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site data. See [Releases](https://github.com/GakkiLov3/colophon/releases) and [docs/README.md](./docs/README.md).
+Current release: **0.8.1** (Adds a read-only GoatCounter supplement to the protected admin dashboard and production-only GoatCounter tracking on Landing/App, alongside the 0.8.0 anonymous D1 platform stats, CLI report, landing CI guard and repository hygiene; 16 MCP tools, 11 themes and an installable desktop PWA), building on 0.7.4's full-audit remediation. The **Search engines** and **Visits** sections of Site settings each have a **View guide ↗** link to the matching bilingual guide on `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site data. See [Releases](https://github.com/GakkiLov3/colophon/releases) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 
