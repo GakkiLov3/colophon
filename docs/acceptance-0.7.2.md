@@ -1,6 +1,6 @@
 # Colophon 0.7.2 验收记录 — 全流程只看不写导览与 UX 大优化
 
-> 对应 [PLAN.md §3.3.2 / §3.3.3](../PLAN.md)、版本 `0.7.2`。日期：2026-12-20。
+> 对应 PLAN.md §3.3.2 / §3.3.3、版本 `0.7.2`。日期：2026-12-20。
 > 范围仅 `web/` 的 HTML / CSS / TSX、测试与文档；不改 `core/`、`mcp/` 业务逻辑、`colophon-themes`、模板仓、主题契约或服务端。`useApp` 仅移除旧六步教程的 `POST_SAVED_EVENT` 派发。
 > 验收方式：本地自动门禁 + 真实生产环境（`https://colophonapp.pages.dev`）浏览器验收（`ego-browser`，任务空间 `colophon-072-acceptance`）+ Colophon MCP 只读回归 + 独立只读 subagent 对抗式复审。0.7.2 为纯浏览器呈现 / 交互与文案改动，按 [docs/ACCEPTANCE.md](./ACCEPTANCE.md) §1 记录“纯浏览器呈现”单渠道语义例外，以 MCP 只读版本 / 16 工具 / 站点读取 / 校验回归作替代验证；未新增或变更 MCP 协议与工具。
 

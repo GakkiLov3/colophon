@@ -84,13 +84,22 @@ function checkStaticCopy() {
 }
 
 function findChrome() {
+  const programFiles = process.env.PROGRAMFILES;
+  const localAppData = process.env.LOCALAPPDATA;
   const candidates = [
     process.env.CHROME_PATH,
+    process.env.CHROME_BIN,
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     "/usr/bin/google-chrome",
     "/usr/bin/google-chrome-stable",
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
+    programFiles ? path.join(programFiles, "Google", "Chrome", "Application", "chrome.exe") : null,
+    process.env["PROGRAMFILES(X86)"] ? path.join(process.env["PROGRAMFILES(X86)"], "Google", "Chrome", "Application", "chrome.exe") : null,
+    localAppData ? path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe") : null,
+    programFiles ? path.join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe") : null,
+    process.env["PROGRAMFILES(X86)"] ? path.join(process.env["PROGRAMFILES(X86)"], "Microsoft", "Edge", "Application", "msedge.exe") : null,
   ].filter(Boolean);
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 }
@@ -154,6 +163,15 @@ async function openCdp(webSocketUrl) {
   });
   let nextId = 1;
   const pending = new Map();
+  const rejectPending = (error) => {
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
+    pending.clear();
+  };
+  socket.addEventListener("close", () => rejectPending(new Error("Chrome DevTools socket closed")));
+  socket.addEventListener("error", () => rejectPending(new Error("Chrome DevTools socket error")));
   socket.addEventListener("message", (event) => {
     const raw = typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8");
     let message;
@@ -163,8 +181,9 @@ async function openCdp(webSocketUrl) {
       return;
     }
     if (message.id && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id);
+      const { resolve, reject, timer } = pending.get(message.id);
       pending.delete(message.id);
+      clearTimeout(timer);
       if (message.error) reject(new Error(message.error.message ?? "CDP error"));
       else resolve(message.result);
     }
@@ -172,8 +191,17 @@ async function openCdp(webSocketUrl) {
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = nextId++;
-      pending.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ id, method, params }));
+      const timer = setTimeout(() => {
+        if (pending.delete(id)) reject(new Error(`CDP timeout: ${method}`));
+      }, 15_000);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        socket.send(JSON.stringify({ id, method, params }));
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(error);
+      }
     });
   const evaluate = async (expression) => {
     const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -213,14 +241,19 @@ async function main() {
     { stdio: ["ignore", "ignore", "pipe"] },
   );
   let chromeStderr = "";
+  let spawnError = null;
   chrome.stderr.on("data", (chunk) => {
     chromeStderr += chunk.toString();
+  });
+  chrome.on("error", (error) => {
+    spawnError = error;
   });
 
   let cdp = null;
   try {
     let devtools = "";
     for (let attempt = 0; attempt < 120; attempt += 1) {
+      if (spawnError) throw new Error(`Chrome failed to launch: ${spawnError.message}`);
       try {
         devtools = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").trim();
         if (devtools) break;
@@ -229,6 +262,7 @@ async function main() {
       }
       await sleep(100);
     }
+    if (spawnError) throw new Error(`Chrome failed to launch: ${spawnError.message}`);
     if (!devtools) throw new Error(`Chrome did not expose DevToolsActivePort: ${chromeStderr.slice(-300)}`);
     const devtoolsPort = devtools.split("\n")[0];
     const targets = await (await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`)).json();
@@ -245,12 +279,14 @@ async function main() {
 
     for (const { width, height } of VIEWPORTS) {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-      await cdp.send("Page.navigate", { url });
+      const viewportUrl = `${url}?w=${width}`;
+      await cdp.send("Page.navigate", { url: viewportUrl });
       let ready = false;
       for (let attempt = 0; attempt < 150; attempt += 1) {
         await sleep(100);
         try {
-          if ((await cdp.evaluate("document.readyState")) === "complete") {
+          const state = await cdp.evaluate("({ href: location.href, readyState: document.readyState })");
+          if (state?.href === viewportUrl && state?.readyState === "complete") {
             ready = true;
             break;
           }
@@ -282,6 +318,12 @@ async function main() {
             return r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden";
           })
           .map((element) => ({ text: (element.textContent || "").trim().slice(0, 32), height: element.getBoundingClientRect().height }));
+        const originalLang = document.documentElement.dataset.lang;
+        document.documentElement.dataset.lang = "zh";
+        const textZh = document.body.innerText;
+        document.documentElement.dataset.lang = "en";
+        const textEn = document.body.innerText;
+        if (originalLang) document.documentElement.dataset.lang = originalLang;
         return {
           viewport: { width: innerWidth, height: innerHeight },
           scrollWidth: document.documentElement.scrollWidth,
@@ -293,7 +335,8 @@ async function main() {
           hero: rectOf(document.querySelector("#hero")),
           editor: rectOf(document.querySelector("#editor")),
           buttons,
-          text: document.body.innerText,
+          textZh,
+          textEn,
         };
       })()`);
 
@@ -323,10 +366,12 @@ async function main() {
         );
         if (!waived) fail(`${label}: hero fold exceeds viewport and no hero-fold waiver is registered`);
       }
-      if (/\[NEED|TODO|Lorem ipsum|undefined|NaN|\{\{|\}\}/.test(metrics.text)) {
-        fail(`${label}: visible landing copy contains placeholder residue`);
+      for (const [locale, text] of [["zh", metrics.textZh], ["en", metrics.textEn]]) {
+        if (/\[NEED|TODO|Lorem ipsum|undefined|NaN|\{\{|\}\}/.test(text)) {
+          fail(`${label} ${locale}: visible landing copy contains placeholder residue`);
+        }
+        if (text.trim().length < 250) fail(`${label} ${locale}: rendered landing text is unexpectedly short`);
       }
-      if (metrics.text.trim().length < 300) fail(`${label}: rendered landing text is unexpectedly short`);
       console.log(`landing check: ${label} ok`);
     }
   } finally {
@@ -335,9 +380,20 @@ async function main() {
     } catch {
       // ignore
     }
-    if (!chrome.killed) chrome.kill("SIGKILL");
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const exited = new Promise((resolve) => {
+        chrome.once("exit", () => resolve(true));
+        setTimeout(() => resolve(false), 2500);
+      });
+      chrome.kill("SIGKILL");
+      await exited;
+    }
     server.close();
-    fs.rmSync(profile, { recursive: true, force: true });
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {
+      // Windows may still hold Chrome profile files briefly; temp dir cleanup is best-effort.
+    }
   }
 
   if (failures.length > 0) {

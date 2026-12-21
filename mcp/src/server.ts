@@ -4,11 +4,14 @@ import { z } from "zod";
 import { AuthError, makeGitHub, resolveAuth } from "./auth";
 import { loadConfig, SERVER_NAME, SERVER_VERSION, type McpConfig } from "./config";
 import { AgentSession, publicIssue, type DeleteContentInput, type SetThemeInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
+import { reportSiteCreated } from "./visit-stats";
 
 export interface ColophonServerOptions {
   getGitHub?: () => Promise<GitHub>;
   config?: McpConfig;
   session?: AgentSession;
+  /** 测试可注入的建站统计上报；生产默认向 Colophon 平台发送一次 fire-and-forget。 */
+  reportSiteCreated?: (token: string) => void;
 }
 
 const bi = (zh: string, en: string): string => `${en}\n${zh}`;
@@ -189,7 +192,7 @@ const primaryLangInputSchema = z
 export function createColophonServer(options: ColophonServerOptions = {}): McpServer {
   const config = options.config ?? loadConfig();
   const getGitHub = buildGetGitHub(options);
-  const session = options.session ?? new AgentSession();
+  const session = options.session ?? new AgentSession({ reportSiteCreated: options.reportSiteCreated ?? reportSiteCreated });
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: INSTRUCTIONS },

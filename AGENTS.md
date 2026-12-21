@@ -1,7 +1,7 @@
 # Colophon — 工程规范
 
 > 只写**必须遵守的约束**和**已经定下、不要重开的决定**。
-> 同一件事只写一处：约束在本文，计划在 [PLAN.md](./PLAN.md)，踩坑在 [LESSONS.md](./LESSONS.md)，主题契约细节在 [colophon-themes/THEMES.md](https://github.com/GakkiLov3/colophon-themes/blob/main/THEMES.md)。不要往本文加临时状态、交付证据、`/tmp` 路径或内部 ID。
+> 同一件事只写一处：约束在本文，计划在本地 `PLAN.md`（从 0.8.0 起不再上传 GitHub），踩坑在 [LESSONS.md](./LESSONS.md)，主题契约细节在 [colophon-themes/THEMES.md](https://github.com/GakkiLov3/colophon-themes/blob/main/THEMES.md)。不要往本文加临时状态、交付证据、`/tmp` 路径或内部 ID。
 
 ## 0. 先读哪一节
 
@@ -13,7 +13,7 @@
 | 接 AI / MCP | [mcp/AGENTS.md](./mcp/AGENTS.md) |
 | 改工作台导航、安全、反馈、发布资产 | [web/AGENTS.md](./web/AGENTS.md) |
 | 更新自家站点、做新功能验收 | §5 + [docs/ACCEPTANCE.md](./docs/ACCEPTANCE.md) |
-| 排期、发版 | [PLAN.md](./PLAN.md) |
+| 排期、发版 | 本地 `PLAN.md`（不入库） |
 
 定位与称呼：Colophon 是**给所有人的个人网站发布平台**；活跃文档与面向用户的文案使用中性称呼（用户 / 你），不把受众写死为某类身份、职业或机构。
 
@@ -41,7 +41,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 | 托管 / 登录 | GitHub Actions → Pages；GitHub OAuth App + 一个 serverless 回调（不用 PAT） |
 | 入口 | 根地址 `/` 是静态落地页，工作台在 `/app/` |
 | 组织内容 | 只用标签，不做分类；小笺不支持标签 |
-| 统计 | 用户自接 GoatCounter；不代持数据，只给脚本和指引 |
+| 统计 | 平台自身只做匿名聚合访问 / 建站统计（见 §3）；用户站点 GoatCounter 仍由用户自接，不代持、不代理 |
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站；不自研浏览器内渲染器 |
 | AI | 不自建：没有 API key、模型选择或聊天框；走 MCP + 用户自带的 agent |
 | 优先级 | 好看 > 速度；不为了少等一会儿牺牲成品站 |
@@ -69,10 +69,10 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 
 - `core/` 不 import DOM、React、环境变量；浏览器和 Node 都能跑。新能力先写进 core，工作台与 MCP 共用同一套校验与写入口。
 - `web/` 只做“取数据 → 渲染 → 调 core”，不直接写 GitHub API。
-- 服务端只有一个 Pages Function：OAuth token 交换；无数据库、无会话、不存 token、**不存任何用户的访客数据**。
+- 服务端 Pages Functions 只做 OAuth token 交换与匿名平台统计（`/api/events`、`/api/site-created`、`/api/stats` 与受保护看板）；无会话、不存 GitHub token；D1 只存匿名聚合行，不存原始 IP / UA / token / GitHub id / 用户内容。
 - 回退是新增一次 commit，只碰内容区（posts / projects / profile / site.json），不 `reset --hard`、不 force push、不改写历史；跨主题回退必须先切回那套主题。
 - 主题会被**复制**进用户仓库，不是引用；老站点靠「更新主题文件」升级。
-- 统计读取从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。
+- 用户站点统计从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。平台统计的 `STATS_HASH_SECRET` 与 `STATS_ADMIN_TOKEN` 只存 Cloudflare / 本地 `.dev.vars`，不入库、不进前端 bundle、日志或 URL。
 - 一次发布：`Change[] → ref/tree → blobs → tree(base_tree) → commit → PATCH ref → Actions（install → build → deploy-pages）→ 按 commit sha 找 run → 轮询 jobs → 三段进度（准备 / 渲染 / 上线）`。
 - OAuth scope 只有 `public_repo`；模板走“从骨架仓生成”，不需要 `workflow` scope。
 
@@ -81,7 +81,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 组织管理后台、评分与进度系统；表单式建模（每套模板配一份表单）
 - 自定义域名向导、自研静态站生成器
 - 构建时转 WebP / 构建后改写用户 Markdown 里的图片地址（要省流量就在上传时转）
-- 自建评论、自建统计 / 分析；应用内 LLM / API key / 模型选择 / 聊天框
+- 自建评论、第三方或用户站点统计代理；平台自身仅做匿名聚合访问 / 建站统计；应用内 LLM / API key / 模型选择 / 聊天框
 - 替用户写内容并直接发布（AI 生成内容必须用户看过、自己确认发布）
 - 微信小程序、多租户托管、移动端适配、CSP（会牵动 GitHub 头像等外链，等有真实需求再说）
 
@@ -93,7 +93,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 安全：没有确认，不删改用户数据、不强制推送、不重写历史、不 `git clean -fd`。
 - 密钥：token / secret 不进仓库；`site.json` 可放 GoatCounter 公开 code，绝不能放只读 API key。
 - 验收：本地测试 / 构建通过不算完；主题或发布链路改动必须在真站验一遍（见 PLAN §6）。
-- **版本发布同步 GitHub Release / tag**：每次发布新版本（含 0.x / 1.0），在最终提交推送且 `docs/acceptance-<version>.md`、`PLAN.md`、版本号与 changelog 更新后，必须同步创建或更新对应 tag 与 GitHub Release（如 `v0.6.0`）；Release 标题与正文至少包含中文 / 英文摘要、验收文档链接与已知边界，tag 必须指向最终已验证提交；发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对目标提交与链接。历史版本不补改已发布 tag，后续版本必须同步更新。
+- **版本发布同步 GitHub Release / tag**：每次发布新版本（含 0.x / 1.0），在最终提交推送且 `docs/acceptance-<version>.md`、本地 `PLAN.md`、版本号与 changelog 更新后，必须同步创建或更新对应 tag 与 GitHub Release（如 `v0.6.0`）；Release 标题与正文至少包含中文 / 英文摘要、验收文档链接与已知边界，tag 必须指向最终已验证提交；发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对目标提交与链接。历史版本不补改已发布 tag，后续版本必须同步更新。
 
 ### 5.1 自有站点更新与双渠道验收（强制）
 

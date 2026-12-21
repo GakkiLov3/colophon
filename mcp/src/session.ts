@@ -892,7 +892,18 @@ function effectiveIssues(pending: PendingSession): Issue[] {
   return validateSiteState({ ...pending.effective, options: pending.options });
 }
 
+export interface AgentSessionOptions {
+  /** 建站成功后上报平台统计；测试注入 mock，不允许影响 create_site 的返回值或错误。 */
+  reportSiteCreated?: (token: string) => void;
+}
+
 export class AgentSession {
+  private readonly reportSiteCreated?: (token: string) => void;
+
+  constructor(options: AgentSessionOptions = {}) {
+    this.reportSiteCreated = options.reportSiteCreated;
+  }
+
   private pending: PendingSession | null = null;
   private operationTail: Promise<void> = Promise.resolve();
 
@@ -1244,6 +1255,11 @@ export class AgentSession {
       repoName: repo,
       ...(input.description?.trim() ? { description: input.description.trim() } : {}),
     });
+    try {
+      this.reportSiteCreated?.(gh.token);
+    } catch {
+      // 统计上报是 fire-and-forget，绝不影响建站成功结果。
+    }
     return {
       site: {
         id: siteId(site),

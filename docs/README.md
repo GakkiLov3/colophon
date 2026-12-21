@@ -8,8 +8,8 @@
 |---|---|
 | [README.md](../README.md) / [README.zh.md](../README.zh.md) | 项目介绍、快速开始、仓库结构与当前版本 |
 | [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律、主题契约与工作台运行约定 |
-| [PLAN.md](../PLAN.md) | 当前版本、路线图、未决问题、风险、验收标准与常用命令 |
 | [theme-capabilities.md](./theme-capabilities.md) | 主题能力总表：11 套主题定位、地板 vs 额外能力、选主题建议、新手四步与升级 / 恢复说明 |
+| [platform-stats.md](./platform-stats.md) | 平台匿名访问 / 建站统计：口径、接口、D1 表、密钥、CLI、受保护看板与隐私边界 |
 | [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
 | [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
 | [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、16 个工具、登录与安全约定 |
@@ -59,14 +59,14 @@
 | [acceptance-0.7.2.md](./acceptance-0.7.2.md) | 0.7.2：全流程只看不写导览（4 章 17 步替换六步教程、实测圆角高亮、接管胶囊与目录）、账号菜单与三态外观、Setup 首屏、Landing / 对比度 / rem 字号 / 焦点与高对比收口；双渠道真实生产验收与独立复审 |
 | [acceptance-0.7.3.md](./acceptance-0.7.3.md) | 0.7.3：站点页「搜索引擎」「访问」区块标题的「查看教程 ↗」按中英界面跳转到 colophon-demo 两篇双语流程教程（Google / Bing 验证与提交、GoatCounter 站点代码与只读 key）；保留现有引导盒与字段 hint；仅 colophon-demo 新增教程内容 |
 | [acceptance-0.7.4.md](./acceptance-0.7.4.md) | 0.7.4：全量只读审计修复（帮助 / 账号菜单无障碍、事件驱动导览测量与恢复守卫、Setup 状态、主题与模板 `.gitignore` / lockfile / checker / 契约 CI、MCP 精确 discard 与 OAuth 超时、token 端点限额与请求体上限、版本与 tag 同步） |
-| [acceptance-0.7.5.md](./acceptance-0.7.5.md) | 0.7.5：落地页自包含 CI 回归门禁（copy.md 结构、静态可访问性、无头 Chromium 1440/390 溢出 / 首屏 / 按钮热区）与 GitHub 仓库设置卫生（wiki、Dependabot、分支保护、旧远端分支清理） |
+| [acceptance-0.8.0.md](./acceptance-0.8.0.md) | 0.8.0：匿名平台访问 / 建站统计（Pages Functions + D1、三个统计端点、Landing / App / MCP 上报、只读 CLI、受保护看板）并吸收 0.7.5 落地页 CI 门禁与 GitHub 仓库卫生 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
-截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 与 [PLAN.md](../PLAN.md) 为准。
+截图证据在 [`acceptance-0.4/`](./acceptance-0.4/)。历史文档里的提交哈希、GitHub Actions run、旧测试站地址与 `/tmp` 证据路径都是当时快照；当前有效规则以 [AGENTS.md](../AGENTS.md) 为准；`PLAN.md` 从 0.8.0 起仅本地维护、不再上传 GitHub。
 
 ## 维护规则
 
-- 新版本发布：验收证据写入 `docs/acceptance-<version>.md`，在 `PLAN.md` §2 压成一条已交付能力并更新文档索引；最终提交推送后必须同步创建或更新 tag 与 GitHub Release（中英文摘要 + 验收链接 + 已知边界），规则见 AGENTS §5。
-- 只把**必须遵守**的约束写进 `AGENTS.md`，下一步计划写进 `PLAN.md`，踩坑经验写进 `LESSONS.md`；同一件事只在一处展开。
+- 新版本发布：验收证据写入 `docs/acceptance-<version>.md`，在本地 `PLAN.md` 压成一条已交付能力并更新文档索引；最终提交推送后必须同步创建或更新 tag 与 GitHub Release（中英文摘要 + 验收链接 + 已知边界），规则见 AGENTS §5。
+- 只把**必须遵守**的约束写进 `AGENTS.md`，下一步计划写进本地 `PLAN.md`，踩坑经验写进 `LESSONS.md`；同一件事只在一处展开。
 - 面向用户的文字统一按「给所有人用的个人网站发布平台」表述：不限定身份、职业、内容类型；技术历史记录保留事实，但不再使用单一受众画像。

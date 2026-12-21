@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#f3efe6" />
+    <title>Colophon · 平台统计</title>
+    <style>
+      :root {
+        --bg: #f3efe6;
+        --bg-soft: #eae3d5;
+        --panel: #fbf8f1;
+        --panel-strong: #fffdf8;
+        --ink: #1c241f;
+        --muted: #565f57;
+        --line: rgba(28, 36, 31, 0.15);
+        --line-strong: rgba(28, 36, 31, 0.32);
+        --accent: #275c48;
+        --accent-ink: #f8faf6;
+        --danger: #9b2c1f;
+        --radius: 16px;
+        --mono: "DM Mono", ui-monospace, Menlo, Consolas, monospace;
+        --sans: "Urbanist", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      html[data-theme="dark"] {
+        --bg: #151a17;
+        --bg-soft: #1b221e;
+        --panel: #1e2621;
+        --panel-strong: #222c26;
+        --ink: #eee9dc;
+        --muted: #a6afa4;
+        --line: rgba(238, 233, 220, 0.14);
+        --line-strong: rgba(238, 233, 220, 0.3);
+        --accent: #a4d8b6;
+        --accent-ink: #14221b;
+        --danger: #ff9b86;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 1rem;
+        line-height: 1.5;
+        overflow-x: hidden;
+      }
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+      a { color: var(--accent); }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      .wrap { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 56px; }
+      .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+      .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .brand strong { font-size: 1.1875rem; letter-spacing: -0.01em; }
+      .brand span { color: var(--muted); font-size: 0.8125rem; }
+      .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        min-height: 36px; padding: 0 14px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font-size: 0.8125rem; font-weight: 600; text-decoration: none;
+      }
+      .btn:hover { border-color: var(--ink); }
+      .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .btn--primary:hover { filter: brightness(1.05); }
+      .btn--danger { color: var(--danger); }
+      .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+      .card {
+        background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 20px; box-shadow: 0 18px 44px -34px rgba(28, 36, 31, 0.45);
+      }
+      .auth { max-width: 520px; margin: 8vh auto 0; }
+      .auth h1 { margin: 0 0 8px; font-size: 1.375rem; letter-spacing: -0.01em; }
+      .auth p { margin: 0 0 16px; color: var(--muted); font-size: 0.875rem; }
+      .auth label { display: block; font-size: 0.8125rem; font-weight: 600; margin-bottom: 6px; }
+      .auth input {
+        width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 10px;
+        border: 1px solid var(--line-strong); background: var(--panel-strong); color: var(--ink);
+        font-family: var(--mono); font-size: 0.8125rem;
+      }
+      .auth-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .error {
+        margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+        border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+        color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent);
+        font-size: 0.8125rem;
+      }
+      .hidden { display: none !important; }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+      .ranges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .ranges-label { color: var(--muted); font-size: 0.8125rem; margin-right: 2px; }
+      .range-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .toolbar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 0.8125rem; }
+      .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+      .stat { padding: 16px; min-width: 0; }
+      .stat-label { color: var(--muted); font-size: 0.8125rem; margin: 0 0 6px; }
+      .stat-value { font-family: var(--mono); font-size: 1.625rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+      .stat-note { color: var(--muted); font-size: 0.75rem; margin: 6px 0 0; }
+      .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+      .panel h2 { margin: 0 0 12px; font-size: 1rem; }
+      .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+      caption { text-align: left; color: var(--muted); font-size: 0.75rem; padding: 0 0 8px; }
+      th, td { text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      th:first-child, td:first-child { text-align: left; padding-left: 0; }
+      th:last-child, td:last-child { padding-right: 0; }
+      th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
+      td.num { font-family: var(--mono); }
+      .empty { color: var(--muted); font-size: 0.875rem; padding: 12px 0; }
+      .status { color: var(--muted); font-size: 0.8125rem; margin: 0 0 12px; }
+      .note { color: var(--muted); font-size: 0.75rem; margin: 10px 0 0; }
+      @media (max-width: 900px) {
+        .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 520px) {
+        .wrap { width: min(100% - 24px, 1180px); padding-top: 16px; }
+        .card { padding: 16px; }
+        .stat-value { font-size: 1.375rem; }
+        .btn { padding: 0 12px; }
+      }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+      @media (forced-colors: active) {
+        .btn, .card, .auth input { border: 1px solid ButtonText; }
+        .range-btn[aria-pressed="true"] { outline: 2px solid Highlight; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <strong>Colophon</strong>
+          <span data-i18n="title">平台统计</span>
+          <span data-i18n="adminOnly">仅管理员</span>
+        </div>
+        <div class="top-actions">
+          <button class="btn" type="button" data-lang-toggle aria-label="Switch language">EN</button>
+          <button class="btn" type="button" data-theme-toggle aria-label="Switch theme">◐</button>
+        </div>
+      </header>
+
+      <main id="main-content">
+        <section id="auth-view" class="card auth" aria-labelledby="auth-title">
+          <h1 id="auth-title" data-i18n="authTitle">输入管理员 Token</h1>
+          <p data-i18n="authHint">Token 只保存在当前标签页的 sessionStorage，用于读取匿名聚合访问统计。</p>
+          <form id="auth-form" novalidate>
+            <label for="admin-token" data-i18n="tokenLabel">管理员 Token</label>
+            <input id="admin-token" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+            <div class="auth-row">
+              <button class="btn btn--primary" type="submit" data-i18n="viewStats">查看统计</button>
+              <button class="btn" type="button" id="auth-clear" data-i18n="clearInput">清空</button>
+            </div>
+          </form>
+          <p id="auth-error" class="error hidden" role="alert"></p>
+        </section>
+
+        <section id="dashboard-view" class="hidden" aria-labelledby="dashboard-title">
+          <h1 id="dashboard-title" class="sr-only" data-i18n="dashboardTitle">平台访问与建站统计</h1>
+          <div class="toolbar">
+            <div class="ranges" role="group" aria-label="统计范围">
+              <span class="ranges-label" data-i18n="rangeLabel">范围</span>
+              <button class="btn range-btn" type="button" data-days="7" aria-pressed="false">7 <span data-i18n="days">天</span></button>
+              <button class="btn range-btn" type="button" data-days="30" aria-pressed="true">30 <span data-i18n="days">天</span></button>
+              <button class="btn range-btn" type="button" data-days="90" aria-pressed="false">90 <span data-i18n="days">天</span></button>
+            </div>
+            <div class="toolbar-meta">
+              <span id="updated-at"></span>
+              <button class="btn" type="button" id="refresh-btn" data-i18n="refresh">刷新</button>
+              <button class="btn btn--danger" type="button" id="clear-token-btn" data-i18n="clearToken">清除 Token</button>
+            </div>
+          </div>
+          <p id="status-line" class="status" role="status" aria-live="polite"></p>
+          <div id="dashboard-error" class="error hidden" role="alert"></div>
+
+          <div class="summary">
+            <div class="card stat">
+              <p class="stat-label" data-i18n="landingViews">Landing 访问量</p>
+              <p class="stat-value" id="stat-landing-views">—</p>
+              <p class="stat-note" id="stat-landing-uv"></p>
+            </div>
+            <div class="card stat">
+              <p class="stat-label" data-i18n="appOpens">App 打开量</p>
+              <p class="stat-value" id="stat-app-opens">—</p>
+              <p class="stat-note" id="stat-app-uv"></p>
+            </div>
+            <div class="card stat">
+              <p class="stat-label" data-i18n="sitesCreated">区间新建网站</p>
+              <p class="stat-value" id="stat-sites-created">—</p>
+              <p class="stat-note" id="stat-sites-creators"></p>
+            </div>
+            <div class="card stat">
+              <p class="stat-label" data-i18n="allTimeCreators">累计独立创建者</p>
+              <p class="stat-value" id="stat-all-creators">—</p>
+              <p class="stat-note" id="stat-all-sites"></p>
+            </div>
+          </div>
+
+          <div class="grid">
+            <section class="card panel" aria-labelledby="daily-title">
+              <h2 id="daily-title" data-i18n="dailyTitle">按日趋势</h2>
+              <div class="table-wrap">
+                <table>
+                  <caption data-i18n="dailyCaption">Landing / App 的 UV 为当日去重，跨天不可相加。</caption>
+                  <thead>
+                    <tr>
+                      <th data-i18n="colDate">日期</th>
+                      <th data-i18n="colLandingViews">Landing 访问</th>
+                      <th data-i18n="colLandingUv">Landing UV</th>
+                      <th data-i18n="colAppOpens">App 打开</th>
+                      <th data-i18n="colAppUv">App UV</th>
+                      <th data-i18n="colSites">新建网站</th>
+                      <th data-i18n="colCreators">创建者</th>
+                    </tr>
+                  </thead>
+                  <tbody id="daily-body"></tbody>
+                </table>
+              </div>
+              <p id="daily-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+            </section>
+
+            <section class="card panel" aria-labelledby="routes-title">
+              <h2 id="routes-title" data-i18n="routesTitle">App 页面访问分布</h2>
+              <div class="table-wrap">
+                <table>
+                  <caption data-i18n="routesCaption">按规范化路由统计，不含文章 slug 或查询串；UV 为每日 UV 合计，跨天不去重。</caption>
+                  <thead>
+                    <tr>
+                      <th data-i18n="colRoute">页面</th>
+                      <th data-i18n="colViews">访问量</th>
+                      <th data-i18n="colUv">每日 UV 合计</th>
+                    </tr>
+                  </thead>
+                  <tbody id="routes-body"></tbody>
+                </table>
+              </div>
+              <p id="routes-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+              <div class="grid" style="display:block;margin-top:16px;">
+                <h2 data-i18n="sourcesTitle">建站来源</h2>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th data-i18n="colSource">来源</th>
+                        <th data-i18n="colSites">新建网站</th>
+                      </tr>
+                    </thead>
+                    <tbody id="sources-body"></tbody>
+                  </table>
+                </div>
+                <p id="sources-empty" class="empty hidden" data-i18n="noData">暂无数据</p>
+              </div>
+            </section>
+          </div>
+          <p class="note" data-i18n="privacyNote">统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。DNT / GPC 访问不会发送事件。</p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var KEY = "colophon.statsKey";
+        var I18N = {
+          zh: {
+            title: "平台统计",
+            adminOnly: "仅管理员",
+            authTitle: "输入管理员 Token",
+            authHint: "Token 只保存在当前标签页的 sessionStorage，用于读取匿名聚合访问统计。",
+            tokenLabel: "管理员 Token",
+            viewStats: "查看统计",
+            clearInput: "清空",
+            dashboardTitle: "平台访问与建站统计",
+            rangeLabel: "范围",
+            days: "天",
+            refresh: "刷新",
+            clearToken: "清除 Token",
+            landingViews: "Landing 访问量",
+            appOpens: "App 打开量",
+            sitesCreated: "区间新建网站",
+            allTimeCreators: "累计独立创建者",
+            dailyTitle: "按日趋势",
+            dailyCaption: "Landing / App 的 UV 为当日去重，跨天不可相加。",
+            colDate: "日期",
+            colLandingViews: "Landing 访问",
+            colLandingUv: "Landing UV",
+            colAppOpens: "App 打开",
+            colAppUv: "App UV",
+            colSites: "新建网站",
+            colCreators: "创建者",
+            routesTitle: "App 页面访问分布",
+            routesCaption: "按规范化路由统计，不含文章 slug 或查询串；UV 为每日 UV 合计，跨天不去重。",
+            colRoute: "页面",
+            colViews: "访问量",
+            colUv: "每日 UV 合计",
+            sourcesTitle: "建站来源",
+            colSource: "来源",
+            privacyNote: "统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。DNT / GPC 访问不会发送事件。",
+            noData: "暂无数据",
+            updated: "更新于",
+            statusLoading: "正在加载…",
+            errorAuth: "Token 无效或已失效，请重新输入。",
+            errorNetwork: "加载失败，请检查网络或稍后重试。",
+            errorForbidden: "无法加载统计。",
+            todayUv: "今日 UV：",
+            creatorsCount: "独立创建者：",
+            allSites: "累计新建网站：",
+            dateLabel: "日期",
+            rangeDays: "天",
+            dateLocale: "zh-CN"
+          },
+          en: {
+            title: "Platform stats",
+            adminOnly: "Admin only",
+            authTitle: "Enter admin token",
+            authHint: "The token stays only in this tab's sessionStorage and is used to read anonymous aggregate visit stats.",
+            tokenLabel: "Admin token",
+            viewStats: "View stats",
+            clearInput: "Clear",
+            dashboardTitle: "Platform visits and site creation",
+            rangeLabel: "Range",
+            days: "days",
+            refresh: "Refresh",
+            clearToken: "Clear token",
+            landingViews: "Landing views",
+            appOpens: "App opens",
+            sitesCreated: "New sites (range)",
+            allTimeCreators: "All-time creators",
+            dailyTitle: "Daily trend",
+            dailyCaption: "Landing / App UV is deduplicated per UTC day and cannot be summed across days.",
+            colDate: "Date",
+            colLandingViews: "Landing views",
+            colLandingUv: "Landing UV",
+            colAppOpens: "App opens",
+            colAppUv: "App UV",
+            colSites: "New sites",
+            colCreators: "Creators",
+            routesTitle: "App page distribution",
+            routesCaption: "Normalized routes only, with no post slugs or query strings; UV sums daily UV and is not cross-day deduplicated.",
+            colRoute: "Page",
+            colViews: "Views",
+            colUv: "Daily UV sum",
+            sourcesTitle: "Site creation sources",
+            colSource: "Source",
+            privacyNote: "Stats live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. DNT / GPC visits send no events.",
+            noData: "No data yet",
+            updated: "Updated",
+            statusLoading: "Loading…",
+            errorAuth: "Invalid or expired token. Enter it again.",
+            errorNetwork: "Failed to load. Check your connection and try again.",
+            errorForbidden: "Could not load stats.",
+            todayUv: "Today UV: ",
+            creatorsCount: "Creators: ",
+            allSites: "All-time sites: ",
+            dateLabel: "Date",
+            rangeDays: "days",
+            dateLocale: "en-US"
+          }
+        };
+        var root = document.documentElement;
+        var lang = "zh";
+        try {
+          var storedLang = localStorage.getItem("colophon.locale");
+          if (storedLang === "en" || storedLang === "zh") lang = storedLang;
+          else if ((navigator.language || "").toLowerCase().indexOf("zh") !== 0) lang = "en";
+        } catch (e) {}
+        try {
+          var savedMode = localStorage.getItem("colophon.mode");
+          var dark = savedMode === "dark" || ((savedMode === "system" || !savedMode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          root.dataset.theme = dark ? "dark" : "light";
+          root.style.colorScheme = dark ? "dark" : "light";
+        } catch (e) {}
+        function t(key) {
+          return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key;
+        }
+        function applyLang() {
+          root.lang = lang === "zh" ? "zh-CN" : "en";
+          document.querySelectorAll("[data-i18n]").forEach(function (node) {
+            node.textContent = t(node.getAttribute("data-i18n"));
+          });
+          var toggle = document.querySelector("[data-lang-toggle]");
+          if (toggle) toggle.textContent = lang === "zh" ? "EN" : "中";
+          renderAll();
+        }
+        function applyThemeToggle() {
+          var next = root.dataset.theme === "dark" ? "light" : "dark";
+          root.dataset.theme = next;
+          root.style.colorScheme = next;
+          try { localStorage.setItem("colophon.mode", next); } catch (e) {}
+        }
+        function readToken() {
+          try { return sessionStorage.getItem(KEY) || ""; } catch (e) { return ""; }
+        }
+        function writeToken(token) {
+          try {
+            if (token) sessionStorage.setItem(KEY, token);
+            else sessionStorage.removeItem(KEY);
+          } catch (e) {}
+        }
+        var authView = document.getElementById("auth-view");
+        var dashboardView = document.getElementById("dashboard-view");
+        var authError = document.getElementById("auth-error");
+        var dashboardError = document.getElementById("dashboard-error");
+        var statusLine = document.getElementById("status-line");
+        var tokenInput = document.getElementById("admin-token");
+        var state = { report: null, days: 30, loading: false, error: "" };
+
+        function showAuth(message) {
+          dashboardView.classList.add("hidden");
+          authView.classList.remove("hidden");
+          authError.textContent = message || "";
+          authError.classList.toggle("hidden", !message);
+          tokenInput.value = "";
+          tokenInput.focus();
+        }
+        function showDashboard() {
+          authView.classList.add("hidden");
+          dashboardView.classList.remove("hidden");
+        }
+        function setAuthError(message) {
+          authError.textContent = message || "";
+          authError.classList.toggle("hidden", !message);
+        }
+        function setDashboardError(message) {
+          dashboardError.textContent = message || "";
+          dashboardError.classList.toggle("hidden", !message);
+        }
+        function clearRows(id) {
+          var body = document.getElementById(id);
+          while (body.firstChild) body.removeChild(body.firstChild);
+        }
+        function cell(text, className) {
+          var td = document.createElement("td");
+          if (className) td.className = className;
+          td.textContent = String(text);
+          return td;
+        }
+        function renderDaily(report) {
+          clearRows("daily-body");
+          var days = {};
+          function entry(day) {
+            if (!days[day]) days[day] = { day: day, lv: 0, luv: 0, ao: 0, auv: 0, sc: 0, scu: 0 };
+            return days[day];
+          }
+          (report.landing.daily || []).forEach(function (row) { var e = entry(row.day); e.lv = row.views; e.luv = row.uv; });
+          (report.app.daily || []).forEach(function (row) { var e = entry(row.day); e.ao = row.opens; e.auv = row.uv; });
+          (report.sites.daily || []).forEach(function (row) { var e = entry(row.day); e.sc = row.created; e.scu = row.creators; });
+          var list = Object.keys(days).sort().map(function (key) { return days[key]; });
+          document.getElementById("daily-empty").classList.toggle("hidden", list.length > 0);
+          var body = document.getElementById("daily-body");
+          list.forEach(function (row) {
+            var tr = document.createElement("tr");
+            tr.appendChild(cell(row.day));
+            tr.appendChild(cell(row.lv, "num"));
+            tr.appendChild(cell(row.luv, "num"));
+            tr.appendChild(cell(row.ao, "num"));
+            tr.appendChild(cell(row.auv, "num"));
+            tr.appendChild(cell(row.sc, "num"));
+            tr.appendChild(cell(row.scu, "num"));
+            body.appendChild(tr);
+          });
+        }
+        function renderRoutes(report) {
+          clearRows("routes-body");
+          clearRows("sources-body");
+          var routes = report.app.routes || [];
+          document.getElementById("routes-empty").classList.toggle("hidden", routes.length > 0);
+          var rbody = document.getElementById("routes-body");
+          routes.forEach(function (row) {
+            var tr = document.createElement("tr");
+            tr.appendChild(cell(row.route));
+            tr.appendChild(cell(row.views, "num"));
+            tr.appendChild(cell(row.uv, "num"));
+            rbody.appendChild(tr);
+          });
+          var sources = report.sites.bySource || [];
+          document.getElementById("sources-empty").classList.toggle("hidden", sources.length > 0);
+          var sbody = document.getElementById("sources-body");
+          sources.forEach(function (row) {
+            var tr = document.createElement("tr");
+            tr.appendChild(cell(row.source));
+            tr.appendChild(cell(row.created, "num"));
+            sbody.appendChild(tr);
+          });
+        }
+        function renderSummary(report) {
+          var today = String(report.generatedAt || "").slice(0, 10);
+          var landingToday = (report.landing.daily || []).find(function (row) { return row.day === today; });
+          var appToday = (report.app.daily || []).find(function (row) { return row.day === today; });
+          document.getElementById("stat-landing-views").textContent = String(report.landing.views);
+          document.getElementById("stat-landing-uv").textContent = t("todayUv") + (landingToday ? landingToday.uv : 0);
+          document.getElementById("stat-app-opens").textContent = String(report.app.opens);
+          document.getElementById("stat-app-uv").textContent = t("todayUv") + (appToday ? appToday.uv : 0);
+          document.getElementById("stat-sites-created").textContent = String(report.sites.created);
+          document.getElementById("stat-sites-creators").textContent = t("creatorsCount") + report.sites.creators;
+          document.getElementById("stat-all-creators").textContent = String(report.sites.allTime.creators);
+          document.getElementById("stat-all-sites").textContent = t("allSites") + report.sites.allTime.created;
+          document.getElementById("updated-at").textContent = t("updated") + " " + new Date(report.generatedAt).toLocaleString(t("dateLocale"));
+        }
+        function renderAll() {
+          if (!state.report) {
+            statusLine.textContent = state.loading ? t("statusLoading") : "";
+            return;
+          }
+          renderSummary(state.report);
+          renderDaily(state.report);
+          renderRoutes(state.report);
+          document.querySelectorAll(".range-btn").forEach(function (button) {
+            button.setAttribute("aria-pressed", button.getAttribute("data-days") === String(state.days) ? "true" : "false");
+          });
+          document.getElementById("updated-at").textContent = t("updated") + " " + new Date(state.report.generatedAt).toLocaleString(t("dateLocale"));
+        }
+        function load(days) {
+          var token = readToken();
+          if (!token) {
+            showAuth("");
+            return;
+          }
+          state.days = days;
+          state.loading = true;
+          state.error = "";
+          setDashboardError("");
+          statusLine.textContent = t("statusLoading");
+          showDashboard();
+          renderAll();
+          fetch("/api/stats?days=" + encodeURIComponent(String(days)), {
+            method: "GET",
+            headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
+            cache: "no-store"
+          }).then(function (response) {
+            if (response.status === 401) {
+              writeToken("");
+              state.loading = false;
+              state.report = null;
+              showAuth(t("errorAuth"));
+              return null;
+            }
+            if (!response.ok) throw new Error("http_" + response.status);
+            return response.json();
+          }).then(function (report) {
+            state.loading = false;
+            if (!report) return;
+            state.report = report;
+            statusLine.textContent = "";
+            setDashboardError("");
+            renderAll();
+          }).catch(function () {
+            state.loading = false;
+            statusLine.textContent = "";
+            setDashboardError(t("errorNetwork"));
+            if (state.report) renderAll();
+          });
+        }
+        document.getElementById("auth-form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var token = tokenInput.value.trim();
+          if (!token) {
+            setAuthError(t("errorAuth"));
+            tokenInput.focus();
+            return;
+          }
+          // Verify via the same API before leaving the auth view.
+          fetch("/api/stats?days=" + state.days, {
+            method: "GET",
+            headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
+            cache: "no-store"
+          }).then(function (response) {
+            if (response.status === 401) {
+              setAuthError(t("errorAuth"));
+              return null;
+            }
+            if (!response.ok) throw new Error("http_" + response.status);
+            return response.json();
+          }).then(function (report) {
+            if (!report) return;
+            writeToken(token);
+            tokenInput.value = "";
+            state.report = report;
+            state.loading = false;
+            setAuthError("");
+            showDashboard();
+            renderAll();
+          }).catch(function () {
+            setAuthError(t("errorNetwork"));
+          });
+        });
+        document.getElementById("auth-clear").addEventListener("click", function () {
+          tokenInput.value = "";
+          setAuthError("");
+          tokenInput.focus();
+        });
+        document.getElementById("refresh-btn").addEventListener("click", function () { load(state.days); });
+        document.getElementById("clear-token-btn").addEventListener("click", function () {
+          writeToken("");
+          state.report = null;
+          state.error = "";
+          showAuth("");
+        });
+        document.querySelectorAll(".range-btn").forEach(function (button) {
+          button.addEventListener("click", function () {
+            load(Number(button.getAttribute("data-days")));
+          });
+        });
+        document.querySelector("[data-lang-toggle]").addEventListener("click", function () {
+          lang = lang === "zh" ? "en" : "zh";
+          try { localStorage.setItem("colophon.locale", lang); } catch (e) {}
+          applyLang();
+        });
+        document.querySelector("[data-theme-toggle]").addEventListener("click", function () {
+          applyThemeToggle();
+        });
+        applyLang();
+        if (readToken()) load(30);
+        else showAuth("");
+      })();
+    </script>
+  </body>
+</html>

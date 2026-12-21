@@ -29,14 +29,14 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.7.5**（落地页 CI 回归门禁与仓库卫生；16 个 MCP 工具；11 套主题；桌面 PWA），延续 0.7.4 的全量审计修复。站点页「搜索引擎」与「访问」两个区块标题旁各新增一个「查看教程 ↗」链接，按当前界面语言在新标签页打开林小满示例站 `colophon-demo` 的中文或英文流程教程：Google Search Console / Bing Webmaster Tools 验证码与收录提交，以及 GoatCounter 注册、站点代码、只读 API key、阅读数开关与隐私边界。原有 Search Console 三步引导盒、全部字段说明与只看不写的 4 章 17 步全流程导览保持不变。教程只保存在 `colophon-demo`，App 仅拼接静态 HTTPS 地址，不请求教程内容、不发送站点或账号数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases)、[PLAN.md](./PLAN.md) 与 [docs/README.md](./docs/README.md)。
+当前版本 **0.8.0**（匿名平台访问 / 建站统计，含 D1、受保护看板与只读 CLI 报告；并入 0.7.5 的落地页 CI 门禁与仓库卫生；16 个 MCP 工具；11 套主题；桌面 PWA），延续 0.7.4 的全量审计修复。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 
 ```text
 core/   纯 TS：内容校验、单次提交发布、构建状态、站点选项
 mcp/    @colophon/mcp：stdio MCP 适配层、CLI / Device Flow、单文件服务器
-web/    静态落地页 + 工作台（Vite + React）；一个 Pages Function 负责 OAuth
+web/    静态落地页 + 工作台（Vite + React）+ 受保护统计看板；Pages Functions 负责 OAuth 与匿名平台统计
 ```
 
 独立仓库：`colophon-template`（站点骨架与通用 workflow）、`colophon-themes`（主题、契约检查器与模板）。
@@ -56,13 +56,12 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 
 ## 文档
 
-- [PLAN.md](./PLAN.md)：路线图与验收标准
 - [AGENTS.md](./AGENTS.md)：工程规范与已锁定决定
 - [LESSONS.md](./LESSONS.md)：看起来该对、实际不对的踩坑
 - [core/README.md](./core/README.md) · [mcp/README.md](./mcp/README.md)：各包的构建与用法
 - [docs/README.md](./docs/README.md)：设计记录、审计与各版本验收索引
 
-维护者文档（`AGENTS.md`、`PLAN.md`、`LESSONS.md`）使用中文。
+维护者文档（`AGENTS.md`、`LESSONS.md`）使用中文；`PLAN.md` 从 0.8.0 起仅保留在本地，不再上传到 GitHub。
 
 ## License
 

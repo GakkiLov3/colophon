@@ -1,6 +1,6 @@
 # Colophon 0.5.3 验收记录（MCP 内容、媒体与站点能力扩展）
 
-> 对应 [PLAN.md](../PLAN.md) §3.2；约束见 [AGENTS.md](../AGENTS.md) §5.1、§10。
+> 对应 PLAN.md §3.2；约束见 [AGENTS.md](../AGENTS.md) §5.1、§10。
 > 按阶段独立只读 subagent 对抗式复审：Phase A → Phase B → Phase C；每阶段真实生产浏览器 + Colophon MCP 双渠道核对。
 
 ## 1. 交付范围

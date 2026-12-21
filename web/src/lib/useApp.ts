@@ -96,6 +96,7 @@ import {
   writePendingBase,
 } from "./pending";
 import { clearToken, getToken, handleCallback, startLogin } from "./session";
+import { trackSiteCreated } from "./visits";
 import {
   HEARTBEAT_MS,
   REMOTE_CHECK_THROTTLE_MS,
@@ -826,6 +827,7 @@ export function useApp(): AppApi {
         themeId: themeId || DEFAULT_THEME,
         repoName,
       });
+      void trackSiteCreated("app", getToken());
       await openConnected(created, { clearPending: true });
       cancelPendingConflict();
       siteSyncUntilRef.current = 0;

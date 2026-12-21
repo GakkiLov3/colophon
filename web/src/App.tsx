@@ -23,6 +23,7 @@ import { UpdatesDialog } from "./components/UpdatesDialog";
 import { TourOverlay } from "./components/TourOverlay";
 import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type ChangelogEntry } from "./lib/changelog";
 import { consumeLoginUpdatesMarker } from "./lib/session";
+import { normalizeAppRoute, trackAppOpen, trackAppRoute, type AppRouteCategory } from "./lib/visits";
 import {
   INITIAL_TOUR_STATE,
   TOUR_STEPS,
@@ -91,6 +92,8 @@ export function App() {
   const [autoAttempt, setAutoAttempt] = useState(0);
   const autoContextRef = useRef<{ login: string; previous: string | null } | null>(null);
   const updatesChecked = useRef(false);
+  const appOpenTracked = useRef(false);
+  const lastTrackedRouteKey = useRef<string | null>(null);
   const autoDialogAllowed = app.phase === "ready"
     && app.tabLock.status === "active"
     && !app.conflict
@@ -104,6 +107,25 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
   }, [locale]);
+
+  // 匿名平台访问统计：只记录 App 打开与白名单页面类别，不阻塞界面、失败静默。
+  useEffect(() => {
+    if (appOpenTracked.current) return;
+    appOpenTracked.current = true;
+    void trackAppOpen();
+  }, []);
+
+  const trackedRouteKey =
+    app.phase === "boot" ? null : app.phase === "ready" ? `ready:${route}` : app.phase;
+  useEffect(() => {
+    if (!trackedRouteKey || lastTrackedRouteKey.current === trackedRouteKey) return;
+    lastTrackedRouteKey.current = trackedRouteKey;
+    let category: AppRouteCategory;
+    if (app.phase === "login") category = "login";
+    else if (app.phase === "setup") category = "setup";
+    else category = normalizeAppRoute(route);
+    void trackAppRoute(category);
+  }, [trackedRouteKey, app.phase, route]);
 
   // 切站 / 退出登录 / 离开工作台时安全收起教程，不把半途状态写给新站点
   useEffect(() => {

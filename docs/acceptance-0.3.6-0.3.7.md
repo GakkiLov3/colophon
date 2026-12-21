@@ -1,6 +1,6 @@
 # Colophon 0.3.6 / 0.3.7 验收记录
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
 
 > 这个文件保留 0.3.6 与 0.3.7 的**可复现证据**：命令、结果、线上地址、构建 run、真实浏览器交互记录与对抗式验收结论。
 > 契约在 [AGENTS.md](../AGENTS.md) §8，主题契约总表在 [colophon-themes/THEMES.md](https://github.com/GakkiLov3/colophon-themes/blob/main/THEMES.md)。

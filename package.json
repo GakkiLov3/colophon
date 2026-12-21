@@ -7,11 +7,12 @@
     "typecheck": "pnpm -r typecheck",
     "verify": "pnpm verify:arch && pnpm verify:types && pnpm verify:unused && pnpm verify:tests && pnpm verify:build && pnpm verify:landing",
     "verify:landing": "node scripts/check-landing.mjs",
-    "verify:arch": "node scripts/check-arch.mjs",
+    "verify:arch": "node scripts/check-arch.mjs && node scripts/check-plan-local.mjs",
     "verify:types": "pnpm -r typecheck",
     "verify:unused": "pnpm --filter @colophon/core exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/mcp exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "verify:tests": "pnpm -r test",
     "verify:build": "pnpm --filter @colophon/mcp build && pnpm --filter @colophon/web build",
-    "mcp:sync-local": "node scripts/sync-mcp-local.mjs"
+    "mcp:sync-local": "node scripts/sync-mcp-local.mjs",
+    "stats:report": "node scripts/stats-report.mjs"
   }
 }

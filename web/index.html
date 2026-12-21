@@ -1540,6 +1540,20 @@
         };
         if (typeof darkQuery.addEventListener === "function") darkQuery.addEventListener("change", onSchemeChange);
         else if (typeof darkQuery.addListener === "function") darkQuery.addListener(onSchemeChange);
+        // 匿名访问统计：仅生产域名、仅页面加载一次；不阻塞渲染，失败静默。
+        (function () {
+          try {
+            if (location.hostname !== "colophonapp.pages.dev") return;
+            if (navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || navigator.globalPrivacyControl === true) return;
+            fetch("/api/events", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ event: "landing_view" }),
+              keepalive: true,
+              cache: "no-store"
+            }).catch(function () {});
+          } catch (e) {}
+        })();
       })();
     </script>
   </body>

@@ -17,3 +17,6 @@ web/public/mcp/
 # 本机 agent hooks（绝对路径只留在工作区）
 .agents/hooks.json
 .opencode/
+
+# Local planning document; not published to GitHub from v0.8.0 onward.
+PLAN.md

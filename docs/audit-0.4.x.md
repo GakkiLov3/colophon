@@ -1,6 +1,6 @@
 # Colophon 0.4.x 对抗式审计与版本修补记录
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
 
 > 审计日期：2026-12-17。六个并行只读审计覆盖 Core/安全并发、Web 工作台与落地页、主题共享 kit/四主题/checker、全部产出站与演示站、红队复现、文件精简与文档仓库卫生。审计期间未修改运行中的仓库；所有复现探针都在 `/tmp` 副本执行。
 

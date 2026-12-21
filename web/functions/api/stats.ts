@@ -1,0 +1,48 @@
+import {
+  bearerToken,
+  buildStatsReport,
+  clientKey,
+  constantTimeEqual,
+  createRateLimiter,
+  jsonResponse,
+  type PagesContext,
+} from "../../functions-lib/stats.ts";
+
+// Best-effort per-isolate limit; never persisted and does not expose raw IPs.
+const limiter = createRateLimiter({ windowMs: 60_000, max: 120 });
+
+function parseDays(request: Request): number | null {
+  const raw = new URL(request.url).searchParams.get("days");
+  if (raw === null) return 30;
+  if (!/^\d+$/.test(raw)) return null;
+  const days = Number(raw);
+  return Number.isSafeInteger(days) && days >= 1 && days <= 365 ? days : null;
+}
+
+export async function onRequest({ request, env }: PagesContext): Promise<Response> {
+  if (request.method !== "GET") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
+  }
+  const retryAfter = limiter.check(clientKey(request));
+  if (retryAfter !== null) {
+    return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(retryAfter) });
+  }
+  if (!env.STATS_ADMIN_TOKEN || !env.STATS_DB) {
+    return jsonResponse({ error: "stats_unavailable" }, 503);
+  }
+
+  const supplied = bearerToken(request);
+  if (!supplied || !(await constantTimeEqual(supplied, env.STATS_ADMIN_TOKEN))) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+
+  const days = parseDays(request);
+  if (days === null) return jsonResponse({ error: "invalid_days" }, 400);
+
+  try {
+    const report = await buildStatsReport(env.STATS_DB, days);
+    return jsonResponse(report, 200);
+  } catch {
+    return jsonResponse({ error: "stats_unavailable" }, 503);
+  }
+}

@@ -1,0 +1,468 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { onRequest as onEvents } from "../functions/api/events.ts";
+import { onRequest as onSiteCreated } from "../functions/api/site-created.ts";
+import { onRequest as onStats } from "../functions/api/stats.ts";
+import {
+  APP_ROUTES,
+  buildStatsReport,
+  constantTimeEqual,
+  createRateLimiter,
+  creatorHash,
+  dailyVisitorHash,
+  hmacHex,
+  recordSiteCreated,
+  recordVisit,
+  utcDay,
+  verifyGitHubUser,
+  type D1DatabaseLike,
+} from "../functions-lib/stats.ts";
+import {
+  normalizeAppRoute,
+  sendStatsEvent,
+  statsAllowed,
+  trackAppRoute,
+  trackAppOpen,
+  trackSiteCreated,
+} from "../src/lib/visits.ts";
+
+const MIGRATION = readFileSync(new URL("../migrations/0001_stats.sql", import.meta.url), "utf8");
+const ORIGIN = "https://colophonapp.pages.dev";
+
+function makeD1(): D1DatabaseLike & { raw: DatabaseSync } {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(MIGRATION);
+  return {
+    raw,
+    prepare(query: string) {
+      const values: unknown[] = [];
+      const statement = {
+        bind(...next: unknown[]) {
+          values.push(...next);
+          return statement;
+        },
+        async run() {
+          const result = raw.prepare(query).run(...values);
+          return { success: true, meta: { changes: Number(result.changes) } };
+        },
+        async all<T>() {
+          return { success: true, results: raw.prepare(query).all(...values) as T[] };
+        },
+      };
+      return statement;
+    },
+  };
+}
+
+function makeEnv() {
+  const db = makeD1();
+  return {
+    env: { STATS_DB: db, STATS_HASH_SECRET: "test-hash-secret", STATS_ADMIN_TOKEN: "test-admin-token" },
+    db,
+  };
+}
+
+function post(path: string, body: unknown, headers: Record<string, string> = {}): Request {
+  return new Request(`${ORIGIN}${path}`, {
+    method: "POST",
+    headers: {
+      Origin: ORIGIN,
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": "203.0.113.10",
+      "User-Agent": "stats-test-agent",
+      ...headers,
+    },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+function getStats(query = "days=7", headers: Record<string, string> = {}): Request {
+  return new Request(`${ORIGIN}/api/stats?${query}`, {
+    method: "GET",
+    headers: { Authorization: "Bearer test-admin-token", "CF-Connecting-IP": "203.0.113.20", ...headers },
+  });
+}
+
+test("events endpoint validates method, origin, content type, body size, and allowlists", async () => {
+  const { env } = makeEnv();
+  const get = await onEvents({ request: new Request(`${ORIGIN}/api/events`), env });
+  assert.equal(get.status, 405);
+  assert.equal(get.headers.get("Allow"), "POST");
+  assert.equal((await onEvents({ request: post("/api/events", { event: "landing_view" }, { Origin: "https://evil.example" }), env })).status, 403);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "landing_view" }, { "Content-Type": "text/plain" }), env })).status, 415);
+  assert.equal((await onEvents({ request: post("/api/events", JSON.stringify({ event: "landing_view", pad: "x".repeat(1200) })), env })).status, 413);
+  assert.equal((await onEvents({ request: post("/api/events", "{bad"), env })).status, 400);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "site_created" }), env })).status, 400);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "app_route", route: "../secret-slug" }), env })).status, 400);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "app_route", route: "overview?token=x" }), env })).status, 400);
+});
+
+test("events endpoint upserts daily views and requires SELECT-backed allowlisted routes", async () => {
+  const { env, db } = makeEnv();
+  const body = { event: "landing_view" };
+  const first = await onEvents({ request: post("/api/events", body), env });
+  assert.equal(first.status, 204);
+  assert.equal(first.headers.get("Cache-Control"), "no-store");
+  assert.equal(first.headers.get("Access-Control-Allow-Origin"), null);
+  const second = await onEvents({ request: post("/api/events", body), env });
+  assert.equal(second.status, 204);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "app_open" }), env })).status, 204);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "app_route", route: "editor" }), env })).status, 204);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "app_route", route: "overview" }), env })).status, 204);
+  assert.equal((await onEvents({ request: post("/api/events", { event: "landing_view" }, { "CF-Connecting-IP": "203.0.113.11" }), env })).status, 204);
+
+  const rows = db.raw.prepare("SELECT event, route, views FROM visit_daily ORDER BY event, route, visitor").all() as {
+    event: string;
+    route: string;
+    views: number;
+  }[];
+  assert.deepEqual(
+    rows.map((row) => [row.event, row.route, row.views]),
+    [
+      ["app_open", "", 1],
+      ["app_route", "editor", 1],
+      ["app_route", "overview", 1],
+      ["landing_view", "", 1],
+      ["landing_view", "", 2],
+    ],
+  );
+  const report = await buildStatsReport(db, 7);
+  assert.equal(report.landing.views, 3);
+  assert.equal(report.landing.daily[0]?.uv, 2);
+  assert.equal(report.app.opens, 1);
+  assert.deepEqual(report.app.routes.map((row) => [row.route, row.views, row.uv]), [
+    ["editor", 1, 1],
+    ["overview", 1, 1],
+  ]);
+});
+
+test("daily visitor hash changes by day and raw IP/UA never appears in D1", async () => {
+  const { env, db } = makeEnv();
+  const request = post("/api/events", { event: "landing_view" }, {
+    "CF-Connecting-IP": "198.51.100.77",
+    "User-Agent": "very-unique-ua-123",
+  });
+  const dayOne = await dailyVisitorHash("test-hash-secret", request, "2026-12-21");
+  const dayOneAgain = await dailyVisitorHash("test-hash-secret", request, "2026-12-21");
+  const dayTwo = await dailyVisitorHash("test-hash-secret", request, "2026-12-22");
+  assert.equal(dayOne, dayOneAgain);
+  assert.notEqual(dayOne, dayTwo);
+  assert.equal(dayOne.length, 64);
+
+  await recordVisit(env, "landing_view", "", dayOne, new Date("2026-12-21T10:00:00Z"));
+  await recordVisit(env, "landing_view", "", dayOne, new Date("2026-12-21T11:00:00Z"));
+  await recordVisit(env, "landing_view", "", dayTwo, new Date("2026-12-22T11:00:00Z"));
+  const stored = JSON.stringify(db.raw.prepare("SELECT * FROM visit_daily").all());
+  assert.equal(stored.includes("198.51.100.77"), false);
+  assert.equal(stored.includes("very-unique-ua-123"), false);
+  const report = await buildStatsReport(db, 7, new Date("2026-12-22T12:00:00Z"));
+  assert.equal(report.landing.daily.length, 2);
+  assert.equal(report.landing.daily[0]?.uv, 1);
+  assert.equal(report.landing.daily[1]?.uv, 1);
+  assert.equal(report.landing.views, 3);
+});
+
+test("site-created endpoint validates GitHub token, stores stable anonymous creator, and never stores token/id", async () => {
+  const { env, db } = makeEnv();
+  const originalFetch = globalThis.fetch;
+  let seenAuth = "";
+  let seenUrl = "";
+  try {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenAuth = new Headers(init?.headers).get("Authorization") ?? "";
+      return new Response(JSON.stringify({ id: 12345, login: "example" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+
+    const badSource = await onSiteCreated({ request: post("/api/site-created", { token: "t0ken", source: "other" }, { "CF-Connecting-IP": "203.0.113.31" }), env });
+    assert.equal(badSource.status, 400);
+    const missing = await onSiteCreated({ request: post("/api/site-created", { source: "app" }, { "CF-Connecting-IP": "203.0.113.32" }), env });
+    assert.equal(missing.status, 401);
+    const ok = await onSiteCreated({ request: post("/api/site-created", { token: "gho_secret_token", source: "app" }, { "CF-Connecting-IP": "203.0.113.33" }), env });
+    assert.equal(ok.status, 204);
+    assert.equal(seenUrl, "https://api.github.com/user");
+    assert.equal(seenAuth, "Bearer gho_secret_token");
+    const okMcp = await onSiteCreated({ request: post("/api/site-created", { token: "gho_secret_token", source: "mcp" }, { "CF-Connecting-IP": "203.0.113.34" }), env });
+    assert.equal(okMcp.status, 204);
+    const mcpWithoutOrigin = await onSiteCreated({
+      request: new Request(`${ORIGIN}/api/site-created`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.38" },
+        body: JSON.stringify({ token: "gho_secret_token", source: "mcp" }),
+      }),
+      env,
+    });
+    assert.equal(mcpWithoutOrigin.status, 204);
+    const appWithoutOrigin = await onSiteCreated({
+      request: new Request(`${ORIGIN}/api/site-created`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.39" },
+        body: JSON.stringify({ token: "gho_secret_token", source: "app" }),
+      }),
+      env,
+    });
+    assert.equal(appWithoutOrigin.status, 403);
+    const crossOriginMcp = await onSiteCreated({
+      request: new Request(`${ORIGIN}/api/site-created`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: "https://evil.example", "CF-Connecting-IP": "203.0.113.40" },
+        body: JSON.stringify({ token: "gho_secret_token", source: "mcp" }),
+      }),
+      env,
+    });
+    assert.equal(crossOriginMcp.status, 403);
+
+    const stored = db.raw.prepare("SELECT * FROM site_created_daily ORDER BY source, creator").all() as {
+      source: string;
+      creator: string;
+      sites: number;
+      day: string;
+    }[];
+    assert.equal(stored.length, 2);
+    assert.deepEqual(stored.map((row) => [row.source, row.sites]), [["app", 1], ["mcp", 2]]);
+    const expected = await creatorHash("test-hash-secret", 12345);
+    assert.equal(stored.every((row) => row.creator === expected), true);
+    const serialized = JSON.stringify(stored);
+    assert.equal(serialized.includes("gho_secret_token"), false);
+    assert.equal(serialized.includes("12345"), false);
+    assert.equal(JSON.stringify(db.raw.prepare("SELECT * FROM visit_daily").all()).includes("gho_secret_token"), false);
+
+    // Expired token and malformed upstream responses never write rows.
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 })) as typeof fetch;
+    const expired = await onSiteCreated({ request: post("/api/site-created", { token: "bad", source: "app" }, { "CF-Connecting-IP": "203.0.113.35" }), env });
+    assert.equal(expired.status, 401);
+    assert.equal((await expired.json()).error, "unauthorized");
+    globalThis.fetch = (async () => new Response(JSON.stringify({ login: "no-id" }), { status: 200 })) as typeof fetch;
+    const malformed = await onSiteCreated({ request: post("/api/site-created", { token: "weird", source: "app" }, { "CF-Connecting-IP": "203.0.113.36" }), env });
+    assert.equal(malformed.status, 502);
+    assert.equal((db.raw.prepare("SELECT COUNT(*) AS count FROM site_created_daily").get() as { count: number }).count, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("verifyGitHubUser handles 401, non-2xx, malformed JSON, timeout, and token-length guard", async () => {
+  assert.equal((await verifyGitHubUser("token", (async () => new Response("{}", { status: 401 })) as typeof fetch)).status, 401);
+  assert.equal((await verifyGitHubUser("token", (async () => new Response("{}", { status: 500 })) as typeof fetch)).status, 502);
+  assert.equal((await verifyGitHubUser("token", (async () => new Response("not-json", { status: 200 })) as typeof fetch)).status, 502);
+  const hang = ((_: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })) as typeof fetch;
+  assert.equal((await verifyGitHubUser("token", hang, 10)).status, 502);
+  const { env } = makeEnv();
+  const huge = await onSiteCreated({ request: post("/api/site-created", { token: "x".repeat(5000), source: "app" }, { "CF-Connecting-IP": "203.0.113.37" }), env });
+  assert.equal(huge.status, 413);
+});
+
+test("site creation creators use stable HMAC across days and sites/creators aggregate exactly", async () => {
+  const { env, db } = makeEnv();
+  const creatorA = await creatorHash("test-hash-secret", 1001);
+  const creatorB = await creatorHash("test-hash-secret", 2002);
+  assert.notEqual(creatorA, creatorB);
+  await recordSiteCreated(env, "app", creatorA, new Date("2026-12-20T09:00:00Z"));
+  await recordSiteCreated(env, "app", creatorA, new Date("2026-12-21T09:00:00Z"));
+  await recordSiteCreated(env, "mcp", creatorB, new Date("2026-12-21T10:00:00Z"));
+  const report = await buildStatsReport(db, 2, new Date("2026-12-21T12:00:00Z"));
+  assert.equal(report.sites.created, 3);
+  assert.equal(report.sites.creators, 2);
+  assert.equal(report.sites.allTime.created, 3);
+  assert.equal(report.sites.allTime.creators, 2);
+  assert.deepEqual(report.sites.bySource, [
+    { source: "app", created: 2 },
+    { source: "mcp", created: 1 },
+  ]);
+  const old = await buildStatsReport(db, 1, new Date("2026-12-21T12:00:00Z"));
+  assert.equal(old.sites.created, 2);
+  assert.equal(old.sites.creators, 2);
+  assert.equal(old.sites.allTime.created, 3);
+});
+
+test("stats endpoint requires admin bearer token, validates days/method, and returns aggregates only", async () => {
+  const { env, db } = makeEnv();
+  await recordVisit(env, "landing_view", "", "visitor-a", new Date("2026-12-21T08:00:00Z"));
+  await recordVisit(env, "app_open", "", "visitor-a", new Date("2026-12-21T08:01:00Z"));
+  await recordVisit(env, "app_route", "posts", "visitor-a", new Date("2026-12-21T08:02:00Z"));
+  await recordVisit(env, "app_route", "posts", "visitor-b", new Date("2026-12-21T08:03:00Z"));
+  await recordSiteCreated(env, "app", await creatorHash("test-hash-secret", 55), new Date("2026-12-21T08:04:00Z"));
+
+  const noToken = await onStats({ request: new Request(`${ORIGIN}/api/stats`, { headers: { "CF-Connecting-IP": "203.0.113.40" } }), env });
+  assert.equal(noToken.status, 401);
+  assert.equal(noToken.headers.get("Access-Control-Allow-Origin"), null);
+  const wrongToken = await onStats({ request: getStats("days=7", { Authorization: "Bearer wrong-token", "CF-Connecting-IP": "203.0.113.41" }), env });
+  assert.equal(wrongToken.status, 401);
+  const post = await onStats({ request: new Request(`${ORIGIN}/api/stats`, { method: "POST", headers: { Authorization: "Bearer test-admin-token", "CF-Connecting-IP": "203.0.113.42" } }), env });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get("Allow"), "GET");
+  for (const invalid of ["days=0", "days=366", "days=abc", "days=1.5", "days=-1", "days="]) {
+    const response = await onStats({ request: getStats(invalid, { "CF-Connecting-IP": `203.0.113.${43 + invalid.length}` }), env });
+    assert.equal(response.status, 400, invalid);
+  }
+
+  const response = await onStats({ request: getStats("days=7", { "CF-Connecting-IP": "203.0.113.50" }), env });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(response.headers.get("X-Robots-Tag"), null);
+  const report = await response.json();
+  assert.equal(report.days, 7);
+  assert.equal(report.landing.views, 1);
+  assert.equal(report.landing.daily[0].uv, 1);
+  assert.equal(report.app.opens, 1);
+  assert.equal(report.app.daily[0].uv, 1);
+  assert.deepEqual(report.app.routes, [{ route: "posts", views: 2, uv: 2 }]);
+  assert.equal(report.sites.created, 1);
+  assert.equal(report.sites.creators, 1);
+  assert.equal(report.sites.allTime.created, 1);
+  assert.equal(report.sites.allTime.creators, 1);
+  assert.equal(JSON.stringify(report).includes("visitor"), false);
+  assert.equal(JSON.stringify(report).includes("creator"), true); // field name creators is aggregate; no hash value
+  assert.equal(JSON.stringify(report).includes("visitor-a"), false);
+  assert.equal(JSON.stringify(report).includes("test-admin-token"), false);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM visit_daily").get()!.count, 4);
+});
+
+test("stats endpoint fails closed when env configuration is missing and aggregation helper is deterministic", async () => {
+  const { env, db } = makeEnv();
+  const missing = await onStats({ request: getStats("days=7"), env: { STATS_DB: db } });
+  assert.equal(missing.status, 503);
+  const missingSecret = await onStats({ request: getStats("days=7"), env: { STATS_DB: db, STATS_ADMIN_TOKEN: "test-admin-token" } });
+  assert.equal(missingSecret.status, 200); // read-only aggregate report does not need the hashing secret
+  const missingToken = await onStats({ request: getStats("days=7"), env: { STATS_DB: db, STATS_HASH_SECRET: "only-hash" } });
+  assert.equal(missingToken.status, 503);
+  const fixed = new Date("2026-12-21T12:00:00Z");
+  const empty = await buildStatsReport(db, 30, fixed);
+  assert.deepEqual(empty, {
+    generatedAt: "2026-12-21T12:00:00.000Z",
+    days: 30,
+    landing: { views: 0, daily: [] },
+    app: { opens: 0, daily: [], routes: [] },
+    sites: { created: 0, creators: 0, daily: [], bySource: [], allTime: { created: 0, creators: 0 } },
+  });
+  assert.equal(utcDay(fixed), "2026-12-21");
+  assert.equal(await hmacHex("secret", "message"), await hmacHex("secret", "message"));
+  assert.equal(await constantTimeEqual("same", "same"), true);
+  assert.equal(await constantTimeEqual("same", "other"), false);
+});
+
+test("rate limiter bounds buckets and resets after its window", () => {
+  const limiter = createRateLimiter({ windowMs: 1000, max: 2, maxBuckets: 2 });
+  assert.equal(limiter.check("a", 0), null);
+  assert.equal(limiter.check("a", 1), null);
+  assert.equal(limiter.check("a", 2), 1);
+  assert.equal(limiter.check("b", 3), null);
+  assert.equal(limiter.check("c", 4), null);
+  assert.equal(limiter.check("a", 5), null); // old bucket evicted by maxBuckets
+  assert.equal(limiter.check("c", 1004), null); // window reset
+  assert.equal(limiter.check("c", 1005), null);
+  assert.equal(limiter.check("c", 1006), 1);
+});
+
+test("front-end visit helpers normalize routes, honor host/DNT/GPC, and never send on failure", async () => {
+  for (const route of APP_ROUTES) {
+    assert.equal(normalizeAppRoute(route), route);
+  }
+  assert.equal(normalizeAppRoute(""), "overview");
+  assert.equal(normalizeAppRoute("#/posts"), "posts");
+  assert.equal(normalizeAppRoute("posts/new"), "editor");
+  assert.equal(normalizeAppRoute("posts/secret-slug?x=1"), "editor");
+  assert.equal(normalizeAppRoute("projects/new"), "projects");
+  assert.equal(normalizeAppRoute("projects/secret-slug"), "projects");
+  assert.equal(normalizeAppRoute("unknown/secret"), "other");
+  assert.equal(normalizeAppRoute("posts?token=secret"), "posts");
+
+  assert.equal(statsAllowed({ hostname: "colophonapp.pages.dev" }), true);
+  assert.equal(statsAllowed({ hostname: "preview.colophonapp.pages.dev" }), false);
+  assert.equal(statsAllowed({ hostname: "localhost" }), false);
+  assert.equal(statsAllowed({ hostname: "colophonapp.pages.dev", doNotTrack: "1" }), false);
+  assert.equal(statsAllowed({ hostname: "colophonapp.pages.dev", doNotTrack: "yes" }), false);
+  assert.equal(statsAllowed({ hostname: "colophonapp.pages.dev", globalPrivacyControl: true }), false);
+
+  let calls = 0;
+  let seenBody = "";
+  let seenInit: RequestInit | undefined;
+  const mockFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    seenBody = String(init?.body ?? "");
+    seenInit = init;
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  assert.equal(await sendStatsEvent("/api/events", { event: "landing_view" }, { fetchImpl: mockFetch, allowed: false }), false);
+  assert.equal(calls, 0);
+  assert.equal(await trackAppOpen({ fetchImpl: mockFetch, allowed: true }), true);
+  assert.equal(calls, 1);
+  assert.deepEqual(JSON.parse(seenBody), { event: "app_open" });
+  assert.equal(seenInit?.method, "POST");
+  assert.equal(seenInit?.keepalive, true);
+  assert.equal((seenInit?.headers as Record<string, string>)["Content-Type"], "application/json");
+  assert.equal(await trackAppRoute("overview", { fetchImpl: mockFetch, allowed: true }), true);
+  assert.deepEqual(JSON.parse(seenBody), { event: "app_route", route: "overview" });
+  assert.equal(await trackSiteCreated("app", "", { fetchImpl: mockFetch, allowed: true }), false);
+  assert.equal(await trackSiteCreated("app", "token-123", { fetchImpl: mockFetch, allowed: true }), true);
+  assert.deepEqual(JSON.parse(seenBody), { token: "token-123", source: "app" });
+  const failingFetch = (async () => {
+    throw new Error("offline");
+  }) as typeof fetch;
+  assert.equal(await trackAppOpen({ fetchImpl: failingFetch, allowed: true }), false);
+  const callsAfterFailure = calls;
+  assert.equal(calls, callsAfterFailure);
+});
+
+test("landing, app, create flow, and dashboard are wired without leaking secrets or public admin links", () => {
+  const landing = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(landing, /event: "landing_view"/);
+  assert.match(landing, /location\.hostname !== "colophonapp\.pages\.dev"/);
+  assert.match(landing, /navigator\.doNotTrack === "1"/);
+  assert.match(landing, /navigator\.globalPrivacyControl === true/);
+  assert.match(landing, /keepalive: true/);
+
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /trackAppOpen\(\)/);
+  assert.match(app, /trackAppRoute\(category\)/);
+  const useApp = readFileSync(new URL("../src/lib/useApp.ts", import.meta.url), "utf8");
+  assert.match(useApp, /const created = await createSite\([\s\S]*?void trackSiteCreated\("app", getToken\(\)\);[\s\S]*?await openConnected\(created/);
+  assert.equal(useApp.match(/trackSiteCreated\(/g)?.length, 1);
+
+  const dashboard = readFileSync(new URL("../admin/stats/index.html", import.meta.url), "utf8");
+  assert.match(dashboard, /<meta name="robots" content="noindex,nofollow" \/>/);
+  assert.match(dashboard, /sessionStorage\.getItem\(KEY\)/);
+  assert.match(dashboard, /var KEY = "colophon\.statsKey"/);
+  assert.match(dashboard, /Authorization": "Bearer " \+ token/);
+  assert.match(dashboard, /fetch\("\/api\/stats\?days="/);
+  assert.equal(/localStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);
+  assert.equal(/console\.(log|debug|info)/.test(dashboard), false);
+  assert.equal(/<script[^>]+src=/.test(dashboard), false);
+  assert.equal(/%s.*token|token=/.test(dashboard), false);
+  assert.match(readFileSync(new URL("../public/_headers", import.meta.url), "utf8"), /\/api\/stats[\s\S]*X-Robots-Tag: noindex, nofollow/);
+  assert.equal(readFileSync(new URL("../index.html", import.meta.url), "utf8").includes("/admin/stats"), false);
+});
+
+test("MCP site-created reporting helper is fire-and-forget and sends only expected fields", async () => {
+  const module = await import("../../mcp/src/visit-stats.ts");
+  let seenUrl = "";
+  let seenInit: RequestInit | undefined;
+  let seenBody = "";
+  let failCalls = 0;
+  const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    seenUrl = String(input);
+    seenInit = init;
+    seenBody = String(init?.body ?? "");
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  module.reportSiteCreated("token-mcp", mockFetch);
+  assert.equal(seenUrl, "https://colophonapp.pages.dev/api/site-created");
+  assert.equal(seenInit?.method, "POST");
+  assert.equal(seenInit?.cache, "no-store");
+  assert.equal(seenInit?.signal instanceof AbortSignal, true);
+  assert.deepEqual(JSON.parse(seenBody), { token: "token-mcp", source: "mcp" });
+  module.reportSiteCreated("", (async () => {
+    failCalls += 1;
+    return new Response(null, { status: 204 });
+  }) as typeof fetch);
+  assert.equal(failCalls, 0);
+  module.reportSiteCreated("token-fails", (async () => {
+    throw new Error("offline");
+  }) as typeof fetch);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+});

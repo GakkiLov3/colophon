@@ -1,22 +1,26 @@
 [
   {
-    "id": "0.7.5",
-    "version": "0.7.5",
-    "publishedAt": "2026-12-21T02:15:00Z",
+    "id": "0.8.0",
+    "version": "0.8.0",
+    "publishedAt": "2026-12-21T03:35:00Z",
     "title": {
-      "zh": "落地页 CI 回归门禁与仓库卫生",
-      "en": "Landing CI regression guard and repository hygiene"
+      "zh": "平台访问 / 建站统计与发布收尾",
+      "en": "Platform visit and site-creation stats with release wrap-up"
     },
     "highlights": {
       "zh": [
-        "新增自包含 `scripts/check-landing.mjs` 并接入 `pnpm verify` 与 App CI：检查 `web/.taste-skill/copy.md` 文案笔记结构、落地页静态 metadata / 双语标记 / 图片 alt 与尺寸 / 外链 rel / 已登记豁免，并用真实无头 Chromium 在 1440×900 与 390×844 检查横向溢出、必需区块、首屏 hero 折线、#editor 高度、36px 按钮热区与占位符残留。完整外部 copy-lint / layout 检查仍保留为版式设计手工门禁。",
-        "仓库设置收口：`colophon`、`colophon-themes`、`colophon-theme-template`、`colophon-template` 关闭 wiki、开启合并后删除分支、开启 Dependabot 漏洞提醒与安全更新；`colophon` 的 main 增加分支保护，要求 App CI `test` 检查、禁止 force push 与删除分支（保留管理员紧急绕过）；删除 3 个已合并且落后 main 的旧远端分支。",
-        "产品界面、主题、模板与 MCP 工具行为未改变；版本元数据统一为 0.7.5。"
+        "新增匿名平台统计（Cloudflare Pages Functions + D1）：Landing `/` 访问量 / 每日 UV、App `/app/` 打开量与规范化路由分布、通过 Colophon 成功创建的网站数 / 独立创建者 / 来源与按日趋势；`/api/events` 与 `/api/site-created` 只接受白名单事件，限制请求方法与大小并做每 isolate 内存限流，MCP `create_site` 成功后 fire-and-forget 上报。",
+        "隐私与保护：Landing / App 访客用每日轮换的 HMAC-SHA-256 匿名 hash（不存原始 IP / UA），建站创建者用 GitHub 数字 ID 的稳定 HMAC（不存 token / 原始 ID）；DNT / GPC 不发送；`/api/stats` 只接受 Bearer 管理员 token 且仅返回聚合 JSON；受保护看板 `/admin/stats/` 使用 `noindex,nofollow`，token 只存当前标签页 `sessionStorage`，支持 7 / 30 / 90 天、中英与明暗及响应式，不在公开页面提供入口。",
+        "只读命令行报告 `pnpm stats:report [--days N] [--json]` 通过本地 Wrangler 登录只读查询 D1，与 `/api/stats` 共用同一聚合口径；不读取或输出 secret。",
+        "吸收原 0.7.5 收尾（不单独发行 0.7.5）：落地页自包含 CI 回归门禁 `scripts/check-landing.mjs` 接入 `pnpm verify` 与 App CI（含 Chrome 生命周期 / CDP 超时 / 视图加载 / Windows 路径 / 中英双语运行态文案加固）；GitHub 四仓 wiki / 自动删分支 / Dependabot 漏洞提醒与安全更新、`colophon` main 必需 `test` 检查与禁强推 / 删除保护、清理 3 个已合并旧远端分支。",
+        "边界：用户站点 GoatCounter 继续由用户自接、浏览器直连，不做代理 / 统计分析；不新增 MCP 工具（仍 16 个）；不改主题、模板或用户内容模型；`PLAN.md` 从 0.8.0 起仅保留本地维护，不再上传到 GitHub。"
       ],
       "en": [
-        "Add a self-contained `scripts/check-landing.mjs`, wired into `pnpm verify` and App CI: it checks the structure of `web/.taste-skill/copy.md`, static landing metadata / bilingual markers / image alt and dimensions / external-link rel / registered waivers, and uses real headless Chromium at 1440×900 and 390×844 for horizontal overflow, required sections, hero fold, #editor height, 36px button targets and placeholder residue. The full external copy-lint / layout checks remain manual design-review gates.",
-        "Repository settings cleanup: disable wikis, enable delete-branch-on-merge, and enable Dependabot vulnerability alerts and security updates on `colophon`, `colophon-themes`, `colophon-theme-template` and `colophon-template`; protect `colophon` main with the required App CI `test` check and block force pushes/deletions (owner bypass retained); delete 3 old merged remote branches behind main.",
-        "No product UI, theme, template or MCP tool behavior changes; version metadata synced to 0.7.5."
+        "Add anonymous platform statistics on Cloudflare Pages Functions + D1: Landing `/` views and daily UV, App `/app/` opens and normalized route distribution, and Colophon site creations with distinct creators, sources and daily trend; `/api/events` and `/api/site-created` use strict event allowlists, method/body-size checks and per-isolate rate limits; MCP `create_site` reports fire-and-forget after success.",
+        "Privacy and protection: Landing/App visitors use a daily-rotating HMAC-SHA-256 anonymous hash (no raw IP/UA stored); site creators use a stable HMAC of the numeric GitHub id (no token/raw id stored); DNT/GPC sends nothing; `/api/stats` requires a Bearer admin token and returns aggregates only; the protected `/admin/stats/` dashboard is `noindex,nofollow`, keeps its token only in tab `sessionStorage`, supports 7/30/90 days, Chinese/English and light/dark, is responsive, and has no public entry link.",
+        "Read-only CLI report `pnpm stats:report [--days N] [--json]` queries D1 read-only through the local Wrangler login and shares the same aggregation contract as `/api/stats`; it never reads or prints secrets.",
+        "Absorbs the former 0.7.5 wrap-up (no separate 0.7.5 release): self-contained landing CI guard `scripts/check-landing.mjs` wired into `pnpm verify` and App CI (with Chrome lifecycle / CDP timeout / viewport load / Windows path / bilingual runtime copy hardening); GitHub wiki off, delete-branch-on-merge, Dependabot alerts and security updates on four repos, required `test` check and force-push/deletion blocks on `colophon` main, and 3 old merged remote branches removed.",
+        "Boundaries: user-site GoatCounter stays user-managed and browser-direct with no proxy or analytics; MCP still has 16 tools; themes, templates and user content models are unchanged; `PLAN.md` is maintained locally only from 0.8.0 and is no longer uploaded to GitHub."
       ]
     }
   },

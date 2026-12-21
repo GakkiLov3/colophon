@@ -1,6 +1,6 @@
 # Colophon 所见即所得编辑器试验验收记录（分支 `feat/wysiwyg-editor`）
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
 
 > 本文件记录把正文编辑器从 CodeMirror 源码编辑替换为 **Milkdown / ProseMirror 直接所见即所得** 的试验实现与验收证据。
 > 分支基于 main `8fb01f0`；在不污染 main 的前提下完成开发、对抗式验收、生产环境真实浏览器测试后，再通过 PR 合并到 `main`。

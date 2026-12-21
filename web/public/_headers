@@ -18,3 +18,11 @@
 
 /app/index.html
   Cache-Control: no-cache
+
+/admin/stats/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+
+/api/stats
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

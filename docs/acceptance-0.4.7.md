@@ -1,6 +1,6 @@
 # Colophon 0.4.7 验收记录：剩余非阻断问题收口
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
 
 > 日期：2026-12-17。范围：把 0.4.5 / 0.4.6 交付后登记的剩余非阻断问题打包进一个小版本修完，仍按「实现 → 自动检查 → 独立 subagent 对抗式验收 → 真实生产环境本机 ego-browser 验证 → 最终报告」执行。
 

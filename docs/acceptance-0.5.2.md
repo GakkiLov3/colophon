@@ -1,6 +1,6 @@
 # Colophon 0.5.2 验收记录（Low 残余清零）
 
-> 对应 [PLAN.md](../PLAN.md) §3.1 v0.5.2；约束见 [AGENTS.md](../AGENTS.md) §5.1。
+> 对应 PLAN.md §3.1 v0.5.2；约束见 [AGENTS.md](../AGENTS.md) §5.1。
 > 代码提交：`c1c053e7575ad4c925683b32a3f75b5f39ab0d1a`（`fix(core,mcp,web): close 0.5.2 low residuals`）。
 > 复审后清理：`98bf5a0`（清既有 unused 符号、补 CI strict unused、修正隐藏选项注释，不改 0.5.2 产品行为）。
 

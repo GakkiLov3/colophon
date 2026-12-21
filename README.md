@@ -29,14 +29,14 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.7.5** (Landing CI regression guard + repository hygiene, with 16 MCP tools, 11 themes and an installable desktop PWA), building on 0.7.4's full-audit remediation. The **Search engines** and **Visits** sections of Site settings each have a **View guide ↗** link that opens the matching Chinese or English step-by-step guide on the 林小满 demo site `colophon-demo` in a new tab: Google Search Console / Bing Webmaster Tools verification and indexing, and GoatCounter signup, site code, read-only API key and read counts. The existing Search Console box, every field hint and the read-only 4-chapter, 17-step studio tour stay unchanged. Guides live only in `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site/account data. See [Releases](https://github.com/GakkiLov3/colophon/releases), [PLAN.md](./PLAN.md) and [docs/README.md](./docs/README.md).
+Current release: **0.8.0** (Anonymous platform stats with D1, protected admin dashboard and read-only CLI report; includes the 0.7.5 landing CI guard and repository hygiene; 16 MCP tools, 11 themes and an installable desktop PWA), building on 0.7.4's full-audit remediation. The **Search engines** and **Visits** sections of Site settings each have a **View guide ↗** link to the matching bilingual guide on `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site data. See [Releases](https://github.com/GakkiLov3/colophon/releases) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 
 ```text
 core/   pure TS: content validation, single-commit publish, build status, site options
 mcp/    @colophon/mcp: stdio MCP adapter, CLI / Device Flow, single-file server
-web/    static landing page + studio (Vite + React); one Pages Function for OAuth
+web/    static landing page + studio (Vite + React) + protected stats dashboard; Pages Functions for OAuth and anonymous platform stats
 ```
 
 Separate repositories: `colophon-template` (site skeleton and shared workflow) and `colophon-themes` (themes, contract checker and template).
@@ -56,13 +56,12 @@ Local OAuth setup uses `web/.dev.vars`; `GITHUB_CLIENT_SECRET` lives in the Clou
 
 ## Docs
 
-- [PLAN.md](./PLAN.md) — roadmap and acceptance criteria
 - [AGENTS.md](./AGENTS.md) — engineering rules and locked decisions
 - [LESSONS.md](./LESSONS.md) — non-obvious pitfalls we hit
 - [core/README.md](./core/README.md) · [mcp/README.md](./mcp/README.md) — package guides
 - [docs/README.md](./docs/README.md) — design notes, audits and release acceptance records
 
-Maintainer docs (`AGENTS.md`, `PLAN.md`, `LESSONS.md`) are in Chinese.
+Maintainer docs (`AGENTS.md`, `LESSONS.md`) are in Chinese. `PLAN.md` is a local-only planning document from v0.8.0 and is not uploaded to GitHub.
 
 ## License
 

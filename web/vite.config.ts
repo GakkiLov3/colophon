@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         landing: "index.html",
         app: "app/index.html",
+        adminStats: "admin/stats/index.html",
       },
     },
   },

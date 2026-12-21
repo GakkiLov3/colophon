@@ -1,6 +1,6 @@
 # Colophon 0.4.6 验收记录：离开确认、更新日志与反馈
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、[PLAN.md](../PLAN.md) 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
 
 > 对应提交：`25ee216`（功能）与 `1041ef2`（生产验收发现的标题修复）；文档提交见文末。
 > 小笺契约（`notes` 无标签、四主题热力图地板能力）、GitHub 仓库唯一事实来源、token 不进日志、不自建后端均未改变。
