@@ -59,6 +59,7 @@
 | [acceptance-0.7.2.md](./acceptance-0.7.2.md) | 0.7.2：全流程只看不写导览（4 章 17 步替换六步教程、实测圆角高亮、接管胶囊与目录）、账号菜单与三态外观、Setup 首屏、Landing / 对比度 / rem 字号 / 焦点与高对比收口；双渠道真实生产验收与独立复审 |
 | [acceptance-0.7.3.md](./acceptance-0.7.3.md) | 0.7.3：站点页「搜索引擎」「访问」区块标题的「查看教程 ↗」按中英界面跳转到 colophon-demo 两篇双语流程教程（Google / Bing 验证与提交、GoatCounter 站点代码与只读 key）；保留现有引导盒与字段 hint；仅 colophon-demo 新增教程内容 |
 | [acceptance-0.7.4.md](./acceptance-0.7.4.md) | 0.7.4：全量只读审计修复（帮助 / 账号菜单无障碍、事件驱动导览测量与恢复守卫、Setup 状态、主题与模板 `.gitignore` / lockfile / checker / 契约 CI、MCP 精确 discard 与 OAuth 超时、token 端点限额与请求体上限、版本与 tag 同步） |
+| [acceptance-0.7.5.md](./acceptance-0.7.5.md) | 0.7.5：落地页自包含 CI 回归门禁（copy.md 结构、静态可访问性、无头 Chromium 1440/390 溢出 / 首屏 / 按钮热区）与 GitHub 仓库设置卫生（wiki、Dependabot、分支保护、旧远端分支清理） |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 

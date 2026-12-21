@@ -1,5 +1,26 @@
 [
   {
+    "id": "0.7.5",
+    "version": "0.7.5",
+    "publishedAt": "2026-12-21T02:15:00Z",
+    "title": {
+      "zh": "落地页 CI 回归门禁与仓库卫生",
+      "en": "Landing CI regression guard and repository hygiene"
+    },
+    "highlights": {
+      "zh": [
+        "新增自包含 `scripts/check-landing.mjs` 并接入 `pnpm verify` 与 App CI：检查 `web/.taste-skill/copy.md` 文案笔记结构、落地页静态 metadata / 双语标记 / 图片 alt 与尺寸 / 外链 rel / 已登记豁免，并用真实无头 Chromium 在 1440×900 与 390×844 检查横向溢出、必需区块、首屏 hero 折线、#editor 高度、36px 按钮热区与占位符残留。完整外部 copy-lint / layout 检查仍保留为版式设计手工门禁。",
+        "仓库设置收口：`colophon`、`colophon-themes`、`colophon-theme-template`、`colophon-template` 关闭 wiki、开启合并后删除分支、开启 Dependabot 漏洞提醒与安全更新；`colophon` 的 main 增加分支保护，要求 App CI `test` 检查、禁止 force push 与删除分支（保留管理员紧急绕过）；删除 3 个已合并且落后 main 的旧远端分支。",
+        "产品界面、主题、模板与 MCP 工具行为未改变；版本元数据统一为 0.7.5。"
+      ],
+      "en": [
+        "Add a self-contained `scripts/check-landing.mjs`, wired into `pnpm verify` and App CI: it checks the structure of `web/.taste-skill/copy.md`, static landing metadata / bilingual markers / image alt and dimensions / external-link rel / registered waivers, and uses real headless Chromium at 1440×900 and 390×844 for horizontal overflow, required sections, hero fold, #editor height, 36px button targets and placeholder residue. The full external copy-lint / layout checks remain manual design-review gates.",
+        "Repository settings cleanup: disable wikis, enable delete-branch-on-merge, and enable Dependabot vulnerability alerts and security updates on `colophon`, `colophon-themes`, `colophon-theme-template` and `colophon-template`; protect `colophon` main with the required App CI `test` check and block force pushes/deletions (owner bypass retained); delete 3 old merged remote branches behind main.",
+        "No product UI, theme, template or MCP tool behavior changes; version metadata synced to 0.7.5."
+      ]
+    }
+  },
+  {
     "id": "0.7.4",
     "version": "0.7.4",
     "publishedAt": "2026-12-20T09:25:00Z",
