@@ -186,12 +186,62 @@ test("GoatCounter panel retries one 429 and degrades safely when GoatCounter fai
   assert.equal(failing.total, null);
   assertPanelSafe(failing, token);
 
+  let malformedCalls = 0;
   const malformed = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
-    fetchImpl: (async () => new Response(JSON.stringify({ nonsense: true }))) as typeof fetch,
+    fetchImpl: (async () => {
+      malformedCalls += 1;
+      return new Response(JSON.stringify({ nonsense: true }));
+    }) as typeof fetch,
     minIntervalMs: 0,
   });
   assert.equal(malformed.available, false);
   assert.equal(malformed.reason, "unavailable");
+  assert.equal(malformedCalls, 1); // malformed primary payload fails fast before other endpoints
+});
+
+test("GoatCounter panel paces requests, caps 429 retry waits, and enforces an overall deadline", async () => {
+  const token = "gc-pacing-secret";
+  const sleeps: number[] = [];
+  let calls = 0;
+  const fetchImpl = (async (input: string | URL | Request) => {
+    calls += 1;
+    if (calls === 1) return new Response("{}", { status: 429, headers: { "Retry-After": "99" } });
+    const path = new URL(String(input)).pathname;
+    if (path === "/api/v0/stats/total") return new Response(JSON.stringify({ total: 1, stats: [] }));
+    if (path === "/api/v0/stats/hits") return new Response(JSON.stringify({ hits: [] }));
+    return new Response(JSON.stringify({ stats: [] }));
+  }) as typeof fetch;
+  const paced = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl,
+    minIntervalMs: 300,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
+  });
+  assert.equal(paced.available, true);
+  assert.equal(calls, 8);
+  assert.equal(sleeps[0], 2000); // Retry-After 99 is capped at 2s
+  assert.deepEqual(sleeps.slice(1), [300, 300, 300, 300, 300, 300]);
+
+  let aborted = false;
+  const hangingFetch = ((_: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("aborted", "AbortError"));
+      });
+    })) as typeof fetch;
+  const started = Date.now();
+  const timedOut = await fetchGoatCounterPanel(token, 7, new Date("2026-12-21T12:00:00Z"), {
+    fetchImpl: hangingFetch,
+    totalTimeoutMs: 30,
+    minIntervalMs: 0,
+    sleep: async () => {},
+  });
+  assert.equal(timedOut.available, false);
+  assert.equal(timedOut.reason, "unavailable");
+  assert.equal(aborted, true);
+  assert.ok(Date.now() - started < 1000);
 });
 
 test("stats API includes the GoatCounter panel without leaking its token or failing D1 when GoatCounter is down", async () => {
@@ -320,6 +370,10 @@ test("GoatCounter browser loader injects count.js once on the production host an
   assert.match(dashboard, /id="gc-title"/);
   assert.match(dashboard, /id="gc-total"/);
   assert.match(dashboard, /GoatCounter/);
+  assert.match(dashboard, /gc\.reason === "not_configured"/);
+  assert.match(dashboard, /gc-content/);
+  assert.match(dashboard, /renderGoatCounter/);
+  assert.equal(dashboard.includes("GoatCounter panel below"), false);
   assert.match(dashboard, /target="_blank" rel="noopener noreferrer"/);
   assert.equal(dashboard.includes("gc-api-secret"), false);
   assert.equal(/localStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);

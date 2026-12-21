@@ -59,6 +59,7 @@ export type AppRouteCategory = (typeof APP_ROUTES)[number];
 export const SITE_SOURCES = ["app", "mcp"] as const;
 export type SiteSource = (typeof SITE_SOURCES)[number];
 
+export const STATS_USER_AGENT = "colophon-stats/0.8.1";
 export const MAX_EVENT_BODY_BYTES = 1024;
 export const MAX_SITE_CREATED_BODY_BYTES = 4096;
 export const MAX_SITE_CREATED_TOKEN_LENGTH = 512;
@@ -268,7 +269,7 @@ export async function verifyGitHubUser(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
-        "User-Agent": "colophon-stats/0.8.0",
+        "User-Agent": STATS_USER_AGENT,
         "X-GitHub-Api-Version": "2022-11-28",
       },
       signal: controller.signal,
@@ -607,12 +608,15 @@ async function requestGoatCounterJson(
   token: string,
   fetchImpl: typeof fetch,
   sleep: (ms: number) => Promise<void>,
+  deadline: number,
 ): Promise<unknown> {
   const url = new URL(`${GOATCOUNTER_API_BASE}${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error("goatcounter_unavailable");
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GOATCOUNTER_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), Math.min(GOATCOUNTER_TIMEOUT_MS, Math.max(1, remaining)));
     let retryWait = 0;
     try {
       const response = await fetchImpl(url.toString(), {
@@ -620,7 +624,7 @@ async function requestGoatCounterJson(
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "User-Agent": "colophon-stats/0.8.1",
+          "User-Agent": STATS_USER_AGENT,
         },
         signal: controller.signal,
       });
@@ -643,6 +647,7 @@ async function requestGoatCounterJson(
     } finally {
       clearTimeout(timer);
     }
+    if (Date.now() + retryWait >= deadline) throw new Error("goatcounter_unavailable");
     await sleep(retryWait);
   }
   throw new Error("goatcounter_unavailable");
@@ -661,6 +666,7 @@ export async function fetchGoatCounterPanel(
     fetchImpl?: typeof fetch;
     sleep?: (ms: number) => Promise<void>;
     minIntervalMs?: number;
+    totalTimeoutMs?: number;
   } = {},
 ): Promise<GoatCounterPanel> {
   const base = {
@@ -685,6 +691,7 @@ export async function fetchGoatCounterPanel(
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const minIntervalMs = options.minIntervalMs ?? GOATCOUNTER_MIN_INTERVAL_MS;
+  const deadline = Date.now() + (options.totalTimeoutMs ?? 8_000);
   const startDay = utcDayStart(days, now);
   const endDay = utcDay(now);
   const range = { start: `${startDay}T00:00:00Z`, end: `${endDay}T23:59:59Z` };
@@ -699,14 +706,19 @@ export async function fetchGoatCounterPanel(
       { path: "/stats/locations", params: limited },
       { path: "/stats/languages", params: limited },
     ];
-    const payloads: unknown[] = [];
-    for (let i = 0; i < calls.length; i += 1) {
-      if (i > 0 && minIntervalMs > 0) await sleep(minIntervalMs);
-      const call = calls[i]!;
-      payloads.push(await requestGoatCounterJson(call.path, call.params, token, fetchImpl, sleep));
-    }
-    const total = parseGoatCounterTotal(payloads[0], startDay, endDay);
+    const first = calls[0]!;
+    const totalPayload = await requestGoatCounterJson(first.path, first.params, token, fetchImpl, sleep, deadline);
+    const total = parseGoatCounterTotal(totalPayload, startDay, endDay);
     if (!total) throw new Error("goatcounter_unavailable");
+    const payloads: unknown[] = [totalPayload];
+    for (let i = 1; i < calls.length; i += 1) {
+      if (minIntervalMs > 0) {
+        if (Date.now() + minIntervalMs >= deadline) throw new Error("goatcounter_unavailable");
+        await sleep(minIntervalMs);
+      }
+      const call = calls[i]!;
+      payloads.push(await requestGoatCounterJson(call.path, call.params, token, fetchImpl, sleep, deadline));
+    }
     return {
       ...base,
       configured: true,

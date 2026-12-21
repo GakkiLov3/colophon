@@ -72,7 +72,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 `goatcounter` 为 0.8.1 新增补充字段：未配置 `GOATCOUNTER_API_TOKEN` 时返回 `configured:false, available:false, reason:"not_configured"` 与空数组；读取失败时返回 `configured:true, available:false, reason:"unavailable"` 与空数组。两种降级都不影响上方 D1 字段与 HTTP 200。
 
-`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。`fetchGoatCounterPanel` 依次请求 7 个 GoatCounter 端点（`total`、`hits`、`toprefs`、`browsers`、`systems`、`locations`、`languages`），间隔 300ms 以遵守 4 次/秒限流，单请求 5s 超时，遇 429 最多重试一次（按 `Retry-After` / `X-Rate-Limit-Reset` 退避，上限 2s）；token 不进入响应、日志或错误文本。
+`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。`fetchGoatCounterPanel` 依次请求 7 个 GoatCounter 端点（`total`、`hits`、`toprefs`、`browsers`、`systems`、`locations`、`languages`），间隔 300ms 以遵守 4 次/秒限流，单请求 5s 超时、整批总时限 8s（超时即降级为 `available:false`），先校验 `/stats/total` 再请求其余端点；遇 429 最多重试一次（按 `Retry-After` / `X-Rate-Limit-Reset` 退避，上限 2s）；token 不进入响应、日志或错误文本。
 
 ## D1
 
