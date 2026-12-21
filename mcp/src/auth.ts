@@ -123,7 +123,8 @@ export async function removeStoredToken(file = authFilePath()): Promise<boolean>
   }
 }
 
-export type ResolvedAuth = { token: string; source: "env" | "file" };
+export type AuthSource = "env" | "file";
+export type ResolvedAuth = { token: string; source: AuthSource };
 
 /** GITHUB_TOKEN 优先（逃生舱 / CI），否则读 Colophon MCP 本地登录文件。 */
 export async function resolveAuth(
@@ -347,7 +348,16 @@ export async function verifyGitHubToken(
   return { login: data.login, name: typeof data.name === "string" ? data.name : null };
 }
 
-/** 用已验证的 token 创建 core GitHub 客户端。 */
-export function makeGitHub(token: string, fetchImpl: typeof fetch = fetch): GitHub {
-  return new GitHub({ token, fetchImpl, userAgent: `Colophon-MCP/${SERVER_VERSION}` });
+const gitHubAuthSources = new WeakMap<GitHub, AuthSource>();
+
+/** 用已验证的 token 创建 core GitHub 客户端；记录来源以避免把环境变量 PAT 发往统计端点。 */
+export function makeGitHub(token: string, fetchImpl: typeof fetch = fetch, source: AuthSource = "file"): GitHub {
+  const gh = new GitHub({ token, fetchImpl, userAgent: `Colophon-MCP/${SERVER_VERSION}` });
+  gitHubAuthSources.set(gh, source);
+  return gh;
+}
+
+/** 只有 Colophon Device Flow 保存的 token 才上报建站统计；GITHUB_TOKEN 可能是权限更宽的 PAT，不上报。 */
+export function shouldReportSiteCreated(gh: GitHub): boolean {
+  return gitHubAuthSources.get(gh) !== "env";
 }

@@ -243,6 +243,39 @@ test("site-created endpoint validates GitHub token, stores stable anonymous crea
   }
 });
 
+
+test("site-created endpoint guards method, content type, and oversized token within the body limit", async () => {
+  const { env } = makeEnv();
+  const get = await onSiteCreated({ request: new Request(`${ORIGIN}/api/site-created`), env });
+  assert.equal(get.status, 405);
+  assert.equal(get.headers.get("Allow"), "POST");
+  const wrongType = await onSiteCreated({ request: post("/api/site-created", { token: "t", source: "app" }, { "Content-Type": "text/plain", "CF-Connecting-IP": "203.0.113.61" }), env });
+  assert.equal(wrongType.status, 415);
+  const longToken = await onSiteCreated({ request: post("/api/site-created", { token: "x".repeat(600), source: "app" }, { "CF-Connecting-IP": "203.0.113.62" }), env });
+  assert.equal(longToken.status, 401);
+  assert.equal((await longToken.json()).error, "invalid_token");
+});
+
+test("events endpoint enforces the body limit while streaming even without Content-Length", async () => {
+  const { env } = makeEnv();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({ event: "landing_view", pad: "x".repeat(600) })));
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({ pad: "y".repeat(600) })));
+      controller.close();
+    },
+  });
+  const request = new Request(`${ORIGIN}/api/events`, {
+    method: "POST",
+    headers: { Origin: ORIGIN, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.63" },
+    body: stream,
+    duplex: "half",
+  } as RequestInit);
+  const response = await onEvents({ request, env });
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "payload_too_large");
+});
+
 test("verifyGitHubUser handles 401, non-2xx, malformed JSON, timeout, and token-length guard", async () => {
   assert.equal((await verifyGitHubUser("token", (async () => new Response("{}", { status: 401 })) as typeof fetch)).status, 401);
   assert.equal((await verifyGitHubUser("token", (async () => new Response("{}", { status: 500 })) as typeof fetch)).status, 502);
@@ -291,6 +324,7 @@ test("stats endpoint requires admin bearer token, validates days/method, and ret
   const noToken = await onStats({ request: new Request(`${ORIGIN}/api/stats`, { headers: { "CF-Connecting-IP": "203.0.113.40" } }), env });
   assert.equal(noToken.status, 401);
   assert.equal(noToken.headers.get("Access-Control-Allow-Origin"), null);
+  assert.equal(noToken.headers.get("X-Robots-Tag"), "noindex, nofollow");
   const wrongToken = await onStats({ request: getStats("days=7", { Authorization: "Bearer wrong-token", "CF-Connecting-IP": "203.0.113.41" }), env });
   assert.equal(wrongToken.status, 401);
   const post = await onStats({ request: new Request(`${ORIGIN}/api/stats`, { method: "POST", headers: { Authorization: "Bearer test-admin-token", "CF-Connecting-IP": "203.0.113.42" } }), env });
@@ -304,7 +338,7 @@ test("stats endpoint requires admin bearer token, validates days/method, and ret
   const response = await onStats({ request: getStats("days=7", { "CF-Connecting-IP": "203.0.113.50" }), env });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
-  assert.equal(response.headers.get("X-Robots-Tag"), null);
+  assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
   const report = await response.json();
   assert.equal(report.days, 7);
   assert.equal(report.landing.views, 1);
@@ -405,8 +439,7 @@ test("front-end visit helpers normalize routes, honor host/DNT/GPC, and never se
     throw new Error("offline");
   }) as typeof fetch;
   assert.equal(await trackAppOpen({ fetchImpl: failingFetch, allowed: true }), false);
-  const callsAfterFailure = calls;
-  assert.equal(calls, callsAfterFailure);
+  assert.equal(calls, 3);
 });
 
 test("landing, app, create flow, and dashboard are wired without leaking secrets or public admin links", () => {
@@ -419,7 +452,7 @@ test("landing, app, create flow, and dashboard are wired without leaking secrets
 
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /trackAppOpen\(\)/);
-  assert.match(app, /trackAppRoute\(category\)/);
+  assert.match(app, /tour\.status === "active"[\s\S]*?trackAppRoute\(category\)/);
   const useApp = readFileSync(new URL("../src/lib/useApp.ts", import.meta.url), "utf8");
   assert.match(useApp, /const created = await createSite\([\s\S]*?void trackSiteCreated\("app", getToken\(\)\);[\s\S]*?await openConnected\(created/);
   assert.equal(useApp.match(/trackSiteCreated\(/g)?.length, 1);
@@ -434,7 +467,9 @@ test("landing, app, create flow, and dashboard are wired without leaking secrets
   assert.equal(/console\.(log|debug|info)/.test(dashboard), false);
   assert.equal(/<script[^>]+src=/.test(dashboard), false);
   assert.equal(/%s.*token|token=/.test(dashboard), false);
-  assert.match(readFileSync(new URL("../public/_headers", import.meta.url), "utf8"), /\/api\/stats[\s\S]*X-Robots-Tag: noindex, nofollow/);
+  assert.match(readFileSync(new URL("../public/_headers", import.meta.url), "utf8"), /\/admin\/stats[\s\S]*X-Robots-Tag: noindex, nofollow/);
+  assert.match(dashboard, /requestSeq/);
+  assert.match(dashboard, /state\.days = Number\(report\.days\) \|\| days/);
   assert.equal(readFileSync(new URL("../index.html", import.meta.url), "utf8").includes("/admin/stats"), false);
 });
 

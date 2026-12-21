@@ -20,6 +20,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 - 默认尊重 DNT / GPC：`navigator.doNotTrack === "1"` / `"yes"` 或 `navigator.globalPrivacyControl === true` 时客户端不发送事件。
 - 不写访客 cookie 或 localStorage 标识；不加载第三方 analytics；不记录请求体或 token 到日志。
 - 历史建站不回填；公开仓库扫描仅作人工参考，不写入 D1。
+- MCP 上报凭据边界：`mcp/src/visit-stats.ts` + `mcp/src/session.ts` + `mcp/src/server.ts` 在 `create_site` 成功后调用可注入的 `reportSiteCreated(gh.token)`，生产默认 POST `https://colophonapp.pages.dev/api/site-created` `{token, source:"mcp"}`（3 s 超时、失败静默、不打印 token）；**只有 Colophon Device Flow 保存的本地 token 才上报，`GITHUB_TOKEN` 环境变量（可能是权限更宽的 PAT / CI 逃生舱）不上报**。
 
 ## 接口
 
@@ -55,7 +56,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 }
 ```
 
-`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。响应 `no-store`、无 CORS，`_headers` 加 `X-Robots-Tag: noindex, nofollow`。
+`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.allTime` 不受 `days` 限制。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。
 
 ## D1
 

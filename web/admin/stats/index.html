@@ -411,6 +411,7 @@
         var statusLine = document.getElementById("status-line");
         var tokenInput = document.getElementById("admin-token");
         var state = { report: null, days: 30, loading: false, error: "" };
+        var requestSeq = 0;
 
         function showAuth(message) {
           dashboardView.classList.add("hidden");
@@ -523,7 +524,7 @@
             showAuth("");
             return;
           }
-          state.days = days;
+          var seq = ++requestSeq;
           state.loading = true;
           state.error = "";
           setDashboardError("");
@@ -535,6 +536,7 @@
             headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
             cache: "no-store"
           }).then(function (response) {
+            if (seq !== requestSeq) return null;
             if (response.status === 401) {
               writeToken("");
               state.loading = false;
@@ -545,13 +547,16 @@
             if (!response.ok) throw new Error("http_" + response.status);
             return response.json();
           }).then(function (report) {
+            if (seq !== requestSeq) return;
             state.loading = false;
             if (!report) return;
             state.report = report;
+            state.days = Number(report.days) || days;
             statusLine.textContent = "";
             setDashboardError("");
             renderAll();
           }).catch(function () {
+            if (seq !== requestSeq) return;
             state.loading = false;
             statusLine.textContent = "";
             setDashboardError(t("errorNetwork"));
@@ -566,12 +571,14 @@
             tokenInput.focus();
             return;
           }
+          var seq = ++requestSeq;
           // Verify via the same API before leaving the auth view.
           fetch("/api/stats?days=" + state.days, {
             method: "GET",
             headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
             cache: "no-store"
           }).then(function (response) {
+            if (seq !== requestSeq) return null;
             if (response.status === 401) {
               setAuthError(t("errorAuth"));
               return null;
@@ -579,15 +586,18 @@
             if (!response.ok) throw new Error("http_" + response.status);
             return response.json();
           }).then(function (report) {
+            if (seq !== requestSeq) return;
             if (!report) return;
             writeToken(token);
             tokenInput.value = "";
             state.report = report;
+            state.days = Number(report.days) || state.days;
             state.loading = false;
             setAuthError("");
             showDashboard();
             renderAll();
           }).catch(function () {
+            if (seq !== requestSeq) return;
             setAuthError(t("errorNetwork"));
           });
         });
@@ -598,8 +608,10 @@
         });
         document.getElementById("refresh-btn").addEventListener("click", function () { load(state.days); });
         document.getElementById("clear-token-btn").addEventListener("click", function () {
+          requestSeq += 1;
           writeToken("");
           state.report = null;
+          state.days = 30;
           state.error = "";
           showAuth("");
         });

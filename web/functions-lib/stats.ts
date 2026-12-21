@@ -100,14 +100,33 @@ export async function readJsonBody(
   if (Number.isFinite(declared) && declared > maxBytes) {
     return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
   }
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
-    return { ok: false, response: jsonResponse({ error: "invalid_body" }, 400) };
-  }
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-    return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
+  let raw = "";
+  if (request.body) {
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
+        }
+        chunks.push(value);
+      }
+    } catch {
+      return { ok: false, response: jsonResponse({ error: "invalid_body" }, 400) };
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    raw = new TextDecoder().decode(bytes);
   }
   try {
     return { ok: true, value: JSON.parse(raw) };

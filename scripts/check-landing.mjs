@@ -158,8 +158,30 @@ function startStaticServer() {
 async function openCdp(webSocketUrl) {
   const socket = new WebSocket(webSocketUrl);
   await new Promise((resolve, reject) => {
-    socket.addEventListener("open", () => resolve(), { once: true });
-    socket.addEventListener("error", () => reject(new Error("Chrome DevTools socket failed to open")), { once: true });
+    const timer = setTimeout(() => {
+      try {
+        socket.close();
+      } catch {
+        // ignore
+      }
+      reject(new Error("Chrome DevTools socket open timed out"));
+    }, 10_000);
+    socket.addEventListener(
+      "open",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+    socket.addEventListener(
+      "error",
+      () => {
+        clearTimeout(timer);
+        reject(new Error("Chrome DevTools socket failed to open"));
+      },
+      { once: true },
+    );
   });
   let nextId = 1;
   const pending = new Map();
@@ -381,9 +403,13 @@ async function main() {
       // ignore
     }
     if (chrome.exitCode === null && chrome.signalCode === null) {
+      let exitTimer = null;
       const exited = new Promise((resolve) => {
-        chrome.once("exit", () => resolve(true));
-        setTimeout(() => resolve(false), 2500);
+        exitTimer = setTimeout(() => resolve(false), 2500);
+        chrome.once("exit", () => {
+          if (exitTimer) clearTimeout(exitTimer);
+          resolve(true);
+        });
       });
       chrome.kill("SIGKILL");
       await exited;

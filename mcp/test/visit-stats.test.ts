@@ -1,6 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { makeGitHub, shouldReportSiteCreated } from "../src/auth";
+import { AgentSession } from "../src/session";
 import { reportSiteCreated, SITE_CREATED_ENDPOINT } from "../src/visit-stats";
+
+const testConfig = {
+  skeleton: { owner: "GakkiLov3", repo: "colophon-template" },
+  themes: { owner: "GakkiLov3", repo: "colophon-themes" },
+};
+
+function fakeSite() {
+  return {
+    owner: "alice",
+    repo: "test-site",
+    branch: "main",
+    url: "https://alice.github.io/test-site/",
+    manifest: { id: "fuwari", name: "Fuwari", routes: [], languages: [], options: [] },
+  } as unknown as Awaited<ReturnType<typeof import("@colophon/core").createSite>>;
+}
 
 describe("MCP site-created stats reporting", () => {
   it("sends one fire-and-forget report with only the token and mcp source", async () => {
@@ -48,11 +65,53 @@ describe("MCP site-created stats reporting", () => {
     }
   });
 
+  it("reports once after a successful createSite, never on failure, and ignores GITHUB_TOKEN env credentials", async () => {
+    const reporter = vi.fn();
+    const createSiteImpl = vi.fn(async () => fakeSite());
+    const fileGh = makeGitHub("file-token");
+    const session = new AgentSession({ reportSiteCreated: reporter, createSiteImpl: createSiteImpl as never });
+    const result = await session.createSite(fileGh, testConfig, { theme: "fuwari", repo: "test-site" });
+    expect(result.site).toMatchObject({ id: "alice/test-site", repo: "test-site", theme: { id: "fuwari", name: "Fuwari" } });
+    expect(createSiteImpl).toHaveBeenCalledTimes(1);
+    expect(reporter).toHaveBeenCalledTimes(1);
+    expect(reporter).toHaveBeenCalledWith("file-token");
+
+    const failedReporter = vi.fn();
+    const failingSession = new AgentSession({
+      reportSiteCreated: failedReporter,
+      createSiteImpl: (async () => {
+        throw new Error("boom");
+      }) as never,
+    });
+    await expect(failingSession.createSite(fileGh, testConfig, { theme: "fuwari", repo: "test-site" })).rejects.toThrow("boom");
+    expect(failedReporter).not.toHaveBeenCalled();
+
+    const envReporter = vi.fn();
+    const envGh = makeGitHub("env-pat-token", fetch, "env");
+    expect(shouldReportSiteCreated(envGh)).toBe(false);
+    expect(shouldReportSiteCreated(fileGh)).toBe(true);
+    const envSession = new AgentSession({ reportSiteCreated: envReporter, createSiteImpl: createSiteImpl as never });
+    await envSession.createSite(envGh, testConfig, { theme: "fuwari", repo: "test-site" });
+    expect(envReporter).not.toHaveBeenCalled();
+
+    // A throwing reporter never changes create_site success.
+    const throwingSession = new AgentSession({
+      reportSiteCreated: () => {
+        throw new Error("stats failed");
+      },
+      createSiteImpl: createSiteImpl as never,
+    });
+    await expect(throwingSession.createSite(fileGh, testConfig, { theme: "fuwari", repo: "test-site" })).resolves.toMatchObject({
+      site: { repo: "test-site" },
+    });
+  });
+
   it("wires the reporter into create_site success and the server default", () => {
     const session = readFileSync(new URL("../src/session.ts", import.meta.url), "utf8");
-    expect(session).toMatch(/const site = await createSite\(gh,[\s\S]*?this\.reportSiteCreated\?\.\(gh\.token\);[\s\S]*?return \{/);
+    expect(session).toMatch(/const site = await this\.createSiteImpl\(gh,[\s\S]*?shouldReportSiteCreated\(gh\)[\s\S]*?this\.reportSiteCreated\(gh\.token\);[\s\S]*?return \{/);
     const server = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
     expect(server).toContain("options.reportSiteCreated ?? reportSiteCreated");
     expect(server).toContain("new AgentSession({ reportSiteCreated:");
+    expect(server).toContain("makeGitHub(auth.token, fetch, auth.source)");
   });
 });

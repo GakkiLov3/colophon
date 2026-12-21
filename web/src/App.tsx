@@ -118,14 +118,15 @@ export function App() {
   const trackedRouteKey =
     app.phase === "boot" ? null : app.phase === "ready" ? `ready:${route}` : app.phase;
   useEffect(() => {
-    if (!trackedRouteKey || lastTrackedRouteKey.current === trackedRouteKey) return;
+    // 导览只读且自身不发网络请求：导览激活期间由导览驱动的路由变化不发送 app_route。
+    if (!trackedRouteKey || tour.status === "active" || lastTrackedRouteKey.current === trackedRouteKey) return;
     lastTrackedRouteKey.current = trackedRouteKey;
     let category: AppRouteCategory;
     if (app.phase === "login") category = "login";
     else if (app.phase === "setup") category = "setup";
     else category = normalizeAppRoute(route);
     void trackAppRoute(category);
-  }, [trackedRouteKey, app.phase, route]);
+  }, [trackedRouteKey, app.phase, route, tour.status]);
 
   // 切站 / 退出登录 / 离开工作台时安全收起教程，不把半途状态写给新站点
   useEffect(() => {

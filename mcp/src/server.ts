@@ -163,7 +163,7 @@ function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   return async () => {
     const auth = await resolveAuth();
     if (!auth) throw new AuthError("auth_required", "还没有登录 GitHub。");
-    return makeGitHub(auth.token);
+    return makeGitHub(auth.token, fetch, auth.source);
   };
 }
 

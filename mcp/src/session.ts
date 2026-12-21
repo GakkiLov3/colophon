@@ -62,6 +62,7 @@ import {
   type SiteState,
 } from "@colophon/core";
 import { AGENT_OPTIONS_PATH } from "@colophon/core";
+import { shouldReportSiteCreated } from "./auth";
 import type { McpConfig as LocalMcpConfig } from "./config";
 
 const bi = (zh: string, en: string): string => `${zh}\n${en}`;
@@ -895,13 +896,17 @@ function effectiveIssues(pending: PendingSession): Issue[] {
 export interface AgentSessionOptions {
   /** 建站成功后上报平台统计；测试注入 mock，不允许影响 create_site 的返回值或错误。 */
   reportSiteCreated?: (token: string) => void;
+  /** 测试可注入的建站实现；生产默认使用 core 的 createSite。 */
+  createSiteImpl?: typeof createSite;
 }
 
 export class AgentSession {
   private readonly reportSiteCreated?: (token: string) => void;
+  private readonly createSiteImpl: typeof createSite;
 
   constructor(options: AgentSessionOptions = {}) {
     this.reportSiteCreated = options.reportSiteCreated;
+    this.createSiteImpl = options.createSiteImpl ?? createSite;
   }
 
   private pending: PendingSession | null = null;
@@ -1248,7 +1253,7 @@ export class AgentSession {
     const themeId = input.theme.trim();
     if (!themeId) throw new CoreError("invalid_input", "请选择一个主题 id。");
     this.throwIfAborted(signal);
-    const site = await createSite(gh, {
+    const site = await this.createSiteImpl(gh, {
       skeleton: config.skeleton,
       themes: config.themes,
       themeId,
@@ -1256,7 +1261,8 @@ export class AgentSession {
       ...(input.description?.trim() ? { description: input.description.trim() } : {}),
     });
     try {
-      this.reportSiteCreated?.(gh.token);
+      // 不把 GITHUB_TOKEN 环境变量里的潜在宽权限 PAT 发往统计端点。
+      if (this.reportSiteCreated && shouldReportSiteCreated(gh)) this.reportSiteCreated(gh.token);
     } catch {
       // 统计上报是 fire-and-forget，绝不影响建站成功结果。
     }

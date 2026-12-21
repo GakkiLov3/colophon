@@ -5,7 +5,7 @@
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildStatsReport } from "../web/functions-lib/stats.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,11 +13,11 @@ const WEB = path.join(ROOT, "web");
 const DATABASE = "colophon-stats";
 const MAX_DAYS = 365;
 
-function usage() {
+export function usage() {
   return "Usage: pnpm stats:report [--days N] [--json]\n  --days N  integer 1-365 (default 7)\n  --json    print the aggregate report as JSON";
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   let days = 7;
   let json = false;
   for (let i = 0; i < argv.length; i += 1) {
@@ -26,10 +26,7 @@ function parseArgs(argv) {
       json = true;
       continue;
     }
-    if (arg === "--help" || arg === "-h") {
-      console.log(usage());
-      process.exit(0);
-    }
+    if (arg === "--help" || arg === "-h") return { help: true, days, json };
     if (arg === "--days") {
       const raw = argv[i + 1];
       i += 1;
@@ -48,25 +45,85 @@ function parseArgs(argv) {
   if (!Number.isSafeInteger(days) || days < 1 || days > MAX_DAYS) {
     throw new Error(`--days must be an integer between 1 and ${MAX_DAYS}`);
   }
-  return { days, json };
+  return { help: false, days, json };
 }
 
-function sqlLiteral(value) {
+export function sqlLiteral(value) {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   if (value === null || value === undefined) return "NULL";
   return `'${String(value).replaceAll("'", "''")}'`;
 }
 
-function parseWranglerResult(stdout) {
-  const text = stdout.trim();
-  if (!text) throw new Error("wrangler returned no output");
-  // Wrangler may print a banner before JSON; locate the JSON payload.
-  const candidates = [text.indexOf("["), text.indexOf("{")].filter((value) => value >= 0).sort((a, b) => a - b);
-  if (candidates.length === 0) throw new Error("wrangler returned non-JSON output");
-  const parsed = JSON.parse(text.slice(candidates[0]));
+function resultsFromParsed(parsed) {
   const first = Array.isArray(parsed) ? parsed[0] : parsed;
-  if (first && Array.isArray(first.results)) return first.results;
-  if (first && typeof first === "object" && "results" in first && Array.isArray(first.results)) return first.results;
+  if (first && typeof first === "object" && Array.isArray(first.results)) return first.results;
+  return null;
+}
+
+function findBalancedJson(text, start) {
+  const open = text[start];
+  const close = open === "[" ? "]" : "}";
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escape) escape = false;
+      else if (ch === "\\") escape = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === open) depth += 1;
+    else if (ch === close) {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Wrangler can print banners/warnings on stdout before or after its JSON result.
+ * Prefer full-output JSON, then parse the first balanced JSON block that has a
+ * `results` array from any line or bracket position.
+ */
+export function parseWranglerResult(stdout) {
+  const text = String(stdout ?? "").trim();
+  if (!text) throw new Error("wrangler returned no output");
+  const tryText = (candidate) => {
+    try {
+      return resultsFromParsed(JSON.parse(candidate));
+    } catch {
+      return null;
+    }
+  };
+  const full = tryText(text);
+  if (full) return full;
+
+  const starts = [];
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      starts.push(offset + (line.length - trimmed.length));
+    }
+    offset += line.length + 1;
+  }
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === "[" || text[i] === "{") starts.push(i);
+  }
+  for (const start of new Set(starts)) {
+    if (text[start] !== "[" && text[start] !== "{") continue;
+    const slice = findBalancedJson(text, start);
+    if (!slice) continue;
+    const parsed = tryText(slice);
+    if (parsed) return parsed;
+  }
   throw new Error("wrangler returned an unexpected JSON shape");
 }
 
@@ -94,7 +151,7 @@ function runSql(sql) {
   return parseWranglerResult(result.stdout ?? "");
 }
 
-function createCliDatabase() {
+export function createCliDatabase(runSqlImpl = runSql) {
   return {
     prepare(query) {
       const values = [];
@@ -112,7 +169,7 @@ function createCliDatabase() {
           for (let i = 0; i < values.length; i += 1) {
             sql += sqlLiteral(values[i]) + (parts[i + 1] ?? "");
           }
-          return { results: runSql(sql) };
+          return { results: runSqlImpl(sql) };
         },
         async run() {
           return { success: true };
@@ -127,19 +184,20 @@ function pad(value) {
   return String(value).padStart(6);
 }
 
-function printReport(report) {
+export function formatReport(report) {
+  const lines = [];
   const dateLabel = `${report.days} 天`;
-  console.log(`Colophon 平台统计（最近 ${dateLabel}，UTC；生成于 ${report.generatedAt}）`);
-  console.log("");
-  console.log("概览");
-  console.log(`  Landing 访问量: ${report.landing.views}`);
-  console.log(`  App 打开量:     ${report.app.opens}`);
-  console.log(`  区间新建网站:   ${report.sites.created}`);
-  console.log(`  区间独立创建者: ${report.sites.creators}`);
-  console.log(`  累计新建网站:   ${report.sites.allTime.created}`);
-  console.log(`  累计独立创建者: ${report.sites.allTime.creators}（稳定匿名 hash，精确去重）`);
-  console.log("");
-  console.log("按日趋势（Landing / App 的 UV 为当日去重，跨天不可相加）");
+  lines.push(`Colophon 平台统计（最近 ${dateLabel}，UTC；生成于 ${report.generatedAt}）`);
+  lines.push("");
+  lines.push("概览");
+  lines.push(`  Landing 访问量: ${report.landing.views}`);
+  lines.push(`  App 打开量:     ${report.app.opens}`);
+  lines.push(`  区间新建网站:   ${report.sites.created}`);
+  lines.push(`  区间独立创建者: ${report.sites.creators}`);
+  lines.push(`  累计新建网站:   ${report.sites.allTime.created}`);
+  lines.push(`  累计独立创建者: ${report.sites.allTime.creators}（稳定匿名 hash，精确去重）`);
+  lines.push("");
+  lines.push("按日趋势（Landing / App 的 UV 为当日去重，跨天不可相加）");
   const days = new Map();
   for (const row of report.landing.daily) days.set(row.day, { day: row.day, lv: row.views, luv: row.uv, ao: 0, auv: 0, sc: 0, scu: 0 });
   for (const row of report.app.daily) {
@@ -155,42 +213,49 @@ function printReport(report) {
     days.set(row.day, entry);
   }
   if (days.size === 0) {
-    console.log("  （暂无数据）");
+    lines.push("  （暂无数据）");
   } else {
-    console.log("  date        landing_v  landing_uv  app_open  app_uv  sites  creators");
+    lines.push("  date        landing_v  landing_uv  app_open  app_uv  sites  creators");
     for (const entry of [...days.values()].sort((a, b) => a.day.localeCompare(b.day))) {
-      console.log(
+      lines.push(
         `  ${entry.day} ${pad(entry.lv)} ${pad(entry.luv)} ${pad(entry.ao)} ${pad(entry.auv)} ${pad(entry.sc)} ${pad(entry.scu)}`,
       );
     }
   }
-  console.log("");
-  console.log("App 页面访问分布（规范化路由，不含文章 slug / 查询串）");
+  lines.push("");
+  lines.push("App 页面访问分布（规范化路由，不含文章 slug / 查询串）");
   if (report.app.routes.length === 0) {
-    console.log("  （暂无数据）");
+    lines.push("  （暂无数据）");
   } else {
-    console.log("  route       views   每日 UV");
-    for (const row of report.app.routes) console.log(`  ${row.route.padEnd(10)} ${pad(row.views)} ${pad(row.uv)}`);
+    lines.push("  route       views   每日 UV");
+    for (const row of report.app.routes) lines.push(`  ${row.route.padEnd(10)} ${pad(row.views)} ${pad(row.uv)}`);
   }
-  console.log("");
-  console.log("建站来源");
+  lines.push("");
+  lines.push("建站来源");
   if (report.sites.bySource.length === 0) {
-    console.log("  （暂无数据）");
+    lines.push("  （暂无数据）");
   } else {
-    for (const row of report.sites.bySource) console.log(`  ${row.source.padEnd(4)} ${pad(row.created)}`);
+    for (const row of report.sites.bySource) lines.push(`  ${row.source.padEnd(4)} ${pad(row.created)}`);
   }
-  console.log("");
-  console.log("说明：Landing / App 使用每日轮换匿名 hash，只展示每日 UV；建站独立创建者使用稳定匿名 hash，累计值精确。");
+  lines.push("");
+  lines.push("说明：Landing / App 使用每日轮换匿名 hash，只展示每日 UV；建站独立创建者使用稳定匿名 hash，累计值精确。");
+  return lines.join("\n");
 }
 
 async function main() {
-  const { days, json } = parseArgs(process.argv.slice(2));
-  const report = await buildStatsReport(createCliDatabase(), days);
-  if (json) console.log(JSON.stringify(report, null, 2));
-  else printReport(report);
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed.help) {
+    console.log(usage());
+    return;
+  }
+  const report = await buildStatsReport(createCliDatabase(), parsed.days);
+  if (parsed.json) console.log(JSON.stringify(report, null, 2));
+  else console.log(formatReport(report));
 }
 
-main().catch((error) => {
-  console.error(`stats:report: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`stats:report: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

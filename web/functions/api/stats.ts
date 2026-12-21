@@ -19,7 +19,7 @@ function parseDays(request: Request): number | null {
   return Number.isSafeInteger(days) && days >= 1 && days <= 365 ? days : null;
 }
 
-export async function onRequest({ request, env }: PagesContext): Promise<Response> {
+async function handleStats({ request, env }: PagesContext): Promise<Response> {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   }
@@ -45,4 +45,11 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   } catch {
     return jsonResponse({ error: "stats_unavailable" }, 503);
   }
+}
+
+export async function onRequest(context: PagesContext): Promise<Response> {
+  const response = await handleStats(context);
+  // Pages Functions responses don't inherit public/_headers rules; set noindex directly.
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
 }
