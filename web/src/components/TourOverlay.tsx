@@ -442,6 +442,7 @@ function TourLayer({
         return;
       }
     }
+    pendingResumeRef.current = false;
     setUserPaused(false);
   };
 
