@@ -374,7 +374,176 @@ test("GoatCounter browser loader injects count.js once on the production host an
   assert.match(dashboard, /gc-content/);
   assert.match(dashboard, /renderGoatCounter/);
   assert.equal(dashboard.includes("GoatCounter panel below"), false);
+  assert.equal(dashboard.includes("下方 GoatCounter 面板"), false);
   assert.match(dashboard, /target="_blank" rel="noopener noreferrer"/);
   assert.equal(dashboard.includes("gc-api-secret"), false);
   assert.equal(/localStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);
+});
+
+test("admin dashboard renders GoatCounter states and ignores stale out-of-order range responses", async () => {
+  const vm = await import("node:vm");
+  const html = readFileSync(new URL("../admin/stats/index.html", import.meta.url), "utf8");
+  const matches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const script = matches[matches.length - 1]?.[1] ?? "";
+  assert.ok(script.includes("function renderGoatCounter"));
+  class FakeClassList {
+    private values = new Set<string>();
+    add(...names: string[]) { names.forEach((n) => this.values.add(n)); }
+    remove(...names: string[]) { names.forEach((n) => this.values.delete(n)); }
+    toggle(name: string, force?: boolean) {
+      const next = force === undefined ? !this.values.has(name) : force;
+      if (next) this.values.add(name);
+      else this.values.delete(name);
+      return next;
+    }
+    contains(name: string) { return this.values.has(name); }
+  }
+  class FakeElement {
+    id: string;
+    tagName: string;
+    className = "";
+    classList = new FakeClassList();
+    children: FakeElement[] = [];
+    listeners: Record<string, Array<(event: Record<string, unknown>) => void>> = {};
+    attrs: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    style: Record<string, string> = {};
+    value = "";
+    href = "";
+    private text = "";
+    constructor(id = "", tag = "div") { this.id = id; this.tagName = tag.toUpperCase(); }
+    get firstChild() { return this.children[0] ?? null; }
+    appendChild(child: FakeElement) { this.children.push(child); return child; }
+    removeChild(child: FakeElement) { const index = this.children.indexOf(child); if (index >= 0) this.children.splice(index, 1); return child; }
+    get textContent() { return this.text; }
+    set textContent(value: string) { this.text = String(value); }
+    setAttribute(key: string, value: string) { this.attrs[key] = String(value); }
+    getAttribute(key: string) { return this.attrs[key] ?? null; }
+    addEventListener(type: string, handler: (event: Record<string, unknown>) => void) {
+      (this.listeners[type] ??= []).push(handler);
+    }
+    focus() {}
+  }
+  const elements = new Map<string, FakeElement>();
+  const getEl = (id: string) => {
+    if (!elements.has(id)) elements.set(id, new FakeElement(id));
+    return elements.get(id)!;
+  };
+  // Mirror the initial hidden state from the markup.
+  getEl("dashboard-view").classList.add("hidden");
+  getEl("gc-content").classList.add("hidden");
+  const ranges = ["7", "30", "90"].map((days) => {
+    const button = new FakeElement("", "button");
+    button.className = "btn range-btn";
+    button.setAttribute("data-days", days);
+    button.setAttribute("aria-pressed", days === "30" ? "true" : "false");
+    return button;
+  });
+  const langToggle = new FakeElement("", "button");
+  const themeToggle = new FakeElement("", "button");
+  const doc = {
+    documentElement: new FakeElement("html", "html"),
+    getElementById: (id: string) => getEl(id),
+    querySelectorAll: (selector: string) => {
+      if (selector === ".range-btn") return ranges;
+      return [];
+    },
+    querySelector: (selector: string) => {
+      if (selector === "[data-lang-toggle]") return langToggle;
+      if (selector === "[data-theme-toggle]") return themeToggle;
+      return null;
+    },
+    createElement: (tag: string) => new FakeElement("", tag),
+  };
+  const storage = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+      removeItem: (key: string) => { data.delete(key); },
+    };
+  };
+  const fetchCalls: Array<{ days: string; resolve: (response: Response) => void }> = [];
+  const fetchImpl = (input: string | URL | Request) => {
+    const days = new URL(String(input), "https://colophonapp.pages.dev").searchParams.get("days") ?? "";
+    return new Promise<Response>((resolve) => fetchCalls.push({ days, resolve }));
+  };
+  const session = storage();
+  session.setItem("colophon.statsKey", "admin-test");
+  const context = vm.createContext({
+    document: doc,
+    window: { matchMedia: () => ({ matches: false }) },
+    navigator: { language: "zh-CN" },
+    localStorage: storage(),
+    sessionStorage: session,
+    fetch: fetchImpl,
+  });
+  vm.runInContext(script, context);
+  const flush = async () => {
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const report = (days: number, gc: Record<string, unknown>) => ({
+    generatedAt: "2026-12-21T04:00:00.000Z",
+    days,
+    landing: { views: 1, daily: [{ day: "2026-12-21", views: 1, uv: 1 }] },
+    app: { opens: 1, daily: [{ day: "2026-12-21", opens: 1, uv: 1 }], routes: [{ route: "overview", views: 1, uv: 1 }] },
+    sites: { created: 1, creators: 1, daily: [], bySource: [{ source: "app", created: 1 }], allTime: { created: 1, creators: 1 } },
+    goatcounter: {
+      configured: true,
+      available: true,
+      code: "colophonapp",
+      dashboardUrl: "https://colophonapp.goatcounter.com",
+      total: 0,
+      daily: [],
+      pages: [],
+      refs: [],
+      browsers: [],
+      systems: [],
+      locations: [],
+      languages: [],
+      ...gc,
+    },
+  });
+  await flush();
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0]!.days, "30");
+  // Start a 7-day request while 30-day request is still pending.
+  ranges[0]!.listeners.click?.[0]?.({});
+  await flush();
+  assert.equal(fetchCalls.length, 2);
+  assert.equal(fetchCalls[1]!.days, "7");
+  fetchCalls[1]!.resolve(new Response(JSON.stringify(report(7, {
+    total: 7,
+    pages: [{ path: "/app/notes", title: "Notes", count: 7 }],
+    languages: [{ name: "Chinese", count: 7 }],
+  })), { status: 200 }));
+  await flush();
+  assert.equal(getEl("gc-content").classList.contains("hidden"), false);
+  assert.equal(getEl("gc-total").textContent, "7");
+  assert.equal(ranges[0]!.getAttribute("aria-pressed"), "true");
+  assert.equal(ranges[1]!.getAttribute("aria-pressed"), "false");
+  assert.equal(getEl("gc-pages-body").children[0]?.children[0]?.textContent, "/app/notes");
+  // The older 30-day response must not overwrite the newer 7-day view.
+  fetchCalls[0]!.resolve(new Response(JSON.stringify(report(30, { total: 30 })), { status: 200 }));
+  await flush();
+  assert.equal(getEl("gc-total").textContent, "7");
+  assert.equal(ranges[0]!.getAttribute("aria-pressed"), "true");
+
+  // A not-configured response hides the panel body and shows its localized status.
+  getEl("refresh-btn").listeners.click?.[0]?.({});
+  await flush();
+  assert.equal(fetchCalls.length, 3);
+  fetchCalls[2]!.resolve(new Response(JSON.stringify(report(7, { configured: false, available: false, reason: "not_configured", total: null })), { status: 200 }));
+  await flush();
+  assert.equal(getEl("gc-content").classList.contains("hidden"), true);
+  assert.match(getEl("gc-status").textContent, /尚未配置只读 API token/);
+
+  getEl("refresh-btn").listeners.click?.[0]?.({});
+  await flush();
+  assert.equal(fetchCalls.length, 4);
+  fetchCalls[3]!.resolve(new Response(JSON.stringify(report(7, { available: false, reason: "unavailable", total: null })), { status: 200 }));
+  await flush();
+  assert.equal(getEl("gc-content").classList.contains("hidden"), true);
+  assert.match(getEl("gc-status").textContent, /暂时无法读取/);
 });
