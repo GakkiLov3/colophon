@@ -18,11 +18,11 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 - Landing / App 访客：`HMAC-SHA256(STATS_HASH_SECRET, "day|client-ip|user-agent")`，按 UTC 日轮换；同日 UV 精确，**跨天不可相加**，接口与看板只展示每日 UV，不输出伪精确的跨日 UV。
 - 建站创建者：`HMAC-SHA256(STATS_HASH_SECRET, "github:<numeric-id>")`，跨日稳定；仅保存在 `site_created_daily` 每日行中，满 365 天后删除；`site_created_totals` 只含 `source`、`sites`、`updated_at`，不含任何 hash。
 - D1 只保存聚合行：不存原始 IP、User-Agent、GitHub token、GitHub 数字 ID、用户内容或明细事件。
-- 默认尊重 DNT / GPC：`navigator.doNotTrack === "1"` / `"yes"` 或 `navigator.globalPrivacyControl === true` 时客户端不发送事件。
+- 默认尊重 DNT / GPC：`navigator.doNotTrack === "1"` / `"yes"` 或 `navigator.globalPrivacyControl === true` 时客户端不发送事件。DNT / GPC 是浏览器信号，只影响浏览器中的 Colophon 页面；MCP `create_site` 成功时仍按 §匿名与隐私 的凭据边界在服务端上报一次匿名 `site_created`。
 - 第一方 D1 事件不写访客 cookie 或 localStorage 标识、不记录请求体或 token 到日志；D1 本身不加载第三方脚本。平台自有 Landing / App 在 0.8.1 起仅在生产域名且 DNT/GPC 未启用时加载 GoatCounter `count.js`（第三方统计，见下方「GoatCounter 补充统计」）；DNT/GPC 访问既不发送 D1 事件也不加载 GoatCounter。
 - **Cloudflare Web Analytics（0.8.2 起明确披露，保留）**：Cloudflare Pages Analytics 自动向生产 HTML 页面（`/`、`/app/` 及隐私 / 条款页）注入 `https://static.cloudflareinsights.com/beacon.min.js` 并向 `https://cloudflareinsights.com/cdn-cgi/rum` 发送访问测量数据；它不是仓库源码。生产实测在 DNT=1 或 GPC=true 时 Cloudflare beacon 仍加载并发送请求，因此 DNT/GPC 只抑制 Colophon 的 D1 事件与 GoatCounter，**不抑制 Cloudflare Web Analytics**；完整说明见 `/privacy/`。
 - 历史建站不回填；公开仓库扫描仅作人工参考，不写入 D1。
-- MCP 上报凭据边界：`mcp/src/visit-stats.ts` + `mcp/src/session.ts` + `mcp/src/server.ts` 在 `create_site` 成功后调用可注入的 `reportSiteCreated(gh.token)`，生产默认 POST `https://colophonapp.pages.dev/api/site-created` `{token, source:"mcp"}`（3 s 超时、失败静默、不打印 token）；**只有 Colophon Device Flow 保存的本地 token 才上报，`GITHUB_TOKEN` 环境变量（可能是权限更宽的 PAT / CI 逃生舱）不上报**。
+- MCP 上报凭据边界：`mcp/src/visit-stats.ts` + `mcp/src/session.ts` + `mcp/src/server.ts` 在 `create_site` 成功后调用可注入的 `reportSiteCreated(gh.token)`，生产默认 POST `https://colophonapp.pages.dev/api/site-created` `{token, source:"mcp"}`（3 s 超时、失败静默、不打印 token）；**只有 Colophon Device Flow 保存的本地 token 才上报，`GITHUB_TOKEN` 环境变量（可能是权限更宽的 PAT / CI 逃生舱）不上报**。该 token 传输已在公开 `/privacy/` 第 2 节明确披露：仅在 Device Flow token 且 `create_site` 成功时通过 HTTPS 请求体发送一次，服务端只用于调用 GitHub `/user` 派生匿名 HMAC，不保存、不写日志。
 
 ## 接口
 
@@ -75,7 +75,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 `goatcounter` 为 0.8.1 新增补充字段：未配置 `GOATCOUNTER_API_TOKEN` 时返回 `configured:false, available:false, reason:"not_configured"` 与空数组；读取失败时返回 `configured:true, available:false, reason:"unavailable"` 与空数组。两种降级都不影响上方 D1 字段与 HTTP 200。
 
-`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.retainedCreators` 为最近 365 天保留窗口内的独立创建者数；`sites.allTime` 只含 `created`（来自无标识累计表，不受 `days` 限制），不再返回 `allTime.creators`。`/api/events`、`/api/site-created` 与 `/api/stats` 在处理前都会调用 `pruneExpiredStats` 清理 365 天窗口外的每日行。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。`fetchGoatCounterPanel` 依次请求 7 个 GoatCounter 端点（`total`、`hits`、`toprefs`、`browsers`、`systems`、`locations`、`languages`），间隔 300ms 以遵守 4 次/秒限流，单请求 5s 超时、整批总时限 8s（超时即降级为 `available:false`），先校验 `/stats/total` 再请求其余端点；遇 429 最多重试一次（按 `Retry-After` / `X-Rate-Limit-Reset` 退避，上限 2s）；token 不进入响应、日志或错误文本。
+`landing.daily` / `app.daily` 只包含有该事件的 UTC 日；`app.routes[].uv` 与 `sites.daily[].creators` 为每日统计合计 / 每日 creator 数合计；`sites.retainedCreators` 为最近 365 天保留窗口内的独立创建者数；`sites.allTime` 只含 `created`（来自无标识累计表，不受 `days` 限制），不再返回 `allTime.creators`。`/api/events`、`/api/site-created` 与 `/api/stats` 在处理前都会调用 `pruneExpiredStats`，先对账累计表再清理 365 天窗口外的每日行。Function 直接设置 `Cache-Control: no-store`、`Pragma: no-cache`、`X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`，无 CORS（Pages 的 `_headers` 不作用于 Function 响应）。`fetchGoatCounterPanel` 依次请求 7 个 GoatCounter 端点（`total`、`hits`、`toprefs`、`browsers`、`systems`、`locations`、`languages`），间隔 300ms 以遵守 4 次/秒限流，单请求 5s 超时、整批总时限 8s（超时即降级为 `available:false`），先校验 `/stats/total` 再请求其余端点；遇 429 最多重试一次（按 `Retry-After` / `X-Rate-Limit-Reset` 退避，上限 2s）；token 不进入响应、日志或错误文本。
 
 ## D1
 
@@ -85,7 +85,8 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
   - `site_created_daily(day, source, creator, sites, first_seen, last_seen)`，主键 `(day, source, creator)`，`source` check `app|mcp`，索引 `idx_site_created_day(day)`。
 - 迁移 `web/migrations/0002_stats_retention.sql`：新增 `site_created_totals(source, sites, updated_at)`（无访客 / 创建者标识），并从现有 `site_created_daily` 按 `source` 汇总回填；部署查询新表的 Functions 前先应用迁移。
 - 写入使用 `INSERT ... ON CONFLICT ... DO UPDATE` 累加 `views` / `sites`；`recordSiteCreated` 通过 D1 `batch` 同时写每日行与 `site_created_totals`。
-- **保留期清理**：`pruneExpiredStats(db, now)` 删除 `day < utcDayStart(365, now)` 的 `visit_daily` 与 `site_created_daily` 行（含访客与创建者 HMAC），由统计 Functions 请求惰性触发；`site_created_totals` 不受清理影响。
+- **保留期清理**：`pruneExpiredStats(db, now)` 在删除前先幂等对账累计表，再删除 `day < utcDayStart(365, now)` 的 `visit_daily` 与 `site_created_daily` 行（含访客与创建者 HMAC），由统计 Functions 请求惰性触发；`site_created_totals` 不受清理影响。
+- **迁移 / 部署窗口对账**：若 `0002` 先应用、新 Functions 后上线，旧代码在窗口内只写入 `site_created_daily` 的行不会丢失。`pruneExpiredStats` 的 batch 首先执行 `RECONCILE_SITE_CREATED_TOTALS_SQL`：按 `source` 把 `SUM(site_created_daily.sites)` 与 `site_created_totals.sites` 取 `MAX` 合并（保留已有长期累计、不重复计数、更新时间取 `MAX`）；`SITE_CREATED_TOTAL_UPSERT_SQL` 同样用 `MAX(site_created_totals.sites + 1, SUM(site_created_daily.sites))`，新建设站时自动追赶未对账的遗留行。下次统计请求后累计值恢复准确。
 
 ## Secrets
 

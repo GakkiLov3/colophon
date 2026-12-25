@@ -308,7 +308,24 @@ DO UPDATE SET sites = sites + 1, last_seen = excluded.last_seen`;
 export const SITE_CREATED_TOTAL_UPSERT_SQL = `INSERT INTO site_created_totals (source, sites, updated_at)
 VALUES (?, 1, ?)
 ON CONFLICT(source)
-DO UPDATE SET sites = sites + 1, updated_at = excluded.updated_at`;
+DO UPDATE SET
+  sites = MAX(
+    site_created_totals.sites + 1,
+    (SELECT COALESCE(SUM(sites), 0) FROM site_created_daily WHERE source = excluded.source)
+  ),
+  updated_at = excluded.updated_at`;
+
+// Reconcile before pruning so rows written during a migration/deploy window
+// are folded into the lifetime total before their daily rows are deleted.
+export const RECONCILE_SITE_CREATED_TOTALS_SQL = `INSERT INTO site_created_totals (source, sites, updated_at)
+SELECT source, COALESCE(SUM(sites), 0), COALESCE(MAX(last_seen), '')
+FROM site_created_daily
+WHERE true
+GROUP BY source
+ON CONFLICT(source)
+DO UPDATE SET
+  sites = MAX(site_created_totals.sites, excluded.sites),
+  updated_at = MAX(site_created_totals.updated_at, excluded.updated_at)`;
 
 export const PRUNE_VISITS_SQL = "DELETE FROM visit_daily WHERE day < ?";
 export const PRUNE_SITE_CREATED_SQL = "DELETE FROM site_created_daily WHERE day < ?";
@@ -348,6 +365,7 @@ export async function recordSiteCreated(
 export async function pruneExpiredStats(db: D1DatabaseLike, now: Date = new Date()): Promise<{ cutoff: string }> {
   const cutoff = utcDayStart(STATS_RETENTION_DAYS, now);
   await db.batch([
+    db.prepare(RECONCILE_SITE_CREATED_TOTALS_SQL),
     db.prepare(PRUNE_VISITS_SQL).bind(cutoff),
     db.prepare(PRUNE_SITE_CREATED_SQL).bind(cutoff),
   ]);

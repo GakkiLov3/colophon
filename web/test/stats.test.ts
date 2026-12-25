@@ -407,8 +407,9 @@ test("365-day pruning deletes old daily rows, keeps the boundary window, and pre
   assert.equal(series.status, 200);
   const statsBody = await series.json();
   assert.equal(statsBody.sites.allTime.created, 4);
-  assert.equal(statsBody.sites.retainedCreators, 1);
   const cutoff = utcDayStart(STATS_RETENTION_DAYS, realNow);
+  const expectedRetained = (db.raw.prepare("SELECT COUNT(DISTINCT creator) AS count FROM site_created_daily WHERE day >= ?").get(cutoff) as { count: number }).count;
+  assert.equal(statsBody.sites.retainedCreators, expectedRetained);
   assert.equal(
     (db.raw.prepare("SELECT COUNT(*) AS count FROM visit_daily WHERE day < ?").get(cutoff) as { count: number }).count,
     0,
@@ -417,6 +418,44 @@ test("365-day pruning deletes old daily rows, keeps the boundary window, and pre
     (db.raw.prepare("SELECT COUNT(*) AS count FROM site_created_daily WHERE day < ?").get(cutoff) as { count: number }).count,
     0,
   );
+});
+
+test("lifetime totals reconcile legacy daily rows before pruning and never double count", async () => {
+  const { env, db } = makeEnv();
+  const now = new Date("2026-12-21T12:00:00Z");
+  const oldDay = utcDayStart(STATS_RETENTION_DAYS + 1, now);
+  const boundaryDay = utcDayStart(STATS_RETENTION_DAYS, now);
+  const today = utcDay(now);
+  const creatorA = await creatorHash("test-hash-secret", 801);
+  const creatorB = await creatorHash("test-hash-secret", 802);
+  const creatorC = await creatorHash("test-hash-secret", 803);
+  const insertDaily = (day: string, creator: string, sites: number) =>
+    db.raw.prepare(
+      `INSERT INTO site_created_daily (day, source, creator, sites, first_seen, last_seen)
+       VALUES (?, 'app', ?, ?, ?, ?)
+       ON CONFLICT(day, source, creator) DO UPDATE SET sites = sites + excluded.sites`,
+    ).run(day, creator, sites, `${day}T08:00:00Z`, `${day}T08:00:00Z`);
+
+  // Simulate rows written by the old functions in the migration/deploy gap:
+  // they exist only in site_created_daily, not in site_created_totals yet.
+  insertDaily(oldDay, creatorA, 2);
+  insertDaily(boundaryDay, creatorB, 1);
+  assert.equal((db.raw.prepare("SELECT COUNT(*) AS count FROM site_created_totals").get() as { count: number }).count, 0);
+
+  await pruneExpiredStats(db, now);
+  const total = () => (db.raw.prepare("SELECT sites FROM site_created_totals WHERE source = 'app'").get() as { sites: number }).sites;
+  const dailyDays = () => (db.raw.prepare("SELECT day FROM site_created_daily ORDER BY day").all() as { day: string }[]).map((row) => row.day);
+  assert.equal(total(), 3);
+  assert.deepEqual(dailyDays(), [boundaryDay]);
+
+  // Idempotent: another prune never adds the retained boundary row twice.
+  await pruneExpiredStats(db, now);
+  assert.equal(total(), 3);
+
+  // A direct new record catches up an unreconciled gap row via MAX(total + 1, daily sum).
+  insertDaily(today, creatorC, 1);
+  await recordSiteCreated(env, "app", creatorA, now);
+  assert.equal(total(), 4);
 });
 
 test("stats endpoint requires admin bearer token, validates days/method, and returns aggregates only", async () => {

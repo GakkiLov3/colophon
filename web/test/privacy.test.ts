@@ -15,6 +15,12 @@ test("privacy and terms pages are standalone bilingual documents without Colopho
     assert.match(page, /<main id="main-content"/);
     assert.match(page, /<a href="\/privacy\/"/);
     assert.match(page, /<a href="\/terms\/"/);
+    assert.match(page, /<html[^>]+data-title-zh="[^"]+"[^>]+data-title-en="[^"]+"/);
+    assert.match(page, /<head>[\s\S]*root\.dataset\.lang = lang;[\s\S]*<\/head>/);
+    assert.match(page, /--accent: #275c48;/);
+    assert.match(page, /--accent: #a4d8b6;/);
+    assert.match(page, /@media \(prefers-contrast: more\)/);
+    assert.equal(/<body[^>]+data-title-/.test(page), false);
     assert.equal(/<script[^>]+src=/.test(page), false);
     const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] ?? "").join("\n");
     assert.equal(/fetch\(|XMLHttpRequest|sendBeacon|goatcounter|gc\.zgo|cloudflareinsights|\/api\//i.test(scripts), false);
@@ -28,6 +34,9 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
     "public_repo",
     "sessionStorage",
     "colophon.token",
+    "/api/site-created",
+    "create_site",
+    "colophon.changelog.v1.",
     "visit_daily",
     "site_created_daily",
     "site_created_totals",
@@ -47,8 +56,14 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
     assert.equal(privacy.includes(required), true, `privacy page missing ${required}`);
   }
   assert.match(privacy, /启用 DNT 或 GPC 时[\s\S]*?Cloudflare[\s\S]*?仍会加载/);
+  assert.match(privacy, /Device Flow token[\s\S]*?\/api\/site-created/);
+  assert.match(privacy, /GITHUB_TOKEN<\/code> 环境变量不会被发送/);
+  assert.equal(privacy.includes("不会发送给 Colophon 服务器"), false);
+  assert.equal(privacy.includes("is not sent to Colophon servers"), false);
+  assert.equal(privacy.includes("完整简短说明"), false);
+  assert.equal(privacy.includes("short <a href=\"/terms/\">Terms</a> for the full summary"), false);
   const terms = read("../public/terms/index.html");
-  for (const required of ["MIT", "GitHub Pages", "按“现状”", "安全", "隐私政策", "/privacy/", "2026-12-25"]) {
+  for (const required of ["MIT", "GitHub Pages", "按“现状”", "安全", "隐私政策", "/privacy/", "2026-12-25", "本地运行的 Colophon MCP"]) {
     assert.equal(terms.includes(required), true, `terms page missing ${required}`);
   }
 });

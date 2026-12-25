@@ -23,7 +23,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
 - **可安装的桌面 PWA**：在 macOS / Windows 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。
 - **我们只保留最小后端**：极小的 OAuth token 交换函数，加上平台自身的匿名聚合统计（D1）与生产页 GoatCounter 只读补充统计；没有会话。用户站点统计仍从浏览器直连你自己的 GoatCounter。
-- **隐私默认，口径写清楚**：公开双语隐私政策说明 D1、Cloudflare Web Analytics、GoatCounter 与 GitHub 的数据流；D1 每日聚合行满 365 天删除，累计建站总数用不含标识的累计表保存。DNT / GPC 会抑制 Colophon 自己的 D1 事件与 GoatCounter（Cloudflare Web Analytics 在隐私政策中单独披露）。
+- **隐私默认，口径写清楚**：公开双语隐私政策说明 D1、Cloudflare Web Analytics、GoatCounter 与 GitHub 的数据流；D1 每日聚合行满 365 天删除，累计建站总数用不含标识的累计表保存。DNT / GPC 会抑制浏览器中 Colophon 页面的 D1 事件与 GoatCounter（MCP `create_site` 上报没有浏览器信号；Cloudflare Web Analytics 在隐私政策中单独披露）。
 
 ## 快速开始
 

@@ -1,11 +1,35 @@
 <!doctype html>
-<html lang="zh-CN" data-lang="zh" data-theme="light">
+<html lang="zh-CN" data-lang="zh" data-theme="light" data-title-zh="使用条款 · Colophon" data-title-en="Terms · Colophon">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="index,follow" />
     <meta name="theme-color" content="#f3efe6" />
     <title>使用条款 · Colophon</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var lang = "zh";
+        try {
+          var stored = localStorage.getItem("colophon.locale");
+          if (stored === "zh" || stored === "en") lang = stored;
+          else if ((navigator.language || "").toLowerCase().indexOf("zh") !== 0) lang = "en";
+        } catch (e) {}
+        root.dataset.lang = lang;
+        root.lang = lang === "zh" ? "zh-CN" : "en";
+        document.title = lang === "zh" ? root.getAttribute("data-title-zh") : root.getAttribute("data-title-en");
+        var mode = "light";
+        try {
+          var savedMode = localStorage.getItem("colophon.mode");
+          var dark = savedMode === "dark" || ((savedMode === "system" || !savedMode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          mode = dark ? "dark" : "light";
+        } catch (e) {}
+        root.dataset.theme = mode;
+        root.style.colorScheme = mode;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", mode === "dark" ? "#161411" : "#f3efe6");
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -14,7 +38,7 @@
         --ink: #211e1a;
         --muted: #625b51;
         --line: #d8cfc0;
-        --accent: #9f4a25;
+        --accent: #275c48;
         --soft: #ebe3d5;
         color-scheme: light;
       }
@@ -24,7 +48,7 @@
         --ink: #ece4d6;
         --muted: #b9ae9c;
         --line: #3a332a;
-        --accent: #e18a62;
+        --accent: #a4d8b6;
         --soft: #28231d;
         color-scheme: dark;
       }
@@ -73,10 +97,16 @@
       .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
       @media (max-width: 560px) { .page { padding: 0 18px; } header { padding: 14px 0; } }
       @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      @media (prefers-contrast: more) {
+        :root { --muted: #3a352f; --line: #6b6257; }
+        :root[data-theme="dark"] { --muted: #e0d9cd; --line: #b9ae9c; }
+        a { text-decoration-thickness: 2px; }
+        .card, .control { border-width: 2px; }
+      }
       @media (forced-colors: active) { .card { border: 1px solid CanvasText; } }
     </style>
   </head>
-  <body data-title-zh="使用条款 · Colophon" data-title-en="Terms · Colophon">
+  <body>
     <a class="skip" href="#main-content"><span data-l="zh">跳到正文</span><span data-l="en">Skip to content</span></a>
     <header class="page">
       <a class="brand" href="/">
@@ -98,7 +128,7 @@
 
       <div class="card">
         <ul class="meta">
-          <li><strong><span data-l="zh">适用平台</span><span data-l="en">Platform</span></strong><span data-l="zh">：<code>https://colophonapp.pages.dev</code> 与 Colophon 自有 MCP 服务。</span><span data-l="en">: <code>https://colophonapp.pages.dev</code> and Colophon's own MCP service.</span></li>
+          <li><strong><span data-l="zh">适用平台</span><span data-l="en">Platform</span></strong><span data-l="zh">：<code>https://colophonapp.pages.dev</code> 与本地运行的 Colophon MCP（其唯一托管接口是 <code>/api/site-created</code> 建站上报端点）。</span><span data-l="en">: <code>https://colophonapp.pages.dev</code> and the locally run Colophon MCP server (its only hosted endpoint is the <code>/api/site-created</code> reporting endpoint).</span></li>
           <li><strong><span data-l="zh">最后更新</span><span data-l="en">Last updated</span></strong><span data-l="zh">：2026-12-25</span><span data-l="en">: 2026-12-25</span></li>
         </ul>
 
@@ -188,7 +218,7 @@
         function applyLang(next, persist) {
           root.dataset.lang = next;
           root.lang = next === "zh" ? "zh-CN" : "en";
-          document.title = next === "zh" ? document.body.getAttribute("data-title-zh") : document.body.getAttribute("data-title-en");
+          document.title = next === "zh" ? document.documentElement.getAttribute("data-title-zh") : document.documentElement.getAttribute("data-title-en");
           document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
             button.textContent = next === "zh" ? "EN" : "中文";
             button.setAttribute("aria-label", next === "zh" ? "Switch to English" : "切换到中文");

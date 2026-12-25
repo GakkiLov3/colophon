@@ -23,7 +23,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - **Bring your own AI agent**: copy a setup prompt in Studio to connect `@colophon/mcp` from your own agent; changes are staged, validated, shown for confirmation, then published as one commit. History rollback stays in the browser.
 - **Installable desktop PWA**: add the studio to your desktop on macOS / Windows, keep editing local drafts offline, and confirm updates yourself; tokens never enter the offline cache.
 - **Minimal backend of ours**: a tiny OAuth token-exchange function plus anonymous platform stats (D1) and a read-only GoatCounter supplement for the platform's own pages; no session storage. User sites' GoatCounter still connects directly from your browser to your own account.
-- **Privacy by default, stated plainly**: the public bilingual Privacy Notice documents D1, Cloudflare Web Analytics, GoatCounter and GitHub; D1 daily aggregate rows are deleted after 365 days, and the lifetime created-site count is stored without identifiers. DNT / GPC suppresses Colophon's D1 events and GoatCounter (Cloudflare Web Analytics is disclosed separately in the notice).
+- **Privacy by default, stated plainly**: the public bilingual Privacy Notice documents D1, Cloudflare Web Analytics, GoatCounter and GitHub; D1 daily aggregate rows are deleted after 365 days, and the lifetime created-site count is stored without identifiers. DNT / GPC suppresses Colophon's browser-page D1 events and GoatCounter (MCP `create_site` reporting has no browser signal; Cloudflare Web Analytics is disclosed separately in the notice).
 
 ## Quick start
 

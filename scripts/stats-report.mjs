@@ -194,7 +194,7 @@ export function formatReport(report) {
   lines.push(`  App 打开量:     ${report.app.opens}`);
   lines.push(`  区间新建网站:   ${report.sites.created}`);
   lines.push(`  区间独立创建者: ${report.sites.creators}`);
-  lines.push(`  累计新建网站:   ${report.sites.allTime.created}（无标识累计表，永久保留）`);
+  lines.push(`  累计新建网站:   ${report.sites.allTime.created}（无标识累计表，不随每日行清理）`);
   lines.push(`  近 365 天独立创建者: ${report.sites.retainedCreators}（当前保留窗口内稳定匿名 hash，精确去重）`);
   lines.push("");
   lines.push("按日趋势（Landing / App 的 UV 为当日去重，跨天不可相加）");

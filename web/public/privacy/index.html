@@ -1,11 +1,35 @@
 <!doctype html>
-<html lang="zh-CN" data-lang="zh" data-theme="light">
+<html lang="zh-CN" data-lang="zh" data-theme="light" data-title-zh="隐私政策 · Colophon" data-title-en="Privacy · Colophon">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="index,follow" />
     <meta name="theme-color" content="#f3efe6" />
     <title>隐私政策 · Colophon</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var lang = "zh";
+        try {
+          var stored = localStorage.getItem("colophon.locale");
+          if (stored === "zh" || stored === "en") lang = stored;
+          else if ((navigator.language || "").toLowerCase().indexOf("zh") !== 0) lang = "en";
+        } catch (e) {}
+        root.dataset.lang = lang;
+        root.lang = lang === "zh" ? "zh-CN" : "en";
+        document.title = lang === "zh" ? root.getAttribute("data-title-zh") : root.getAttribute("data-title-en");
+        var mode = "light";
+        try {
+          var savedMode = localStorage.getItem("colophon.mode");
+          var dark = savedMode === "dark" || ((savedMode === "system" || !savedMode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          mode = dark ? "dark" : "light";
+        } catch (e) {}
+        root.dataset.theme = mode;
+        root.style.colorScheme = mode;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", mode === "dark" ? "#161411" : "#f3efe6");
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -14,7 +38,7 @@
         --ink: #211e1a;
         --muted: #625b51;
         --line: #d8cfc0;
-        --accent: #9f4a25;
+        --accent: #275c48;
         --soft: #ebe3d5;
         color-scheme: light;
       }
@@ -24,7 +48,7 @@
         --ink: #ece4d6;
         --muted: #b9ae9c;
         --line: #3a332a;
-        --accent: #e18a62;
+        --accent: #a4d8b6;
         --soft: #28231d;
         color-scheme: dark;
       }
@@ -77,10 +101,16 @@
       .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
       @media (max-width: 560px) { .page { padding: 0 18px; } header { padding: 14px 0; } }
       @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      @media (prefers-contrast: more) {
+        :root { --muted: #3a352f; --line: #6b6257; }
+        :root[data-theme="dark"] { --muted: #e0d9cd; --line: #b9ae9c; }
+        a { text-decoration-thickness: 2px; }
+        .card, .control { border-width: 2px; }
+      }
       @media (forced-colors: active) { .card { border: 1px solid CanvasText; } .notice { border-left-color: CanvasText; } }
     </style>
   </head>
-  <body data-title-zh="隐私政策 · Colophon" data-title-en="Privacy · Colophon">
+  <body>
     <a class="skip" href="#main-content"><span data-l="zh">跳到正文</span><span data-l="en">Skip to content</span></a>
     <header class="page">
       <a class="brand" href="/">
@@ -102,7 +132,7 @@
 
       <div class="card">
         <ul class="meta">
-          <li><strong><span data-l="zh">适用范围</span><span data-l="en">Scope</span></strong><span data-l="zh">：<code>https://colophonapp.pages.dev</code> 的 Landing、工作台 <code>/app/</code>、受保护统计看板与 Colophon 自有 MCP 服务。</span><span data-l="en">: the Landing page, studio at <code>/app/</code>, protected stats dashboard, and Colophon's own MCP service at <code>https://colophonapp.pages.dev</code>.</span></li>
+          <li><strong><span data-l="zh">适用范围</span><span data-l="en">Scope</span></strong><span data-l="zh">：<code>https://colophonapp.pages.dev</code> 的 Landing、工作台 <code>/app/</code>、受保护统计看板，以及本地运行的 Colophon MCP（其唯一托管的接口是 <code>https://colophonapp.pages.dev/api/site-created</code> 建站上报端点）。</span><span data-l="en">: the Landing page, studio at <code>/app/</code> and protected stats dashboard at <code>https://colophonapp.pages.dev</code>, plus the locally run Colophon MCP server (its only hosted endpoint is the <code>/api/site-created</code> reporting endpoint at <code>https://colophonapp.pages.dev</code>).</span></li>
           <li><strong><span data-l="zh">运营者</span><span data-l="en">Operator</span></strong><span data-l="zh">：Colophon 开源项目，GitHub 维护者 <a href="https://github.com/GakkiLov3" target="_blank" rel="noopener noreferrer">@GakkiLov3</a>。</span><span data-l="en">: the Colophon open-source project, maintained on GitHub by <a href="https://github.com/GakkiLov3" target="_blank" rel="noopener noreferrer">@GakkiLov3</a>.</span></li>
           <li><strong><span data-l="zh">联系</span><span data-l="en">Contact</span></strong><span data-l="zh">：<a href="https://github.com/GakkiLov3/colophon/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>；安全问题请使用 <a href="https://github.com/GakkiLov3/colophon/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a>，不要在公开 Issue 贴密钥。</span><span data-l="en">: <a href="https://github.com/GakkiLov3/colophon/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>; for security reports use <a href="https://github.com/GakkiLov3/colophon/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a> and never post secrets in a public issue.</span></li>
           <li><strong><span data-l="zh">最后更新</span><span data-l="en">Last updated</span></strong><span data-l="zh">：2026-12-25</span><span data-l="en">: 2026-12-25</span></li>
@@ -131,8 +161,8 @@
             <span data-l="en">The OAuth callback exchanges the code for an access token through a Colophon Cloudflare Pages Function; <strong>the server does not store the token</strong>. The token stays only in this browser tab's <code>sessionStorage</code> (key <code>colophon.token</code>), is cleared when the tab closes or you sign out, and you can revoke access in GitHub settings at any time.</span>
           </p>
           <p>
-            <span data-l="zh">通过命令行或本地 AI Agent 使用 Colophon MCP 时，GitHub Device Flow 的 token 保存在你自己电脑上的 <code>~/.config/colophon-mcp/auth.json</code>（目录 <code>0700</code> / 文件 <code>0600</code>），不会发送给 Colophon 服务器；你也可以用本地环境变量 <code>GITHUB_TOKEN</code> 覆盖它。GitHub 自身的数据处理适用 <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub 隐私声明</a>。</span>
-            <span data-l="en">When using Colophon MCP from the command line or a local AI agent, the GitHub Device Flow token is stored on your own machine at <code>~/.config/colophon-mcp/auth.json</code> (directory <code>0700</code> / file <code>0600</code>) and is not sent to Colophon servers; you may override it with a local <code>GITHUB_TOKEN</code>. GitHub's own processing is governed by the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a>.</span>
+            <span data-l="zh">通过命令行或本地 AI Agent 使用 Colophon MCP 时，GitHub Device Flow 的 token 保存在你自己电脑上的 <code>~/.config/colophon-mcp/auth.json</code>（目录 <code>0700</code> / 文件 <code>0600</code>），用于 MCP 直接访问 GitHub；你也可以用本地环境变量 <code>GITHUB_TOKEN</code> 覆盖它。<strong>只有使用本地保存的 Device Flow token 且 <code>create_site</code> 成功时</strong>，MCP 才会把该 token 通过 HTTPS JSON 请求体发送一次到 <code>https://colophonapp.pages.dev/api/site-created</code>；服务端用它调用 GitHub <code>/user</code> 以生成匿名创建者 HMAC（token 不保存、不写日志），随后返回 204；<code>GITHUB_TOKEN</code> 环境变量不会被发送。GitHub 自身的数据处理适用 <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub 隐私声明</a>。</span>
+            <span data-l="en">When using Colophon MCP from the command line or a local AI agent, the GitHub Device Flow token is stored on your own machine at <code>~/.config/colophon-mcp/auth.json</code> (directory <code>0700</code> / file <code>0600</code>) for MCP's direct GitHub requests; you may override it with a local <code>GITHUB_TOKEN</code>. <strong>Only when the locally stored Device Flow token is used and <code>create_site</code> succeeds</strong>, MCP sends that token once in an HTTPS JSON request body to <code>https://colophonapp.pages.dev/api/site-created</code>; the server uses it to call GitHub <code>/user</code> to derive the anonymous creator HMAC (the token is neither stored nor logged), then returns 204. A <code>GITHUB_TOKEN</code> environment variable is never sent. GitHub's own processing is governed by the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a>.</span>
           </p>
         </section>
 
@@ -150,14 +180,14 @@
             <li><span data-l="zh">累计表 <code>site_created_totals</code>：只保存来源 <code>source</code>、累计建站数 <code>sites</code> 与更新时间，不含任何访客或创建者标识。</span><span data-l="en">Lifetime table <code>site_created_totals</code>: stores only <code>source</code>, cumulative <code>sites</code> and update time, with no visitor or creator identifier.</span></li>
           </ul>
           <p>
-            <span data-l="zh">IP 地址只在 Cloudflare 边缘请求处理及内存限流中短暂使用，不持久化；Colophon 不使用广告或分析 cookie，也不把 cookie、<code>localStorage</code> 当访客标识。Colophon 不卖数据、不做广告定向，也不基于这些统计建立个人画像。</span>
-            <span data-l="en">IP addresses are used only transiently for Cloudflare edge request handling and in-memory rate limiting; they are not persisted. Colophon sets no advertising or analytics cookies and uses no cookie or <code>localStorage</code> value as a visitor ID. We do not sell data, run ad targeting or build personal profiles from these stats.</span>
+            <span data-l="zh">IP 地址只在 Cloudflare 边缘请求处理及内存限流中短暂使用，不持久化；Colophon 自身不设置广告或分析 cookie，也不把 cookie、<code>localStorage</code> 当访客标识。Colophon 不卖数据、不做广告定向，也不基于这些统计建立个人画像。</span>
+            <span data-l="en">IP addresses are used only transiently for Cloudflare edge request handling and in-memory rate limiting; they are not persisted. Colophon itself sets no advertising or analytics cookies and uses no cookie or <code>localStorage</code> value as a visitor ID. We do not sell data, run ad targeting or build personal profiles from these stats.</span>
           </p>
           <div class="notice">
             <p>
               <strong><span data-l="zh">DNT / GPC：</span><span data-l="en">DNT / GPC:</span></strong>
-              <span data-l="zh">当浏览器启用 Do Not Track（<code>navigator.doNotTrack === "1"</code> 或 <code>"yes"</code>）或 Global Privacy Control（<code>navigator.globalPrivacyControl === true</code>）时，Colophon 不发送 D1 事件，也不加载 GoatCounter。这个开关<strong>不控制 Cloudflare Web Analytics</strong>，见下一节。</span>
-              <span data-l="en">When the browser signals Do Not Track (<code>navigator.doNotTrack === "1"</code> or <code>"yes"</code>) or Global Privacy Control (<code>navigator.globalPrivacyControl === true</code>), Colophon sends no D1 events and does not load GoatCounter. This switch <strong>does not control Cloudflare Web Analytics</strong>; see the next section.</span>
+              <span data-l="zh">当浏览器启用 Do Not Track（<code>navigator.doNotTrack === "1"</code> 或 <code>"yes"</code>）或 Global Privacy Control（<code>navigator.globalPrivacyControl === true</code>）时，浏览器中的 Colophon 页面不发送 D1 事件，也不加载 GoatCounter；通过 MCP 在服务端触发的建站成功仍会记录一次匿名 <code>site_created</code>。这个开关<strong>不控制 Cloudflare Web Analytics</strong>，见下一节。</span>
+              <span data-l="en">When the browser signals Do Not Track (<code>navigator.doNotTrack === "1"</code> or <code>"yes"</code>) or Global Privacy Control (<code>navigator.globalPrivacyControl === true</code>), Colophon pages in the browser send no D1 events and do not load GoatCounter; a successful MCP server-side site creation still records one anonymous <code>site_created</code> event. This switch <strong>does not control Cloudflare Web Analytics</strong>; see the next section.</span>
             </p>
           </div>
         </section>
@@ -212,7 +242,7 @@
             <li><span data-l="zh"><strong>D1 每日行</strong>（<code>visit_daily</code>、<code>site_created_daily</code>，包括访客 HMAC 与创建者 HMAC）：只保留含今日在内的最近 <strong>365 天</strong>（UTC）。更早的行会由统计服务删除；清理在统计接口下一次收到请求时执行，因此没有后续请求时过期行可能短暂滞留到下一次请求。</span><span data-l="en"><strong>D1 daily rows</strong> (<code>visit_daily</code>, <code>site_created_daily</code>, including visitor HMAC and creator HMAC): kept only for the latest <strong>365 days</strong> including today (UTC). Older rows are deleted by the stats service; pruning runs on the next stats endpoint request, so stale rows may briefly remain until that request if there is no traffic.</span></li>
             <li><span data-l="zh"><strong>无标识累计表</strong>（<code>site_created_totals</code>）：只含来源、累计建站数和更新时间，不关联到个人；用于长期显示累计建站总数，保留至服务调整或停止。</span><span data-l="en"><strong>Identifier-free totals table</strong> (<code>site_created_totals</code>): contains only source, cumulative sites and update time with no personal link; used for the long-term cumulative created count and retained until the service changes or ends.</span></li>
             <li><span data-l="zh">“独立创建者”只在最近 365 天保留窗口内计算并展示，不保留超过 365 天的创建者 HMAC。</span><span data-l="en">“Creators” are computed and displayed only inside the retained 365-day window; no creator HMAC is kept beyond 365 days.</span></li>
-            <li><span data-l="zh">浏览器本地数据（见下一节）保留在你的浏览器中，直到你清除站点数据、退出登录或关闭标签页（针对会话存储）。Cloudflare、GitHub 与 GoatCounter 自身的日志与统计按其各自政策保留。</span><span data-l="en">Browser-local data (next section) stays in your browser until you clear site data, sign out, or close the tab (for session storage). Cloudflare, GitHub and GoatCounter retain their own logs and analytics under their policies.</span></li>
+            <li><span data-l="zh">浏览器本地数据（见下一节）保留在你的浏览器中，直到你清除站点数据或关闭标签页（仅会话存储）；退出登录会清除会话 token 与相关站点缓存、草稿和 GoatCounter key，但界面偏好、导览进度与更新日志时间戳会继续保留，直到你清除站点数据。Cloudflare、GitHub 与 GoatCounter 自身的日志与统计按其各自政策保留。</span><span data-l="en">Browser-local data (next section) stays in your browser until you clear site data or close the tab (for session storage). Signing out clears the session token and related site caches, drafts and the GoatCounter key, while UI preferences, tour progress and changelog timestamps stay until you clear site data. Cloudflare, GitHub and GoatCounter retain their own logs and analytics under their policies.</span></li>
           </ul>
         </section>
 
@@ -224,11 +254,11 @@
           </p>
           <ul>
             <li><span data-l="zh"><code>sessionStorage</code>：<code>colophon.token</code>（GitHub 登录）、<code>colophon.state</code>（OAuth state）、<code>colophon.loginUpdatesPending</code>、<code>colophon.goatkey</code>（你自己的 GoatCounter 只读 key）、<code>colophon.pendingFocus</code>；管理员看板的 <code>colophon.statsKey</code> 也只存在当前标签页。</span><span data-l="en"><code>sessionStorage</code>: <code>colophon.token</code> (GitHub sign-in), <code>colophon.state</code> (OAuth state), <code>colophon.loginUpdatesPending</code>, <code>colophon.goatkey</code> (your own GoatCounter read-only key), <code>colophon.pendingFocus</code>; the admin dashboard's <code>colophon.statsKey</code> also stays only in the current tab.</span></li>
-            <li><span data-l="zh"><code>localStorage</code>：界面偏好（<code>colophon.locale</code>、<code>colophon.mode</code>）、当前站点与站点列表（<code>colophon.site</code> 等）、站点缓存（<code>colophon.state.v*</code>、<code>colophon.activity.v1.*</code>）、未发布草稿与暂存（<code>colophon.pending.v1.*</code>、<code>colophon.pendingBase.v1.*</code>）、导览进度（<code>colophon.tour.v2.*</code>）与多标签锁（<code>colophon.lease.v1.*</code>）。这些数据不会自动发送给 Colophon，除非你触发保存、发布或统计；草稿内容只在你主动发布时通过 GitHub API 写入你的仓库。</span><span data-l="en"><code>localStorage</code>: UI preferences (<code>colophon.locale</code>, <code>colophon.mode</code>), current site and site list (<code>colophon.site</code> etc.), site cache (<code>colophon.state.v*</code>, <code>colophon.activity.v1.*</code>), unpublished drafts and staged changes (<code>colophon.pending.v1.*</code>, <code>colophon.pendingBase.v1.*</code>), tour progress (<code>colophon.tour.v2.*</code>) and multi-tab leases (<code>colophon.lease.v1.*</code>). This data is not sent to Colophon unless you save, publish or trigger stats; draft content is written to your repository via GitHub API only when you explicitly publish.</span></li>
+            <li><span data-l="zh"><code>localStorage</code>：界面偏好（<code>colophon.locale</code>、<code>colophon.mode</code>）、当前站点与站点列表（<code>colophon.site</code> 等）、站点缓存（<code>colophon.state.v*</code>、<code>colophon.activity.v1.*</code>）、未发布草稿与暂存（<code>colophon.pending.v1.*</code>、<code>colophon.pendingBase.v1.*</code>）、导览进度（<code>colophon.tour.v2.*</code>）、多标签锁（<code>colophon.lease.v1.*</code>）与更新日志上次展示时间（<code>colophon.changelog.v1.&lt;login&gt;</code>，键名含小写 GitHub login）。这些数据不会自动发送给 Colophon，除非你触发保存、发布或统计；草稿内容只在你主动发布时通过 GitHub API 写入你的仓库。</span><span data-l="en"><code>localStorage</code>: UI preferences (<code>colophon.locale</code>, <code>colophon.mode</code>), current site and site list (<code>colophon.site</code> etc.), site cache (<code>colophon.state.v*</code>, <code>colophon.activity.v1.*</code>), unpublished drafts and staged changes (<code>colophon.pending.v1.*</code>, <code>colophon.pendingBase.v1.*</code>), tour progress (<code>colophon.tour.v2.*</code>), multi-tab leases (<code>colophon.lease.v1.*</code>) and the last shown changelog timestamp (<code>colophon.changelog.v1.&lt;login&gt;</code>, keyed by lowercased GitHub login). This data is not sent to Colophon unless you save, publish or trigger stats; draft content is written to your repository via GitHub API only when you explicitly publish.</span></li>
           </ul>
           <p>
-            <span data-l="zh"><strong>清除方式：</strong>在账号菜单退出登录会清除会话 token 与相关缓存；关闭标签页会清除 <code>sessionStorage</code>；在浏览器站点设置中清除本平台数据可删除 <code>localStorage</code> 与缓存；在 GitHub 设置中撤销 OAuth 授权可让 token 失效。管理员可在看板点击「清除 Token」清除当前标签页的管理员 token。</span>
-            <span data-l="en"><strong>How to clear it:</strong> signing out from the account menu clears the session token and related caches; closing the tab clears <code>sessionStorage</code>; clearing site data in your browser removes <code>localStorage</code> and caches; revoking the OAuth grant in GitHub settings invalidates the token. Admins can use “Clear token” in the dashboard to remove the admin token from the current tab.</span>
+            <span data-l="zh"><strong>清除方式：</strong>在账号菜单退出登录会清除会话 token、站点缓存、草稿、活动缓存、GoatCounter key 与租约，但界面偏好、导览进度和 <code>colophon.changelog.v1.*</code> 仍会保留；关闭标签页会清除 <code>sessionStorage</code>；在浏览器站点设置中清除本平台数据可删除全部 <code>localStorage</code> 与缓存；在 GitHub 设置中撤销 OAuth 授权可让 token 失效。管理员可在看板点击「清除 Token」清除当前标签页的管理员 token。</span>
+            <span data-l="en"><strong>How to clear it:</strong> signing out from the account menu clears the session token, site caches, drafts, activity cache, GoatCounter key and leases, while UI preferences, tour progress and <code>colophon.changelog.v1.*</code> remain; closing the tab clears <code>sessionStorage</code>; clearing site data in your browser removes all <code>localStorage</code> and caches; revoking the OAuth grant in GitHub settings invalidates the token. Admins can use “Clear token” in the dashboard to remove the admin token from the current tab.</span>
           </p>
         </section>
 
@@ -244,8 +274,8 @@
         <section id="boundaries">
           <h2><span data-l="zh">10. 使用边界摘要</span><span data-l="en">10. Service boundaries (summary)</span></h2>
           <p>
-            <span data-l="zh">Colophon 是以 MIT 许可发布的开源项目，按“现状”提供，不承诺可用性、数据保存时限或法定 SLA；你的站点内容由你负责，并须遵守 GitHub、Cloudflare、GoatCounter 等第三方条款。请不要滥用统计接口、干扰服务或发布违法内容。完整简短说明见 <a href="/terms/">使用条款</a>。</span>
-            <span data-l="en">Colophon is an open-source project released under the MIT License and provided “as is”, without availability, data-retention or SLA guarantees; you are responsible for your site content and must follow the terms of GitHub, Cloudflare, GoatCounter and other providers. Do not abuse the stats endpoints, disrupt the service or publish unlawful content. See the short <a href="/terms/">Terms</a> for the full summary.</span>
+            <span data-l="zh">Colophon 是以 MIT 许可发布的开源项目，按“现状”提供，不承诺可用性、数据保存时限或法定 SLA；你的站点内容由你负责，并须遵守 GitHub、Cloudflare、GoatCounter 等第三方条款。请不要滥用统计接口、干扰服务或发布违法内容。完整说明见 <a href="/terms/">使用条款</a>。</span>
+            <span data-l="en">Colophon is an open-source project released under the MIT License and provided “as is”, without availability, data-retention or SLA guarantees; you are responsible for your site content and must follow the terms of GitHub, Cloudflare, GoatCounter and other providers. Do not abuse the stats endpoints, disrupt the service or publish unlawful content. See the <a href="/terms/">Terms</a> for details.</span>
           </p>
         </section>
 
@@ -284,7 +314,7 @@
         function applyLang(next, persist) {
           root.dataset.lang = next;
           root.lang = next === "zh" ? "zh-CN" : "en";
-          document.title = next === "zh" ? document.body.getAttribute("data-title-zh") : document.body.getAttribute("data-title-en");
+          document.title = next === "zh" ? document.documentElement.getAttribute("data-title-zh") : document.documentElement.getAttribute("data-title-en");
           document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
             button.textContent = next === "zh" ? "EN" : "中文";
             button.setAttribute("aria-label", next === "zh" ? "Switch to English" : "切换到中文");
