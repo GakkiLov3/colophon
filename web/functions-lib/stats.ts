@@ -306,7 +306,7 @@ ON CONFLICT(day, source, creator)
 DO UPDATE SET sites = sites + 1, last_seen = excluded.last_seen`;
 
 export const SITE_CREATED_TOTAL_UPSERT_SQL = `INSERT INTO site_created_totals (source, sites, updated_at)
-VALUES (?, 1, ?)
+VALUES (?, COALESCE((SELECT SUM(sites) FROM site_created_daily WHERE source = ?), 0), ?)
 ON CONFLICT(source)
 DO UPDATE SET
   sites = MAX(
@@ -353,8 +353,15 @@ export async function recordSiteCreated(
   const stamp = now.toISOString();
   await env.STATS_DB.batch([
     env.STATS_DB.prepare(SITE_CREATED_UPSERT_SQL).bind(day, source, creator, stamp, stamp),
-    env.STATS_DB.prepare(SITE_CREATED_TOTAL_UPSERT_SQL).bind(source, stamp),
+    env.STATS_DB.prepare(SITE_CREATED_TOTAL_UPSERT_SQL).bind(source, source, stamp),
   ]);
+}
+
+/** Keeps visit rows bounded on high-frequency event requests without reconciling on every hit. */
+export async function pruneExpiredVisits(db: D1DatabaseLike, now: Date = new Date()): Promise<{ cutoff: string }> {
+  const cutoff = utcDayStart(STATS_RETENTION_DAYS, now);
+  await db.prepare(PRUNE_VISITS_SQL).bind(cutoff).run();
+  return { cutoff };
 }
 
 /**

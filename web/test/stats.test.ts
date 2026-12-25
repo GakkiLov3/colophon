@@ -452,10 +452,16 @@ test("lifetime totals reconcile legacy daily rows before pruning and never doubl
   await pruneExpiredStats(db, now);
   assert.equal(total(), 3);
 
-  // A direct new record catches up an unreconciled gap row via MAX(total + 1, daily sum).
-  insertDaily(today, creatorC, 1);
+  // A direct new record catches up unreconciled gap rows via MAX(total + 1, daily sum):
+  // daily sum becomes 1 (boundary) + 5 (gap) + 1 (new) = 7; sites + 1 alone would be 4.
+  insertDaily(today, creatorC, 5);
   await recordSiteCreated(env, "app", creatorA, now);
-  assert.equal(total(), 4);
+  assert.equal(total(), 7);
+
+  // Missing totals row: the INSERT branch starts from all existing daily rows instead of 1.
+  db.raw.exec("DELETE FROM site_created_totals");
+  await recordSiteCreated(env, "app", creatorB, now);
+  assert.equal(total(), 8); // boundary 1 + today 5 + creatorA 1 + creatorB 1
 });
 
 test("stats endpoint requires admin bearer token, validates days/method, and returns aggregates only", async () => {

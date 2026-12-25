@@ -9,7 +9,7 @@ import {
   isRecord,
   isVisitEvent,
   jsonResponse,
-  pruneExpiredStats,
+  pruneExpiredVisits,
   readJsonBody,
   recordVisit,
   sameOrigin,
@@ -50,7 +50,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
 
   try {
     const visitor = await dailyVisitorHash(env.STATS_HASH_SECRET, request);
-    await pruneExpiredStats(env.STATS_DB);
+    await pruneExpiredVisits(env.STATS_DB);
     await recordVisit(env, event, route, visitor);
     return emptyResponse(204);
   } catch {
