@@ -58,6 +58,8 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
   assert.match(privacy, /启用 DNT 或 GPC 时[\s\S]*?Cloudflare[\s\S]*?仍会加载/);
   assert.match(privacy, /Device Flow token[\s\S]*?\/api\/site-created/);
   assert.match(privacy, /GITHUB_TOKEN<\/code> 环境变量不会被发送/);
+  assert.match(privacy, /visit_daily<\/code> 的过期行在后续 <code>\/api\/events<\/code> 请求时清理/);
+  assert.match(privacy, /site_created_daily<\/code> 的过期行在后续 <code>\/api\/site-created<\/code> 或 <code>\/api\/stats<\/code> 请求时清理/);
   assert.equal(privacy.includes("不会发送给 Colophon 服务器"), false);
   assert.equal(privacy.includes("is not sent to Colophon servers"), false);
   assert.equal(privacy.includes("完整简短说明"), false);
