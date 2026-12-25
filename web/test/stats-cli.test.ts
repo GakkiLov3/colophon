@@ -62,15 +62,19 @@ test("stats CLI human report includes summaries, route/source tables, and UV cav
     sites: {
       created: 1,
       creators: 1,
+      retainedCreators: 1,
       daily: [{ day: "2026-12-21", created: 1, creators: 1 }],
       bySource: [{ source: "mcp", created: 1 }],
-      allTime: { created: 1, creators: 1 },
+      allTime: { created: 1 },
     },
   };
   const text = formatReport(report);
   assert.match(text, /Landing 访问量: 2/);
   assert.match(text, /App 打开量:\s+3/);
   assert.match(text, /区间新建网站:\s+1/);
+  assert.match(text, /累计新建网站:\s+1/);
+  assert.match(text, /近 365 天独立创建者:\s+1/);
+  assert.match(text, /365 天后清理/);
   assert.match(text, /2026-12-21\s+2\s+2\s+3\s+1\s+1\s+1/);
   assert.match(text, /overview\s+2\s+2/);
   assert.match(text, /mcp\s+1/);
@@ -80,7 +84,7 @@ test("stats CLI human report includes summaries, route/source tables, and UV cav
     days: 1,
     landing: { views: 0, daily: [] },
     app: { opens: 0, daily: [], routes: [] },
-    sites: { created: 0, creators: 0, daily: [], bySource: [], allTime: { created: 0, creators: 0 } },
+    sites: { created: 0, creators: 0, retainedCreators: 0, daily: [], bySource: [], allTime: { created: 0 } },
   });
   assert.match(empty, /暂无数据/);
 });

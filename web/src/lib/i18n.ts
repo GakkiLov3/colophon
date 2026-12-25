@@ -549,6 +549,8 @@ const dict = {
   "account.profile": ["当前账号", "Signed in as"],
   "account.signedOut": ["需要重新登录", "Sign-in required"],
   "account.language": ["语言", "Language"],
+  "legal.privacy": ["隐私政策", "Privacy"],
+  "legal.terms": ["使用条款", "Terms"],
   "overview.eyebrow": ["你的网站", "Your site"],
   "overview.preview": ["实时预览", "Live preview"],
   "overview.inspect": ["发布与主题", "Publish and theme"],

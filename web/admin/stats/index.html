@@ -204,8 +204,8 @@
               <p class="stat-note" id="stat-sites-creators"></p>
             </div>
             <div class="card stat">
-              <p class="stat-label" data-i18n="allTimeCreators">累计独立创建者</p>
-              <p class="stat-value" id="stat-all-creators">—</p>
+              <p class="stat-label" data-i18n="retainedCreators">近 365 天独立创建者</p>
+              <p class="stat-value" id="stat-retained-creators">—</p>
               <p class="stat-note" id="stat-all-sites"></p>
             </div>
           </div>
@@ -376,7 +376,7 @@
             landingViews: "Landing 访问量",
             appOpens: "App 打开量",
             sitesCreated: "区间新建网站",
-            allTimeCreators: "累计独立创建者",
+            retainedCreators: "近 365 天独立创建者",
             dailyTitle: "按日趋势",
             dailyCaption: "Landing / App 的 UV 为当日去重，跨天不可相加。",
             colDate: "日期",
@@ -409,7 +409,7 @@
             colVisits: "访问",
             gcNotConfigured: "GoatCounter 尚未配置只读 API token。",
             gcUnavailable: "GoatCounter 暂时无法读取，上方第一方统计不受影响。",
-            privacyNote: "上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。GoatCounter 补充面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。",
+            privacyNote: "上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。每日聚合行满 365 天后清理；累计新建网站来自不含创建者标识的累计表，独立创建者只统计近 365 天。GoatCounter 补充面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。",
             noData: "暂无数据",
             updated: "更新于",
             statusLoading: "正在加载…",
@@ -439,7 +439,7 @@
             landingViews: "Landing views",
             appOpens: "App opens",
             sitesCreated: "New sites (range)",
-            allTimeCreators: "All-time creators",
+            retainedCreators: "Creators (last 365 days)",
             dailyTitle: "Daily trend",
             dailyCaption: "Landing / App UV is deduplicated per UTC day and cannot be summed across days.",
             colDate: "Date",
@@ -472,7 +472,7 @@
             colVisits: "Visits",
             gcNotConfigured: "GoatCounter read-only API token is not configured.",
             gcUnavailable: "GoatCounter is temporarily unavailable; the first-party stats above are unaffected.",
-            privacyNote: "The D1 first-party stats above live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. The GoatCounter supplement reads Colophon's own GoatCounter site with a read-only token; DNT / GPC visits send no D1 events and do not load GoatCounter.",
+            privacyNote: "The D1 first-party stats above live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. Daily aggregate rows are deleted after 365 days; all-time created sites come from an identifier-free totals table, while creators cover only the last 365 days. The GoatCounter supplement reads Colophon's own GoatCounter site with a read-only token; DNT / GPC visits send no D1 events and do not load GoatCounter.",
             noData: "No data yet",
             updated: "Updated",
             statusLoading: "Loading…",
@@ -624,7 +624,7 @@
           document.getElementById("stat-app-uv").textContent = t("todayUv") + (appToday ? appToday.uv : 0);
           document.getElementById("stat-sites-created").textContent = String(report.sites.created);
           document.getElementById("stat-sites-creators").textContent = t("creatorsCount") + report.sites.creators;
-          document.getElementById("stat-all-creators").textContent = String(report.sites.allTime.creators);
+          document.getElementById("stat-retained-creators").textContent = String(report.sites.retainedCreators);
           document.getElementById("stat-all-sites").textContent = t("allSites") + report.sites.allTime.created;
           document.getElementById("updated-at").textContent = t("updated") + " " + new Date(report.generatedAt).toLocaleString(t("dateLocale"));
         }

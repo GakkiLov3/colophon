@@ -194,8 +194,8 @@ export function formatReport(report) {
   lines.push(`  App 打开量:     ${report.app.opens}`);
   lines.push(`  区间新建网站:   ${report.sites.created}`);
   lines.push(`  区间独立创建者: ${report.sites.creators}`);
-  lines.push(`  累计新建网站:   ${report.sites.allTime.created}`);
-  lines.push(`  累计独立创建者: ${report.sites.allTime.creators}（稳定匿名 hash，精确去重）`);
+  lines.push(`  累计新建网站:   ${report.sites.allTime.created}（无标识累计表，永久保留）`);
+  lines.push(`  近 365 天独立创建者: ${report.sites.retainedCreators}（当前保留窗口内稳定匿名 hash，精确去重）`);
   lines.push("");
   lines.push("按日趋势（Landing / App 的 UV 为当日去重，跨天不可相加）");
   const days = new Map();
@@ -238,7 +238,7 @@ export function formatReport(report) {
     for (const row of report.sites.bySource) lines.push(`  ${row.source.padEnd(4)} ${pad(row.created)}`);
   }
   lines.push("");
-  lines.push("说明：Landing / App 使用每日轮换匿名 hash，只展示每日 UV；建站独立创建者使用稳定匿名 hash，累计值精确。");
+  lines.push("说明：Landing / App 使用每日轮换匿名 hash，只展示每日 UV；建站独立创建者使用稳定匿名 hash，仅统计近 365 天保留窗口；每日行超过 365 天后清理，累计新建网站来自不含创建者标识的累计表。");
   return lines.join("\n");
 }
 

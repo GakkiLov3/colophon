@@ -10,6 +10,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - App: <https://colophonapp.pages.dev> (`/` landing page, `/app/` studio)
 - Demos (same persona, same content, different themes): [Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari (fuwari)](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Misthaven](https://gakkilov3.github.io/colophon-misthaven/) · [Zaggonaut](https://gakkilov3.github.io/colophon-zaggonaut/) · [Multiterm](https://gakkilov3.github.io/colophon-multiterm/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - Releases: <https://github.com/GakkiLov3/colophon/releases> · License: MIT
+- Privacy & terms: [Privacy Notice](https://colophonapp.pages.dev/privacy/) · [Terms](https://colophonapp.pages.dev/terms/) · Security: [SECURITY.md](./SECURITY.md)
 
 ## Features
 
@@ -22,6 +23,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - **Bring your own AI agent**: copy a setup prompt in Studio to connect `@colophon/mcp` from your own agent; changes are staged, validated, shown for confirmation, then published as one commit. History rollback stays in the browser.
 - **Installable desktop PWA**: add the studio to your desktop on macOS / Windows, keep editing local drafts offline, and confirm updates yourself; tokens never enter the offline cache.
 - **Minimal backend of ours**: a tiny OAuth token-exchange function plus anonymous platform stats (D1) and a read-only GoatCounter supplement for the platform's own pages; no session storage. User sites' GoatCounter still connects directly from your browser to your own account.
+- **Privacy by default, stated plainly**: the public bilingual Privacy Notice documents D1, Cloudflare Web Analytics, GoatCounter and GitHub; D1 daily aggregate rows are deleted after 365 days, and the lifetime created-site count is stored without identifiers. DNT / GPC suppresses Colophon's D1 events and GoatCounter (Cloudflare Web Analytics is disclosed separately in the notice).
 
 ## Quick start
 
@@ -29,7 +31,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 2. Choose a theme, write something, and publish.
 3. Come back anytime in the studio — or copy the **AI prompt** from the studio overview into your own AI agent to maintain the site through Colophon MCP.
 
-Current release: **0.8.1** (Adds a read-only GoatCounter supplement to the protected admin dashboard and production-only GoatCounter tracking on Landing/App, alongside the 0.8.0 anonymous D1 platform stats, CLI report, landing CI guard and repository hygiene; 16 MCP tools, 11 themes and an installable desktop PWA), building on 0.7.4's full-audit remediation. The **Search engines** and **Visits** sections of Site settings each have a **View guide ↗** link to the matching bilingual guide on `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site data. See [Releases](https://github.com/GakkiLov3/colophon/releases) and [docs/README.md](./docs/README.md).
+Current release: **0.8.2** (privacy and trust closeout: public bilingual Privacy Notice and Terms, `SECURITY.md`, plain disclosures for D1, Cloudflare Web Analytics and GoatCounter, and 365-day retention for D1 daily aggregate rows with identifier-free lifetime created-site totals; still 16 MCP tools, 11 themes and the installable desktop PWA), building on 0.8.1's GoatCounter dashboard supplement. The **Search engines** and **Visits** sections of Site settings each keep a **View guide ↗** link to the matching bilingual guide on `colophon-demo`; the app only builds static HTTPS links and never fetches tutorial content or sends site data. See [Releases](https://github.com/GakkiLov3/colophon/releases) and [docs/README.md](./docs/README.md).
 
 ## Repository layout
 

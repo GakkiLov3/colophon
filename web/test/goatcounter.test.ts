@@ -249,12 +249,13 @@ test("stats API includes the GoatCounter panel without leaking its token or fail
   const { DatabaseSync } = await import("node:sqlite");
   const raw = new DatabaseSync(":memory:");
   raw.exec(readFileSync(new URL("../migrations/0001_stats.sql", import.meta.url), "utf8"));
+  raw.exec(readFileSync(new URL("../migrations/0002_stats_retention.sql", import.meta.url), "utf8"));
   const db = {
     prepare(query: string) {
-      const values: unknown[] = [];
+      let values: unknown[] = [];
       const statement = {
         bind(...next: unknown[]) {
-          values.push(...next);
+          values = next;
           return statement;
         },
         async run() {
@@ -265,6 +266,11 @@ test("stats API includes the GoatCounter panel without leaking its token or fail
         },
       };
       return statement;
+    },
+    async batch(statements: Array<{ run(): Promise<{ success: boolean }> }>) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
     },
   };
   const env = {
@@ -488,7 +494,7 @@ test("admin dashboard renders GoatCounter states and ignores stale out-of-order 
     days,
     landing: { views: 1, daily: [{ day: "2026-12-21", views: 1, uv: 1 }] },
     app: { opens: 1, daily: [{ day: "2026-12-21", opens: 1, uv: 1 }], routes: [{ route: "overview", views: 1, uv: 1 }] },
-    sites: { created: 1, creators: 1, daily: [], bySource: [{ source: "app", created: 1 }], allTime: { created: 1, creators: 1 } },
+    sites: { created: 1, creators: 1, retainedCreators: 1, daily: [], bySource: [{ source: "app", created: 1 }], allTime: { created: 1 } },
     goatcounter: {
       configured: true,
       available: true,
@@ -521,6 +527,7 @@ test("admin dashboard renders GoatCounter states and ignores stale out-of-order 
   await flush();
   assert.equal(getEl("gc-content").classList.contains("hidden"), false);
   assert.equal(getEl("gc-total").textContent, "7");
+  assert.equal(getEl("stat-retained-creators").textContent, "1");
   assert.equal(ranges[0]!.getAttribute("aria-pressed"), "true");
   assert.equal(ranges[1]!.getAttribute("aria-pressed"), "false");
   assert.equal(getEl("gc-pages-body").children[0]?.children[0]?.textContent, "/app/notes");

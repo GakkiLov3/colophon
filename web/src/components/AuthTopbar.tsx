@@ -42,6 +42,14 @@ export function AuthTopbar({
       <main id="main-content" tabIndex={-1} className="auth-main">
         {children}
       </main>
+      <footer className="auth-legal">
+        <a href="/privacy/" target="_blank" rel="noopener noreferrer">
+          {locale === "zh" ? "隐私政策" : "Privacy"}
+        </a>
+        <a href="/terms/" target="_blank" rel="noopener noreferrer">
+          {locale === "zh" ? "使用条款" : "Terms"}
+        </a>
+      </footer>
     </div>
   );
 }

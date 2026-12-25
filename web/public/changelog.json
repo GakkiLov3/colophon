@@ -1,5 +1,28 @@
 [
   {
+    "id": "0.8.2",
+    "version": "0.8.2",
+    "publishedAt": "2026-12-25T04:00:00Z",
+    "title": {
+      "zh": "隐私与信任收口：隐私政策、365 天保留期与披露",
+      "en": "Privacy and trust closeout: privacy notice, 365-day retention and disclosures"
+    },
+    "highlights": {
+      "zh": [
+        "新增公开中英 `/privacy/` 隐私政策与 `/terms/` 使用条款，并在 Landing 页脚、登录 / 建站页与工作台账号菜单提供入口；说明平台与用户自建站点的区别、GitHub OAuth `public_repo` 与浏览器 `sessionStorage` token、D1 匿名统计口径、第三方处理者（Cloudflare / GitHub / GoatCounter）及 GitHub Issues / Security Advisories 联系渠道；新增 `SECURITY.md`。",
+        "保留并如实披露 Cloudflare Pages Analytics 自动注入的 Cloudflare Web Analytics beacon：生产实测它在 DNT / GPC 启用时仍加载并向 Cloudflare 发送数据；Colophon 自有 D1 事件与 GoatCounter 继续在 DNT / GPC 下不加载。",
+        "D1 每日聚合行（`visit_daily`、`site_created_daily`，含访客与创建者 HMAC）满 365 天后自动清理；新增不含标识的累计表 `site_created_totals` 永久保留累计建站总数；独立创建者改为近 365 天 `retainedCreators`，API / 看板 / CLI 同步更新。",
+        "补齐隐私页、入口链接、迁移回填、365 天清理、双写与看板行为测试；版本同步 0.8.2。边界：累计建站总数不含标识但长期保留；清理在统计接口下一次请求时执行；Cloudflare / GitHub / GoatCounter 自身日志与统计按各自政策保留。"
+      ],
+      "en": [
+        "Adds public bilingual `/privacy/` Privacy Notice and `/terms/` Terms pages, linked from the Landing footer, auth pages and studio account menu; documents platform vs. user-site scope, GitHub OAuth `public_repo` and `sessionStorage` tokens, D1 anonymous stats, third parties (Cloudflare / GitHub / GoatCounter) and GitHub Issues / Security Advisories contacts; adds `SECURITY.md`.",
+        "Keeps and clearly discloses Cloudflare Web Analytics automatically injected by Cloudflare Pages Analytics: production checks show its beacon still loads and sends data under DNT / GPC; Colophon's own D1 events and GoatCounter remain suppressed under DNT / GPC.",
+        "Deletes D1 daily aggregate rows (`visit_daily`, `site_created_daily`, including visitor and creator HMAC) after 365 days; adds an identifier-free `site_created_totals` table for the lifetime created count; creators now cover only the last 365 days (`retainedCreators`), with API / dashboard / CLI updated.",
+        "Adds tests for the privacy pages, links, migration backfill, 365-day pruning, dual writes and dashboard behavior; version synced to 0.8.2. Boundaries: lifetime created totals are retained without identifiers; pruning runs on the next stats endpoint request; Cloudflare / GitHub / GoatCounter keep their own logs under their policies."
+      ]
+    }
+  },
+  {
     "id": "0.8.1",
     "version": "0.8.1",
     "publishedAt": "2026-12-21T04:30:00Z",

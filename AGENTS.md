@@ -41,7 +41,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 | 托管 / 登录 | GitHub Actions → Pages；GitHub OAuth App + 一个 serverless 回调（不用 PAT） |
 | 入口 | 根地址 `/` 是静态落地页，工作台在 `/app/` |
 | 组织内容 | 只用标签，不做分类；小笺不支持标签 |
-| 统计 | 平台自身做匿名聚合访问 / 建站统计，并在生产 Landing / App 加载自有 GoatCounter、由服务端只读读取作为补充维度；用户站点 GoatCounter 仍由用户自接，不代持、不代理 |
+| 统计 | 平台匿名聚合访问 / 建站统计 + 生产页自有 GoatCounter 只读补充；用户站点 GoatCounter 自接，不代持、不代理 |
 | 预览 | 演示站秒开 / 正文预览 / 发布后看真站；不自研浏览器内渲染器 |
 | AI | 不自建：没有 API key、模型选择或聊天框；走 MCP + 用户自带的 agent |
 | 优先级 | 好看 > 速度；不为了少等一会儿牺牲成品站 |
@@ -69,10 +69,11 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 
 - `core/` 不 import DOM、React、环境变量；浏览器和 Node 都能跑。新能力先写进 core，工作台与 MCP 共用同一套校验与写入口。
 - `web/` 只做“取数据 → 渲染 → 调 core”，不直接写 GitHub API。
-- 服务端 Pages Functions 只做 OAuth token 交换与匿名平台统计（`/api/events`、`/api/site-created`、`/api/stats` 与受保护看板）；`/api/stats` 另以 `GOATCOUNTER_API_TOKEN` 只读拉取平台自有 GoatCounter 补充维度；无会话、不存 GitHub token；D1 只存匿名聚合行，不存原始 IP / UA / token / GitHub id / 用户内容。
+- 服务端 Pages Functions 只做 OAuth token 交换与匿名平台统计（`/api/events`、`/api/site-created`、`/api/stats` 与受保护看板）；`/api/stats` 另以 `GOATCOUNTER_API_TOKEN` 只读拉取平台 GoatCounter 补充；无会话、不存 GitHub token；D1 只存匿名聚合行（每日行含 HMAC 保留 365 天后由统计请求惰性清理，累计建站总数用无标识 `site_created_totals`），不存原始 IP / UA / token / GitHub id / 用户内容。
 - 回退是新增一次 commit，只碰内容区（posts / projects / profile / site.json），不 `reset --hard`、不 force push、不改写历史；跨主题回退必须先切回那套主题。
 - 主题会被**复制**进用户仓库，不是引用；老站点靠「更新主题文件」升级。
-- 用户站点统计从用户浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。平台自有 Landing / App 的 GoatCounter **只在生产域名且 DNT/GPC 未启用时加载**，预览 / 本地不加载；服务端只读 `GOATCOUNTER_API_TOKEN` 读取 `colophonapp.goatcounter.com`。`STATS_HASH_SECRET`、`STATS_ADMIN_TOKEN` 与 `GOATCOUNTER_API_TOKEN` 只存 Cloudflare / 本地 `.dev.vars`，不入库、不进前端 bundle、日志或 URL。
+- 用户站点统计从浏览器直连 GoatCounter，**绝不加服务端代理**；只读 key 只进 `sessionStorage`。平台自有 Landing / App 的 GoatCounter **仅生产域名且 DNT/GPC 未启用时加载**；服务端只读 `GOATCOUNTER_API_TOKEN` 读取 `colophonapp.goatcounter.com`；三个统计 secret 只存 Cloudflare / 本地 `.dev.vars`，不入库、不进前端 bundle、日志或 URL。
+- 隐私与信任（0.8.2）：`/privacy/`、`/terms/` 为静态双语页（无分析脚本或 fetch），Landing 页脚、AuthTopbar、AccountMenu 留入口；`SECURITY.md` 指向 GitHub Security Advisories。Cloudflare Pages Analytics 自动注入的 beacon 保留并在 `/privacy/` 披露（实测 DNT/GPC 仍加载），DNT/GPC 只抑制 Colophon 的 D1 事件与 GoatCounter；口径变更同步 `/privacy/` 与 `docs/platform-stats.md`。
 - 一次发布：`Change[] → ref/tree → blobs → tree(base_tree) → commit → PATCH ref → Actions（install → build → deploy-pages）→ 按 commit sha 找 run → 轮询 jobs → 三段进度（准备 / 渲染 / 上线）`。
 - OAuth scope 只有 `public_repo`；模板走“从骨架仓生成”，不需要 `workflow` scope。
 
@@ -93,15 +94,15 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 安全：没有确认，不删改用户数据、不强制推送、不重写历史、不 `git clean -fd`。
 - 密钥：token / secret 不进仓库；`site.json` 可放 GoatCounter 公开 code，绝不能放只读 API key。
 - 验收：本地测试 / 构建通过不算完；主题或发布链路改动必须在真站验一遍（见 PLAN §6）。
-- **版本发布同步 GitHub Release / tag**：每次发布新版本（含 0.x / 1.0），在最终提交推送且 `docs/acceptance-<version>.md`、本地 `PLAN.md`、版本号与 changelog 更新后，必须同步创建或更新对应 tag 与 GitHub Release（如 `v0.6.0`）；Release 标题与正文至少包含中文 / 英文摘要、验收文档链接与已知边界，tag 必须指向最终已验证提交；发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对目标提交与链接。历史版本不补改已发布 tag，后续版本必须同步更新。
+- **版本发布同步 GitHub Release / tag**：每次发布（含 0.x / 1.0）在最终提交推送、`docs/acceptance-<version>.md`、本地 `PLAN.md`、版本号与 changelog 更新后，创建对应 tag 与 GitHub Release；Release 至少含中英文摘要、验收链接与已知边界，tag 必须指向最终已验证提交；发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对。历史版本不补改 tag。
 
 ### 5.1 自有站点更新与双渠道验收（强制）
 
-- **自家站点必须渠道化更新**（真实生产浏览器或 Colophon MCP 轮换，禁止绕过直接改仓库）；**新功能与验收必须双渠道**（真实生产浏览器 + Colophon MCP，显式单渠道语义例外须写明理由并做替代验证）。完整规则、渠道边界与例外见 [docs/ACCEPTANCE.md](./docs/ACCEPTANCE.md)，两渠道证据分别记入 `docs/acceptance-*.md`。
+- **自家站点必须渠道化更新**（真实生产浏览器或 Colophon MCP 轮换，禁止直接改仓库）；**新功能与验收必须双渠道**（真实生产浏览器 + Colophon MCP；单渠道例外须写明理由并做替代验证）。规则与边界见 [docs/ACCEPTANCE.md](./docs/ACCEPTANCE.md)，证据记入 `docs/acceptance-*.md`。
 
 ## 6. 已接受的代价
 
-发布要 90–120 秒（装依赖 + build + 部署）；编辑时看不到主题皮肤，只看到正文排版；每接一套主题要做一次统一内容目录的改造；Pages 有约 10 分钟 CDN 缓存；删掉的内容仍在 git 历史里（提醒用户不要公开手机号、住址等）；免费 Pages 要求仓库公开，建站时强制公开并解释一句。
+发布要 90–120 秒；编辑时只能看到正文排版，看不到主题皮肤；每接一套主题要统一内容目录；Pages CDN 缓存约 10 分钟；删除内容仍留在 git 历史（提醒勿公开手机号、住址等）；免费 Pages 要求公开仓库，建站时强制公开并说明。
 
 ## 7. 本地开发与验收命令
 

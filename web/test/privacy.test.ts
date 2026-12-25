@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("privacy and terms pages are standalone bilingual documents without Colophon analytics", () => {
+  for (const path of ["../public/privacy/index.html", "../public/terms/index.html"]) {
+    const page = read(path);
+    assert.match(page, /<html lang="zh-CN" data-lang="zh"/);
+    assert.match(page, /data-lang-toggle/);
+    assert.match(page, /data-theme-toggle/);
+    assert.match(page, /data-l="zh"/);
+    assert.match(page, /data-l="en"/);
+    assert.match(page, /<main id="main-content"/);
+    assert.match(page, /<a href="\/privacy\/"/);
+    assert.match(page, /<a href="\/terms\/"/);
+    assert.equal(/<script[^>]+src=/.test(page), false);
+    const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] ?? "").join("\n");
+    assert.equal(/fetch\(|XMLHttpRequest|sendBeacon|goatcounter|gc\.zgo|cloudflareinsights|\/api\//i.test(scripts), false);
+    assert.equal(/localStorage\.getItem\("colophon\.token"\)/.test(page), false);
+  }
+});
+
+test("privacy notice covers data flows, retention, vendors, contacts, and measured Cloudflare beacon behavior", () => {
+  const privacy = read("../public/privacy/index.html");
+  for (const required of [
+    "public_repo",
+    "sessionStorage",
+    "colophon.token",
+    "visit_daily",
+    "site_created_daily",
+    "site_created_totals",
+    "365 天",
+    "HMAC-SHA-256",
+    "Cloudflare Web Analytics",
+    "static.cloudflareinsights.com",
+    "cloudflareinsights.com/cdn-cgi/rum",
+    "DNT / GPC",
+    "goatcounter.com/privacy",
+    "github.com/GakkiLov3/colophon/issues",
+    "security/advisories/new",
+    "colophon-demo",
+    "/terms/",
+    "2026-12-25",
+  ]) {
+    assert.equal(privacy.includes(required), true, `privacy page missing ${required}`);
+  }
+  assert.match(privacy, /启用 DNT 或 GPC 时[\s\S]*?Cloudflare[\s\S]*?仍会加载/);
+  const terms = read("../public/terms/index.html");
+  for (const required of ["MIT", "GitHub Pages", "按“现状”", "安全", "隐私政策", "/privacy/", "2026-12-25"]) {
+    assert.equal(terms.includes(required), true, `terms page missing ${required}`);
+  }
+});
+
+test("public entry points link to privacy and terms and SECURITY.md points to private advisories", () => {
+  const landing = read("../index.html");
+  assert.match(landing, /href="\/privacy\/"[\s\S]*?href="\/terms\/"[\s\S]*?GitHub/);
+  const auth = read("../src/components/AuthTopbar.tsx");
+  assert.match(auth, /href="\/privacy\/"[\s\S]*?href="\/terms\/"/);
+  assert.match(auth, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(auth, /auth-legal/);
+  const menu = read("../src/components/AccountMenu.tsx");
+  assert.match(menu, /href="\/privacy\/"[\s\S]*?href="\/terms\/"/);
+  assert.match(menu, /t\("legal\.privacy"\)/);
+  assert.match(menu, /t\("legal\.terms"\)/);
+  const i18n = read("../src/lib/i18n.ts");
+  assert.match(i18n, /"legal\.privacy": \["隐私政策", "Privacy"\]/);
+  assert.match(i18n, /"legal\.terms": \["使用条款", "Terms"\]/);
+  const css = read("../src/atelier.css");
+  assert.match(css, /\.auth-legal a[\s\S]*?min-height: 36px/);
+  assert.match(css, /\.account-menu__panel \.account-menu__link[\s\S]*?min-height: 40px/);
+
+  const security = read("../../SECURITY.md");
+  assert.match(security, /security\/advisories\/new/);
+  assert.match(security, /GitHub Issues/);
+  assert.match(security, /best-effort/);
+  assert.match(security, /0\.8\.2/);
+});

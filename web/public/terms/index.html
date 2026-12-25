@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN" data-lang="zh" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#f3efe6" />
+    <title>使用条款 · Colophon</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #f3efe6;
+        --surface: #fffdf8;
+        --ink: #211e1a;
+        --muted: #625b51;
+        --line: #d8cfc0;
+        --accent: #9f4a25;
+        --soft: #ebe3d5;
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        --bg: #161411;
+        --surface: #1f1c18;
+        --ink: #ece4d6;
+        --muted: #b9ae9c;
+        --line: #3a332a;
+        --accent: #e18a62;
+        --soft: #28231d;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        font-size: 1rem;
+        line-height: 1.75;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--accent); text-underline-offset: 3px; }
+      a:hover { text-decoration-thickness: 2px; }
+      a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+      [data-lang="zh"] [data-l="en"], [data-lang="en"] [data-l="zh"] { display: none !important; }
+      .skip { position: absolute; left: 12px; top: -80px; z-index: 20; padding: 10px 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+      .skip:focus { top: 12px; }
+      .page { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+      header { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
+      .brand { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--ink); font-weight: 700; letter-spacing: 0.01em; text-decoration: none; }
+      .brand svg { width: 22px; height: 22px; fill: currentColor; }
+      .grow { flex: 1; }
+      .control { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+      .control:hover { background: var(--soft); }
+      main { padding: 22px 0 56px; }
+      .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      h1 { margin: 0 0 10px; font-family: Georgia, "Songti SC", "STSong", serif; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; letter-spacing: -0.02em; }
+      .lede { margin: 0 0 24px; color: var(--muted); font-size: 1.0625rem; max-width: 68ch; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: clamp(20px, 4vw, 34px); }
+      section + section { margin-top: 28px; padding-top: 26px; border-top: 1px solid var(--line); }
+      h2 { margin: 0 0 10px; font-family: Georgia, "Songti SC", "STSong", serif; font-size: 1.375rem; line-height: 1.3; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 12px; padding-left: 1.25em; }
+      li { margin: 6px 0; }
+      .meta { display: grid; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
+      .meta strong { color: var(--ink); font-weight: 600; }
+      .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px; font-weight: 600; }
+      footer { padding: 0 0 36px; color: var(--muted); font-size: 0.875rem; }
+      .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+      footer a { color: inherit; text-underline-offset: 3px; }
+      footer a:hover { color: var(--ink); }
+      .footer-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+      .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+      @media (max-width: 560px) { .page { padding: 0 18px; } header { padding: 14px 0; } }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      @media (forced-colors: active) { .card { border: 1px solid CanvasText; } }
+    </style>
+  </head>
+  <body data-title-zh="使用条款 · Colophon" data-title-en="Terms · Colophon">
+    <a class="skip" href="#main-content"><span data-l="zh">跳到正文</span><span data-l="en">Skip to content</span></a>
+    <header class="page">
+      <a class="brand" href="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" /></svg>
+        Colophon
+      </a>
+      <span class="grow"></span>
+      <button class="control" type="button" data-theme-toggle aria-pressed="false"><span data-l="zh">切换深浅色</span><span data-l="en">Theme</span></button>
+      <button class="control" type="button" data-lang-toggle>EN</button>
+    </header>
+
+    <main id="main-content" class="page" tabindex="-1">
+      <p class="eyebrow"><span data-l="zh">使用边界</span><span data-l="en">Service boundaries</span></p>
+      <h1><span data-l="zh">使用条款</span><span data-l="en">Terms</span></h1>
+      <p class="lede">
+        <span data-l="zh">这里是一份简短的平台使用边界说明，不是冗长的合同。使用 Colophon 平台即表示你理解并接受以下要点。</span>
+        <span data-l="en">This is a short statement of the platform's service boundaries, not a lengthy contract. By using the Colophon platform you acknowledge the following points.</span>
+      </p>
+
+      <div class="card">
+        <ul class="meta">
+          <li><strong><span data-l="zh">适用平台</span><span data-l="en">Platform</span></strong><span data-l="zh">：<code>https://colophonapp.pages.dev</code> 与 Colophon 自有 MCP 服务。</span><span data-l="en">: <code>https://colophonapp.pages.dev</code> and Colophon's own MCP service.</span></li>
+          <li><strong><span data-l="zh">最后更新</span><span data-l="en">Last updated</span></strong><span data-l="zh">：2026-12-25</span><span data-l="en">: 2026-12-25</span></li>
+        </ul>
+
+        <section id="open-source">
+          <h2><span data-l="zh">1. 开源许可与“按现状”提供</span><span data-l="en">1. Open-source license and “as is” service</span></h2>
+          <p>
+            <span data-l="zh">Colophon 的源代码以 MIT 许可开源发布。平台按“现状”和“现有”提供，不承诺服务不会中断、不会出错、永久可用或适合特定用途，也不提供可用性、响应时间、数据保存或恢复方面的 SLA。你可以自行部署或修改源代码（遵守 MIT 许可），但线上平台可能随时调整、限制或停止部分功能。</span>
+            <span data-l="en">Colophon's source code is released under the MIT License. The platform is provided “as is” and “as available”, without promises of uninterrupted or error-free operation, permanent availability or fitness for a particular purpose, and without availability, response-time, data-retention or recovery SLAs. You may deploy or modify the source under the MIT License; the hosted platform may change, limit or discontinue features at any time.</span>
+          </p>
+        </section>
+
+        <section id="your-account">
+          <h2><span data-l="zh">2. 你的账号、仓库与内容</span><span data-l="en">2. Your account, repository and content</span></h2>
+          <ul>
+            <li><span data-l="zh">使用 Colophon 需要 GitHub 账号与公开仓库；GitHub 的账号规则和条款由 GitHub 单独适用。线上平台目前不是付费服务，也不提供 Colophon 独立账号。</span><span data-l="en">Using Colophon requires a GitHub account and a public repository; GitHub's own terms apply separately. The hosted platform is currently not a paid service and has no separate Colophon account.</span></li>
+            <li><span data-l="zh">你的文章、作品、小笺、资料和站点设置保存在你自己的 GitHub 仓库中，并由 GitHub Pages 发布。你保留对自己内容的权利，并对内容的合法性、准确性以及是否拥有必要授权负责。</span><span data-l="en">Your posts, projects, notes, profile and settings are stored in your own GitHub repository and published via GitHub Pages. You retain rights to your content and are responsible for its legality, accuracy and required permissions.</span></li>
+            <li><span data-l="zh">请不要在公开仓库中提交手机号、住址、密钥、密码等敏感信息；删除内容后它仍可能留在 Git 历史或第三方缓存中。Colophon 不替你承担因公开内容或撤销授权不及时造成的后果。</span><span data-l="en">Do not publish sensitive information such as phone numbers, home addresses, secrets or passwords in a public repository; deleted content may remain in Git history or third-party caches. Colophon is not responsible for consequences of public content or delayed revocation.</span></li>
+            <li><span data-l="zh">MCP 的写入必须先展示预览并得到你的明确确认；请自行核对 AI Agent 的改动后再发布。Colophon 不替你发布未经确认的内容。</span><span data-l="en">MCP writes require previews and your explicit confirmation; review your AI agent's changes before publishing. Colophon does not publish unconfirmed changes on your behalf.</span></li>
+          </ul>
+        </section>
+
+        <section id="acceptable-use">
+          <h2><span data-l="zh">3. 合理使用</span><span data-l="en">3. Acceptable use</span></h2>
+          <ul>
+            <li><span data-l="zh">不要滥用或干扰服务：包括对统计接口、OAuth 回调或页面发起自动化高频请求、绕过限流、探测漏洞（请通过安全渠道报告）、上传恶意文件、尝试访问他人仓库或账号。</span><span data-l="en">Do not abuse or disrupt the service, including high-rate automated requests to stats endpoints, OAuth callbacks or pages, bypassing rate limits, vulnerability probing (report through the security channel), uploading malicious files, or attempting to access other people's repositories or accounts.</span></li>
+            <li><span data-l="zh">不要利用平台或生成的站点发布违法、骚扰、侵权、欺诈或恶意内容，也不要冒充他人。</span><span data-l="en">Do not use the platform or generated sites for unlawful, harassing, infringing, fraudulent or malicious content, or impersonate others.</span></li>
+            <li><span data-l="zh">我们可能对明显滥用采取限流、拒绝请求或移除相关能力的措施，并在必要时配合合法的第三方平台要求。</span><span data-l="en">We may rate-limit, reject requests or remove capabilities in response to clear abuse, and cooperate with lawful requests from third-party platforms where necessary.</span></li>
+          </ul>
+        </section>
+
+        <section id="third-parties">
+          <h2><span data-l="zh">4. 第三方服务</span><span data-l="en">4. Third-party services</span></h2>
+          <p>
+            <span data-l="zh">Colophon 依赖 GitHub（登录、仓库、Actions、Pages）、Cloudflare（Pages、Functions、D1、Web Analytics）与 GoatCounter（平台自有补充统计）等第三方服务；你的使用同时受它们各自的条款与隐私政策约束。你自行接入到个人站点的评论、统计或其他服务，由你与服务商单独约定。第三方服务中断、变更政策或不可用，不属于 Colophon 的控制范围。</span>
+            <span data-l="en">Colophon relies on third-party services including GitHub (sign-in, repositories, Actions, Pages), Cloudflare (Pages, Functions, D1, Web Analytics) and GoatCounter (Colophon's own supplementary analytics); your use is also subject to their terms and privacy policies. Comment, analytics or other services you add to your own site are between you and those providers. Third-party outages or policy changes are outside Colophon's control.</span>
+          </p>
+        </section>
+
+        <section id="privacy">
+          <h2><span data-l="zh">5. 隐私</span><span data-l="en">5. Privacy</span></h2>
+          <p>
+            <span data-l="zh">我们如何收集和使用平台统计、Cloudflare Web Analytics、GoatCounter、保留期限以及你的选择，见 <a href="/privacy/">隐私政策</a>。</span>
+            <span data-l="en">How we collect and use platform stats, Cloudflare Web Analytics, GoatCounter, retention periods and your choices is described in the <a href="/privacy/">Privacy Notice</a>.</span>
+          </p>
+        </section>
+
+        <section id="liability">
+          <h2><span data-l="zh">6. 责任限制</span><span data-l="en">6. Limitation of liability</span></h2>
+          <p>
+            <span data-l="zh">在适用法律允许的范围内，Colophon 的维护者与贡献者不对因使用或无法使用本平台而产生的间接、附带、特殊或后果性损失负责，包括数据丢失、发布中断、第三方服务故障或账号授权问题。这不是一份法律意见；如果你需要正式法律文件，请咨询专业人士。</span>
+            <span data-l="en">To the extent permitted by applicable law, Colophon's maintainers and contributors are not liable for indirect, incidental, special or consequential losses arising from use of or inability to use the platform, including data loss, publishing interruptions, third-party failures or account authorization issues. This is not legal advice; consult a professional if you need a formal legal document.</span>
+          </p>
+        </section>
+
+        <section id="contact">
+          <h2><span data-l="zh">7. 联系</span><span data-l="en">7. Contact</span></h2>
+          <p>
+            <span data-l="zh">一般问题请提交到 <a href="https://github.com/GakkiLov3/colophon/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>；安全问题请通过 <a href="https://github.com/GakkiLov3/colophon/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a> 私密报告。本页更新会随项目发布记录说明。</span>
+            <span data-l="en">For general questions use <a href="https://github.com/GakkiLov3/colophon/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>; report security issues privately via <a href="https://github.com/GakkiLov3/colophon/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a>. Updates to this page are noted in project release records.</span>
+          </p>
+          <p><a class="back" href="/"><span data-l="zh">← 返回 Colophon</span><span data-l="en">← Back to Colophon</span></a></p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="page">
+      <div class="footer-inner">
+        <span>Colophon · MIT · GitHub Pages</span>
+        <span class="grow"></span>
+        <span class="footer-links">
+          <a href="/privacy/"><span data-l="zh">隐私</span><span data-l="en">Privacy</span></a>
+          <a href="/terms/"><span data-l="zh">条款</span><span data-l="en">Terms</span></a>
+          <a href="https://github.com/GakkiLov3/colophon" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var lang = "zh";
+        try {
+          var stored = localStorage.getItem("colophon.locale");
+          if (stored === "zh" || stored === "en") lang = stored;
+          else if ((navigator.language || "").toLowerCase().indexOf("zh") !== 0) lang = "en";
+        } catch (e) {}
+        function applyLang(next, persist) {
+          root.dataset.lang = next;
+          root.lang = next === "zh" ? "zh-CN" : "en";
+          document.title = next === "zh" ? document.body.getAttribute("data-title-zh") : document.body.getAttribute("data-title-en");
+          document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
+            button.textContent = next === "zh" ? "EN" : "中文";
+            button.setAttribute("aria-label", next === "zh" ? "Switch to English" : "切换到中文");
+          });
+          if (persist) { try { localStorage.setItem("colophon.locale", next); } catch (e) {} }
+        }
+        var mode = "light";
+        try {
+          var savedMode = localStorage.getItem("colophon.mode");
+          var dark = savedMode === "dark" || ((savedMode === "system" || !savedMode) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          mode = dark ? "dark" : "light";
+        } catch (e) {}
+        function applyTheme(next, persist) {
+          root.dataset.theme = next;
+          root.style.colorScheme = next;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", next === "dark" ? "#161411" : "#f3efe6");
+          document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+            button.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+          });
+          if (persist) { try { localStorage.setItem("colophon.mode", next); } catch (e) {} }
+        }
+        document.querySelectorAll("[data-lang-toggle]").forEach(function (button) {
+          button.addEventListener("click", function () { applyLang(root.dataset.lang === "zh" ? "en" : "zh", true); });
+        });
+        document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+          button.addEventListener("click", function () { applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true); });
+        });
+        applyLang(lang, false);
+        applyTheme(mode, false);
+      })();
+    </script>
+  </body>
+</html>

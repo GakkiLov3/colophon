@@ -23,6 +23,7 @@ export interface D1PreparedStatement {
 
 export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatement;
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1AllResult<T>[]>;
 }
 
 export interface StatsEnv {
@@ -59,7 +60,8 @@ export type AppRouteCategory = (typeof APP_ROUTES)[number];
 export const SITE_SOURCES = ["app", "mcp"] as const;
 export type SiteSource = (typeof SITE_SOURCES)[number];
 
-export const STATS_USER_AGENT = "colophon-stats/0.8.1";
+export const STATS_USER_AGENT = "colophon-stats/0.8.2";
+export const STATS_RETENTION_DAYS = 365;
 export const MAX_EVENT_BODY_BYTES = 1024;
 export const MAX_SITE_CREATED_BODY_BYTES = 4096;
 export const MAX_SITE_CREATED_TOKEN_LENGTH = 512;
@@ -303,6 +305,14 @@ VALUES (?, ?, ?, 1, ?, ?)
 ON CONFLICT(day, source, creator)
 DO UPDATE SET sites = sites + 1, last_seen = excluded.last_seen`;
 
+export const SITE_CREATED_TOTAL_UPSERT_SQL = `INSERT INTO site_created_totals (source, sites, updated_at)
+VALUES (?, 1, ?)
+ON CONFLICT(source)
+DO UPDATE SET sites = sites + 1, updated_at = excluded.updated_at`;
+
+export const PRUNE_VISITS_SQL = "DELETE FROM visit_daily WHERE day < ?";
+export const PRUNE_SITE_CREATED_SQL = "DELETE FROM site_created_daily WHERE day < ?";
+
 export async function recordVisit(
   env: StatsEnv,
   event: VisitEvent,
@@ -323,9 +333,25 @@ export async function recordSiteCreated(
 ): Promise<void> {
   if (!env.STATS_DB) throw new Error("stats_unavailable");
   const day = utcDay(now);
-  await env.STATS_DB.prepare(SITE_CREATED_UPSERT_SQL)
-    .bind(day, source, creator, now.toISOString(), now.toISOString())
-    .run();
+  const stamp = now.toISOString();
+  await env.STATS_DB.batch([
+    env.STATS_DB.prepare(SITE_CREATED_UPSERT_SQL).bind(day, source, creator, stamp, stamp),
+    env.STATS_DB.prepare(SITE_CREATED_TOTAL_UPSERT_SQL).bind(source, stamp),
+  ]);
+}
+
+/**
+ * Deletes daily rows older than the 365-day retention window. Lifetime site
+ * creation totals live in identifier-free `site_created_totals`, so pruning
+ * never changes the cumulative created count. Calls are idempotent.
+ */
+export async function pruneExpiredStats(db: D1DatabaseLike, now: Date = new Date()): Promise<{ cutoff: string }> {
+  const cutoff = utcDayStart(STATS_RETENTION_DAYS, now);
+  await db.batch([
+    db.prepare(PRUNE_VISITS_SQL).bind(cutoff),
+    db.prepare(PRUNE_SITE_CREATED_SQL).bind(cutoff),
+  ]);
+  return { cutoff };
 }
 
 export interface DailyVisitRow {
@@ -360,6 +386,10 @@ export interface TotalsRow {
   creators: number;
 }
 
+export interface CreatedTotalRow {
+  created: number;
+}
+
 export interface StatsReport {
   generatedAt: string;
   days: number;
@@ -372,9 +402,10 @@ export interface StatsReport {
   sites: {
     created: number;
     creators: number;
+    retainedCreators: number;
     daily: { day: string; created: number; creators: number }[];
     bySource: { source: string; created: number }[];
-    allTime: { created: number; creators: number };
+    allTime: { created: number };
   };
 }
 
@@ -424,9 +455,13 @@ FROM site_created_daily
 WHERE day >= ?`;
 
 const ALL_TIME_SITES_SQL = `SELECT
-  COALESCE(SUM(sites), 0) AS created,
+  COALESCE(SUM(sites), 0) AS created
+FROM site_created_totals`;
+
+const RETAINED_CREATORS_SQL = `SELECT
   COUNT(DISTINCT creator) AS creators
-FROM site_created_daily`;
+FROM site_created_daily
+WHERE day >= ?`;
 
 const SOURCE_SQL = `SELECT
   source,
@@ -446,13 +481,15 @@ export async function buildStatsReport(
   now: Date = new Date(),
 ): Promise<StatsReport> {
   const startDay = utcDayStart(days, now);
-  const [visitsResult, routesResult, dailySitesResult, rangeSitesResult, allTimeSitesResult, sourcesResult] =
+  const retainedStartDay = utcDayStart(STATS_RETENTION_DAYS, now);
+  const [visitsResult, routesResult, dailySitesResult, rangeSitesResult, allTimeSitesResult, retainedCreatorsResult, sourcesResult] =
     await Promise.all([
       db.prepare(DAILY_VISITS_SQL).bind(startDay).all<DailyVisitRow>(),
       db.prepare(ROUTE_SQL).bind(startDay).all<RouteRow>(),
       db.prepare(DAILY_SITES_SQL).bind(startDay).all<DailySiteRow>(),
       db.prepare(RANGE_SITES_SQL).bind(startDay).all<TotalsRow>(),
-      db.prepare(ALL_TIME_SITES_SQL).all<TotalsRow>(),
+      db.prepare(ALL_TIME_SITES_SQL).all<CreatedTotalRow>(),
+      db.prepare(RETAINED_CREATORS_SQL).bind(retainedStartDay).all<{ creators: number }>(),
       db.prepare(SOURCE_SQL).bind(startDay).all<SourceRow>(),
     ]);
 
@@ -483,6 +520,7 @@ export async function buildStatsReport(
   }));
   const rangeSites = rows(rangeSitesResult)[0];
   const allTimeSites = rows(allTimeSitesResult)[0];
+  const retainedCreators = rows(retainedCreatorsResult)[0];
 
   return {
     generatedAt: now.toISOString(),
@@ -499,11 +537,11 @@ export async function buildStatsReport(
     sites: {
       created: Number(rangeSites?.created ?? 0),
       creators: Number(rangeSites?.creators ?? 0),
+      retainedCreators: Number(retainedCreators?.creators ?? 0),
       daily: dailySites,
       bySource: rows(sourcesResult).map((row) => ({ source: String(row.source), created: Number(row.created) })),
       allTime: {
         created: Number(allTimeSites?.created ?? 0),
-        creators: Number(allTimeSites?.creators ?? 0),
       },
     },
   };

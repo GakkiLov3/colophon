@@ -9,6 +9,7 @@ import {
   isRecord,
   isSiteSource,
   jsonResponse,
+  pruneExpiredStats,
   readJsonBody,
   recordSiteCreated,
   sameOrigin,
@@ -56,6 +57,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
 
   try {
     const creator = await creatorHash(env.STATS_HASH_SECRET, identity.id);
+    await pruneExpiredStats(env.STATS_DB);
     await recordSiteCreated(env, source, creator);
     return emptyResponse(204);
   } catch {

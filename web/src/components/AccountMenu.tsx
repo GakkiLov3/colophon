@@ -131,6 +131,14 @@ export function AccountMenu({
           <UpdatesButton className="icon-btn account-menu__item" />
           {!app.needsLogin && <FeedbackButton app={app} />}
         </div>
+        <div className="account-menu__links account-menu__legal">
+          <a className="account-menu__link" href="/privacy/" target="_blank" rel="noopener noreferrer">
+            {t("legal.privacy")}
+          </a>
+          <a className="account-menu__link" href="/terms/" target="_blank" rel="noopener noreferrer">
+            {t("legal.terms")}
+          </a>
+        </div>
         <div className="account-menu__foot">
           {app.needsLogin ? (
             <button

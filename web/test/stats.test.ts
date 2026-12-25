@@ -7,15 +7,18 @@ import { onRequest as onSiteCreated } from "../functions/api/site-created.ts";
 import { onRequest as onStats } from "../functions/api/stats.ts";
 import {
   APP_ROUTES,
+  STATS_RETENTION_DAYS,
   buildStatsReport,
   constantTimeEqual,
   createRateLimiter,
   creatorHash,
   dailyVisitorHash,
   hmacHex,
+  pruneExpiredStats,
   recordSiteCreated,
   recordVisit,
   utcDay,
+  utcDayStart,
   verifyGitHubUser,
   type D1DatabaseLike,
 } from "../functions-lib/stats.ts";
@@ -29,18 +32,20 @@ import {
 } from "../src/lib/visits.ts";
 
 const MIGRATION = readFileSync(new URL("../migrations/0001_stats.sql", import.meta.url), "utf8");
+const MIGRATION_2 = readFileSync(new URL("../migrations/0002_stats_retention.sql", import.meta.url), "utf8");
 const ORIGIN = "https://colophonapp.pages.dev";
 
-function makeD1(): D1DatabaseLike & { raw: DatabaseSync } {
+function makeD1(includeRetentionMigration = true): D1DatabaseLike & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec(MIGRATION);
+  if (includeRetentionMigration) raw.exec(MIGRATION_2);
   return {
     raw,
     prepare(query: string) {
-      const values: unknown[] = [];
+      let values: unknown[] = [];
       const statement = {
         bind(...next: unknown[]) {
-          values.push(...next);
+          values = next;
           return statement;
         },
         async run() {
@@ -52,6 +57,18 @@ function makeD1(): D1DatabaseLike & { raw: DatabaseSync } {
         },
       };
       return statement;
+    },
+    async batch<T = unknown>(statements) {
+      raw.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push((await statement.run()) as { results?: T[] });
+        raw.exec("COMMIT");
+        return results;
+      } catch (error) {
+        raw.exec("ROLLBACK");
+        throw error;
+      }
     },
   };
 }
@@ -228,6 +245,15 @@ test("site-created endpoint validates GitHub token, stores stable anonymous crea
     assert.equal(serialized.includes("gho_secret_token"), false);
     assert.equal(serialized.includes("12345"), false);
     assert.equal(JSON.stringify(db.raw.prepare("SELECT * FROM visit_daily").all()).includes("gho_secret_token"), false);
+    const totals = db.raw.prepare("SELECT * FROM site_created_totals ORDER BY source").all() as {
+      source: string;
+      sites: number;
+      updated_at: string;
+    }[];
+    assert.deepEqual(totals.map((row) => [row.source, row.sites]), [["app", 1], ["mcp", 2]]);
+    assert.equal("creator" in (totals[0] ?? {}), false);
+    assert.equal(JSON.stringify(totals).includes(expected), false);
+    assert.equal(JSON.stringify(totals).includes("gho_secret_token"), false);
 
     // Expired token and malformed upstream responses never write rows.
     globalThis.fetch = (async () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 })) as typeof fetch;
@@ -301,8 +327,9 @@ test("site creation creators use stable HMAC across days and sites/creators aggr
   const report = await buildStatsReport(db, 2, new Date("2026-12-21T12:00:00Z"));
   assert.equal(report.sites.created, 3);
   assert.equal(report.sites.creators, 2);
+  assert.equal(report.sites.retainedCreators, 2);
   assert.equal(report.sites.allTime.created, 3);
-  assert.equal(report.sites.allTime.creators, 2);
+  assert.equal("creators" in report.sites.allTime, false);
   assert.deepEqual(report.sites.bySource, [
     { source: "app", created: 2 },
     { source: "mcp", created: 1 },
@@ -311,6 +338,85 @@ test("site creation creators use stable HMAC across days and sites/creators aggr
   assert.equal(old.sites.created, 2);
   assert.equal(old.sites.creators, 2);
   assert.equal(old.sites.allTime.created, 3);
+  assert.equal(old.sites.retainedCreators, 2);
+});
+
+test("migration 0002 backfills identifier-free lifetime totals from existing daily rows", async () => {
+  const db = makeD1(false);
+  db.raw.exec(`INSERT INTO site_created_daily (day, source, creator, sites, first_seen, last_seen)
+    VALUES ('2026-12-20', 'app', 'creator-hash-a', 2, '2026-12-20T09:00:00Z', '2026-12-20T09:00:00Z'),
+           ('2026-12-21', 'mcp', 'creator-hash-b', 1, '2026-12-21T10:00:00Z', '2026-12-21T10:00:00Z')`);
+  db.raw.exec(MIGRATION_2);
+  const totals = db.raw.prepare("SELECT source, sites, updated_at FROM site_created_totals ORDER BY source").all();
+  assert.deepEqual(
+    totals.map((row) => ({ source: row.source, sites: row.sites, updated_at: row.updated_at })),
+    [
+      { source: "app", sites: 2, updated_at: "2026-12-20T09:00:00Z" },
+      { source: "mcp", sites: 1, updated_at: "2026-12-21T10:00:00Z" },
+    ],
+  );
+  const serialized = JSON.stringify(db.raw.prepare("SELECT * FROM site_created_totals").all());
+  assert.equal(serialized.includes("creator-hash"), false);
+  const report = await buildStatsReport(db, 7, new Date("2026-12-21T12:00:00Z"));
+  assert.equal(report.sites.allTime.created, 3);
+  assert.equal(report.sites.retainedCreators, 2);
+});
+
+test("365-day pruning deletes old daily rows, keeps the boundary window, and preserves lifetime created totals", async () => {
+  const { env, db } = makeEnv();
+  const now = new Date("2026-12-21T12:00:00Z");
+  const oldDay = utcDayStart(STATS_RETENTION_DAYS + 1, now);
+  const boundaryDay = utcDayStart(STATS_RETENTION_DAYS, now);
+  const creator = await creatorHash("test-hash-secret", 777);
+  await recordVisit(env, "landing_view", "", "old-visitor", new Date(`${oldDay}T08:00:00Z`));
+  await recordVisit(env, "landing_view", "", "boundary-visitor", new Date(`${boundaryDay}T08:00:00Z`));
+  await recordSiteCreated(env, "app", creator, new Date(`${oldDay}T09:00:00Z`));
+  await recordSiteCreated(env, "mcp", creator, new Date(`${boundaryDay}T09:00:00Z`));
+  await recordSiteCreated(env, "app", creator, new Date(`${utcDay(now)}T09:00:00Z`));
+
+  const result = await pruneExpiredStats(db, now);
+  assert.equal(result.cutoff, boundaryDay);
+  const visitDays = (db.raw.prepare("SELECT day FROM visit_daily ORDER BY day").all() as { day: string }[]).map((row) => row.day);
+  assert.deepEqual(visitDays, [boundaryDay]);
+  const siteDays = (db.raw.prepare("SELECT day FROM site_created_daily ORDER BY day").all() as { day: string }[]).map((row) => row.day);
+  assert.deepEqual(siteDays, [boundaryDay, utcDay(now)]);
+  const totals = db.raw.prepare("SELECT source, sites FROM site_created_totals ORDER BY source").all();
+  assert.deepEqual(
+    totals.map((row) => ({ source: row.source, sites: row.sites })),
+    [{ source: "app", sites: 2 }, { source: "mcp", sites: 1 }],
+  );
+  const report = await buildStatsReport(db, 7, now);
+  assert.equal(report.sites.allTime.created, 3);
+  assert.equal(report.sites.retainedCreators, 1);
+
+  // A stats write triggers pruning automatically using the current UTC day.
+  const realNow = new Date();
+  const expiredDay = utcDayStart(STATS_RETENTION_DAYS + 1, realNow);
+  await recordVisit(env, "landing_view", "", "expired-visitor", new Date(`${expiredDay}T08:00:00Z`));
+  const response = await onEvents({ request: post("/api/events", { event: "landing_view" }), env });
+  assert.equal(response.status, 204);
+  assert.equal(
+    (db.raw.prepare("SELECT COUNT(*) AS count FROM visit_daily WHERE day < ?").get(utcDayStart(STATS_RETENTION_DAYS, realNow)) as { count: number }).count,
+    0,
+  );
+
+  // The stats endpoint prunes both daily tables too while reporting lifetime totals.
+  await recordVisit(env, "landing_view", "", "expired-stats-visitor", new Date(`${expiredDay}T09:00:00Z`));
+  await recordSiteCreated(env, "app", creator, new Date(`${expiredDay}T09:00:00Z`));
+  const series = await onStats({ request: getStats("days=7", { "CF-Connecting-IP": "203.0.113.49" }), env });
+  assert.equal(series.status, 200);
+  const statsBody = await series.json();
+  assert.equal(statsBody.sites.allTime.created, 4);
+  assert.equal(statsBody.sites.retainedCreators, 1);
+  const cutoff = utcDayStart(STATS_RETENTION_DAYS, realNow);
+  assert.equal(
+    (db.raw.prepare("SELECT COUNT(*) AS count FROM visit_daily WHERE day < ?").get(cutoff) as { count: number }).count,
+    0,
+  );
+  assert.equal(
+    (db.raw.prepare("SELECT COUNT(*) AS count FROM site_created_daily WHERE day < ?").get(cutoff) as { count: number }).count,
+    0,
+  );
 });
 
 test("stats endpoint requires admin bearer token, validates days/method, and returns aggregates only", async () => {
@@ -348,8 +454,9 @@ test("stats endpoint requires admin bearer token, validates days/method, and ret
   assert.deepEqual(report.app.routes, [{ route: "posts", views: 2, uv: 2 }]);
   assert.equal(report.sites.created, 1);
   assert.equal(report.sites.creators, 1);
+  assert.equal(report.sites.retainedCreators, 1);
   assert.equal(report.sites.allTime.created, 1);
-  assert.equal(report.sites.allTime.creators, 1);
+  assert.equal("creators" in report.sites.allTime, false);
   assert.equal(JSON.stringify(report).includes("visitor"), false);
   assert.equal(JSON.stringify(report).includes("creator"), true); // field name creators is aggregate; no hash value
   assert.equal(JSON.stringify(report).includes("visitor-a"), false);
@@ -372,7 +479,7 @@ test("stats endpoint fails closed when env configuration is missing and aggregat
     days: 30,
     landing: { views: 0, daily: [] },
     app: { opens: 0, daily: [], routes: [] },
-    sites: { created: 0, creators: 0, daily: [], bySource: [], allTime: { created: 0, creators: 0 } },
+    sites: { created: 0, creators: 0, retainedCreators: 0, daily: [], bySource: [], allTime: { created: 0 } },
   });
   assert.equal(utcDay(fixed), "2026-12-21");
   assert.equal(await hmacHex("secret", "message"), await hmacHex("secret", "message"));
