@@ -26,14 +26,14 @@
 ## 3. 本地门禁
 
 - `pnpm verify`（最终本地运行，2026-12-28 16:24 UTC 左右）：exit 0；Core 314 tests（26 files）、MCP **91** tests、Web **184** tests；typecheck / strict unused / build / SW `colophon-shell-308f56b48822` / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
-- 本地 `colophon`: HEAD `6f34140`（包含 `2e67e7d`、`84afe96`）；`colophon-themes`: HEAD `4f5bf52`（含 `d6853c0`、`1b047c3`）。App CI：`2e67e7d` run `52253833752` success、`84afe96` run `52255965814` success；Themes CI：`4f5bf52` run `52255894148` success；`6f34140` 的 App CI 以最终回写为准。
+- 本地 `colophon`: HEAD `a8ee21f`（包含 `2e67e7d`、`84afe96`、`6f34140`）；`colophon-themes`: HEAD `196fdda`（含 `d6853c0`、`1b047c3`、`4f5bf52`）。App CI：`2e67e7d` run `52253833752`、`84afe96` run `52255965814`、`6f34140` run `52256182945` 均 success；Themes CI：`4f5bf52` run `52255894148` success。`a8ee21f` 的 App CI 以仓库最终状态为准（提交后触发）；本地门禁已全部通过。
 - Landing 手工门禁：`copy-lint dist/index.html --kind software` 0 FAIL / 0 WARN（仅 INFO）；layout 1440×900 `no findings`；390×844 仅已登记的 `hero-fold` waiver。
 - `colophon-themes`：`pnpm sync:kit:check` 通过；`pnpm check:theme all` 12/12 PASS；Fuwari `astro check` 0 errors / 0 warnings；各主题 `pnpm audit --prod` 0 critical、0 high。
 - MCP 本地同步：`pnpm mcp:sync-local` → `~/.config/colophon-mcp/server.mjs`，version 1.0.0，18 tools。真实 stdio 只读检查：`get_site` `GakkiLov3/colophon-demo` / Fuwari；`validate` `ok:true, errors:0, warnings:0, issues:[], pending:[]`。
 
 ## 4. 生产候选与真实浏览器验收
 
-生产候选部署：`73d42469` → Overview 宽度修复 `1e753488` → 最终候选 **`1025c0bf`**（`https://1025c0bf.colophonapp.pages.dev`，`https://colophonapp.pages.dev` 已指向；最终生产验证见下）。`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` `/manifest.webmanifest` 均 200；changelog 首条 `1.0.0`；生产 `/app/` 资产 `assets/app-D-DJvPP9.js` / `assets/app-Cn7-_LQ8.css`，Service Worker `colophon-shell-308f56b48822`；MCP 单文件 1.0.0、18 tools。
+生产候选部署：`73d42469` → Overview 宽度修复 `1e753488` → `1025c0bf` → 最终候选 **`987296fe`**（`https://987296fe.colophonapp.pages.dev`，`https://colophonapp.pages.dev` 已指向；最终生产验证见下）。`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` `/manifest.webmanifest` 均 200；changelog 首条 `1.0.0`；生产 `/app/` 资产 `assets/app-MRejbO1z.js` / `assets/app-Cn7-_LQ8.css`，Service Worker `colophon-shell-5a6a2accfaea`；MCP 单文件 1.0.0、18 tools。最后一次 Ego Browser 绕过旧 SW 验证 `app-MRejbO1z.js`：`main main--wide`，`.inspect` 右缘 1868 / 窗口宽 1908（右留白 40px），无横向溢出；任务空间 `colophon-10-acceptance` 已 `finish({keep:[]})`。
 
 真实 Ego Browser 任务 `colophon-10-acceptance`（Chrome）：
 - Landing：标题/中文 lang 正常；无横向溢出；Privacy / Terms 链接与 favicon.ico 存在；页面含 18 tools；加载 1.0.0 更新日志。
@@ -60,5 +60,5 @@ Reviewer 会话 `ses_d444c2ae8ffeADw7xtEfMomaXj`（只读）：
 ## 6. 未完成 / 边界
 
 - **G1 待用户提供专用全新 GitHub 测试账号**：需在真实生产环境由该账号完成 登录 → 建站（首次 OAuth / 仓库 / Pages）→ 写内容 → 发布 → 上线 → 更新 → 回退，并记录证据；在此之前不得声称 1.0 全链路验收通过，也不打 `v1.0.0` tag。
-- 待办：最后一次提交后重建/部署并回写最终部署 hash/资产；CI 最终状态；`v1.0.0` annotated tag 与 GitHub Release；G1 专用账号验收。
+- 待办：取得专用账号后完成 G1（含 Chrome + Edge 验收；本机未安装 Edge，需可用环境）；回写 G1 证据与最终 CI；创建 `v1.0.0` annotated tag 与 GitHub Release。
 - 已记录边界：Chrome + Edge 为支持范围，Firefox / Safari 未验证（本机未安装 Edge，最终全链路验收需在 Edge 可用环境补测）；Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；manifest `lang` 保持默认主语言 `zh-CN`（description 中英双语）；主仓 `pnpm audit` 当前 0 个已知漏洞。
