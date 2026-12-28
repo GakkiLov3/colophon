@@ -51,7 +51,7 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build
 (cd core && pnpm smoke)   # 只读的真实 GitHub 冒烟
-(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
+(cd web && pnpm exec wrangler pages dev dist --compatibility-date 2026-01-01)
 ```
 
 本地 OAuth 配置写在 `web/.dev.vars`；`GITHUB_CLIENT_SECRET` 在 Cloudflare Pages 项目里，`GITHUB_CLIENT_ID` 是公开的，在 `web/src/lib/session.ts`。

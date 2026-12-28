@@ -10,7 +10,7 @@
 | 组 | 结果 |
 |---|---|
 | U1–U22 体验 / 文案 / 无障碍 | 已修复并补测试；关键项经真实生产浏览器验证 |
-| S1 主题供应链 | 12 套主题升级 Astro 7 + pnpm overrides；`check:theme all` 全通过；`pnpm audit --prod` 全部 0 critical / 0 high；Dependabot 从 1,568 alerts 降至约 97（0 critical / 0 high，剩余为构建期传递依赖 moderate / low） |
+| S1 主题供应链 | 12 套主题升级 Astro 7 + pnpm-workspace overrides；`check:theme all` 全通过；`pnpm audit --prod` 全部 0 critical / 0 high；GitHub Dependabot 从 1,568 alerts 降至 97（0 critical / 0 high，剩余为构建期传递依赖 moderate / low） |
 | S2–S7 安全 | 已修复并补测试；主仓 Dependabot 仅余 katex 重复告警，已合并为 0.19.1 |
 | G2–G18 公开材料 / MCP M1+M2 / 发布元数据 | 已实现；G16 Projects 已关闭、PR #7 已关闭 |
 | G1 专用账号全链路 | **待用户提供全新专用 GitHub 测试账号**，未完成，不计入通过 |
@@ -25,14 +25,15 @@
 
 ## 3. 本地门禁
 
-- `pnpm verify`：exit 0；Core 314 tests（26 files）、MCP **91** tests、Web **184** tests；typecheck / strict unused / build / SW / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
+- `pnpm verify`（最终本地运行，2026-12-28 16:24 UTC 左右）：exit 0；Core 314 tests（26 files）、MCP **91** tests、Web **184** tests；typecheck / strict unused / build / SW `colophon-shell-308f56b48822` / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
+- 本地 `colophon`: HEAD `6f34140`（包含 `2e67e7d`、`84afe96`）；`colophon-themes`: HEAD `4f5bf52`（含 `d6853c0`、`1b047c3`）。App CI：`2e67e7d` run `52253833752` success、`84afe96` run `52255965814` success；Themes CI：`4f5bf52` run `52255894148` success；`6f34140` 的 App CI 以最终回写为准。
 - Landing 手工门禁：`copy-lint dist/index.html --kind software` 0 FAIL / 0 WARN（仅 INFO）；layout 1440×900 `no findings`；390×844 仅已登记的 `hero-fold` waiver。
 - `colophon-themes`：`pnpm sync:kit:check` 通过；`pnpm check:theme all` 12/12 PASS；Fuwari `astro check` 0 errors / 0 warnings；各主题 `pnpm audit --prod` 0 critical、0 high。
 - MCP 本地同步：`pnpm mcp:sync-local` → `~/.config/colophon-mcp/server.mjs`，version 1.0.0，18 tools。真实 stdio 只读检查：`get_site` `GakkiLov3/colophon-demo` / Fuwari；`validate` `ok:true, errors:0, warnings:0, issues:[], pending:[]`。
 
 ## 4. 生产候选与真实浏览器验收
 
-候选部署 `73d42469`、`1e753488`（`https://colophonapp.pages.dev`，最终部署待最后一次提交后回写）。`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` 均 200；changelog 首条 1.0.0；MCP 单文件 1.0.0、18 tools。
+生产候选部署：`73d42469` → Overview 宽度修复 `1e753488` → 最终候选 **`1025c0bf`**（`https://1025c0bf.colophonapp.pages.dev`，`https://colophonapp.pages.dev` 已指向；最终生产验证见下）。`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` `/manifest.webmanifest` 均 200；changelog 首条 `1.0.0`；生产 `/app/` 资产 `assets/app-D-DJvPP9.js` / `assets/app-Cn7-_LQ8.css`，Service Worker `colophon-shell-308f56b48822`；MCP 单文件 1.0.0、18 tools。
 
 真实 Ego Browser 任务 `colophon-10-acceptance`（Chrome）：
 - Landing：标题/中文 lang 正常；无横向溢出；Privacy / Terms 链接与 favicon.ico 存在；页面含 18 tools；加载 1.0.0 更新日志。
@@ -48,10 +49,16 @@
 Reviewer 会话 `ses_d444c2ae8ffeADw7xtEfMomaXj`（只读）：
 - 首轮（`2e67e7d`，部分范围）判 BLOCKED（仅因 G1 待账号），无 High；提出 1 Medium（MCP 标签工具缺翻译同步 / extra 字段 / pending 合并 / 出错不丢状态测试）与 2 Low（标签 schema 先验证原始长度再 trim、`mutatePostTags` 中途抛错可能留下部分暂存）。
 - 已在 `84afe96` 修复：`TAG_ARG` 先 trim 再校验 1–30；`stagedChanges` 临时 Map 全部生成成功后才合并进 `pending.changes`；新增协议测试覆盖翻译文件 tags 同步、extra 保留、已有 pending upsert 合并、错误后保留已有暂存、trim 后长度边界。MCP tests 89→91。
-- 全量范围复审（含 S1/S4–S7/公开材料/privacy/admin/manifest/Fuwari）：**进行中，结果待回写**。
+- 全量范围复审（含 S1/S4–S7/公开材料/privacy/admin/manifest/Fuwari）：**完成**。复核确认前述 M/L 全关闭；S4–S7、Cactus robots 替换、Fuwari Content Layer、S1 主题本地 audit（12/12 主题 0 critical / 0 high）、app/admin 差异无缺陷。新增 1 Medium + 4 Low 已逐项处理：
+  - Medium：`colophon-themes/README.zh-CN.md` 仍写 Astro 5 / 缺 Constructa / 仍需对齐版本 → 已在主题仓 `196fdda` 同步英文表（Astro 7、补 Constructa、Cactus Node 22、当前 Colophon 1.0.0）。
+  - Low：manifest `lang` 仍为 `zh-CN` → **明确处理**：静态 manifest 只能声明一个主语言；保留默认界面主语言 `zh-CN`，description 已中英双语，运行期界面语言/标题由 `html lang` 与 App 切换；作为 U21 接受边界记录于此。
+  - Low：验收记录中存在过期 TODO/约数 → 本次回写已刷新；主仓 `pnpm audit` 与 `pnpm audit --prod` 当前均无已知漏洞。
+  - Low：Overview 宽屏测试仅源码正则 → 抽出 `web/src/lib/layout-route.ts`（`layoutTab` / `mainClassName`），`web/test/audit-10.test.ts` 直接断言 `""`、`"overview"`、`"posts"`、`"site"` 等路由映射与 `main--wide` 输出。
+  - Low：部分公开文档仍教 `npx wrangler` → README / README.zh / `AGENTS.md` §7 / `docs/platform-stats.md` 已统一为 `pnpm exec wrangler`（固定版本 4.176.0）。
+  最终结论：除 G1 待账号外，无未关闭的 High/Medium/Low。
 
 ## 6. 未完成 / 边界
 
 - **G1 待用户提供专用全新 GitHub 测试账号**：需在真实生产环境由该账号完成 登录 → 建站（首次 OAuth / 仓库 / Pages）→ 写内容 → 发布 → 上线 → 更新 → 回退，并记录证据；在此之前不得声称 1.0 全链路验收通过，也不打 `v1.0.0` tag。
-- 待办：最后一次提交后重建/部署并回写最终部署 hash/资产；CI 最终状态；`docs/README.md` 加入本验收记录；`PLAN.md` 最终状态；`v1.0.0` annotated tag 与 GitHub Release。
-- 已记录边界：Chrome + Edge 为支持范围，Firefox / Safari 未验证；Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；`pnpm audit` 主仓剩余项待重扫确认。
+- 待办：最后一次提交后重建/部署并回写最终部署 hash/资产；CI 最终状态；`v1.0.0` annotated tag 与 GitHub Release；G1 专用账号验收。
+- 已记录边界：Chrome + Edge 为支持范围，Firefox / Safari 未验证（本机未安装 Edge，最终全链路验收需在 Edge 可用环境补测）；Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；manifest `lang` 保持默认主语言 `zh-CN`（description 中英双语）；主仓 `pnpm audit` 当前 0 个已知漏洞。

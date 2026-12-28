@@ -11,6 +11,7 @@ import { InstallAppButton } from "./InstallAppButton";
 import { OfflineBanner } from "./OfflineBanner";
 import { lockModalBackground } from "../lib/useModalFocus";
 import type { TourProgress, TourStartChoice } from "../lib/tour";
+import { layoutTab, mainClassName } from "../lib/layout-route";
 
 interface Props {
   app: AppApi;
@@ -35,17 +36,7 @@ const STAGE_LABEL = {
 const STAGE_WIDTH = { queued: 12, building: 50, deploying: 82, done: 100, failed: 100, cancelled: 100 };
 
 export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedReason, tourProgress, children }: Props) {
-  const root = route.split("/")[0] ?? "";
-  const tab =
-    root === "" ? "overview"
-    : root === "profile" ? "profile"
-    : root === "posts" ? "posts"
-    : root === "notes" ? "notes"
-    : root === "site" ? "site"
-    : root === "history" ? "history"
-    : root === "theme" ? "theme"
-    : root === "projects" ? "projects"
-    : "overview";
+  const tab = layoutTab(route);
   const {
     online,
     state,
@@ -334,7 +325,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
           </div>
         </nav>
 
-        <main id="main-content" tabIndex={-1} className={tab === "overview" ? "main main--wide" : "main"}>
+        <main id="main-content" tabIndex={-1} className={mainClassName(route)}>
           <OfflineBanner online={online} />
           {app.needsLogin && online && (
             <div className="banner warn login-reopen-banner" role="status" style={{ marginBottom: 16 }}>

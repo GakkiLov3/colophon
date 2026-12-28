@@ -5,10 +5,16 @@ import test from "node:test";
 const read = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const repo = (relative: string) => readFileSync(new URL(`../../${relative}`, import.meta.url), "utf8");
 
-test("overview keeps the wide workspace layout on both #/ and #/overview", () => {
-  const layout = read("../src/components/Layout.tsx");
-  assert.ok(layout.includes('className={tab === "overview" ? "main main--wide" : "main"}'));
-  assert.doesNotMatch(layout, /className=\{route === "" \? "main main--wide"/);
+test("overview keeps the wide workspace layout on both #/ and #/overview", async () => {
+  const { layoutTab, mainClassName } = await import("../src/lib/layout-route.ts");
+  assert.equal(layoutTab(""), "overview");
+  assert.equal(layoutTab("overview"), "overview");
+  assert.equal(layoutTab("overview/"), "overview");
+  assert.equal(mainClassName(""), "main main--wide");
+  assert.equal(mainClassName("overview"), "main main--wide");
+  assert.equal(mainClassName("posts"), "main");
+  assert.equal(mainClassName("site"), "main");
+  assert.equal(mainClassName("history"), "main");
   assert.match(read("../src/atelier.css"), /\.main--wide\s*\{\s*max-width:\s*none;/);
 });
 

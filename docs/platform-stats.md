@@ -94,9 +94,9 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 ```bash
 cd web
-npx wrangler pages secret put STATS_HASH_SECRET --project-name colophonapp
-npx wrangler pages secret put STATS_ADMIN_TOKEN --project-name colophonapp
-npx wrangler pages secret put GOATCOUNTER_API_TOKEN --project-name colophonapp
+pnpm exec wrangler pages secret put STATS_HASH_SECRET --project-name colophonapp
+pnpm exec wrangler pages secret put STATS_ADMIN_TOKEN --project-name colophonapp
+pnpm exec wrangler pages secret put GOATCOUNTER_API_TOKEN --project-name colophonapp
 ```
 
 本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于 HMAC；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。
@@ -108,7 +108,7 @@ pnpm stats:report                 # 最近 7 天，人类可读
 pnpm stats:report --days 30 --json
 ```
 
-脚本 `scripts/stats-report.mjs` 通过本机 `wrangler` 登录执行只读 SELECT，与 `/api/stats` 共用 `buildStatsReport` 聚合逻辑；不读取 secret，不输出跨日合并 UV；输出「累计新建网站（无标识累计表）」与「近 365 天独立创建者」。未登录时提示 `npx wrangler login`。
+脚本 `scripts/stats-report.mjs` 通过本机 `wrangler` 登录执行只读 SELECT，与 `/api/stats` 共用 `buildStatsReport` 聚合逻辑；不读取 secret，不输出跨日合并 UV；输出「累计新建网站（无标识累计表）」与「近 365 天独立创建者」。未登录时提示 `pnpm exec wrangler login`。
 
 ## GoatCounter 补充统计（0.8.1）
 

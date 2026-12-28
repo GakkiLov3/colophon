@@ -112,8 +112,8 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build
 pnpm --filter @colophon/core exec tsc --noEmit --noUnusedLocals --noUnusedParameters   # 严格 unused 可按包运行
-(cd core && pnpm smoke)             # 真实 GitHub 冒烟（只读）；--publish 会真实提交
-(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
+(cd core && pnpm smoke)        # 真实 GitHub 冒烟（只读）；--publish 会真实提交
+(cd web && pnpm exec wrangler pages dev dist --compatibility-date 2026-01-01)
 (cd ../colophon-themes && pnpm sync:kit:check && pnpm check:theme all)
 ```
 

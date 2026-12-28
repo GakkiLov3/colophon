@@ -51,7 +51,7 @@ pnpm --filter @colophon/core typecheck && pnpm --filter @colophon/core test
 pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnpm --filter @colophon/mcp build
 pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build
 (cd core && pnpm smoke)   # read-only real GitHub smoke test
-(cd web && npx wrangler pages dev dist --compatibility-date 2026-01-01)
+(cd web && pnpm exec wrangler pages dev dist --compatibility-date 2026-01-01)
 ```
 
 Local OAuth setup uses `web/.dev.vars`; `GITHUB_CLIENT_SECRET` lives in the Cloudflare Pages project and `GITHUB_CLIENT_ID` is public in `web/src/lib/session.ts`.
