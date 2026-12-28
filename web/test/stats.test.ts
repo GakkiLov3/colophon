@@ -466,11 +466,15 @@ test("lifetime totals reconcile legacy daily rows before pruning and never doubl
 
 test("stats endpoint requires admin bearer token, validates days/method, and returns aggregates only", async () => {
   const { env, db } = makeEnv();
-  await recordVisit(env, "landing_view", "", "visitor-a", new Date("2026-12-21T08:00:00Z"));
-  await recordVisit(env, "app_open", "", "visitor-a", new Date("2026-12-21T08:01:00Z"));
-  await recordVisit(env, "app_route", "posts", "visitor-a", new Date("2026-12-21T08:02:00Z"));
-  await recordVisit(env, "app_route", "posts", "visitor-b", new Date("2026-12-21T08:03:00Z"));
-  await recordSiteCreated(env, "app", await creatorHash("test-hash-secret", 55), new Date("2026-12-21T08:04:00Z"));
+  // The endpoint uses the current UTC day, so fixture rows must stay inside its 7-day window.
+  const now = new Date();
+  const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8, 0, 0));
+  const at = (minutes: number) => new Date(base.getTime() + minutes * 60_000);
+  await recordVisit(env, "landing_view", "", "visitor-a", at(0));
+  await recordVisit(env, "app_open", "", "visitor-a", at(1));
+  await recordVisit(env, "app_route", "posts", "visitor-a", at(2));
+  await recordVisit(env, "app_route", "posts", "visitor-b", at(3));
+  await recordSiteCreated(env, "app", await creatorHash("test-hash-secret", 55), at(4));
 
   const noToken = await onStats({ request: new Request(`${ORIGIN}/api/stats`, { headers: { "CF-Connecting-IP": "203.0.113.40" } }), env });
   assert.equal(noToken.status, 401);
