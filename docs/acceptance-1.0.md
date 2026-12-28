@@ -10,7 +10,7 @@
 | 组 | 结果 |
 |---|---|
 | U1–U22 体验 / 文案 / 无障碍 | 已修复并补测试；关键项经真实生产浏览器验证 |
-| S1 主题供应链 | 12 套主题升级 Astro 7 + pnpm-workspace overrides；`check:theme all` 全通过；`pnpm audit --prod` 全部 0 critical / 0 high；GitHub Dependabot 从 1,568 alerts 降至 97（0 critical / 0 high，剩余为构建期传递依赖 moderate / low） |
+| S1 主题供应链 | 11 套主题 + 1 个模板（`themes/template`）升级 Astro 7 + pnpm-workspace overrides；`check:theme all` 12/12 通过；各目录 `pnpm audit --prod` 全部 0 critical / 0 high；GitHub Dependabot 从 1,568 alerts 降至 97（0 critical / 0 high，剩余为构建期传递依赖 moderate / low） |
 | S2–S7 安全 | 已修复并补测试；主仓 Dependabot 仅余 katex 重复告警，已合并为 0.19.1 |
 | G2–G18 公开材料 / MCP M1+M2 / 发布元数据 | 已实现；G16 Projects 已关闭、PR #7 已关闭 |
 | G1 专用账号全链路 | **待用户提供全新专用 GitHub 测试账号**，未完成，不计入通过 |
