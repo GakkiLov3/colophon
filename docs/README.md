@@ -67,6 +67,7 @@
 | [acceptance-0.8.0.md](./acceptance-0.8.0.md) | 0.8.0：匿名平台访问 / 建站统计（Pages Functions + D1、三个统计端点、Landing / App / MCP 上报、只读 CLI、受保护看板）并吸收 0.7.5 落地页 CI 门禁与 GitHub 仓库卫生 |
 | [acceptance-0.8.1.md](./acceptance-0.8.1.md) | 0.8.1：管理员看板 GoatCounter 只读补充统计；生产 Landing / App 加载 GoatCounter `count.js`；`/api/stats` 聚合字段、限速/降级、密钥与真实生产验收 |
 | [acceptance-0.8.2.md](./acceptance-0.8.2.md) | 0.8.2：隐私与信任收口——公开双语 `/privacy/`、`/terms/`、`SECURITY.md`、入口链接与 Cloudflare Web Analytics 实测披露；D1 每日行 365 天清理与无标识累计表；真实生产验收与独立复审 |
+| [acceptance-1.0.md](./acceptance-1.0.md) | 1.0.0（发布候选，待 G1 专用账号验收）：1.0 阻塞清单 U1–U22 / S1–S7 / G2–G18、MCP 18 工具与静态提示词、Astro 7 主题升级、公开治理材料、生产候选验收与对抗式复审 |
 | [audit-0.5.x.md](./audit-0.5.x.md) | 0.5.8：A–E 五轨全量代码审查发现、修复与回归测试记录 |
 | [audit-0.4.x.md](./audit-0.4.x.md) | 0.4.x 六路全仓审计、版本编排与复审结论 |
 
