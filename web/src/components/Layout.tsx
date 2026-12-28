@@ -334,7 +334,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
           </div>
         </nav>
 
-        <main id="main-content" tabIndex={-1} className={route === "" ? "main main--wide" : "main"}>
+        <main id="main-content" tabIndex={-1} className={tab === "overview" ? "main main--wide" : "main"}>
           <OfflineBanner online={online} />
           {app.needsLogin && online && (
             <div className="banner warn login-reopen-banner" role="status" style={{ marginBottom: 16 }}>

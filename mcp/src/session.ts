@@ -1919,9 +1919,11 @@ export class AgentSession {
           ),
         };
       }
+      const stagedChanges = new Map<string, Change>();
       for (const item of updated) {
-        for (const change of postChanges(site.manifest, item.post)) pending.changes.set(change.path, change);
+        for (const change of postChanges(site.manifest, item.post)) stagedChanges.set(change.path, change);
       }
+      for (const [path, change] of stagedChanges) pending.changes.set(path, change);
       const bySlug = new Map(updated.map((item) => [item.slug, item.post]));
       pending.effective = {
         ...state,

@@ -123,6 +123,11 @@ const SITE_ARG = (() =>
       "Site identifier: repository name (e.g. colophon-demo), owner/repo, or site URL. Optional when the account has only one site.",
     )))();
 
+const TAG_ARG = z
+  .string()
+  .transform((value) => value.trim())
+  .pipe(z.string().min(1).max(30));
+
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const STAGE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
@@ -370,8 +375,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       ),
       inputSchema: {
         site: SITE_ARG,
-        from: z.string().min(1).max(30).describe(bi("要重命名的现有标签（去除首尾空白后精确匹配，大小写敏感）", "Existing tag to rename (exact match after trimming, case-sensitive)")),
-        to: z.string().min(1).max(30).describe(bi("新标签（1–30 字符，必须与 from 不同）", "New tag (1–30 chars, must differ from from)")),
+        from: TAG_ARG.describe(bi("要重命名的现有标签（去除首尾空白后精确匹配，大小写敏感）", "Existing tag to rename (exact match after trimming, case-sensitive)")),
+        to: TAG_ARG.describe(bi("新标签（去除首尾空白后 1–30 字符，必须与 from 不同）", "New tag (1–30 chars after trimming, must differ from from)")),
       },
       annotations: { ...STAGE_WRITE, title: "Stage tag rename" },
     },
@@ -392,7 +397,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       ),
       inputSchema: {
         site: SITE_ARG,
-        tag: z.string().min(1).max(30).describe(bi("要移除的标签（去除首尾空白后精确匹配，大小写敏感）", "Tag to remove (exact match after trimming, case-sensitive)")),
+        tag: TAG_ARG.describe(bi("要移除的标签（去除首尾空白后精确匹配，大小写敏感）", "Tag to remove (exact match after trimming, case-sensitive)")),
         confirm: z.literal(true).describe(bi("先展示受影响文章并取得用户明确确认后才传 true", "Show affected posts and get explicit user confirmation before passing true")),
       },
       annotations: { ...STAGE_WRITE, destructiveHint: true, idempotentHint: false, title: "Stage tag deletion" },

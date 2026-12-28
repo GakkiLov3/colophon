@@ -5,6 +5,13 @@ import test from "node:test";
 const read = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const repo = (relative: string) => readFileSync(new URL(`../../${relative}`, import.meta.url), "utf8");
 
+test("overview keeps the wide workspace layout on both #/ and #/overview", () => {
+  const layout = read("../src/components/Layout.tsx");
+  assert.ok(layout.includes('className={tab === "overview" ? "main main--wide" : "main"}'));
+  assert.doesNotMatch(layout, /className=\{route === "" \? "main main--wide"/);
+  assert.match(read("../src/atelier.css"), /\.main--wide\s*\{\s*max-width:\s*none;/);
+});
+
 test("modal focus releases when the workspace drops remoteReady", () => {
   const source = read("../src/components/ReportIssue.tsx");
   assert.match(source, /useModalFocus\(open && app\.remoteReady,/);

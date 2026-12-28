@@ -677,6 +677,80 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     await close();
   });
 
+  it("merges tag edits with existing staging and preserves translation tags and extra fields", async () => {
+    fake.state.files.set(
+      "src/content/posts/hello.md",
+      `---\ntitle: "Hello"\npublished: 2026-12-01\ndescription: "First post"\ntags: ["start"]\ncover: ""\nseries: "keep-me"\n---\n\nHello body.\n`,
+    );
+    fake.state.files.set(
+      "src/content/posts/hello.en.md",
+      `---\ntitle: "Hello EN"\npublished: 2026-12-01\ndescription: "EN summary"\ntags: ["start"]\ncover: ""\nlang: en\ntranslationOf: hello\ncustomEn: "keep-en"\n---\n\nHello EN body.\n`,
+    );
+
+    const staged = await call(client, "upsert_post", {
+      site: "my-site",
+      slug: "pending-new",
+      title: "Pending New",
+      published: "2026-12-20",
+      tags: ["start"],
+      body: "Pending body",
+    });
+    expect(staged.isError).toBe(false);
+    const renamed = await call(client, "rename_tag", { site: "my-site", from: " start ", to: "  begin  " });
+    expect(renamed.isError).toBe(false);
+    expect(renamed.body.matched).toBe(2);
+    expect(renamed.body.updated.map((item: { slug: string }) => item.slug)).toEqual(
+      expect.arrayContaining(["hello", "pending-new"]),
+    );
+    const preview = await call(client, "preview_changes", { site: "my-site" });
+    const entries = preview.body.changes as { slug?: string; locale?: string; content?: string }[];
+    expect(entries.map((entry) => entry.slug)).toEqual(expect.arrayContaining(["hello", "pending-new"]));
+    expect(entries.some((entry) => entry.locale === "en" && entry.slug === "hello")).toBe(true);
+    expect(preview.body.pending.map((item: { slug?: string }) => item.slug)).toEqual(
+      expect.arrayContaining(["hello", "pending-new"]),
+    );
+
+    const published = await call(client, "publish", { site: "my-site", confirm: true });
+    expect(published.isError).toBe(false);
+    const mainFile = fake.state.files.get("src/content/posts/hello.md") ?? "";
+    const translationFile = fake.state.files.get("src/content/posts/hello.en.md") ?? "";
+    expect(mainFile).toContain('tags: ["begin"]');
+    expect(mainFile).toContain("series: keep-me");
+    expect(translationFile).toContain('tags: ["begin"]');
+    expect(translationFile).toContain("customEn: keep-en");
+    expect(translationFile).toContain("Hello EN body.");
+    expect(fake.state.files.get("src/content/posts/pending-new.md")).toContain('tags: ["begin"]');
+
+    const later = await call(client, "upsert_post", {
+      site: "my-site",
+      slug: "pending-later",
+      title: "Pending Later",
+      published: "2026-12-21",
+      body: "Later",
+    });
+    expect(later.isError).toBe(false);
+    const sameTag = await call(client, "rename_tag", { site: "my-site", from: "begin", to: " begin " });
+    expect(sameTag.isError).toBe(true);
+    expect(sameTag.body.error.code).toBe("invalid_input");
+    const afterError = await call(client, "preview_changes", { site: "my-site" });
+    expect(afterError.body.changes.some((entry: { slug?: string }) => entry.slug === "pending-later")).toBe(true);
+    await call(client, "discard_changes", { site: "my-site" });
+    await close();
+  });
+
+  it("validates tag length after trimming", async () => {
+    const thirty = "t".repeat(30);
+    const padded = `  ${thirty}  `;
+    const renamed = await call(client, "rename_tag", { site: "my-site", from: " start ", to: padded });
+    expect(renamed.isError).toBe(false);
+    expect(renamed.body.updated).toEqual(expect.arrayContaining([expect.objectContaining({ slug: "hello", tags: [thirty] })]));
+    const blank = await call(client, "rename_tag", { site: "my-site", from: "   ", to: "x" });
+    expect(blank.isError).toBe(true);
+    const tooLong = await call(client, "rename_tag", { site: "my-site", from: thirty, to: ` ${"y".repeat(31)} ` });
+    expect(tooLong.isError).toBe(true);
+    await close();
+  });
+
   it("requires confirmation and rejects invalid create_site input before touching GitHub", async () => {
     const unconfirmed = await call(client, "create_site", { theme: "fuwari", repo: "../bad" });
     expect(unconfirmed.isError).toBe(true);
