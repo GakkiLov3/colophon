@@ -191,8 +191,49 @@ function rejectForbiddenNoteFields(input: unknown, fallbackSlug?: string): void 
 interface NormalizedGetSiteFilters {
   kinds: Set<ContentKind>;
   slug?: string;
+  query?: string;
   limit: number;
   offset: number;
+}
+
+const MAX_QUERY_LENGTH = 200;
+const MAX_TAG_LENGTH = 30;
+
+function matchText(values: Array<string | undefined>, needle: string): boolean {
+  return values.some((value) => typeof value === "string" && value.toLowerCase().includes(needle));
+}
+
+function postMatchesQuery(post: Post, needle: string): boolean {
+  const values = [post.title, post.slug, post.description, post.tags.join(" "), post.body, post.lang];
+  for (const translation of Object.values(post.translations ?? {})) {
+    values.push(translation.title, translation.description, translation.body);
+  }
+  return matchText(values, needle);
+}
+
+function projectMatchesQuery(project: Project, needle: string): boolean {
+  const values = [project.title, project.slug, project.description, project.link, project.body, project.lang, project.start, project.end];
+  for (const translation of Object.values(project.translations ?? {})) {
+    values.push(translation.title, translation.description, translation.body);
+  }
+  return matchText(values, needle);
+}
+
+function noteMatchesQuery(note: Note, needle: string): boolean {
+  return matchText([note.slug, note.date, note.body], needle);
+}
+
+function cleanTagInput(value: string, field: string): string {
+  if (typeof value !== "string") throw new CoreError("invalid_input", `${field} 必须是字符串。`);
+  const tag = value.trim();
+  if (!tag) throw new CoreError("invalid_input", `${field} 不能为空。`);
+  if (tag.length > MAX_TAG_LENGTH) {
+    throw new CoreError("invalid_input", `${field} 最长 ${MAX_TAG_LENGTH} 个字符。`);
+  }
+  if (/[\u0000-\u001f\u007f]/.test(tag)) {
+    throw new CoreError("invalid_input", `${field} 不能包含控制字符。`);
+  }
+  return tag;
 }
 
 function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilters {
@@ -227,6 +268,16 @@ function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilter
     if (!clean) throw new CoreError("invalid_input", "slug 不能为空。");
     slug = clean;
   }
+  let query: string | undefined;
+  if (input.query !== undefined) {
+    if (typeof input.query !== "string") throw new CoreError("invalid_input", "query 必须是字符串。");
+    const clean = input.query.trim();
+    if (!clean) throw new CoreError("invalid_input", "query 不能为空。");
+    if (clean.length > MAX_QUERY_LENGTH) {
+      throw new CoreError("invalid_input", `query 最长 ${MAX_QUERY_LENGTH} 个字符。`);
+    }
+    query = clean;
+  }
   const rawLimit = input.limit === undefined ? 50 : Number(input.limit);
   const rawOffset = input.offset === undefined ? 0 : Number(input.offset);
   if (!Number.isFinite(rawLimit) || rawLimit < 1 || rawLimit > 100) {
@@ -238,6 +289,7 @@ function normalizeGetSiteFilters(input: GetSiteFilters): NormalizedGetSiteFilter
   return {
     kinds,
     ...(slug !== undefined ? { slug } : {}),
+    ...(query !== undefined ? { query } : {}),
     limit: Math.floor(rawLimit),
     offset: Math.floor(rawOffset),
   };
@@ -679,8 +731,20 @@ export interface GetSiteFilters {
   kind?: ContentKind;
   slug?: string;
   kinds?: ContentKind[];
+  query?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface RenameTagInput {
+  site?: string;
+  from: string;
+  to: string;
+}
+
+export interface DeleteTagInput {
+  site?: string;
+  tag: string;
 }
 
 export interface UpdateProfileInput {
@@ -1076,9 +1140,19 @@ export class AgentSession {
             ]),
           )
         : undefined;
-    const allPosts = includeContent
+    const needle = normalizedFilters.query?.toLowerCase();
+    const matchingPosts = needle === undefined
       ? effective.posts
-      : effective.posts.map((post) => ({
+      : effective.posts.filter((post) => postMatchesQuery(post, needle));
+    const matchingProjects = needle === undefined
+      ? effective.projects
+      : effective.projects.filter((project) => projectMatchesQuery(project, needle));
+    const matchingNotes = needle === undefined
+      ? effective.notes
+      : effective.notes.filter((note) => noteMatchesQuery(note, needle));
+    const allPosts = includeContent
+      ? matchingPosts
+      : matchingPosts.map((post) => ({
           slug: post.slug,
           title: post.title,
           published: post.published,
@@ -1089,8 +1163,8 @@ export class AgentSession {
           ...(translationSummary(post.translations) ? { translations: translationSummary(post.translations) } : {}),
         }));
     const allProjects = includeContent
-      ? effective.projects
-      : effective.projects.map((project) => ({
+      ? matchingProjects
+      : matchingProjects.map((project) => ({
           slug: project.slug,
           title: project.title,
           cover: project.cover,
@@ -1103,8 +1177,8 @@ export class AgentSession {
           ...(translationSummary(project.translations) ? { translations: translationSummary(project.translations) } : {}),
         }));
     const allNotes = includeContent
-      ? effective.notes
-      : effective.notes.map((note) => ({ slug: note.slug, date: note.date }));
+      ? matchingNotes
+      : matchingNotes.map((note) => ({ slug: note.slug, date: note.date }));
 
     let posts: unknown[] = allPosts;
     let projects: unknown[] = allProjects;
@@ -1181,6 +1255,7 @@ export class AgentSession {
       returned,
       limit: normalizedFilters.limit,
       offset: normalizedFilters.offset,
+      ...(normalizedFilters.query !== undefined ? { query: normalizedFilters.query } : {}),
       truncated: normalizedFilters.offset + returned < total,
       options,
       lastRun: state.lastRun ?? null,
@@ -1769,6 +1844,103 @@ export class AgentSession {
       };
     } catch (error) {
       this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
+  }
+
+  async renameTag(gh: GitHub, input: RenameTagInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.renameTagNow(gh, input, signal));
+  }
+
+  private async renameTagNow(gh: GitHub, input: RenameTagInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
+    const from = cleanTagInput(input.from, "from");
+    const to = cleanTagInput(input.to, "to");
+    if (from === to) throw new CoreError("invalid_input", "from 与 to 不能相同。");
+    return this.mutatePostTags(gh, input.site, signal, "rename", (tags) => (
+      tags.includes(from) ? normalizeTags(tags.map((tag) => (tag === from ? to : tag))) : null
+    ));
+  }
+
+  async deleteTag(gh: GitHub, input: DeleteTagInput, signal?: AbortSignal) {
+    return this.exclusive(() => this.deleteTagNow(gh, input, signal));
+  }
+
+  private async deleteTagNow(gh: GitHub, input: DeleteTagInput, signal?: AbortSignal) {
+    this.throwIfAborted(signal);
+    const tag = cleanTagInput(input.tag, "tag");
+    return this.mutatePostTags(gh, input.site, signal, "delete", (tags) => (
+      tags.includes(tag) ? tags.filter((item) => item !== tag) : null
+    ));
+  }
+
+  private async mutatePostTags(
+    gh: GitHub,
+    target: string | undefined,
+    signal: AbortSignal | undefined,
+    action: "rename" | "delete",
+    transform: (tags: string[]) => string[] | null,
+  ) {
+    this.throwIfAborted(signal);
+    const hadPending = Boolean(this.pending);
+    const { pending, state, site } = await this.ensurePendingForMutation(gh, target);
+    try {
+      this.throwIfAborted(signal);
+      const updated: { slug: string; title: string; before: string[]; afterTags: string[]; post: Post }[] = [];
+      const issues: Issue[] = [];
+      for (const post of state.posts) {
+        const before = normalizeTags(post.tags);
+        const afterTags = transform(before);
+        if (!afterTags) continue;
+        if (JSON.stringify(afterTags) === JSON.stringify(before)) continue;
+        const next: Post = { ...post, tags: afterTags };
+        const postIssues = validatePost(next);
+        if (postIssues.some((issue) => issue.level === "error")) {
+          issues.push(...postIssues);
+          continue;
+        }
+        issues.push(...postIssues);
+        updated.push({ slug: post.slug, title: post.title, before, afterTags, post: next });
+      }
+      const errors = issues.filter((issue) => issue.level === "error");
+      if (errors.length > 0) throw errorForIssues(errors);
+      if (updated.length === 0) {
+        if (!hadPending && pending.changes.size === 0) this.pending = null;
+        return {
+          status: "noop" as const,
+          action,
+          matched: 0,
+          updated: [] as { slug: string; title: string; tags: string[] }[],
+          issues: [] as ReturnType<typeof publicIssue>[],
+          pending: this.pending ? pendingSummary(this.pending) : [],
+          next: bi(
+            "没有任何文章包含这个标签，暂存没有变化。",
+            "No post contains that tag; nothing was staged.",
+          ),
+        };
+      }
+      for (const item of updated) {
+        for (const change of postChanges(site.manifest, item.post)) pending.changes.set(change.path, change);
+      }
+      const bySlug = new Map(updated.map((item) => [item.slug, item.post]));
+      pending.effective = {
+        ...state,
+        posts: state.posts.map((post) => bySlug.get(post.slug) ?? post),
+      };
+      return {
+        status: "staged" as const,
+        action,
+        matched: updated.length,
+        updated: updated.map((item) => ({ slug: item.slug, title: item.title, tags: item.afterTags })),
+        issues: issues.map(publicIssue),
+        pending: pendingSummary(pending),
+        next: bi(
+          "标签改动只在当前 MCP 会话暂存，尚未写入 GitHub；译文文件里的共享标签也已同步。用 preview_changes 展示逐篇字段变化并运行 validate，取得用户明确确认后再调用 publish(confirm=true)。",
+          "The tag change is staged only in this MCP session and is not on GitHub yet; shared tags in translation files were synchronized too. Show the per-post field diffs with preview_changes, run validate, and call publish(confirm=true) only after explicit user confirmation.",
+        ),
+      };
+    } catch (error) {
+      if (!hadPending && pending.changes.size === 0) this.pending = null;
       throw error;
     }
   }

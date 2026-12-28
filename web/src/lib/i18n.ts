@@ -12,6 +12,8 @@ const dict = {
   "nav.logout": ["退出", "Sign out"],
   "nav.skip": ["跳到正文", "Skip to content"],
   "nav.main": ["主导航", "Main navigation"],
+  "nav.login": ["登录", "Sign in"],
+  "nav.setup": ["建站", "Set up"],
 
   "login.title": ["你的网站，从这里开始", "Your site starts here"],
   "login.lede": [
@@ -58,6 +60,10 @@ const dict = {
   "setup.lede": [
     "先检查名字，再创建仓库。创建过程约 10 秒。",
     "We check the name first, then create the repo. About 10 seconds.",
+  ],
+  "setup.publicRepoNote": [
+    "创建的仓库是公开仓库，网站内容与主题代码对任何人可见。",
+    "The repository created is public: your site content and theme code are visible to anyone.",
   ],
   "setup.newTitle": ["新建另一个网站", "Create another site"],
   "setup.newLede": [
@@ -538,6 +544,7 @@ const dict = {
     "Visitors get the copy their browser asks for; this is the fallback. Your posts are never translated.",
   ],
   "theme.languageOnlyZh": ["这套主题只提供中文界面。", "This theme only ships a Chinese interface."],
+  "theme.languageOnlyOne": ["这套主题只提供 {lang} 界面。", "This theme only ships a {lang} interface."],
 
   "mode.label": ["外观", "Appearance"],
   "mode.light": ["日间", "Light"],
@@ -567,6 +574,7 @@ const dict = {
   "history.empty": ["还没有发布过。", "Nothing published yet."],
   "history.offline": ["当前离线，无法读取发布历史；联网后可重试。", "You're offline, so publishing history can't be loaded. Reconnect to retry."],
   "history.loginRequired": ["请重新登录 GitHub 后查看发布历史。", "Sign in to GitHub again to view publishing history."],
+  "history.loadFailed": ["读取发布历史失败，请重试。", "Could not load publishing history. Try again."],
   "history.files": ["{n} 个文件", "{n} files"],
   "history.diff": ["看改动", "View diff"],
   "history.rollback": ["回到这一版", "Go back to this"],
@@ -699,6 +707,13 @@ const dict = {
     "填上 GoatCounter 的站点代码、再填一个只读 key，这里就会显示数字。",
     "Add your GoatCounter code and a read-only key to see numbers here.",
   ],
+  "analytics.configure": ["去站点设置填写 ↗", "Set it up in Site settings ↗"],
+  "analytics.loadFailed": [
+    "读取访问数据失败，请检查站点代码与只读 key。",
+    "Could not load visits. Check the site code and read-only key.",
+  ],
+  "analytics.noVisits": ["还没有访问数据。", "No visits yet."],
+  "seo.verificationPlaceholder": ["只粘贴 content 的值", "Paste only the content value"],
   "seo.title": ["搜索引擎", "Search engines"],
   "seo.lede": [
     "让 Google 和 Bing 认识你的站。不填也能正常访问，只是搜不到。",
@@ -1081,8 +1096,8 @@ const dict = {
   ],
   "tour.profile.title": ["资料", "Profile"],
   "tour.profile.body": [
-    "资料页维护姓名、简介、头像、社交链接与「关于」页内容；这些会出现在站点首页与关于页。",
-    "Your profile holds name, bio, avatar, social links and the About page content shown on your site.",
+    "资料页维护姓名、一句话介绍、头像、邮箱与社交链接；它们会出现在站点首页、页脚与「关于」页的回退资料中。",
+    "Your profile holds name, tagline, avatar, email and social links, shown on the site home, footer and About-page fallback.",
   ],
   "tour.site.title": ["站点设置", "Site settings"],
   "tour.site.body": [

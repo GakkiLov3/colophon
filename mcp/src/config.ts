@@ -9,7 +9,7 @@ export interface McpConfig {
 }
 
 export const SERVER_NAME = "colophon-mcp";
-export const SERVER_VERSION = "0.8.2";
+export const SERVER_VERSION = "1.0.0";
 
 function repoRef(raw: string | undefined, fallback: RepoRef): RepoRef {
   if (!raw || !raw.trim()) return fallback;

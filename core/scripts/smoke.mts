@@ -5,7 +5,7 @@
  *   pnpm smoke -- --publish                    # 读写：改 profile → 发布 → 等构建 → 还原
  *
  * 默认目标是演示站 GakkiLov3/colophon-demo，可以用 --owner / --repo 换。
- * 写模式会真的产生两个 commit（改一次、还原一次），请不要指向学生的正式站点。
+ * 写模式会真的产生两个 commit（改一次、还原一次），请不要指向用户的正式站点。
  */
 import { execFileSync } from "node:child_process";
 import {

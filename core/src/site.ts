@@ -518,7 +518,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 深合并普通对象：保留学生已有值（含 false/0/""/数组），只用新主题默认值补齐缺省键 */
+/** 深合并普通对象：保留用户已有值（含 false/0/""/数组），只用新主题默认值补齐缺省键 */
 function mergeOptionDefaults(
   defaults: Record<string, unknown>,
   current: Record<string, unknown>,
@@ -574,7 +574,7 @@ export async function applyThemeWithResult(
   }
 
   const snapshotSha = commitOptions?.expectedParentSha ?? state.headSha ?? site.branch;
-  // 先读当前仓库的目录树：既用于保护学生已有的 src/content/spec/*，也用于清理旧主题文件与搬家
+  // 先读当前仓库的目录树：既用于保护用户已有的 src/content/spec/*，也用于清理旧主题文件与搬家
   const tree = await readRepoTreeWithFallback(gh, site, snapshotSha, site.branch);
   const existingBlobs: ExistingBlob[] = tree.tree
     .filter((entry) => entry.type === "blob")
@@ -593,9 +593,9 @@ export async function applyThemeWithResult(
     path === trimSlash(target.content.profile) ||
     path === trimSlash(site.manifest.content.profile) ||
     contentRoots.some((root) => path === root || path.startsWith(`${root}/`));
-  // src/content/notes 即使清单未声明也保护：绝不让主题切换 / 更新删掉学生的小笺
+  // src/content/notes 即使清单未声明也保护：绝不让主题切换 / 更新删掉用户的小笺
   const isProtectedNotes = (path: string) => path === "src/content/notes" || path.startsWith("src/content/notes/");
-  // src/content/spec/about.md 是学生的「关于」内容：仓库里已有则绝不覆盖，缺失时才补主题样板
+  // src/content/spec/about.md 是用户的「关于」内容：仓库里已有则绝不覆盖，缺失时才补主题样板
   const isExistingSpec = (path: string) => path.startsWith("src/content/spec/") && existing.has(path);
 
   const changes: FileChange[] = files
@@ -609,7 +609,7 @@ export async function applyThemeWithResult(
     )
     .map((file) => ({ path: file.path, content: file.content }));
 
-  // 主题自带的 src/data/site.json 是"新主题的默认值"；学生已经设置过的值必须留下，
+  // 主题自带的 src/data/site.json 是"新主题的默认值"；用户已经设置过的值必须留下，
   // 否则换主题（或重新应用主题文件）会把主题色、站点语言清空。
   const optionsSource = files.find((file) => file.path === "src/data/site.json");
   const optionsIndex = changes.findIndex((change) => change.path === "src/data/site.json");

@@ -160,7 +160,7 @@ export function App() {
 
   useEffect(() => {
     const first = route.split("/")[0];
-    const label =
+    const routeLabel =
       first === "" ? t("nav.overview") :
       first === "profile" ? t("nav.profile") :
       first === "posts" ? t("nav.posts") :
@@ -169,11 +169,16 @@ export function App() {
       first === "site" ? t("nav.site") :
       first === "history" ? t("nav.history") :
       first === "theme" ? t("nav.theme") : t("nav.overview");
+    const label = app.phase === "login"
+      ? t("nav.login")
+      : app.phase === "setup"
+        ? t("nav.setup")
+        : routeLabel;
     titleBaseRef.current = `${label} · Colophon`;
     document.title = document.hidden && appRef.current.progress?.stage === "done"
       ? t("publish.tabDone")
       : titleBaseRef.current;
-  }, [route, locale]);
+  }, [route, locale, app.phase]);
 
   // 发布完成时若标签页在后台，用标题标记结果；回到标签页恢复当前路由标题，不抢焦点、不出声。
   useEffect(() => {

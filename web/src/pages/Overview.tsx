@@ -66,29 +66,40 @@ export function Overview({
       ? t("tour.restart")
       : t("tour.start");
   const [stats, setStats] = useState<SiteStats | null>(null);
+  const [statsState, setStatsState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
 
   const analyticsCode =
     typeof state?.options?.analytics === "object" && state?.options?.analytics !== null
       ? String((state.options.analytics as Record<string, unknown>).id ?? "")
       : "";
+  const analyticsKey = getAnalyticsKey();
 
   useEffect(() => {
-    if (!analyticsCode) {
+    if (!analyticsCode || !analyticsKey) {
       setStats(null);
+      setStatsState("idle");
       return;
     }
     let alive = true;
-    void fetchStats(analyticsCode, getAnalyticsKey()).then((value) => {
-      if (alive) setStats(value);
+    setStatsState("loading");
+    void fetchStats(analyticsCode, analyticsKey).then((value) => {
+      if (!alive) return;
+      setStats(value);
+      setStatsState(value ? "ready" : "error");
     });
     return () => {
       alive = false;
     };
-  }, [analyticsCode]);
+  }, [analyticsCode, analyticsKey]);
 
   const lastRunStatus = app.progress?.run ?? state?.lastRun ?? null;
   const lastRunId = lastRunStatus?.id ?? null;
+  const showOnboarding = Boolean(state)
+    && state!.posts.length === 0
+    && state!.projects.length === 0
+    && state!.notes.length === 0
+    && !lastRunStatus;
 
   useEffect(() => {
     if (!lastRunId) {
@@ -161,29 +172,36 @@ export function Overview({
         <p className="eyebrow">{t("overview.eyebrow")}</p>
         <h1 data-tour="overview-heading">{profile?.name || site.url.replace("https://", "")}</h1>
         <p className="lede">{profile?.tagline || t("overview.tip")}</p>
-        <section className="onboarding-card" aria-labelledby="onboarding-title">
-          <h2 id="onboarding-title">{t("onboarding.title")}</h2>
-          <ol>
-            <li>{t("onboarding.step1")}</li>
-            <li>{t("onboarding.step2")}</li>
-            <li>{t("onboarding.step3")}</li>
-            <li>{t("onboarding.step4")}</li>
-          </ol>
-          {onStartTour && (
-            <button
-              type="button"
-              className="btn btn--primary btn--sm onboarding-tour-btn"
-              disabled={tourBlockedReason !== null}
-              title={tourBlockedReason ?? t("tour.helpTitle")}
-              aria-label={tourBlockedReason ? `${tourButtonLabel} · ${tourBlockedReason}` : undefined}
-              onClick={(event) => onStartTour(event.currentTarget, {
-                kind: tourProgress && !tourProgress.completed ? "resume" : "fresh",
-              })}
-            >
-              {tourButtonLabel}
-            </button>
-          )}
-        </section>
+        {showOnboarding && (
+          <section className="onboarding-card" aria-labelledby="onboarding-title">
+            <h2 id="onboarding-title">{t("onboarding.title")}</h2>
+            <ol>
+              <li>{t("onboarding.step1")}</li>
+              <li>{t("onboarding.step2")}</li>
+              <li>{t("onboarding.step3")}</li>
+              <li>{t("onboarding.step4")}</li>
+            </ol>
+            {onStartTour && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm onboarding-tour-btn"
+                  disabled={tourBlockedReason !== null}
+                  title={tourBlockedReason ?? t("tour.helpTitle")}
+                  aria-label={tourBlockedReason ? `${tourButtonLabel} · ${tourBlockedReason}` : undefined}
+                  onClick={(event) => onStartTour(event.currentTarget, {
+                    kind: tourProgress && !tourProgress.completed ? "resume" : "fresh",
+                  })}
+                >
+                  {tourButtonLabel}
+                </button>
+                {tourBlockedReason && (
+                  <p className="hint" role="status">{tourBlockedReason}</p>
+                )}
+              </>
+            )}
+          </section>
+        )}
 
         <figure className="browser" data-tour="overview-preview">
           <div className="browser__bar">
@@ -264,7 +282,14 @@ export function Overview({
 
         <section data-section="visits">
           <p className="label">{t("analytics.title")}</p>
-          {stats && stats.total > 0 ? (
+          {statsState === "loading" ? (
+            <p className="small muted" role="status" style={{ margin: 0 }}>{t("common.loading")}</p>
+          ) : statsState === "error" ? (
+            <p className="small error-text" role="alert" style={{ margin: 0 }}>
+              {t("analytics.loadFailed")}{" "}
+              <a href="#/site">{t("analytics.configure")}</a>
+            </p>
+          ) : stats && stats.total > 0 ? (
             <>
               <div className="row" style={{ gap: 18, margin: "0 0 12px" }}>
                 <span>
@@ -290,7 +315,8 @@ export function Overview({
             </>
           ) : (
             <p className="small muted" style={{ margin: 0 }}>
-              {t("analytics.empty")}
+              {stats ? t("analytics.noVisits") : t("analytics.empty")}{" "}
+              <a href="#/site">{t("analytics.configure")}</a>
             </p>
           )}
         </section>

@@ -37,7 +37,8 @@ try {
 const precache = new Set([
   "/app/index.html",
   "/manifest.webmanifest",
-  "/favicon.svg",
+  "/favicon.ico",
+  "/favicon-32.png",
   "/login.svg",
   "/icon-192.png",
   "/icon-512.png",

@@ -384,7 +384,7 @@ function TourLayer({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (modalOpen || systemModalPresent()) return;
+      if (modalOpen || systemModalPresent() || userPaused) return;
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key !== "Escape") return;
       if (menuOpen) {
@@ -406,7 +406,7 @@ function TourLayer({
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [modalOpen, menuOpen, onFinish]);
+  }, [modalOpen, menuOpen, onFinish, userPaused]);
 
   const handleNext = () => {
     if (state.index >= TOUR_TOTAL - 1) return;

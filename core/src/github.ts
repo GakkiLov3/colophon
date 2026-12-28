@@ -45,7 +45,7 @@ export class GitHub {
   constructor(options: GitHubOptions) {
     this.token = options.token;
     this.baseUrl = (options.baseUrl ?? "https://api.github.com").replace(/\/+$/, "");
-    this.userAgent = options.userAgent ?? "Colophon/0.1";
+    this.userAgent = options.userAgent ?? "Colophon/1.0.0";
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.maxRetries = Math.max(0, options.maxRetries ?? 2);
     this.retryBaseMs = Math.max(0, options.retryBaseMs ?? 300);

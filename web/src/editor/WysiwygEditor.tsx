@@ -1039,7 +1039,11 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
               className="btn btn-sm btn-primary"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                insertBlockMarkdown("| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+                insertBlockMarkdown(
+                  getLocale() === "en"
+                    ? "| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n"
+                    : "| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n",
+                );
                 closePanel();
               }}
             >

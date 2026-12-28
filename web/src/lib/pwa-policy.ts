@@ -64,6 +64,6 @@ export function detectInstallMode(input: {
 }): InstallMode {
   if (input.standalone) return "installed";
   if (input.browser === "chromium" && input.hasPrompt) return "prompt";
-  if (input.browser === "safari") return "guide";
+  // 1.0 仅验证桌面 Chrome / Edge；Safari 未验证，不展示安装引导，避免把未验证路径当支持。
   return "hidden";
 }

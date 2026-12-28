@@ -3,13 +3,13 @@
 # Colophon
 
 > **Put your name on your own work.**
-> 一分钟拥有一个真正属于自己、署着自己名字的个人网站，不需要命令行。
+> 约 1–3 分钟拥有一个真正属于自己、署着自己名字的个人网站，不需要命令行。
 
 Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登录，选主题、写内容、点发布，得到 `https://<用户名>.github.io`。内容以 Markdown 存在你自己的仓库里，随时可以整包带走。
 
 - 应用：<https://colophonapp.pages.dev>（`/` 落地页，`/app/` 工作台）
-- 演示站（同一人物、同一份内容、不同主题）：[Fuwari](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Misthaven](https://gakkilov3.github.io/colophon-misthaven/) · [Zaggonaut](https://gakkilov3.github.io/colophon-zaggonaut/) · [Multiterm](https://gakkilov3.github.io/colophon-multiterm/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
-- 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT
+- 演示站（同一人物、同一份内容、不同主题）：[Colophon 演示站（Fuwari）](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（colophon-fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Misthaven](https://gakkilov3.github.io/colophon-misthaven/) · [Zaggonaut](https://gakkilov3.github.io/colophon-zaggonaut/) · [Multiterm](https://gakkilov3.github.io/colophon-multiterm/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
+- 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT · [参与贡献](./CONTRIBUTING.md) · [常见问题与已知边界](./docs/FAQ.md)
 - 隐私与条款：[隐私政策](https://colophonapp.pages.dev/privacy/) · [使用条款](https://colophonapp.pages.dev/terms/) · 安全：[SECURITY.md](./SECURITY.md)
 
 ## 功能
@@ -21,7 +21,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - **小笺与活动热力图**：`/notes/` 显示最近 365 天热力图与点击当天时间线；小笺不支持标签。
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
-- **可安装的桌面 PWA**：在 macOS / Windows 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。
+- **可安装的桌面 PWA（Chrome / Edge）**：在 macOS / Windows 的桌面 Chrome 或 Edge 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。1.0 不验证 Firefox / Safari，详见[浏览器支持与已知边界](./docs/FAQ.md)。
 - **我们只保留最小后端**：极小的 OAuth token 交换函数，加上平台自身的匿名聚合统计（D1）与生产页 GoatCounter 只读补充统计；没有会话。用户站点统计仍从浏览器直连你自己的 GoatCounter。
 - **隐私默认，口径写清楚**：公开双语隐私政策说明 D1、Cloudflare Web Analytics、GoatCounter 与 GitHub 的数据流；D1 每日聚合行满 365 天删除，累计建站总数用不含标识的累计表保存。DNT / GPC 会抑制浏览器中 Colophon 页面的 D1 事件与 GoatCounter（MCP `create_site` 上报没有浏览器信号；Cloudflare Web Analytics 在隐私政策中单独披露）。
 
@@ -31,7 +31,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **0.8.2**（隐私与信任收口：公开双语隐私政策与使用条款、`SECURITY.md`、D1 / Cloudflare Web Analytics / GoatCounter 的如实披露，以及 D1 每日聚合行 365 天保留期与不含标识的长期累计建站总数；仍为 16 个 MCP 工具、11 套主题与桌面 PWA），延续 0.8.1 的 GoatCounter 看板补充统计。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
+当前版本 **1.0.0** —— Colophon 公开稳定版。新增 MCP `get_site.query`、`rename_tag`、`delete_tag`（18 个工具）、Claude Code / Codex / Cursor 接入教程与 5 个静态工作流提示词；修复 1.0 审计发现的工作台问题（键盘、焦点、加载 / 错误态、安全链接、中英文案、受保护 profile 路径、流式请求大小限制）；主题构建依赖升级到 Astro 7（含 Fuwari 内容层迁移），CI 固定 Vitest / zod / Wrangler；补齐公开[隐私政策](https://colophonapp.pages.dev/privacy/)、[使用条款](https://colophonapp.pages.dev/terms/)、`SECURITY.md`、贡献指南、FAQ、issue 模板与行为准则。验证的桌面浏览器为 Chrome 与 Edge；Firefox / Safari 未验证。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。MCP 通过单文件服务器（`/mcp/colophon-mcp.mjs`，18 个工具）安装；`@colophon/mcp` 不发布到 npm。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 

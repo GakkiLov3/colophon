@@ -56,7 +56,7 @@ test("detects desktop browsers for install UX", () => {
 test("install mode follows browser capability and standalone state", () => {
   assert.equal(detectInstallMode({ browser: "chromium", standalone: false, hasPrompt: true }), "prompt");
   assert.equal(detectInstallMode({ browser: "chromium", standalone: false, hasPrompt: false }), "hidden");
-  assert.equal(detectInstallMode({ browser: "safari", standalone: false, hasPrompt: false }), "guide");
+  assert.equal(detectInstallMode({ browser: "safari", standalone: false, hasPrompt: false }), "hidden");
   assert.equal(detectInstallMode({ browser: "firefox", standalone: false, hasPrompt: true }), "hidden");
   assert.equal(detectInstallMode({ browser: "chromium", standalone: true, hasPrompt: true }), "installed");
   assert.equal(isStandaloneDisplay(true, null), true);

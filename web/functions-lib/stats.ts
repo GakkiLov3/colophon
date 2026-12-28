@@ -60,7 +60,7 @@ export type AppRouteCategory = (typeof APP_ROUTES)[number];
 export const SITE_SOURCES = ["app", "mcp"] as const;
 export type SiteSource = (typeof SITE_SOURCES)[number];
 
-export const STATS_USER_AGENT = "colophon-stats/0.8.2";
+export const STATS_USER_AGENT = "colophon-stats/1.0.0";
 export const STATS_RETENTION_DAYS = 365;
 export const MAX_EVENT_BODY_BYTES = 1024;
 export const MAX_SITE_CREATED_BODY_BYTES = 4096;

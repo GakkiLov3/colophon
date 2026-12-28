@@ -122,7 +122,7 @@ export function writeOption(
   return root;
 }
 
-/** 学生设过的值优先；没有就用主题声明的默认值 */
+/** 用户设过的值优先；没有就用主题声明的默认值 */
 export function optionValue(option: SiteOption, options: Record<string, unknown>): string | number | boolean {
   const stored = readOption(options, option.key);
   if (option.type === "number") {
@@ -156,7 +156,7 @@ function declaredOptions(manifest: SiteManifest): SiteOption[] {
   );
 }
 
-/** 学生设过的、且主题声明过并确实支持的那部分，组成一份"当前生效值" */
+/** 用户设过的、且主题声明过并确实支持的那部分，组成一份"当前生效值" */
 export function effectiveOptions(manifest: SiteManifest, options: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const option of declaredOptions(manifest)) {

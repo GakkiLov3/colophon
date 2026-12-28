@@ -54,7 +54,7 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
   return { kind: "publish", files: 0 };
 }
 
-/** 最近的提交历史（包含学生自己或 agent 直接提交的，标成 kind: other） */
+/** 最近的提交历史（包含用户自己或 agent 直接提交的，标成 kind: other） */
 export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise<PublishEntry[]> {
   const data = await gh.request<RawCommit[]>(
     "GET",

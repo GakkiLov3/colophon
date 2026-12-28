@@ -133,7 +133,7 @@ OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写�
 
 ## 10. AI 策略与 MCP
 
-见 [mcp/AGENTS.md](./mcp/AGENTS.md)：不自建 AI、16 个 MCP 工具面与写入 / 发布 / 多语言 / `set_theme` 规则、本机 magpie 安装同步（`pnpm mcp:sync-local`）。
+见 [mcp/AGENTS.md](./mcp/AGENTS.md)：不自建 AI、18 个 MCP 工具面与写入 / 发布 / 多语言 / `set_theme` 规则、本机 magpie 安装同步（`pnpm mcp:sync-local`）。
 
 ## 11. 一句话记住
 

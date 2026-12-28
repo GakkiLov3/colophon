@@ -9,13 +9,14 @@ import {
   type FeedbackTextError,
 } from "../lib/feedback";
 import { getLocale, t } from "../lib/i18n";
+import { normalizeAppRoute } from "../lib/visits";
 import type { AppApi, IssueResult } from "../lib/useApp";
 import { Modal } from "./Modal";
 
 function collectFeedbackContext(app: AppApi, locale: "zh" | "en", submittedAt: string): FeedbackContext {
   return {
     appVersion: APP_VERSION,
-    route: typeof location === "undefined" ? "#/" : (location.hash || "#/"),
+    route: typeof location === "undefined" ? "overview" : normalizeAppRoute(location.hash),
     locale,
     theme: app.site?.manifest.id ?? null,
     site: app.site ? { owner: app.site.owner, repo: app.site.repo, url: app.site.url } : null,

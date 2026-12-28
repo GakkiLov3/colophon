@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Locale } from "../lib/i18n";
+import { t, type Locale } from "../lib/i18n";
 import { AppearanceControl } from "./AppearanceControl";
 import { UpdatesButton } from "./UpdatesButton";
 
@@ -16,6 +16,16 @@ export function AuthTopbar({
   const switchLabel = locale === "zh" ? "Switch to English" : "切换到中文";
   return (
     <div className="auth-shell">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        {t("nav.skip")}
+      </a>
       <header className="topbar auth-topbar">
         <a className="brand" href="/">
           <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">

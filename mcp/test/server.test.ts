@@ -61,12 +61,14 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
       [
         "create_site",
         "delete_content",
+        "delete_tag",
         "discard_changes",
         "get_site",
         "get_status",
         "list_templates",
         "preview_changes",
         "publish",
+        "rename_tag",
         "set_theme",
         "update_options",
         "update_profile",
@@ -95,6 +97,14 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(del?.annotations?.destructiveHint).toBe(true);
     expect(del?.annotations?.idempotentHint).toBe(false);
     expect(del?.inputSchema.required).toEqual(expect.arrayContaining(["kind", "slug", "confirm"]));
+    const renameTag = tools.tools.find((tool) => tool.name === "rename_tag");
+    expect(renameTag?.annotations?.readOnlyHint).toBe(false);
+    expect(renameTag?.annotations?.destructiveHint).toBe(false);
+    expect(renameTag?.inputSchema.required).toEqual(expect.arrayContaining(["from", "to"]));
+    const deleteTag = tools.tools.find((tool) => tool.name === "delete_tag");
+    expect(deleteTag?.annotations?.readOnlyHint).toBe(false);
+    expect(deleteTag?.annotations?.destructiveHint).toBe(true);
+    expect(deleteTag?.inputSchema.required).toEqual(expect.arrayContaining(["tag", "confirm"]));
     expect(client.getInstructions()).toContain("preview_changes");
     expect(del?.description).toContain("确认");
     const setTheme = tools.tools.find((tool) => tool.name === "set_theme");
@@ -105,7 +115,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
-    expect(client.getServerVersion()?.version).toBe("0.8.2");
+    expect(client.getServerVersion()?.version).toBe("1.0.0");
     const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
     expect(upsertNoteTool?.description).toContain("描述");
     expect(upsertNoteTool?.description).toContain("description");
@@ -144,6 +154,21 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
 
     const meta = await call(client, "get_site", { site: "my-site", include_content: false });
     expect(meta.body.posts[0]).not.toHaveProperty("body");
+    const queryHit = await call(client, "get_site", { site: "my-site", query: "HELLO BODY", include_content: false });
+    expect(queryHit.isError).toBe(false);
+    expect(queryHit.body).toMatchObject({ total: 1, query: "HELLO BODY" });
+    expect(queryHit.body.posts[0]).toMatchObject({ slug: "hello" });
+    expect(queryHit.body.posts[0]).not.toHaveProperty("body");
+    const queryMiss = await call(client, "get_site", { site: "my-site", query: "no-such-text-anywhere", kind: "post" });
+    expect(queryMiss.body).toMatchObject({ total: 0, posts: [] });
+    expect(queryMiss.body.projects).toEqual([]);
+    expect(queryMiss.body.notes).toEqual([]);
+    const querySlugMiss = await call(client, "get_site", { site: "my-site", kind: "post", slug: "hello", query: "no-such-text" });
+    expect(querySlugMiss.isError).toBe(true);
+    expect(querySlugMiss.body.error.code).toBe("not_found");
+    const queryInvalid = await call(client, "get_site", { site: "my-site", query: "   " });
+    expect(queryInvalid.isError).toBe(true);
+    expect(queryInvalid.body.error.code).toBe("invalid_input");
 
     const staged = await call(client, "upsert_post", {
       site: "my-site",
@@ -569,6 +594,87 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(failed.body.error.message).toContain("colophon-mcp login");
     expect(failed.body.error.hint).toContain("colophon-mcp login");
     await connected.close();
+  });
+
+  it("searches staged content and stages post tag changes atomically", async () => {
+    const first = await call(client, "upsert_post", {
+      site: "my-site",
+      slug: "tag-a",
+      title: "Tag A",
+      published: "2026-12-18",
+      tags: ["alpha", "beta", " beta "],
+      body: "Tag A body",
+    });
+    expect(first.isError).toBe(false);
+    const second = await call(client, "upsert_post", {
+      site: "my-site",
+      slug: "tag-b",
+      title: "Tag B",
+      published: "2026-12-19",
+      tags: ["alpha", "gamma"],
+      body: "Tag B body",
+    });
+    expect(second.isError).toBe(false);
+
+    const found = await call(client, "get_site", { site: "my-site", kinds: ["post"], query: "ALPHA" });
+    expect(found.isError).toBe(false);
+    expect(found.body.total).toBe(2);
+    expect(found.body.posts.map((post: { slug: string }) => post.slug)).toEqual(expect.arrayContaining(["tag-a", "tag-b"]));
+    expect(found.body.projects).toEqual([]);
+    expect(found.body.notes).toEqual([]);
+    const paged = await call(client, "get_site", { site: "my-site", kinds: ["post"], query: "tag", limit: 1, offset: 1 });
+    expect(paged.body).toMatchObject({ total: 2, returned: 1, limit: 1, offset: 1, truncated: false });
+
+    const invalidRename = await call(client, "rename_tag", { site: "my-site", from: "alpha", to: " alpha " });
+    expect(invalidRename.isError).toBe(true);
+    expect(invalidRename.body.error.code).toBe("invalid_input");
+    const longRename = await call(client, "rename_tag", { site: "my-site", from: "alpha", to: "x".repeat(31) });
+    expect(longRename.isError).toBe(true);
+    expect(longRename.text).not.toContain("src/content");
+
+    const renamed = await call(client, "rename_tag", { site: "my-site", from: " alpha ", to: "beta" });
+    expect(renamed.isError).toBe(false);
+    expect(renamed.body).toMatchObject({ status: "staged", action: "rename", matched: 2 });
+    expect(renamed.body.updated).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slug: "tag-a", tags: ["beta"] }),
+        expect.objectContaining({ slug: "tag-b", tags: ["beta", "gamma"] }),
+      ]),
+    );
+    expect(fake.state.files.has("src/content/posts/tag-a.md")).toBe(false);
+    const previewRename = await call(client, "preview_changes", { site: "my-site" });
+    expect(previewRename.body.changes.map((entry: { slug?: string }) => entry.slug)).toEqual(
+      expect.arrayContaining(["tag-a", "tag-b"]),
+    );
+    expect(previewRename.body.changes.find((entry: { slug?: string }) => entry.slug === "tag-b")?.fields)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ field: "tags" })]));
+    expect((await call(client, "validate", { site: "my-site" })).body.ok).toBe(true);
+
+    const missingConfirm = await call(client, "delete_tag", { site: "my-site", tag: "beta" });
+    expect(missingConfirm.isError).toBe(true);
+    const noop = await call(client, "rename_tag", { site: "my-site", from: "absent", to: "anything" });
+    expect(noop.isError).toBe(false);
+    expect(noop.body).toMatchObject({ status: "noop", matched: 0, updated: [] });
+
+    const deleted = await call(client, "delete_tag", { site: "my-site", tag: "beta", confirm: true });
+    expect(deleted.isError).toBe(false);
+    expect(deleted.body).toMatchObject({ status: "staged", action: "delete", matched: 2 });
+    expect(deleted.body.updated).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slug: "tag-a", tags: [] }),
+        expect.objectContaining({ slug: "tag-b", tags: ["gamma"] }),
+      ]),
+    );
+    const committed = await call(client, "publish", { site: "my-site", confirm: true });
+    expect(committed.isError).toBe(false);
+    expect(fake.state.files.get("src/content/posts/tag-a.md")).toContain("tags: []");
+    expect(fake.state.files.get("src/content/posts/tag-b.md")).toContain("tags: [\"gamma\"]");
+
+    const noopAfter = await call(client, "delete_tag", { site: "my-site", tag: "absent", confirm: true });
+    expect(noopAfter.isError).toBe(false);
+    expect(noopAfter.body).toMatchObject({ status: "noop", matched: 0, updated: [] });
+    expect((await call(client, "preview_changes", { site: "my-site" })).body.total).toBe(0);
+    await close();
   });
 
   it("requires confirmation and rejects invalid create_site input before touching GitHub", async () => {

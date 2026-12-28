@@ -3,7 +3,7 @@ import { CoreError, type GitHub, type Issue } from "@colophon/core";
 import { z } from "zod";
 import { AuthError, makeGitHub, resolveAuth } from "./auth";
 import { loadConfig, SERVER_NAME, SERVER_VERSION, type McpConfig } from "./config";
-import { AgentSession, publicIssue, type DeleteContentInput, type SetThemeInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
+import { AgentSession, publicIssue, type DeleteContentInput, type DeleteTagInput, type RenameTagInput, type SetThemeInput, type UploadImageInput, type UpsertNoteInput, type UpsertPostInput, type UpsertProjectInput, type UpdateProfileInput } from "./session";
 import { reportSiteCreated } from "./visit-stats";
 
 export interface ColophonServerOptions {
@@ -129,7 +129,8 @@ const EXTERNAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotent
 
 const INSTRUCTIONS = `Colophon lets everyone own a personal website backed by their own GitHub repository. Current version: ${SERVER_VERSION} Agent contract (MCP).
 Workflow:
-1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds and kind+slug filters. Never ask for or output a GitHub token.
+1. Use list_templates / get_site to read site content, theme capabilities and settings; get_site supports kind, kinds, kind+slug and full-text query filters. Never ask for or output a GitHub token.
+1b. Tags are a post-only field in Colophon core (projects and notes have no core tags). Use rename_tag or delete_tag to stage tag changes across posts; both are staged only and still require preview_changes, validate, explicit user confirmation and publish(confirm=true).
 2. Stage all content and media changes with upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options (kept only in this MCP session, not written to GitHub yet). Use preview_changes to show deterministic before/after values and the exact content to be written; image entries show the planned /uploads path, bytes and SHA-256 (never dump base64), then run validate.
 3. Show the user the complete preview and explicitly ask whether to publish. Only call publish with confirm=true after the user explicitly confirms.
 4. After publish succeeds, call get_status to inspect GitHub Actions build progress; do not claim published/live until confirmed.
@@ -145,7 +146,8 @@ Workflow:
 ---
 Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本是 ${SERVER_VERSION} Agent 契约（MCP）。
 工作流程：
-1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds 与 kind+slug 过滤。不要索要或输出 GitHub token。
+1. 用 list_templates / get_site 读取站点内容、主题能力与设置；get_site 支持 kind、kinds、kind+slug 与全文 query 过滤。不要索要或输出 GitHub token。
+1b. 标签在 Colophon core 中只属于文章（作品与小笺没有 core 标签）。用 rename_tag / delete_tag 跨文章暂存标签修改；它们同样只暂存，仍需 preview_changes、validate、用户明确确认与 publish(confirm=true)。
 2. 所有内容与媒体修改先用 upsert_post / upsert_project / upsert_note / upload_image / delete_content / update_profile / update_options 暂存（只在当前 MCP 会话里，尚未写入 GitHub），再用 preview_changes 展示确定性字段前后值与将写入的完整内容；图片条目显示计划写入的 /uploads 路径、字节数与 SHA-256（不要打印 base64），然后运行 validate。
 3. 把完整预览展示给用户，明确询问是否发布。只有用户明确确认后，才调用 publish 且 confirm=true。
 4. publish 成功后调用 get_status 查看 GitHub Actions 构建进度；不要声称已发布/已上线直到确认。
@@ -244,8 +246,8 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
     {
       title: "Read Colophon site",
       description: bi(
-        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文与逐条译文（translations），include_content=false 只返回元数据（含 lang 与译文标题/摘要）。可用 kinds 过滤内容类型（只返回所选类型，其余为空数组），或用 kind + slug 只读取单条；结果带 total 匹配总数。",
-        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes bodies and per-entry translations by default; set include_content=false for metadata only (including lang and translation titles/summaries). Use kinds to keep only selected content kinds (other arrays are empty), or kind + slug to read one item; the response includes total matches.",
+        "不传 site 时列出当前账号的 Colophon 站点；传 site 时读取该站点的资料、文章、作品、小笺、站点设置、主题可用选项与暂存改动。只读。默认包含正文与逐条译文（translations），include_content=false 只返回元数据（含 lang 与译文标题/摘要）。可用 kinds 过滤内容类型（只返回所选类型，其余为空数组），或用 kind + slug 只读取单条；query 在所选类型中对标题、slug、摘要、标签、正文与译文做不区分大小写的全文搜索（include_content=false 时仍搜索正文，但不返回正文），先过滤再分页且 total 为命中数；与 slug 同传时要求该条命中，否则返回 not_found。结果带 total 匹配总数。",
+        "Without site, list Colophon sites in the signed-in account. With site, read that site's profile, posts, projects, notes, settings, available theme options and staged changes. Read-only. Includes bodies and per-entry translations by default; set include_content=false for metadata only (including lang and translation titles/summaries). Use kinds to keep only selected content kinds (other arrays are empty), or kind + slug to read one item; query performs a case-insensitive full-text search across title, slug, description, tags, body and translations within the selected kinds (body is searched even when include_content=false, but not returned), filters before pagination, and total counts matches; with slug the single item must match or not_found is returned. The response includes total matches.",
       ),
       inputSchema: {
         site: SITE_ARG,
@@ -259,6 +261,12 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
           .array(z.enum(["post", "project", "note"]))
           .optional()
           .describe(bi("按多个内容类型过滤，例如 [\"post\",\"note\"]；与 kind 不能同时传", "Filter by multiple kinds, e.g. [\"post\",\"note\"]; cannot be combined with kind")),
+        query: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(bi("可选全文搜索（不区分大小写，1–200 字符）；搜索标题、slug、摘要、标签、正文与译文，在分页前过滤并计入 total", "Optional full-text query (case-insensitive, 1–200 chars); searches title, slug, description, tags, body and translations before pagination and counts matches in total")),
         limit: z.number().int().min(1).max(100).optional().describe(bi("返回内容条数上限，默认 50，最大 100", "Maximum number of content items to return; default 50, max 100")),
         offset: z.number().int().min(0).optional().describe(bi("跳过前面的内容条数，默认 0", "Number of content items to skip; default 0")),
       },
@@ -271,6 +279,7 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
           ...(args.kind !== undefined ? { kind: args.kind } : {}),
           ...(args.slug !== undefined ? { slug: args.slug } : {}),
           ...(args.kinds !== undefined ? { kinds: args.kinds } : {}),
+          ...(args.query !== undefined ? { query: args.query } : {}),
           ...(args.limit !== undefined ? { limit: args.limit } : {}),
           ...(args.offset !== undefined ? { offset: args.offset } : {}),
         }, extra.signal);
@@ -348,6 +357,50 @@ export function createColophonServer(options: ColophonServerOptions = {}): McpSe
       handle(async () => {
         const gh = await getGitHub();
         return session.upsertNote(gh, args as UpsertNoteInput, undefined, extra.signal);
+      }),
+  );
+
+  server.registerTool(
+    "rename_tag",
+    {
+      title: "Stage a tag rename",
+      description: bi(
+        "把当前站点所有文章（posts）里的标签 from 改名为 to：只暂存，不改 GitHub。标签在 Colophon core 中只属于文章（作品与小笺没有 core 标签）；按去除首尾空白后的精确文本匹配，大小写敏感；from 与 to 长度 1–30 且不能相同；改名后自动去重并保留其余标签顺序，同时更新文章所有译文文件中的共享标签。返回受影响文章；用 preview_changes 展示逐篇字段变化并运行 validate，取得用户明确确认后再 publish(confirm=true) 原子提交。没有匹配时是 no-op，不创建暂存。",
+        "Rename tag from to to across all posts of the current site: staged only, not written to GitHub. Tags are post-only in Colophon core (projects and notes have no core tags); matching is exact after trimming, case-sensitive; from and to must be 1–30 characters and different; duplicates are removed while preserving other tag order, and shared tags in translation files are updated too. Returns affected posts; show preview_changes diffs, run validate, and call publish(confirm=true) only after explicit user confirmation. No match is a no-op and creates no staged changes.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        from: z.string().min(1).max(30).describe(bi("要重命名的现有标签（去除首尾空白后精确匹配，大小写敏感）", "Existing tag to rename (exact match after trimming, case-sensitive)")),
+        to: z.string().min(1).max(30).describe(bi("新标签（1–30 字符，必须与 from 不同）", "New tag (1–30 chars, must differ from from)")),
+      },
+      annotations: { ...STAGE_WRITE, title: "Stage tag rename" },
+    },
+    async (args, extra) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.renameTag(gh, args as RenameTagInput, extra.signal);
+      }),
+  );
+
+  server.registerTool(
+    "delete_tag",
+    {
+      title: "Stage a tag deletion",
+      description: bi(
+        "从当前站点所有文章（posts）暂存移除标签 tag：只暂存在当前 MCP 会话，不改 GitHub。标签在 Colophon core 中只属于文章（作品与小笺没有 core 标签）；按去除首尾空白后的精确文本匹配，大小写敏感，长度 1–30。调用前先用 get_site 展示受影响文章并取得用户明确确认，再传 confirm=true；随后用 preview_changes 查看逐篇变化并运行 validate，最后经 publish(confirm=true) 才真正提交。无匹配时是 no-op。",
+        "Stage removal of tag from all posts of the current site: staged only in this MCP session, not written to GitHub. Tags are post-only in Colophon core (projects and notes have no core tags); matching is exact after trimming, case-sensitive, 1–30 characters. First show affected posts with get_site and get explicit user confirmation before passing confirm=true; then inspect per-post diffs with preview_changes, run validate, and commit only with publish(confirm=true). No match is a no-op.",
+      ),
+      inputSchema: {
+        site: SITE_ARG,
+        tag: z.string().min(1).max(30).describe(bi("要移除的标签（去除首尾空白后精确匹配，大小写敏感）", "Tag to remove (exact match after trimming, case-sensitive)")),
+        confirm: z.literal(true).describe(bi("先展示受影响文章并取得用户明确确认后才传 true", "Show affected posts and get explicit user confirmation before passing true")),
+      },
+      annotations: { ...STAGE_WRITE, destructiveHint: true, idempotentHint: false, title: "Stage tag deletion" },
+    },
+    async (args, extra) =>
+      handle(async () => {
+        const gh = await getGitHub();
+        return session.deleteTag(gh, args as DeleteTagInput, extra.signal);
       }),
   );
 

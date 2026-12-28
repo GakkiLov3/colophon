@@ -61,7 +61,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
     });
   };
 
-  const dialog = useModalFocus(open, () => {
+  const dialog = useModalFocus(open && app.remoteReady, () => {
     if (!sending) close();
   });
 

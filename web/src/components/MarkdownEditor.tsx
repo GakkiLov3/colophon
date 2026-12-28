@@ -279,8 +279,7 @@ function wrapIn(view: EditorView, before: string, after = before): boolean {
     return { from: range.from, to: range.to, insert: `${before}${selected}${after}` };
   });
   const cursor = ranges.map((range, index) => {
-    const selected = view.state.sliceDoc(range.from, range.to);
-    return EditorSelection.cursor(range.from + changes[index]!.insert.length - (selected ? after.length : 0));
+    return EditorSelection.cursor(range.from + changes[index]!.insert.length - after.length);
   });
   view.dispatch({ changes, selection: EditorSelection.create(cursor, view.state.selection.mainIndex) });
   return true;

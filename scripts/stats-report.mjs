@@ -128,10 +128,10 @@ export function parseWranglerResult(stdout) {
 }
 
 function runSql(sql) {
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+  const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
   const result = spawnSync(
-    npx,
-    ["wrangler", "d1", "execute", DATABASE, "--remote", "--json", "--command", sql],
+    pnpm,
+    ["exec", "wrangler", "d1", "execute", DATABASE, "--remote", "--json", "--command", sql],
     {
       cwd: WEB,
       encoding: "utf8",
@@ -144,7 +144,7 @@ function runSql(sql) {
   if (result.status !== 0) {
     const detail = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.trim().split("\n").slice(-4).join("\n");
     if (/not authenticated|login|authorization|OAuth/i.test(detail)) {
-      throw new Error(`wrangler is not authenticated for D1. Run \`npx wrangler login\` in web/ and retry.\n${detail}`);
+      throw new Error(`wrangler is not authenticated for D1. Run \`pnpm exec wrangler login\` in web/ and retry.\n${detail}`);
     }
     throw new Error(`wrangler d1 execute failed (exit ${result.status}).\n${detail}`);
   }

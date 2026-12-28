@@ -112,6 +112,7 @@ export function AgentConnectSection({ site }: { site: Site }) {
             id="agent-fallback-text"
             ref={fallbackRef}
             className="textarea"
+            data-autofocus
             readOnly
             value={prompt}
             rows={11}

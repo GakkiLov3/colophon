@@ -1,13 +1,16 @@
+import { t } from "../lib/i18n";
+
 export function BootSkeleton() {
   return (
-    <div className="app">
-      <header className="topbar">
+    <div className="app" aria-busy="true">
+      <span className="sr-only" role="status">{t("common.loading")}</span>
+      <header className="topbar" aria-hidden="true">
         <div className="brand">
           <span className="dot" />
           Colophon
         </div>
       </header>
-      <div className="body">
+      <div className="body" aria-hidden="true">
         <nav className="side">
           {[72, 64, 88, 70].map((width, index) => (
             <div key={index} className="skeleton" style={{ height: 34, width, marginBottom: 8, borderRadius: 9 }} />

@@ -1,5 +1,28 @@
 [
   {
+    "id": "1.0.0",
+    "version": "1.0.0",
+    "publishedAt": "2026-12-28T08:00:00Z",
+    "title": {
+      "zh": "Colophon 1.0.0：公开稳定版",
+      "en": "Colophon 1.0.0: public stable release"
+    },
+    "highlights": {
+      "zh": [
+        "MCP 增至 18 个工具：`get_site` 支持 `query` 全文搜索（标题、slug、摘要、标签、正文与译文，支持分页与暂存视图）；新增 `rename_tag` / `delete_tag` 仅暂存管理文章标签（`delete_tag` 需先展示并确认，再 `confirm=true`）；作品与笔记仍无 core 标签。新增 Claude Code / Codex / Cursor 接入教程与 `mcp/prompts/` 5 个静态工作流提示词。",
+        "工作台 1.0 审计修复：弹窗断线不再让页面保持 inert；导览折叠后 Esc 不再劫持页面；Setup 仓库占用重命名指引可达并明确说明公开仓库；History / Theme / Overview 区分加载、空态与错误并支持重试；登录 / 建站页新增跳过正文链接与正确页面标题；修复忘记 GoatCounter key 后的徽标、SEO 占位符、单语言提示、发布失败可关闭、导览 / 键盘 / 标签页文案与焦点问题；反馈路由不再携带文章 slug。",
+        "安全与供应链：`.site.json#content.profile` 限定在 `src/data/` 并在 validate / publish / agent 三层防御；`/api/token` 流式限制 16KB 请求体；CI checkout 关闭持久化凭据；升级 Vitest 4、zod 4 并固定 Wrangler 4.176.0；11 套主题依赖升级到 Astro 7（Cactus 7.3.2、其余 7.4.13），Fuwari 迁移到 Content Layer 并继续通过主题检查；用户 GitHub 默认 UA 升级。",
+        "公开材料与边界：补齐隐私政策、使用条款、`SECURITY.md`、`CONTRIBUTING.md`、`docs/FAQ.md`、issue / PR 模板与行为准则，并启用 GitHub 私密漏洞报告；明确桌面支持 Chrome / Edge（Firefox / Safari 未验证），Safari 不再显示 PWA 安装引导；统一 README / Landing 1–3 分钟发布口径与演示站标签；`PLAN.md` 仍仅本地保留。"
+      ],
+      "en": [
+        "MCP grows to 18 tools: `get_site` adds read-only `query` full-text search across title, slug, description, tags, body and translations with pagination and the staged view; new `rename_tag` and `delete_tag` (confirm=true after showing affected posts) manage post tags only and stay staged until preview, validation, user confirmation and publish(confirm=true). Projects and notes still have no core tags. Adds Claude Code / Codex / Cursor setup guides and five static workflow prompts in `mcp/prompts/`.",
+        "Workspace 1.0 audit fixes: a disconnected report dialog no longer leaves the page inert; Escape is no longer hijacked while the tour is paused; Setup reachable rename guidance and public-repository notice; History / Theme / Overview loading, empty and error states with retry; auth skip link and phase-aware page titles; fixed forgotten GoatCounter key badge, SEO placeholders, single-language hint, dismissible failed publish bar, tour/keyboard/copy/focus issues; feedback routes no longer include post slugs.",
+        "Security and supply chain: `.site.json#content.profile` is restricted to `src/data/` and defended in validate, publish and agent paths; `/api/token` streams a 16KB body cap; CI checkout disables credential persistence; upgrades to Vitest 4 and zod 4 with Wrangler pinned at 4.176.0; all 11 themes move to Astro 7 (Cactus 7.3.2, others 7.4.13) with Fuwari migrated to Content Layer and theme checks passing; GitHub user-agent default updated.",
+        "Public materials and boundaries: adds Privacy Notice, Terms, `SECURITY.md`, `CONTRIBUTING.md`, `docs/FAQ.md`, issue/PR templates and Code of Conduct, and enables GitHub private vulnerability reporting; declares desktop Chrome / Edge as verified (Firefox/Safari unverified) and removes Safari PWA install guidance; aligns README/Landing 1–3 minute publishing timing and demo labels; `PLAN.md` remains local-only."
+      ]
+    }
+  },
+  {
     "id": "0.8.2",
     "version": "0.8.2",
     "publishedAt": "2026-12-25T04:00:00Z",

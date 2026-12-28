@@ -168,6 +168,8 @@ export interface AppApi {
   themes: ThemeInfo[];
   themeCapabilities: ThemeCapabilityInfo[];
   ensureThemes: () => Promise<void>;
+  themesLoading: boolean;
+  themesError: boolean;
   pending: Change[];
   busy: string;
   error: string | null;
@@ -210,7 +212,10 @@ export interface AppApi {
   /** 仅刷新单次构建的状态并更新 lastRun，不清空待发布草稿 */
   refreshRun: (runId: number) => Promise<RunInfo | null>;
   history: PublishEntry[];
+  historyLoading: boolean;
+  historyError: string | null;
   loadHistory: () => Promise<void>;
+  dismissProgress: () => void;
   loadActivity: () => Promise<SiteActivity>;
   rollbackPlan: (sha: string) => Promise<{ plan?: RollbackPlan; error?: string }>;
   rollback: (
@@ -295,6 +300,8 @@ export function useApp(): AppApi {
   const [themes, setThemes] = useState<ThemeInfo[]>([]);
   const [themeCapabilities, setThemeCapabilities] = useState<ThemeCapabilityInfo[]>([]);
   const [themeCapabilitiesLoaded, setThemeCapabilitiesLoaded] = useState(false);
+  const [themesLoading, setThemesLoading] = useState(false);
+  const [themesError, setThemesError] = useState(false);
   const [pending, setPending] = useState<Change[]>([]);
   const [busy, setBusyRaw] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -756,16 +763,23 @@ export function useApp(): AppApi {
 
   const ensureThemes = useCallback(async () => {
     if ((themes.length > 0 && themeCapabilitiesLoaded) || !onlineRef.current) return;
-    const [listResult, catalogResult] = await Promise.allSettled([
-      themes.length > 0 ? Promise.resolve(themes) : getThemeRegistry(gh(), THEMES.owner, THEMES.repo),
-      themeCapabilitiesLoaded ? Promise.resolve(themeCapabilities) : getThemeCapabilityCatalog(gh(), THEMES.owner, THEMES.repo),
-    ]);
-    if (listResult.status === "fulfilled") setThemes(listResult.value);
-    if (catalogResult.status === "fulfilled") {
-      setThemeCapabilities(catalogResult.value);
-      setThemeCapabilitiesLoaded(true);
+    setThemesLoading(true);
+    setThemesError(false);
+    try {
+      const [listResult, catalogResult] = await Promise.allSettled([
+        themes.length > 0 ? Promise.resolve(themes) : getThemeRegistry(gh(), THEMES.owner, THEMES.repo),
+        themeCapabilitiesLoaded ? Promise.resolve(themeCapabilities) : getThemeCapabilityCatalog(gh(), THEMES.owner, THEMES.repo),
+      ]);
+      if (listResult.status === "fulfilled") setThemes(listResult.value);
+      if (catalogResult.status === "fulfilled") {
+        setThemeCapabilities(catalogResult.value);
+        setThemeCapabilitiesLoaded(true);
+      }
+      if (listResult.status === "rejected" || catalogResult.status === "rejected") setThemesError(true);
+    } finally {
+      setThemesLoading(false);
     }
-    // 主题列表或能力目录加载失败都不影响建站以外的功能；能力目录失败时保持未加载，下次进入 Theme / Setup 会重试。
+    // 主题列表或能力目录加载失败不影响建站以外的功能；失败时页面显示错误与重试，下次进入 Theme / Setup 也会重试。
   }, [themes, themeCapabilities, themeCapabilitiesLoaded, gh]);
 
   const login = useCallback(() => {
@@ -1531,6 +1545,11 @@ export function useApp(): AppApi {
     [site, gh, loadState, fail, ownsActiveLease, inspectConflict, askConflict, adoptOwnCommit],
   );
 
+  const dismissProgress = useCallback(() => {
+    if (progressRef.current?.stage !== "failed") return;
+    announceProgress(null);
+  }, [announceProgress]);
+
   const publishNow = useCallback(async () => {
     if (!site || pending.length === 0 || busyRef.current !== "") return;
     if (!requireOnline("publish")) return;
@@ -1688,13 +1707,28 @@ export function useApp(): AppApi {
   );
 
   const [history, setHistory] = useState<PublishEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const historyReqRef = useRef(0);
 
   const loadHistory = useCallback(async () => {
-    if (!site || remoteReason()) return;
+    if (!site || remoteReason()) {
+      setHistoryLoading(false);
+      return;
+    }
+    const req = ++historyReqRef.current;
+    setHistoryLoading(true);
+    setHistoryError(null);
     try {
-      setHistory(await listPublishes(gh(), site, 20));
+      const entries = await listPublishes(gh(), site, 20);
+      if (req === historyReqRef.current) setHistory(entries);
     } catch (e) {
-      fail(e);
+      if (req === historyReqRef.current) {
+        setHistoryError(e instanceof Error ? e.message : String(e));
+        fail(e);
+      }
+    } finally {
+      if (req === historyReqRef.current) setHistoryLoading(false);
     }
   }, [site, gh, fail, remoteReason]);
 
@@ -2330,6 +2364,8 @@ export function useApp(): AppApi {
     themes,
     themeCapabilities,
     ensureThemes,
+    themesLoading,
+    themesError,
     pending,
     busy,
     error,
@@ -2370,7 +2406,10 @@ export function useApp(): AppApi {
     runJobs,
     refreshRun,
     history,
+    historyLoading,
+    historyError,
     loadHistory,
+    dismissProgress,
     loadActivity,
     rollbackPlan,
     rollback,

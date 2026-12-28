@@ -406,10 +406,22 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
                   >
                     <span style={{ width: `${STAGE_WIDTH[progress.stage]}%` }} />
                   </div>
-                  {progress.stage === "failed" && progress.run && (
-                    <a className="small error-text" href={progress.run.url} target="_blank" rel="noreferrer">
-                      {t("overview.actions")} ↗
-                    </a>
+                  {progress.stage === "failed" && (
+                    <>
+                      {progress.run && (
+                        <a className="small error-text" href={progress.run.url} target="_blank" rel="noreferrer">
+                          {t("overview.actions")} ↗
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn--sm btn--ghost"
+                        aria-label={t("common.close")}
+                        onClick={app.dismissProgress}
+                      >
+                        {t("common.close")}
+                      </button>
+                    </>
                   )}
                 </>
               ) : (

@@ -13,7 +13,7 @@ import { spawn, spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const built = join(root, "mcp/dist/colophon-mcp.mjs");
 const target = process.env.COLOPHON_MCP_TARGET || join(homedir(), ".config/colophon-mcp/server.mjs");
-const EXPECTED_TOOLS = 16;
+const EXPECTED_TOOLS = 18;
 
 function fail(msg) { console.error(`mcp:sync-local: ${msg}`); process.exit(1); }
 function sha256(file) { return createHash("sha256").update(readFileSync(file)).digest("hex"); }

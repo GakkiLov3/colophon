@@ -149,8 +149,8 @@
           <span data-i18n="adminOnly">仅管理员</span>
         </div>
         <div class="top-actions">
-          <button class="btn" type="button" data-lang-toggle aria-label="Switch language">EN</button>
-          <button class="btn" type="button" data-theme-toggle aria-label="Switch theme">◐</button>
+          <button class="btn" type="button" data-lang-toggle data-i18n-aria="switchLang" aria-label="Switch language">EN</button>
+          <button class="btn" type="button" data-theme-toggle data-i18n-aria="switchTheme" aria-label="Switch theme">◐</button>
         </div>
       </header>
 
@@ -170,9 +170,9 @@
         </section>
 
         <section id="dashboard-view" class="hidden" aria-labelledby="dashboard-title">
-          <h1 id="dashboard-title" class="sr-only" data-i18n="dashboardTitle">平台访问与建站统计</h1>
+          <h1 id="dashboard-title" class="sr-only" tabindex="-1" data-i18n="dashboardTitle">平台访问与建站统计</h1>
           <div class="toolbar">
-            <div class="ranges" role="group" aria-label="统计范围">
+            <div class="ranges" role="group" data-i18n-aria="rangeLabel" aria-label="统计范围">
               <span class="ranges-label" data-i18n="rangeLabel">范围</span>
               <button class="btn range-btn" type="button" data-days="7" aria-pressed="false">7 <span data-i18n="days">天</span></button>
               <button class="btn range-btn" type="button" data-days="30" aria-pressed="true">30 <span data-i18n="days">天</span></button>
@@ -362,6 +362,9 @@
         var I18N = {
           zh: {
             title: "平台统计",
+            pageTitle: "Colophon · 平台统计",
+            switchLang: "切换语言",
+            switchTheme: "切换主题",
             adminOnly: "仅管理员",
             authTitle: "输入管理员 Token",
             authHint: "Token 只保存在当前标签页的 sessionStorage，用于读取匿名聚合访问统计。",
@@ -425,6 +428,9 @@
           },
           en: {
             title: "Platform stats",
+            pageTitle: "Colophon · Platform stats",
+            switchLang: "Switch language",
+            switchTheme: "Switch theme",
             adminOnly: "Admin only",
             authTitle: "Enter admin token",
             authHint: "The token stays only in this tab's sessionStorage and is used to read anonymous aggregate visit stats.",
@@ -505,8 +511,12 @@
         }
         function applyLang() {
           root.lang = lang === "zh" ? "zh-CN" : "en";
+          document.title = t("pageTitle");
           document.querySelectorAll("[data-i18n]").forEach(function (node) {
             node.textContent = t(node.getAttribute("data-i18n"));
+          });
+          document.querySelectorAll("[data-i18n-aria]").forEach(function (node) {
+            node.setAttribute("aria-label", t(node.getAttribute("data-i18n-aria")));
           });
           var toggle = document.querySelector("[data-lang-toggle]");
           if (toggle) toggle.textContent = lang === "zh" ? "EN" : "中";
@@ -547,6 +557,8 @@
         function showDashboard() {
           authView.classList.add("hidden");
           dashboardView.classList.remove("hidden");
+          var heading = document.getElementById("dashboard-title");
+          if (heading) heading.focus({ preventScroll: true });
         }
         function setAuthError(message) {
           authError.textContent = message || "";

@@ -246,6 +246,10 @@ describe("manifest/path/theme safety", () => {
       { ...manifest, build: { ...manifest.build, packageManager: "yarn" } },
       { ...manifest, build: { ...manifest.build, output: "../dist" } },
       { ...manifest, content: { ...manifest.content, profile: "src/data/site.json" } },
+      { ...manifest, content: { ...manifest.content, profile: ".github/workflows/deploy.yml" } },
+      { ...manifest, content: { ...manifest.content, profile: "AGENTS.md" } },
+      { ...manifest, content: { ...manifest.content, profile: ".site.json" } },
+      { ...manifest, content: { ...manifest.content, profile: "src/pages/index.astro" } },
       { ...manifest, content: { ...manifest.content, posts: ".github/workflows" } },
     ];
     for (const bad of cases) {

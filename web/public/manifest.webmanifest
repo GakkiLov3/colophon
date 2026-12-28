@@ -2,7 +2,7 @@
   "id": "/app/",
   "name": "Colophon",
   "short_name": "Colophon",
-  "description": "把你的作品变成一个自己的网站。",
+  "description": "把你的作品变成一个自己的网站。 Turn your work into a website of your own.",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "/app/",

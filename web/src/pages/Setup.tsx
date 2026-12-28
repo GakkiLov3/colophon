@@ -165,7 +165,7 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           )}
 
-          {mode === "root" && !rootAvailable && (
+          {!rootAvailable && (
             <div className="banner warn">
               <div>{t("setup.renameHint")}</div>
               <a
@@ -216,11 +216,13 @@ export function Setup({ app }: { app: AppApi }) {
             </div>
           </section>
 
+          <p className="hint" id="setup-public-note">{t("setup.publicRepoNote")}</p>
           <button
             type="button"
             className="btn btn-primary btn-lg setup-create"
             disabled={!canCreate}
             title={remoteBlockedReason}
+            aria-describedby="setup-public-note"
             onClick={() => void app.create(mode === "root" ? rootRepo : cleanName, themeId)}
           >
             {app.busy === "create" ? t("setup.creating") : t("setup.create")}
@@ -275,7 +277,16 @@ export function Setup({ app }: { app: AppApi }) {
                     </button>
                   ))}
                 </div>
-                {app.themes.length === 0 && <span className="hint">{t("theme.loadingThemes")}</span>}
+                {app.themes.length === 0 && (
+                  <span className="hint" role={app.themesError ? "alert" : "status"}>
+                    {app.themesError ? t("theme.loadingThemes") : t("theme.loadingThemesShort")}
+                    {app.themesError && (
+                      <button type="button" className="btn btn--sm btn--ghost" onClick={() => void app.ensureThemes()}>
+                        {t("common.retry")}
+                      </button>
+                    )}
+                  </span>
+                )}
                 {selectedTheme && selectedCaps.length > 0 && (
                   <div className="theme-selected-caps">
                     <p className="small"><strong>{t("theme.selectedCapabilities")}</strong> · {selectedTheme.name}</p>

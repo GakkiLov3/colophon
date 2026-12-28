@@ -195,7 +195,11 @@ export function Theme({ app }: { app: AppApi }) {
 
   const changeBlockedReason = app.remoteBlockedReason
     ?? (dirty ? t("theme.saveOptionsFirst") : null)
-    ?? (app.themes.length === 0 ? t("theme.loadingThemesShort") : null);
+    ?? (app.themes.length === 0
+      ? app.themesError
+        ? t("theme.loadingThemes")
+        : t("theme.loadingThemesShort")
+      : null);
   const openPicker = () => {
     if (app.busy !== "" || changeBlockedReason) return;
     setSwitched("");
@@ -219,7 +223,10 @@ export function Theme({ app }: { app: AppApi }) {
   })).filter((entry) => entry.items.length > 0);
 
   const preview = currentTheme ? themePreviewSrc(currentTheme) : "";
-  const currentName = currentTheme?.name ?? (activeThemeId || t("theme.loadingThemesShort"));
+  const currentName = currentTheme?.name
+    ?? (app.themesError && app.themes.length === 0
+      ? t("theme.loadingThemes")
+      : activeThemeId || t("theme.loadingThemesShort"));
   const currentRole = currentTheme ? themeRole(currentTheme, locale) : "";
   const currentDesc = currentTheme ? themeDescription(currentTheme, locale) : "";
 
@@ -228,6 +235,16 @@ export function Theme({ app }: { app: AppApi }) {
       <h1>{t("theme.title")}</h1>
       <p className="lede">{t("theme.lede")}</p>
       <p className="theme-preserve-notice" role="note">{t("theme.preserveNotice")}</p>
+      {app.themesError && (
+        <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>
+          <div className="row row--between">
+            <span className="grow">{t("theme.loadingThemes")}</span>
+            <button type="button" className="btn btn-sm" onClick={() => void app.ensureThemes()}>
+              {t("common.retry")}
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="theme-current-card" aria-labelledby="theme-current-title" data-tour="theme-current">
         <div className="theme-current-shot">

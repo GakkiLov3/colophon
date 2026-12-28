@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability / 安全问题
+    url: https://github.com/GakkiLov3/colophon/security/advisories/new
+    about: Report vulnerabilities privately through GitHub Security Advisories. Do not open a public issue with secrets or exploit details.
+  - name: Privacy Notice and Terms / 隐私政策与使用条款
+    url: https://colophonapp.pages.dev/privacy/
+    about: How Colophon handles platform analytics, browser storage and third parties.

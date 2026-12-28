@@ -92,5 +92,5 @@ test("public entry points link to privacy and terms and SECURITY.md points to pr
   assert.match(security, /security\/advisories\/new/);
   assert.match(security, /GitHub Issues/);
   assert.match(security, /best-effort/);
-  assert.match(security, /0\.8\.2/);
+  assert.match(security, /1\.0\.0/);
 });

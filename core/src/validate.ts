@@ -377,6 +377,11 @@ export function validateManifest(manifest: unknown): Issue[] {
       ".site.json#content.profile",
       "content.profile 不能指向站点设置文件 src/data/site.json。",
     );
+    need(
+      profileValue.startsWith("src/data/") && !profileValue.startsWith("src/data/site.json/"),
+      ".site.json#content.profile",
+      "content.profile 必须位于 src/data/ 下，不能指向受保护路径。",
+    );
     for (const key of ["posts", "projects", "notes"] as const) {
       const dirValue = nonEmptyString(content?.[key]) ? content[key]!.replace(/^\/+|\/+$/g, "") : "";
       if (dirValue) {

@@ -305,9 +305,12 @@ function assertAllowedPath(site: Site, path: string): void {
     ...(notesEnabled(site.manifest) && site.manifest.content.notes ? [site.manifest.content.notes] : []),
   ].map(trim);
   const profileRoot = trim(site.manifest.content.profile);
+  const safeProfileRoot = profileRoot.startsWith("src/data/")
+    && profileRoot !== "src/data/site.json"
+    && !profileRoot.startsWith("src/data/site.json/");
 
   const inDir = dirRoots.some((root) => root !== "" && path.startsWith(`${root}/`));
-  const isProfile = profileRoot !== "" && path === profileRoot;
+  const isProfile = safeProfileRoot && path === profileRoot;
   if (!inDir && !isProfile) {
     throw new CoreError("invalid_input", `Colophon 只改内容文件，不碰 ${path}。`);
   }

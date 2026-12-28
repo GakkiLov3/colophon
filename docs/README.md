@@ -9,10 +9,15 @@
 | [README.md](../README.md) / [README.zh.md](../README.zh.md) | 项目介绍、快速开始、仓库结构与当前版本 |
 | [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律、主题契约与工作台运行约定 |
 | [theme-capabilities.md](./theme-capabilities.md) | 主题能力总表：11 套主题定位、地板 vs 额外能力、选主题建议、新手四步与升级 / 恢复说明 |
-| [platform-stats.md](./platform-stats.md) | 平台匿名访问 / 建站统计（v0.8.2）：口径、365 天保留与无标识累计表、接口、D1 表、密钥、CLI、受保护看板与隐私边界；含 GoatCounter 只读补充统计与 Cloudflare Web Analytics 披露 |
+| [platform-stats.md](./platform-stats.md) | 平台匿名访问 / 建站统计（v0.8.2 起，1.0.0 沿用）：口径、365 天保留与无标识累计表、接口、D1 表、密钥、CLI、受保护看板与隐私边界；含 GoatCounter 只读补充统计与 Cloudflare Web Analytics 披露 |
 | [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
 | [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
-| [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、16 个工具、登录与安全约定 |
+| [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、18 个工具、客户端接入、静态工作流提示词、登录与安全约定 |
+| [theme-history.md](./theme-history.md) | 主题与上游来源 / 演进历史 |
+| [ACCEPTANCE.md](./ACCEPTANCE.md) | 双渠道验收规则、例外与证据要求 |
+| [FAQ.md](./FAQ.md) | 公开常见问题、浏览器支持与已知边界 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 参与贡献、本地开发与 PR 约定 |
+| [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | 行为准则摘要 |
 
 ## 设计与历史记录
 

@@ -1,6 +1,10 @@
 {
   "name": "@colophon/web",
+  "version": "1.0.0",
   "private": true,
+  "description": "Colophon landing page and browser workspace for publishing GitHub-backed personal sites.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/GakkiLov3/colophon", "directory": "web" },
   "type": "module",
   "scripts": {
     "dev": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite",
@@ -8,7 +12,7 @@
     "preview": "vite preview",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "deploy": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite build && node scripts/build-sw.mjs && npx wrangler pages deploy dist --project-name colophonapp"
+    "deploy": "node ../mcp/scripts/build-standalone.mjs public/mcp/colophon-mcp.mjs && vite build && node scripts/build-sw.mjs && wrangler pages deploy dist --project-name colophonapp"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -37,6 +41,7 @@
     "remark-stringify": "^11.0.0",
     "typescript": "^5.9.3",
     "unified": "^11.0.5",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "wrangler": "4.176.0"
   }
 }

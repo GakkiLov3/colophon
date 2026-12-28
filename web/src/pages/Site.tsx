@@ -410,29 +410,34 @@ export function Site({ app }: { app: AppApi }) {
         <h2>{t("theme.language")}</h2>
         <div className="field">
           <div className="row-between">
-            <div className="field-copy">
-              <label className="field-label" htmlFor="site-lang">{t("theme.language")}</label>
-              <span className="hint">{t("theme.languageHint")}</span>
-            </div>
+            <span className="hint grow" id="site-lang-hint">{t("theme.languageHint")}</span>
             <select
               id="site-lang"
               className="select"
               style={{ width: 180 }}
               value={lang}
               disabled={languages.length <= 1}
+              aria-label={t("theme.language")}
+              aria-describedby="site-lang-hint"
               onChange={(event) => {
                 setLang(event.target.value);
                 markDirty();
               }}
             >
-              {(languages.length > 1 ? languages : ["zh_CN"]).map((code) => (
+              {(languages.length > 1 ? languages : [languages[0] ?? "zh_CN"]).map((code) => (
                 <option key={code} value={code}>
                   {LANG_LABEL[code] ?? code}
                 </option>
               ))}
             </select>
           </div>
-          {languages.length <= 1 && <span className="hint">{t("theme.languageOnlyZh")}</span>}
+          {languages.length <= 1 && (
+            <span className="hint">
+              {t("theme.languageOnlyOne", {
+                lang: LANG_LABEL[languages[0] ?? "zh_CN"] ?? (languages[0] ?? "zh_CN"),
+              })}
+            </span>
+          )}
         </div>
       </section>
 
@@ -459,7 +464,7 @@ export function Site({ app }: { app: AppApi }) {
             id="seo-google"
             className="input mono"
             value={site.google}
-            placeholder={'<meta name="google-site-verification" content="…">'}
+            placeholder={t("seo.verificationPlaceholder")}
             onChange={(event) => {
               setSite({ ...site, google: event.target.value.trim() });
               markDirty();
@@ -474,7 +479,7 @@ export function Site({ app }: { app: AppApi }) {
             id="seo-bing"
             className="input mono"
             value={site.bing}
-            placeholder={'<meta name="msvalidate.01" content="…">'}
+            placeholder={t("seo.verificationPlaceholder")}
             onChange={(event) => {
               setSite({ ...site, bing: event.target.value.trim() });
               markDirty();
@@ -515,7 +520,7 @@ export function Site({ app }: { app: AppApi }) {
         </div>
       </section>
 
-      <section className="card stack" style={{ marginTop: 20 }}>
+      <section className="card stack" style={{ marginTop: 20 }} id="site-visits">
         <div className="section-head">
           <div className="section-head__copy">
             <h2 style={{ margin: 0 }}>{t("analytics.title")}</h2>
@@ -592,7 +597,7 @@ export function Site({ app }: { app: AppApi }) {
               onClick={() => {
                 setAnalyticsKey("");
                 setKeyDraft("");
-                setKeySaved(true);
+                setKeySaved(false);
               }}
             >
               {t("analytics.keyClear")}

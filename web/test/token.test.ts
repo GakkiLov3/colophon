@@ -44,3 +44,40 @@ test("token endpoint returns hardening headers and enforces a per-isolate rate l
   const fresh = await call("198.51.100.20", "{}");
   assert.equal(fresh.status, 400);
 });
+
+test("token endpoint rejects oversized streamed bodies without Content-Length before buffering", async () => {
+  const env = { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" };
+  let cancelled = false;
+  const chunk = new TextEncoder().encode(`{"code":"${"x".repeat(4096)}"}`);
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= 6) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const response = await onRequestPost({
+    request: new Request("https://example.com/api/token", {
+      method: "POST",
+      headers: {
+        Origin: "https://example.com",
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "198.51.100.40",
+      },
+      body,
+      duplex: "half",
+    } as RequestInit),
+    env,
+  });
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: "payload_too_large" });
+  assert.equal(cancelled, true);
+  assert.ok(sent < 6);
+});

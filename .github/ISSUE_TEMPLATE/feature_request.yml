@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a focused improvement for Colophon.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Colophon focuses on making a personal website quick to create with GitHub and Markdown. Before proposing a feature, check the [FAQ and known limitations](https://github.com/GakkiLov3/colophon/blob/main/docs/FAQ.md) and the roadmap in `PLAN.md` (maintained locally, not on GitHub).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe your situation and what currently gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like Colophon to do? Keep it as small as possible.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Scope check
+      options:
+        - label: This does not require putting an AI API key or chat model inside Colophon.
+          required: true
+        - label: This does not require a Colophon-hosted database or proxy for user analytics.
+          required: true

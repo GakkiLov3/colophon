@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Colophon, a theme, or the MCP server is not working as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Do not paste tokens, secrets, `.env` files, private data or student work.** Security vulnerabilities belong in [Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new), not here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Landing page
+        - Studio workspace
+        - Theme or published site
+        - MCP server
+        - Privacy / Terms / docs
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Colophon version
+      placeholder: shown in the changelog / MCP --version
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: e.g. Chrome 131 on macOS 15; for MCP, client and Node version
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, expected result, actual result. You can use a public demo site or a throwaway test repository.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove tokens, cookies, private repository names or personal data first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed tokens, secrets and private data.
+          required: true
+        - label: I am not reporting a security vulnerability in public (see SECURITY.md).
+          required: true

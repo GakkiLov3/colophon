@@ -52,6 +52,40 @@ function checkRateLimit(request: Request): number | null {
   return null;
 }
 
+async function readBodyText(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; status: number }> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413 };
+  if (!request.body) return { ok: true, text: "" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, status: 400 };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
   // 只接受同源请求：这个端点只服务于我们自己的页面。
   const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
@@ -66,19 +100,11 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     return json({ error: "invalid_content_type" }, 415);
   }
 
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    return json({ error: "payload_too_large" }, 413);
+  const body = await readBodyText(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return json({ error: body.status === 413 ? "payload_too_large" : "invalid_body" }, body.status);
   }
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
-    return json({ error: "invalid_body" }, 400);
-  }
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return json({ error: "payload_too_large" }, 413);
-  }
+  const raw = body.text;
   let code: unknown;
   try {
     ({ code } = JSON.parse(raw) as { code?: unknown });

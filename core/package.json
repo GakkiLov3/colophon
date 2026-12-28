@@ -1,7 +1,10 @@
 {
   "name": "@colophon/core",
-  "version": "0.8.2",
+  "version": "1.0.0",
   "private": true,
+  "description": "Pure TypeScript content, validation, theme and GitHub publishing core for Colophon.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/GakkiLov3/colophon", "directory": "core" },
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -19,8 +22,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "tsx": "^4.19.2",
     "typescript": "^5.9.3",
-    "vitest": "^2.1.9",
-    "tsx": "^4.19.2"
+    "vitest": "^4.1.12"
   }
 }

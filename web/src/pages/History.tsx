@@ -233,7 +233,18 @@ export function History({ app }: { app: AppApi }) {
         </div>
       )}
 
-      {app.history.length === 0 ? (
+      {app.historyLoading ? (
+        <p className="hint" role="status" data-tour="history-list">{t("common.loading")}</p>
+      ) : app.historyError && app.remoteReady ? (
+        <div className="banner bad" role="alert" data-tour="history-list">
+          <div className="row row--between">
+            <span className="grow">{t("history.loadFailed")}</span>
+            <button type="button" className="btn btn-sm" onClick={() => void app.loadHistory()}>
+              {t("common.retry")}
+            </button>
+          </div>
+        </div>
+      ) : app.history.length === 0 ? (
         <p className="hint" role={!app.remoteReady ? "status" : undefined} data-tour="history-list">
           {!app.remoteReady
             ? app.online

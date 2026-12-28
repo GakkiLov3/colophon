@@ -293,7 +293,7 @@ export async function getRunJobs(
 export type RunStage = "queued" | "building" | "deploying" | "done" | "failed" | "cancelled";
 
 /**
- * 把「build / deploy 两个 job」压成一个学生看得懂的阶段。
+ * 把「build / deploy 两个 job」压成一个用户看得懂的阶段。
  * 顶层 run.status 会在 build 完成、deploy 排队时短暂回到 queued，别直接用它显示进度。
  */
 export function runStage(run: RunInfo, jobs: RunJob[]): RunStage {
