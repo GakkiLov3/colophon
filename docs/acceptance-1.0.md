@@ -26,7 +26,7 @@
 ## 3. 本地门禁
 
 - `pnpm verify`（最终本地运行，2026-12-28 16:24 UTC 左右）：exit 0；Core 314 tests（26 files）、MCP **91** tests、Web **184** tests；typecheck / strict unused / build / SW `colophon-shell-308f56b48822` / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
-- 本地 `colophon`: HEAD `a8ee21f`（包含 `2e67e7d`、`84afe96`、`6f34140`）；`colophon-themes`: HEAD `196fdda`（含 `d6853c0`、`1b047c3`、`4f5bf52`）。App CI：`2e67e7d` run `52253833752`、`84afe96` run `52255965814`、`6f34140` run `52256182945` 均 success；Themes CI：`4f5bf52` run `52255894148` success。`a8ee21f` 的 App CI 以仓库最终状态为准（提交后触发）；本地门禁已全部通过。
+- 本地 `colophon`: HEAD `a8ee21f`（包含 `2e67e7d`、`84afe96`、`6f34140`）；`colophon-themes`: HEAD `196fdda`（含 `d6853c0`、`1b047c3`、`4f5bf52`）。App CI：`2e67e7d` run `52253833752`、`84afe96` run `52255965814`、`6f34140` run `52256182945`、`a8ee21f` run `52256654771`、`f0e1fbe` run `52256780147` 均 success；Themes CI：`4f5bf52` run `52255894148`、`196fdda` run `52256553863` 均 success。
 - Landing 手工门禁：`copy-lint dist/index.html --kind software` 0 FAIL / 0 WARN（仅 INFO）；layout 1440×900 `no findings`；390×844 仅已登记的 `hero-fold` waiver。
 - `colophon-themes`：`pnpm sync:kit:check` 通过；`pnpm check:theme all` 12/12 PASS；Fuwari `astro check` 0 errors / 0 warnings；各主题 `pnpm audit --prod` 0 critical、0 high。
 - MCP 本地同步：`pnpm mcp:sync-local` → `~/.config/colophon-mcp/server.mjs`，version 1.0.0，18 tools。真实 stdio 只读检查：`get_site` `GakkiLov3/colophon-demo` / Fuwari；`validate` `ok:true, errors:0, warnings:0, issues:[], pending:[]`。
@@ -60,5 +60,5 @@ Reviewer 会话 `ses_d444c2ae8ffeADw7xtEfMomaXj`（只读）：
 ## 6. 未完成 / 边界
 
 - **G1 待用户提供专用全新 GitHub 测试账号**：需在真实生产环境由该账号完成 登录 → 建站（首次 OAuth / 仓库 / Pages）→ 写内容 → 发布 → 上线 → 更新 → 回退，并记录证据；在此之前不得声称 1.0 全链路验收通过，也不打 `v1.0.0` tag。
-- 待办：取得专用账号后完成 G1（含 Chrome + Edge 验收；本机未安装 Edge，需可用环境）；回写 G1 证据与最终 CI；创建 `v1.0.0` annotated tag 与 GitHub Release。
+- 待办：取得专用账号后完成 G1（含 Chrome + Edge 验收；本机未安装 Edge，需可用环境）；回写 G1 证据；创建 `v1.0.0` annotated tag 与 GitHub Release。
 - 已记录边界：Chrome + Edge 为支持范围，Firefox / Safari 未验证（本机未安装 Edge，最终全链路验收需在 Edge 可用环境补测）；Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；manifest `lang` 保持默认主语言 `zh-CN`（description 中英双语）；主仓 `pnpm audit` 当前 0 个已知漏洞。
