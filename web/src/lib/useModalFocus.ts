@@ -29,14 +29,15 @@ function syncBackgroundInert(): void {
 export function lockModalBackground(node: HTMLElement | null): () => void {
   if (typeof document === "undefined" || !node) return () => {};
   const chain = new Set<HTMLElement>();
-  let current: HTMLElement | null = node;
-  while (current) {
+  chain.add(node);
+  const ancestors: HTMLElement[] = [];
+  for (let current = node.parentElement; current; current = current.parentElement) {
     chain.add(current);
+    ancestors.push(current);
     if (current === document.body) break;
-    current = current.parentElement;
   }
   const changes: { el: HTMLElement; inert: boolean }[] = [];
-  for (const ancestor of chain) {
+  for (const ancestor of ancestors) {
     for (const child of Array.from(ancestor.children)) {
       if (!(child instanceof HTMLElement) || chain.has(child)) continue;
       const el = child as HTMLElement & { inert?: boolean };
