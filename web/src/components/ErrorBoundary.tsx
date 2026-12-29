@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reloadAfterRenderFailure } from "../lib/pwa";
 
 interface Props {
   children: ReactNode;
@@ -31,7 +32,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <br />
             The workspace failed to render. Your site content was not changed. Reload to try again.
           </p>
-          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+          <button type="button" className="btn btn-primary" onClick={() => void reloadAfterRenderFailure()}>
             重新加载 / Reload
           </button>
         </div>

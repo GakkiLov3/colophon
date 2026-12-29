@@ -8,7 +8,7 @@ import {
   isAllowedPrecacheEntry,
   PRECACHE_FORBIDDEN_PATHS,
 } from "./sw-policy.mjs";
-import { buildServiceWorkerSource } from "./sw-source.mjs";
+import { buildServiceWorkerSource, SERVICE_WORKER_VERSION } from "./sw-source.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(process.env.COLOPHON_DIST_DIR || path.join(here, "..", "dist"));
@@ -78,6 +78,7 @@ for (const entry of entries) {
 }
 
 const hash = createHash("sha256");
+hash.update(`sw:${SERVICE_WORKER_VERSION}\0`);
 for (const entry of entries) {
   hash.update(entry);
   hash.update("\0");

@@ -173,6 +173,35 @@ export async function promptInstall(): Promise<"accepted" | "dismissed" | "unava
   }
 }
 
+/**
+ * 渲染崩溃（常见于旧壳缓存了坏资源）时的恢复刷新：若有等待中的新 SW，先激活它再刷新，
+ * 否则单纯 reload 仍会被旧 SW 接管而反复崩溃。
+ */
+export async function reloadAfterRenderFailure(): Promise<void> {
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/app/");
+      const waiting = reg?.waiting;
+      if (waiting) {
+        waiting.postMessage({ type: "SKIP_WAITING" });
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
+          window.setTimeout(finish, 1500);
+        });
+      }
+    } catch {
+      // 拿不到注册信息时退回普通刷新。
+    }
+  }
+  window.location.reload();
+}
+
 /** 用户确认更新后调用；不会自动 reload 或丢弃未保存表单。 */
 export async function applyUpdate(): Promise<boolean> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return false;

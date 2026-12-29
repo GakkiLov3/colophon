@@ -185,6 +185,10 @@ class FakeCache {
     this.map.set(k, value);
     return value;
   }
+  async delete(key: unknown) {
+    const k = typeof key === "string" ? key : new URL((key as { url: string }).url).pathname;
+    return this.map.delete(k);
+  }
 }
 
 function loadGeneratedSw(fetchImpl: (request: unknown, init?: unknown) => Promise<unknown>) {
@@ -302,34 +306,86 @@ test("generated SW bypasses non-GET, credentials, API, OAuth queries, cross-orig
 
 test("generated SW serves hashed precache assets offline and falls back to cached shell", async () => {
   const networkCalls: string[] = [];
-  let offline = true;
+  let offline = false;
   const sw = loadGeneratedSw(async (request) => {
-    const url = (request as { url: string }).url;
+    const url = typeof request === "string" ? request : (request as { url: string }).url;
     networkCalls.push(url);
-    if (url.endsWith("/assets/not-precached.js")) return { body: "network-js" };
     if (offline) throw new Error("offline");
-    return { ok: true, status: 200, type: "basic", body: "network" };
+    return {
+      ok: true,
+      status: 200,
+      type: "basic",
+      headers: new Headers({
+        "content-type": url.endsWith(".js")
+          ? "application/javascript"
+          : url.endsWith(".html")
+            ? "text/html; charset=utf-8"
+            : "application/octet-stream",
+      }),
+      body: `network:${url}`,
+    };
   });
   await sw.fire("install", {});
+  networkCalls.length = 0;
+  offline = true;
 
   const asset = await sw.fire("fetch", {
     request: fakeRequest("https://colophonapp.pages.dev/assets/app-new.js"),
   });
   assert.equal(asset.respondedWith, true);
-  assert.deepEqual(asset.response, { body: "cached:/assets/app-new.js" });
+  assert.equal(asset.respondedWith, true);
+  assert.equal((asset.response as { body: string }).body, "network:/assets/app-new.js");
   assert.deepEqual(networkCalls, [], "precache hit must not hit the network");
 
   const shell = await sw.fire("fetch", {
     request: fakeRequest("https://colophonapp.pages.dev/app/", { mode: "navigate" }),
   });
   assert.equal(shell.respondedWith, true);
-  assert.deepEqual(shell.response, { body: "cached:/app/index.html" });
+  assert.equal((shell.response as { body: string }).body, "network:/app/index.html");
 
   const other = await sw.fire("fetch", {
     request: fakeRequest("https://colophonapp.pages.dev/assets/not-precached.js"),
   });
   assert.equal(other.respondedWith, false);
   assert.equal(networkCalls.some((url) => url.endsWith("/assets/not-precached.js")), false);
+});
+
+test("generated SW rejects HTML fallbacks during precache and heals a poisoned asset entry", async () => {
+  const html = () => ({
+    ok: true,
+    status: 200,
+    type: "basic",
+    headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+    body: "<!doctype html>",
+  });
+  const js = (body: string) => ({
+    ok: true,
+    status: 200,
+    type: "basic",
+    headers: new Headers({ "content-type": "application/javascript" }),
+    body,
+  });
+
+  // 资源还没传播到所有边缘节点时，Pages 会对 .js 返回 200 text/html；install 必须失败且不留坏缓存。
+  const failing = loadGeneratedSw(async () => html());
+  await assert.rejects(() => failing.fire("install", {}));
+  assert.equal(failing.store.has("colophon-shell-new123"), false);
+
+  // 已被 HTML 污染的缓存条目在下次请求时丢弃并重新拉取正确资源。
+  const sw = loadGeneratedSw(async (request) => {
+    const url = typeof request === "string" ? request : (request as { url: string }).url;
+    if (url.includes("/assets/app-new.js")) return js("good-js");
+    return html();
+  });
+  await sw.fire("install", {});
+  const cache = sw.store.get("colophon-shell-new123")!;
+  cache.map.set("/assets/app-new.js", html());
+  const healed = await sw.fire("fetch", {
+    request: fakeRequest("https://colophonapp.pages.dev/assets/app-new.js"),
+  });
+  assert.equal(healed.respondedWith, true);
+  assert.equal((healed.response as { body: string }).body, "good-js");
+  assert.equal((cache.map.get("/assets/app-new.js") as { body: string }).body, "good-js");
 });
 
 test("generated SW never writes new deployment HTML into the old shell cache (H-01 regression)", async () => {
@@ -363,9 +419,9 @@ test("generated SW never writes new deployment HTML into the old shell cache (H-
 
   // 随后断网回退仍返回旧壳（与旧缓存资源同版本）。
   const off = loadGeneratedSw(async () => { throw new Error("offline"); });
-  await off.fire("install", {});
-  const oldCache = off.store.get("colophon-shell-new123")!;
+  const oldCache = new FakeCache();
   oldCache.map.set("/app/index.html", { body: "old-deployment-shell" });
+  off.store.set("colophon-shell-new123", oldCache);
   const offline = await off.fire("fetch", {
     request: fakeRequest("https://colophonapp.pages.dev/app/", { mode: "navigate" }),
   });

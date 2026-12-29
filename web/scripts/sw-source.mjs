@@ -1,3 +1,6 @@
+/** 模板行为变化时递增，让 cacheName 跟着更新（否则同内容构建的坏缓存无法被替换）。 */
+export const SERVICE_WORKER_VERSION = 2;
+
 /** 生成独立的 Service Worker 源码；build-sw 与测试共用同一份模板。 */
 export function buildServiceWorkerSource({ cacheName, entries }) {
   const PRECACHE = JSON.stringify(entries, null, 2);
@@ -8,9 +11,52 @@ const SHELL = "/app/index.html";
 const PRECACHE = ${PRECACHE};
 const PRECACHE_SET = new Set(PRECACHE);
 
+function normalizeType(response) {
+  try {
+    return String(response && response.headers && response.headers.get ? response.headers.get("content-type") || "" : "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+// SPA 回退会把缺失的资源路径以 200 text/html 返回；预缓存必须拒收，否则动态 import 会拿到 HTML。
+function isValidPrecacheResponse(pathname, response) {
+  if (!response || response.ok === false) return false;
+  const type = normalizeType(response);
+  if (!type) return true;
+  if (pathname.endsWith(".html")) return type.includes("text/html");
+  if (type.includes("text/html")) return false;
+  if (pathname.endsWith(".js")) return type.includes("javascript");
+  if (pathname.endsWith(".css")) return type.includes("text/css");
+  if (pathname.endsWith(".json") || pathname.endsWith(".webmanifest")) return type.includes("json");
+  if (pathname.endsWith(".svg")) return type.includes("image/svg+xml");
+  return true;
+}
+
+function cloneResponse(response) {
+  return response && typeof response.clone === "function" ? response.clone() : response;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)),
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        await Promise.all(
+          PRECACHE.map(async (entry) => {
+            const pathname = new URL(entry, self.location.origin).pathname;
+            const response = await fetch(entry, { cache: "reload" });
+            if (!isValidPrecacheResponse(pathname, response)) {
+              throw new Error("invalid precache response: " + entry);
+            }
+            await cache.put(entry, cloneResponse(response));
+          }),
+        );
+      } catch (error) {
+        await caches.delete(CACHE_NAME);
+        throw error;
+      }
+    })(),
   );
 });
 
@@ -59,8 +105,11 @@ async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const key = new URL(request.url).pathname;
   const cached = await cache.match(key);
-  if (cached) return cached;
-  return fetch(request);
+  if (cached && isValidPrecacheResponse(key, cached)) return cached;
+  if (cached) await cache.delete(key);
+  const fresh = await fetch(request);
+  if (isValidPrecacheResponse(key, fresh)) await cache.put(key, cloneResponse(fresh));
+  return fresh;
 }
 
 self.addEventListener("fetch", (event) => {
