@@ -1,7 +1,7 @@
 import { encodeRefPath, GitHub, repoApiPath } from "./github";
 import { CoreError } from "./errors";
 import { groupPostEntries, groupProjectEntries, jsonObjectProblem, notesEnabled, parseNote, parsePostFile, parseProfile, parseProjectFile, sortNotes } from "./content";
-import { getLatestRun } from "./runs";
+import { getLatestRunForHead } from "./runs";
 import { parseManifestText } from "./validate";
 import type { Site, SiteState } from "./types";
 
@@ -454,7 +454,7 @@ export async function loadSiteState(
   const profileProblem = jsonObjectProblem(profileRaw);
   if (profileProblem) broken.push({ path: profileDir, reason: `${profileDir} ${profileProblem}` });
 
-  const lastRun = await getLatestRun(gh, owner, repo, branch).catch(() => null);
+  const lastRun = await getLatestRunForHead(gh, owner, repo, branch, headSha);
 
   const state: SiteState = {
     site,

@@ -19,7 +19,7 @@ import {
   notesEnabled,
   sortNotes,
 } from "./content";
-import { getLatestRun } from "./runs";
+import { getLatestRunForHead, waitForCommitRunAppear } from "./runs";
 import { commitChanges, commitChangesDetailed, type CommitOptions, type CommitResult, type FileChange } from "./publish";
 import { getBranchHead } from "./concurrency";
 import { getThemeFiles, getThemePaths, getThemeRegistry, type ThemeInfo } from "./themes";
@@ -361,12 +361,19 @@ export async function createSite(gh: GitHub, options: CreateSiteOptions): Promis
 
     await enablePages(gh, user.login, options.repoName);
 
-    await commitChanges(
+    const committed = await commitChanges(
       gh,
       { owner: user.login, repo: options.repoName, branch: repo.default_branch },
       changes,
       `colophon: apply theme ${theme.id}`,
     );
+    // 模板生成的 Initial commit 也会触发一次空的部署 workflow（deploy 跳过）；等主题提交自己的 run
+    // 出现在列表里再返回，避免建站后的首次读取把旧 run 当成新站已发布。
+    await waitForCommitRunAppear(gh, {
+      owner: user.login,
+      repo: options.repoName,
+      commitSha: committed.commitSha,
+    });
   } catch (error) {
     // 本次调用新建的公开仓库尚未写入主题就失败：尽力回滚，避免留下同名半成品阻断重试。
     if (!reuseExisting) {
@@ -851,10 +858,9 @@ export async function updateOptions(
 }
 
 export async function getSite(gh: GitHub, site: Site): Promise<SiteState> {
-  const lastRun = await getLatestRun(gh, site.owner, site.repo, site.branch).catch(() => null);
-
   // 必须固定 HEAD：拿不到当前提交就 fail-closed，不能产出没有 headSha 的可写状态。
   const headSha = await getBranchHead(gh, site);
+  const lastRun = await getLatestRunForHead(gh, site.owner, site.repo, site.branch, headSha);
 
   // 一次 GraphQL 拿全部内容；失败再退回 REST
   const fast = await getSiteStateGraphQL(gh, site, lastRun, headSha);

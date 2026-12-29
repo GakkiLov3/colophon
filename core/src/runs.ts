@@ -130,6 +130,23 @@ export async function getLatestRun(
   return first ? mapRun(first) : null;
 }
 
+/**
+ * 读取站点的最近发布：优先当前 HEAD 的 run，再退回最新 run。
+ * Actions 列表在刚提交后可能短暂先返回上一条 commit 的 run；若直接采用会把旧 run 当成新发布。
+ */
+export async function getLatestRunForHead(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  branch: string | undefined,
+  headSha: string,
+): Promise<RunInfo | null> {
+  const latest = await getLatestRun(gh, owner, repo, branch).catch(() => null);
+  if (latest?.sha === headSha) return latest;
+  const headRun = await getRunForCommit(gh, owner, repo, headSha).catch(() => null);
+  return headRun ?? latest;
+}
+
 export async function getRun(gh: GitHub, owner: string, repo: string, runId: number): Promise<RunInfo> {
   const raw = await gh.request<RawRun>("GET", `/repos/${owner}/${repo}/actions/runs/${runId}`);
   return mapRun(raw);
@@ -158,6 +175,34 @@ export async function getRunForCommit(
     if (rawRuns.length < perPage) break;
   }
   return null;
+}
+
+export interface WaitForCommitRunAppearOptions {
+  owner: string;
+  repo: string;
+  commitSha: string;
+  intervalMs?: number;
+  timeoutMs?: number;
+}
+
+/** 等这个 commit 的部署 run 出现在 Actions 列表里（不等它跑完）；查询失败或超时返回 null，不阻断调用方。 */
+export async function waitForCommitRunAppear(
+  gh: GitHub,
+  options: WaitForCommitRunAppearOptions,
+): Promise<RunInfo | null> {
+  const interval = options.intervalMs ?? 1000;
+  const deadline = Date.now() + (options.timeoutMs ?? 15_000);
+  for (;;) {
+    try {
+      const run = await getRunForCommit(gh, options.owner, options.repo, options.commitSha);
+      if (run) return run;
+    } catch {
+      return null;
+    }
+    const left = deadline - Date.now();
+    if (left <= 0) return null;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(interval, left)));
+  }
 }
 
 export interface WaitForCommitRunOptions {

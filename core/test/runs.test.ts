@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getRunForCommit, waitForCommitRun } from "../src/runs";
+import { getLatestRunForHead, getRunForCommit, waitForCommitRun, waitForCommitRunAppear } from "../src/runs";
 import { makeGitHub } from "./helpers";
 
 const run = (sha: string, status = "completed", conclusion: string | null = "success") => ({
@@ -25,6 +25,65 @@ describe("runs", () => {
     const matched = await getRunForCommit(gh, "student", "site", "oldsha02");
     expect(matched?.id).toBe(2);
     expect(await getRunForCommit(gh, "student", "site", "missing")).toBeNull();
+  });
+
+  it("prefers the run for the current HEAD over a stale latest-run response", async () => {
+    const { gh } = makeGitHub((call) => {
+      if (call.path.includes("/actions/workflows?")) return { status: 404, body: {} };
+      if (call.path.includes("/actions/runs?") && call.path.includes("per_page=50")) {
+        return { body: { workflow_runs: [run("oldsha01"), run("headsha1", "in_progress", null)] } };
+      }
+      if (call.path.includes("/actions/runs?")) {
+        return { body: { workflow_runs: [run("oldsha01")] } };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const picked = await getLatestRunForHead(gh, "student", "site", "main", "headsha1");
+    expect(picked?.status).toBe("in_progress");
+    expect(picked?.sha).toBe("headsha1");
+
+    const fallback = makeGitHub((call) => {
+      if (call.path.includes("/actions/workflows?")) return { status: 404, body: {} };
+      if (call.path.includes("/actions/runs?")) return { body: { workflow_runs: [run("oldsha01")] } };
+      return { status: 404, body: {} };
+    }).gh;
+    expect((await getLatestRunForHead(fallback, "student", "site", "main", "headsha1"))?.sha).toBe("oldsha01");
+  });
+
+  it("waits for the commit's run to appear without waiting for it to finish", async () => {
+    let polls = 0;
+    const { gh } = makeGitHub((call) => {
+      if (call.path.includes("/actions/runs?")) {
+        polls += 1;
+        return polls < 3
+          ? { body: { workflow_runs: [run("othersha01")] } }
+          : { body: { workflow_runs: [run("abc99", "in_progress", null)] } };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const appeared = await waitForCommitRunAppear(gh, {
+      owner: "student",
+      repo: "site",
+      commitSha: "abc99",
+      intervalMs: 1,
+      timeoutMs: 1000,
+    });
+    expect(polls).toBeGreaterThanOrEqual(3);
+    expect(appeared?.id).toBe(99);
+    expect(appeared?.status).toBe("in_progress");
+
+    const missing = makeGitHub(() => ({ status: 404, body: {} })).gh;
+    expect(
+      await waitForCommitRunAppear(missing, {
+        owner: "student",
+        repo: "site",
+        commitSha: "abc99",
+        intervalMs: 1,
+        timeoutMs: 50,
+      }),
+    ).toBeNull();
   });
 
   it("waits for the run to appear, then to finish", async () => {
