@@ -130,7 +130,7 @@ test("events endpoint upserts daily views and requires SELECT-backed allowlisted
   assert.equal((await onEvents({ request: post("/api/events", { event: "app_route", route: "overview" }), env })).status, 204);
   assert.equal((await onEvents({ request: post("/api/events", { event: "landing_view" }, { "CF-Connecting-IP": "203.0.113.11" }), env })).status, 204);
 
-  const rows = db.raw.prepare("SELECT event, route, views FROM visit_daily ORDER BY event, route, visitor").all() as {
+  const rows = db.raw.prepare("SELECT event, route, views FROM visit_daily ORDER BY event, route, views").all() as {
     event: string;
     route: string;
     views: number;
