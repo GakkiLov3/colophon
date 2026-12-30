@@ -69,6 +69,7 @@ export type IssueResult =
   | { ok: false; message: string };
 import { setAnalyticsKey } from "./analytics";
 import { submitFeedbackIssue, type IssueRequest } from "./feedback-submit";
+import { fetchStarred, putStar, type StarRequest } from "./star";
 import { clearAllCache, clearCache, readCache, writeCache } from "./cache";
 import {
   adoptBaseAfterOwnCommit,
@@ -259,6 +260,8 @@ export interface AppApi {
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
   submitFeedback: (title: string, body: string) => Promise<IssueResult>;
+  checkStarred: () => Promise<boolean | null>;
+  starRepository: () => Promise<{ ok: boolean }>;
 }
 
 export interface RollbackPrompt {
@@ -2448,6 +2451,17 @@ export function useApp(): AppApi {
     [gh, remoteBlockedMessage],
   );
 
+  const checkStarred = useCallback(async (): Promise<boolean | null> => {
+    const request: StarRequest = (method, path, payload) => gh().request(method, path, payload);
+    return fetchStarred(request);
+  }, [gh]);
+
+  const starRepository = useCallback(async (): Promise<{ ok: boolean }> => {
+    if (!requireOnline("publish")) return { ok: false };
+    const request: StarRequest = (method, path, payload) => gh().request(method, path, payload);
+    return putStar(request);
+  }, [gh, requireOnline, remoteBlockedMessage]);
+
   const applyPendingSnapshot = useCallback(
     (target: SiteRef, changes: Change[], baseSha: string | null) => {
       const active = siteRef.current;
@@ -2924,6 +2938,8 @@ export function useApp(): AppApi {
     closeRollbackPrompt,
     createIssue,
     submitFeedback,
+    checkStarred,
+    starRepository,
   };
 }
 

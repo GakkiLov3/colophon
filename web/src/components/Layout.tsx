@@ -4,6 +4,7 @@ import { goToField } from "../lib/focus-field";
 import { SiteSwitcher } from "./SiteSwitcher";
 import { AccountMenu } from "./AccountMenu";
 import { HelpButton } from "./HelpButton";
+import { StarButton } from "./StarButton";
 import { t, type Locale } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
@@ -280,6 +281,7 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
         </a>
         {site && <SiteSwitcher app={app} site={site} />}
         <span className="spacer" />
+        <StarButton app={app} online={online} />
         <HelpButton progress={tourProgress} onStart={onStartTour} blockedReason={tourBlockedReason} />
         <AccountMenu
           app={app}

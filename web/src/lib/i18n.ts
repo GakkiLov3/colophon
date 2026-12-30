@@ -984,6 +984,13 @@ const dict = {
     "This prompt only contains your site address and instructions; it has no credentials. Paste it and let the agent guide the connection.",
   ],
   "agent.fallbackLabel": ["提示词", "Prompt"],
+  "star.button": ["给 Colophon 点个 Star", "Star Colophon on GitHub"],
+  "star.hint": [
+    "喜欢 Colophon 的话，给主仓点个 Star 支持一下；点完这个图标就不再出现。",
+    "Enjoying Colophon? Star the repo to support it — this icon disappears once you've starred.",
+  ],
+  "star.working": ["正在点亮 Star…", "Starring…"],
+  "star.failed": ["没能点上 Star，再试一次？", "Couldn't star just now — try again?"],
   "feedback.button": ["反馈", "Feedback"],
   "feedback.eyebrow": ["意见反馈", "Feedback"],
   "feedback.title": ["告诉我们哪里可以更好", "Tell us how we can do better"],
