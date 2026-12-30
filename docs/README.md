@@ -15,7 +15,8 @@
 | [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、18 个工具、客户端接入、静态工作流提示词、登录与安全约定 |
 | [theme-history.md](./theme-history.md) | 主题与上游来源 / 演进历史 |
 | [ACCEPTANCE.md](./ACCEPTANCE.md) | 双渠道验收规则、例外与证据要求 |
-| [FAQ.md](./FAQ.md) | 公开常见问题、浏览器支持与已知边界 |
+| [FAQ.md](./FAQ.md) | 公开常见问题、浏览器支持、旧站升级到 1.0 与已知边界 |
+| [operations-runbook.md](./operations-runbook.md) | 维护者运维：发布一致性核对、Cloudflare Pages 回滚、GitHub revert、tag / dirty 部署排查、OAuth 与 secrets 轮换、监控告警与故障沟通、1.0 首周巡检 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 参与贡献、本地开发与 PR 约定 |
 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | 行为准则摘要 |
 

@@ -1,0 +1,251 @@
+# Colophon 运维 Runbook（1.0）
+
+面向维护者的生产运维手册：发布一致性、回滚、密钥轮换、监控告警、故障沟通与首周巡检。本文可公开，**不包含任何 secret 值**；所有 token / secret 只放在 Cloudflare Pages 项目、本地 `.dev.vars` 或 GoatCounter 账户中，不写入仓库、文档、日志或 Issue。
+
+## 0. 生产环境与关键入口
+
+| 项 | 值 |
+|---|---|
+| 生产站点 | `https://colophonapp.pages.dev`（Landing `/`，工作台 `/app/`） |
+| 托管 | Cloudflare Pages 项目 `colophonapp`（`web/wrangler.toml`，输出 `web/dist`） |
+| 源码 | GitHub `GakkiLov3/colophon`，分支 `main`；主题在独立仓库 `GakkiLov3/colophon-themes` |
+| Pages Functions | `/api/token`（OAuth code 交换）、`/api/events`、`/api/site-created`、`/api/stats`（管理看板用 `STATS_ADMIN_TOKEN`） |
+| D1 | 绑定 `STATS_DB` → `colophon-stats`（匿名聚合，每日行 365 天懒清理） |
+| 关键路径 | `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/app/sw.js`、`/mcp/colophon-mcp.mjs` |
+| OAuth 回调 | GitHub OAuth App 的 Authorization callback URL：`https://colophonapp.pages.dev/`；scope `public_repo` |
+| 管理看板 | `https://colophonapp.pages.dev/admin/stats/`（只读，token 只存当前标签页 `sessionStorage`） |
+| 健康检查工作流 | `.github/workflows/healthcheck.yml` → `scripts/healthcheck.mjs` |
+| 发布核对脚本 | `scripts/verify-release.mjs`（`pnpm verify:release`） |
+
+## a. 正常发布与发布一致性核对（RC-06）
+
+**发布顺序：** 干净工作树 → 提交并 push `main`（不 force push）→ App CI 全绿（同一 SHA）→ Cloudflare Pages 部署同一 SHA → 用同 SHA 的本地构建跑发布核对 → 创建 `v1.0.0` annotated tag → 创建 GitHub Release → 核对 tag 与 Release。
+
+### 发布前清单
+
+- [ ] `git status --short` 为空，无未提交 / 未跟踪文件（尤其不要用 dirty 工作树构建或部署；`.alma/` 等本地目录不入库）。
+- [ ] `git fetch origin && git log --oneline origin/main..HEAD` 确认待推提交符合预期；本地分支不领先 `origin/main` 未说明的提交。
+- [ ] 版本号、`web/public/changelog.json` 首条、`docs/acceptance-1.0.md` 已同步到待发布 SHA。
+- [ ] 本地门禁 `pnpm verify` 全绿；`git diff --stat` 只含预期文件，无 secret。
+
+### 推送与核对
+
+```bash
+git push origin main
+gh run list --workflow ci.yml --limit 5          # 确认该 SHA 的 App CI 为 success
+gh run watch <run-id>                            # 如需等待
+
+# 从与线上相同的干净 SHA 构建本地 dist（不要复用旧 dist）
+git status --short                               # 必须为空
+pnpm --filter @colophon/web build
+node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
+# 或：pnpm verify:release --sha "$(git rev-parse HEAD)"
+```
+
+`scripts/verify-release.mjs` 为只读脚本，不会 push / tag / deploy。它接受：
+
+- `--sha <sha>`：本次核对的提交（默认 `git rev-parse HEAD`），请确保本地 `dist` 由该 SHA 构建。
+- `--dist <dir>`：本地构建目录（默认 `web/dist`）。
+- `--base <url>`：核对地址（默认 `https://colophonapp.pages.dev`；也可指向 `https://<deployment-hash>.colophonapp.pages.dev`）。
+- `--timeout <ms>`：单请求超时（默认 `15000`）。
+
+脚本检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/app/sw.js` 均返回 200 且含基本标记；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 为 `1.0.0`。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。
+
+确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），然后再做：
+
+```bash
+git tag -a v1.0.0 -m "Colophon 1.0.0"
+git push origin v1.0.0
+gh release create v1.0.0 --title "v1.0.0" --notes-file <release-notes.md>
+gh release view v1.0.0
+git ls-remote --tags origin | grep v1.0.0
+```
+
+Release 至少包含中英文摘要、验收链接（`docs/acceptance-1.0.md`）与已知边界。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
+
+## b. Cloudflare Pages 回滚（RC-08）
+
+平台前端 / Functions 出问题时，最快恢复是把 Cloudflare Pages 生产部署回滚到上一个可用版本。
+
+1. 打开 Cloudflare Dashboard → Workers & Pages → 项目 `colophonapp` → **Deployments**。
+2. 找到回滚前最后一个已确认可用的 **Production** deployment（记录 deployment ID、其 `https://<id>.colophonapp.pages.dev` URL、commit hash 与时间）。
+3. 在该 deployment 的菜单选择 **Rollback**（Rollback to this deployment）并确认。
+4. 立刻记录到 Issue / 本地运维记录：时间（UTC）、操作人、回滚到的 deployment ID / URL、原因、当前故障现象。
+5. 核对回滚后的生产：
+
+   ```bash
+   for path in / /app/ /changelog.json; do
+     curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" "https://colophonapp.pages.dev$path"
+   done
+   node scripts/verify-release.mjs --base "https://<deployment-id>.colophonapp.pages.dev" --dist <匹配该部署的本地 dist>
+   ```
+
+   注意 Pages CDN 缓存约 10 分钟，生效可能有延迟；同时确认 `https://colophonapp.pages.dev` 与回滚目标一致。
+
+**边界：**
+
+- 平台回滚**只影响 `colophonapp.pages.dev`**（Landing、Studio、平台 Functions/统计、MCP 静态文件）。用户发布到 GitHub Pages 的站点、仓库内容、构建工作流完全不受影响。
+- Cloudflare 的 deployment rollback 是重新指向已有构建，不会修改 Git 仓库；`main` 上的问题代码仍在，**必须在 `main` 上 `git revert`**（见 §c）后再按正常流程发布，否则下一次 push 可能重新部署问题版本。
+- 当前固定的 Wrangler CLI（4.176.0）**没有 `wrangler pages rollback` 命令**；回滚通过 Cloudflare 控制台完成，不要依赖 CLI 子命令。
+- 若回滚到旧版本后 D1 schema 不兼容（例如新迁移），优先评估迁移是否向后兼容（当前 `0002` 迁移按设计兼容旧 Functions）；不确定时先保留错误日志、勿反复回滚，按故障升级处理。
+
+## c. GitHub 提交回滚 / 前滚
+
+规则：**不 `reset --hard`、不 force push、不改写历史**；回退是新增一个 commit。
+
+```bash
+git switch main
+git pull --ff-only
+git revert <bad-sha>            # 或 revert 一个 merge：git revert -m 1 <merge-sha>
+# 解决冲突（如有）→ pnpm verify → git push origin main
+```
+
+- 回滚提交 push 后，等 App CI 在**新 SHA** 上全绿，再确认 Cloudflare Pages 部署同一新 SHA，并用 `scripts/verify-release.mjs` 核对（如可找到该成功版本的 dist，或直接核对关键路径与 changelog）。
+- 如果坏提交包含多个不相关改动，逐个 revert；也可以前滚：在 `main` 上追加修复提交，走同样的 CI → 部署 → 核对流程。
+- 用户站点回退仍按产品规则：通过新增一次只碰内容区的 commit 回退（不 force push、不改写历史）；跨主题回退先切回原主题。
+
+## d. tag 与线上不一致、dirty deploy 漂移排查
+
+### 先对齐事实
+
+```bash
+git fetch origin --tags
+git status --short
+git rev-parse HEAD
+git rev-parse origin/main
+git rev-parse 'v1.0.0^{commit}'
+git ls-remote --tags origin | grep v1.0.0
+gh release view v1.0.0
+```
+
+同时查看 Cloudflare Pages → `colophonapp` → Deployments：当前生产 deployment 的 commit hash、部署时间，以及是否标记为 **dirty**（从有未提交改动的本地工作树部署）。`scripts/verify-release.mjs` 能发现资产 / SW / changelog 与本地构建不一致。
+
+### 常见情况与处理
+
+| 情况 | 判断 | 处理 |
+|---|---|---|
+| 本地 `main` 领先 `origin/main` | `git log origin/main..HEAD` 非空 | 核对提交与 CI 后 `git push origin main`；等同一 SHA 部署并核对 |
+| tag 指向的提交未部署 / 线上是旧版本 | `git rev-parse v1.0.0^{commit}` 与生产 deployment commit 不一致 | 若尚未创建 Release：在确认环境干净后重新部署正确提交，再用正确提交重建 tag；**若 Release 已公开宣布：不要移动或删除 tag**，追加修复 / 发布补丁版本（如 `v1.0.1`） |
+| tag 存在但 GitHub Release 缺失 | `gh release view` 报 not found | 以该 tag 对应提交补建 Release，并核对 `gh release view` 与 `git ls-remote --tags` |
+| production deployment 标记 dirty | Cloudflare 部署记录 `commit_dirty: true`（或本地未提交代码被直接部署） | 视为漂移：记录 dirty deployment ID；在 `main` 提交 / 合并预期改动（或 revert 不需要的改动），push 后从干净 SHA 重新部署并跑 `verify-release`，确认生产不再是 dirty；此后禁止用 dirty 工作树部署 |
+| 线上资产 / SW 与本地构建不一致 | `verify-release` 报 `app-assets` 或 `service-worker-cache` mismatch | 先确认本地 `dist` 是由同一 SHA 刚构建的；再看 Pages 是否部署了该 SHA（传播 / CDN 缓存约 10 分钟）；不匹配就等部署完成，或回滚 / 前滚到已验证 SHA |
+| 本地工作树有未提交改动 | `git status --short` 非空 | 不要直接部署；提交或暂存后再构建核对，避免再次产生 dirty 部署 |
+
+## e. OAuth、secrets 轮换与限流排查
+
+Cloudflare Pages 项目 `colophonapp` 的四个 secret（值不入库、不入文档、不进日志）：
+
+| Secret | 用途 | 轮换后是否需重新部署 |
+|---|---|---|
+| `GITHUB_CLIENT_SECRET` | `/api/token` 用 OAuth code 换 token | 是 |
+| `STATS_ADMIN_TOKEN` | 读取 `/api/stats` 与管理看板 | 是 |
+| `STATS_HASH_SECRET` | 匿名访客 / 建站创建者 HMAC | 是（影响同日口径，见下） |
+| `GOATCOUNTER_API_TOKEN` | 服务端只读拉取 GoatCounter 补充统计 | 是 |
+
+通用命令（在 `web/` 下执行，交互式输入新值）：
+
+```bash
+cd web
+pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
+```
+
+设置 secret 后触发一次新的生产部署（push 到 `main` 走正常发布，或从**干净工作树**按发布流程部署），等待部署完成后验证。每次轮换后立刻撤销旧凭据。
+
+### `GITHUB_CLIENT_SECRET`
+
+1. GitHub → Settings → Developer settings → OAuth Apps → Colophon 生产 OAuth App → **Generate a new client secret**（旧 secret 暂不撤销）。
+2. `pnpm exec wrangler pages secret put GITHUB_CLIENT_SECRET --project-name colophonapp`，然后重新部署并等生效。
+3. 用测试账号在 `https://colophonapp.pages.dev/app/?signin=1` 验证完整登录；确认 `/api/token` 无 `exchange_failed`。
+4. 登录验证通过后，在原 OAuth App 页面撤销旧 client secret；若验证失败，先用旧 secret 重新写入并排查（见下），不要先撤销旧 secret。
+
+### `STATS_ADMIN_TOKEN`
+
+1. 生成高熵随机值（如 `openssl rand -hex 32`），不要复用其他密钥。
+2. 写入 `STATS_ADMIN_TOKEN` 并重新部署。
+3. 打开 `/admin/stats/`：新 token 可读取；旧 token 应返回 401。无需迁移数据。
+
+### `STATS_HASH_SECRET`
+
+- 轮换会改变当日匿名访客 HMAC：**同一 UTC 日内**旋转前后同一访客会被计成不同 hash，当日 UV 口径会偏高 / 分裂；历史每日行仍保留旧 hash，累计建站总数在 `site_created_totals` 中不受影响。尽量在 UTC 日切换附近轮换，并在轮换记录中注明 UTC 时间。
+- 写入 `STATS_HASH_SECRET` → 重新部署 → 验证 `/api/events`、`/api/site-created` 正常写入，`pnpm stats:report --days 1` 可读。
+
+### `GOATCOUNTER_API_TOKEN`
+
+- 在 GoatCounter 生产账号（`colophonapp.goatcounter.com`）Preferences → API 新建只读 token（仅 Read statistics），替换 `GOATCOUNTER_API_TOKEN` 后**必须重新部署**才生效；在 `/api/stats` 或 `/admin/stats/` 确认 GoatCounter 补充区块有数据后，再在 GoatCounter 删除旧 token。
+
+### OAuth 回调异常排查
+
+- 现象：GitHub 授权页报 `redirect_uri_mismatch`：检查 GitHub OAuth App 的 Authorization callback URL 是否精确为 `https://colophonapp.pages.dev/`（应用使用 `location.origin + "/"` 作为 `redirect_uri`，协议、主机、结尾 `/` 都要匹配；本地 `wrangler pages dev` 联调时回调需使用本地 origin，不要与生产混用）。
+- 现象：`/api/token` 返回 403 `origin_not_allowed`：请求 `Origin` 必须与请求 URL 的 origin 完全一致（`web/functions/api/token.ts` 同源校验）；通过代理 / 自定义域名访问时检查是否被改写。
+- 现象：`exchange_failed` / `bad_verification_code`：code 只能使用一次且很快过期；刷新页面重新登录；检查 `GITHUB_CLIENT_SECRET` 是否与当前 OAuth App 匹配（是否刚轮换但旧部署仍在使用）；确认 GitHub OAuth App 未被删除 / 停用。
+- 现象：`state` 校验失败 / 登录后回到未登录：浏览器阻止 `sessionStorage`（隐私模式 / 第三方存储限制）或登录流程跨标签页；换普通窗口重试，确认授权 scope 包含 `public_repo`（应用常量 `SCOPES`）。
+- 现象：登录后 API 返回 403 / 无法建站：确认授予的 token 具有 `public_repo`（用户组织可能限制 OAuth App 访问，需要在 GitHub 授权页批准组织访问）；检查 GitHub API 限流。
+
+### 限流 / 429 排查
+
+- `/api/token` 有按客户端 best-effort 限流，超限返回 429 `rate_limited` 和 `Retry-After`：让用户等待 `Retry-After` 秒后重试；不要在短时间反复触发 OAuth code 交换。
+- `/api/events`、`/api/stats` 为每 isolate 约 120 次/分钟的 best-effort 限流，同样返回 429 与 `Retry-After`；偶发 429 属保护行为，持续大量 429 先看是否有异常流量 / 脚本循环。
+- GitHub API 限流：在维护者本机用 `gh api rate_limit` 查看剩余额度；用户发布 / 建站遇到 GitHub 403 rate limit 时按 GitHub 重置时间等待，不重试风暴。
+- 不要通过伪造 `X-Forwarded-For` 或绕过同源校验来"修" 429；先定位触发源。
+
+## f. 监控告警、故障沟通与演练（RC-09）
+
+### 健康检查如何工作
+
+- `.github/workflows/healthcheck.yml` 每 30 分钟（`cron: '*/30 * * * *'`）在 GitHub 托管 runner（外部网络视角）运行 `node scripts/healthcheck.mjs`，也可在 Actions 页面手动 `Run workflow`。`concurrency: production-healthcheck` 防止重叠运行；权限只有 `contents: read` + `issues: write`，只用仓库自带的 `GITHUB_TOKEN`，无第三方 secrets。
+- 检查三项：
+  - `/`：HTTP 200 且正文含 `Colophon`；
+  - `/app/`：HTTP 200 且正文含 `id="root"`；
+  - `/changelog.json`：HTTP 200、合法 JSON、首条 `version` 非空。
+- 每项带 15 秒超时，输出状态码、耗时与详情。
+- **失败时**：确保 `incident` 标签存在；查找 open 的 `[Incident]` 开头且带 `incident` 标签的 Issue；已存在则评论最新失败详情，不重复建 Issue；不存在则新建 `[Incident] Production health check failing` Issue（标签 `incident`，正文列出失败项、通过数、时间与"用户已发布站点不受影响"说明）。工作流本次 run 失败，GitHub 也会发送 Actions 失败通知。
+- **恢复时**：给所有 open 的 `[Incident]` Issue 评论恢复详情并关闭；不新建 Issue。
+- 维护者通知依赖 GitHub 自身：每个维护者需在仓库页 **Watch → Custom → Issues 与 Actions**（或至少 Participating/Watching），并确认 GitHub 账号的通知邮箱 / 移动端推送已开启。GitHub Discussions 未启用。
+- 本地只读探测：`node scripts/healthcheck.mjs --dry-run`（不调用 GitHub API，仅打印会发生的动作）；加 `--base` 可探测预览部署。
+
+### 真实送达演练（不制造生产故障）
+
+1. 确认自己已 Watch 仓库的 Issues / Actions 并开启通知。
+2. 触发演练（会真实创建 / 更新 `[Incident]` Issue 并让该 run 失败）：
+
+   ```bash
+   gh workflow run healthcheck.yml -f simulate_failure=true
+   gh run list --workflow healthcheck.yml --limit 3
+   ```
+
+   也可在 GitHub Actions 页面选择 **Production healthcheck → Run workflow**，把 `simulate_failure` 设为 true。
+3. 确认 Issue 被创建（或已有 open Incident 被评论），正文明确标注 `Drill` / simulated failure，且维护者收到 GitHub 通知。
+4. 恢复：再手动跑一次不带 simulate 的 `gh workflow run healthcheck.yml`（或等下一次 30 分钟定时检查），确认脚本评论恢复并关闭 Issue；记录演练时间、Issue 链接与通知是否送达。
+5. 注意：`simulate_failure` 只追加一条模拟失败项，不请求也不破坏生产；演练期间如有真实故障，失败项里会同时出现真实失败，请按真实故障处理。
+
+### 故障公告模板（给用户看）
+
+模板在 [`.github/INCIDENT_TEMPLATE.md`](../.github/INCIDENT_TEMPLATE.md)。流程：
+
+1. 确认不是误报后，在 GitHub Issues 新建公告（或沿用健康检查创建的 `[Incident]` Issue），加 `incident` 标签，按模板填写：**影响范围**（哪些平台功能受影响）、**明确说明不影响**已发布到 GitHub Pages 的用户站点与用户自己的仓库内容、**下次更新时间**、已采取的缓解措施与时间线。
+2. 置顶该 Issue；状态变化（Investigating → Identified → Monitoring → Resolved）时更新正文或追加评论，保持每次更新时间戳与 UTC / 北京时间。
+3. 恢复并关闭 Issue 前确认 `scripts/verify-release.mjs` 通过（或至少 `/`、`/app/`、`/changelog.json` 返回 200），在 Issue 里写明恢复时间与原因。
+4. 用户可通过仓库 Issue 模板列表的 **Service status / 服务状态** 链接查看 open / 历史 incident。不要在公告中粘贴 token、用户仓库名或含个人数据的日志。
+
+## g. 1.0 首周每日巡检清单
+
+每天固定时间（如北京时间上午）执行一次并记录日期 / 结果 / 异常与跟进 Issue：
+
+- [ ] **可用性三路径**：`node scripts/healthcheck.mjs --dry-run` 全 PASS；或手动 `curl -fsS -o /dev/null -w '%{http_code}\n' https://colophonapp.pages.dev/ https://colophonapp.pages.dev/app/ https://colophonapp.pages.dev/changelog.json` 均为 200。
+- [ ] **GitHub Actions 失败率**：`gh run list --workflow ci.yml --limit 20`（以及 `healthcheck.yml`）无连续失败；偶发 `verify:landing` Chrome 启动失败等基础设施噪声按历史记录判断，必要时重跑。
+- [ ] **Cloudflare Pages / Functions / D1**：Dashboard → Workers & Pages → `colophonapp` → Deployments / Functions 日志，查看 5xx、`origin_not_allowed`、`rate_limited`、`exchange_failed` 与 D1 错误；查看 D1 `colophon-stats` 用量与写入是否正常（无异常增长），无 secret 暴露在日志中。
+- [ ] **构建失败**：检查仓库 Actions 与用户反馈的站点构建失败；区分平台问题与用户内容 / 主题 / workflow 问题（旧站 workflow 同步指引见 FAQ）。
+- [ ] **平台统计异常**：`pnpm stats:report --days 1` 与 `/admin/stats/` 对比 Landing/App 访问、建站数、GoatCounter 补充；检查 5xx 导致的事件骤降、D1 365 天清理是否正常；不记录 / 不传播个人级数据。
+- [ ] **Issue 与反馈**：查看新开 Issue、`incident` 标签状态、应用内反馈；回复用户并标记重复 / 已修复。
+- [ ] **证书 / 域名无意外变化**：`curl -sI https://colophonapp.pages.dev | head` 正常（无 unexpected redirect），TLS 证书有效且未临近过期（`openssl s_client -servername colophonapp.pages.dev -connect colophonapp.pages.dev:443 </dev/null 2>/dev/null | openssl x509 -noout -dates`）；Cloudflare Pages 项目域名 / 自定义域名设置无未经记录的变化；OAuth 回调 URL 未被改动。
+- [ ] 周末汇总：把本周故障、演练、轮换与修复写入本地 `PLAN.md` / 对应验收或 Issue；确认 Watch 通知设置仍生效。
+
+## 1.0 上线后待真实验证项（RC-06～RC-09）
+
+本地脚本、单测与工作流 YAML 已就绪，以下需在真实生产 / GitHub 上完成并记录证据（不要只凭本地测试判定完成）：
+
+- [ ] **RC-06 发布流程**：干净工作树 push `main` → App CI 同 SHA 全绿 → Cloudflare Pages 同 SHA 非 dirty 部署 → `scripts/verify-release.mjs --sha <sha>` 全 PASS → 创建 `v1.0.0` tag 与 Release → `gh release view v1.0.0` 与 `git ls-remote --tags` 核对；确认线上不再是 dirty deployment。
+- [ ] **RC-07 旧站升级**：按 FAQ 步骤在真实 0.x 旧站同步 `deploy.yml`（网页或本地 clone），确认 Actions 成功、站点 200；记录一份真实升级证据。
+- [ ] **RC-08 回滚演练**：在低风险窗口用 Cloudflare Pages Dashboard 回滚一次到上一 production deployment，记录 deployment ID / URL、核对三路径，再前滚回最新版本；确认用户站点不受影响；不在生产故障时才第一次操作。
+- [ ] **RC-09 告警演练**：按 §f 用 `workflow_dispatch` + `simulate_failure=true` 触发真实 Issue 创建 / 评论，确认维护者 GitHub 通知送达，再用正常 run 恢复并关闭 Issue；记录 Issue 链接。
+- [ ] **Secrets 轮换演练**：至少在非高峰窗口演练一次 `GOATCOUNTER_API_TOKEN` 或 `GITHUB_CLIENT_SECRET` 轮换（按 §e 保留旧值直到验证通过），确认重新部署后生效；`STATS_HASH_SECRET` 若轮换在记录中注明 UTC 时间与同日 UV 口径变化。
