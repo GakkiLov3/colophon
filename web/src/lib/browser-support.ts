@@ -10,7 +10,8 @@ export function isVerifiedBrowser(userAgent: string, platform = "", maxTouchPoin
   if (!ua.trim()) return false;
   if (MOBILE_OR_TABLET_UA.test(ua)) return false;
   if (MOBILE_OR_TABLET_PLATFORM.test(String(platform || ""))) return false;
-  if ((Number(maxTouchPoints) || 0) > 0) return false;
+  // iPadOS 的“桌面模式”UA 伪装成 Macintosh，只能靠触控点识别；Windows 触屏笔记本仍是桌面 Chrome。
+  if ((Number(maxTouchPoints) || 0) > 1 && (/MacIntel/i.test(String(platform || "")) || /Macintosh/i.test(ua))) return false;
   if (/Firefox\/|FxiOS\//i.test(ua)) return false;
   // 桌面 Chrome / Chromium / Edge（含 Linux 桌面 Chrome）；Safari 没有 Chromium 引擎标记。
   return CHROMIUM_UA.test(ua) || EDGE_UA.test(ua);

@@ -34,6 +34,7 @@ test("verified browser matrix accepts desktop Chrome, Chromium and Edge includin
   assert.equal(isVerifiedBrowser(UA.macEdge, "MacIntel"), true);
   assert.equal(isVerifiedBrowser(UA.linuxChromium, "Linux x86_64"), true);
   assert.equal(isVerifiedBrowser(UA.winChrome, "Win32", 0), true);
+  assert.equal(isVerifiedBrowser(UA.winChrome, "Win32", 10), true, "touchscreen Windows laptops are still desktop Chrome");
 });
 
 test("verified browser matrix rejects Safari, Firefox, mobile, touch and unknown browsers", () => {
@@ -45,8 +46,7 @@ test("verified browser matrix rejects Safari, Firefox, mobile, touch and unknown
   assert.equal(isVerifiedBrowser(UA.androidChrome, "Linux armv8l"), false);
   assert.equal(isVerifiedBrowser(UA.ipad, "iPad"), false);
   assert.equal(isVerifiedBrowser(UA.ipadDesktopMode, "MacIntel", 5), false);
-  assert.equal(isVerifiedBrowser(UA.winChrome, "Win32", 2), false);
-  assert.equal(isVerifiedBrowser(UA.linuxChrome, "Linux x86_64", 1), false);
+  assert.equal(isVerifiedBrowser(UA.linuxChrome, "Linux x86_64", 10), true);
   assert.equal(isVerifiedBrowser(UA.unknown, ""), false);
   assert.equal(isVerifiedBrowser("", ""), false);
   assert.equal(isVerifiedBrowser("Mozilla/5.0 (Unknown)"), false);
