@@ -9,6 +9,7 @@ import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
 import { InstallAppButton } from "./InstallAppButton";
 import { PublishRecovery } from "./PublishRecovery";
+import { RollbackConfirmDialog } from "./RollbackConfirmDialog";
 import { OfflineBanner } from "./OfflineBanner";
 import { lockModalBackground } from "../lib/useModalFocus";
 import type { TourProgress, TourStartChoice } from "../lib/tour";
@@ -647,6 +648,15 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
             </div>
           </div>
         </div>
+      )}
+      {app.rollbackPrompt && (
+        <RollbackConfirmDialog
+          app={app}
+          entry={app.rollbackPrompt.entry}
+          plan={app.rollbackPrompt.plan}
+          onClose={app.closeRollbackPrompt}
+          onDone={app.closeRollbackPrompt}
+        />
       )}
     </div>
   );

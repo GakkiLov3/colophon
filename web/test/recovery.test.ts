@@ -9,6 +9,7 @@ import {
   isFailedRun,
   isStaleRun,
   previousThemeForFailure,
+  themeIdFromCommitMessage,
   recoveryErrorKey,
   successfulRunShas,
   unsuccessfulRunShas,
@@ -138,6 +139,36 @@ test("theme failure helpers track the current failed switch and previous theme",
   assert.equal(previousThemeForFailure(record, run(10, { sha: "c3" }), "fuwari"), null);
   assert.equal(previousThemeForFailure(record, run(99, { sha: "other" }), "firefly"), null);
   assert.equal(previousThemeForFailure(themeRecord({ previousThemeId: null }), run(10, { sha: "c3" }), "firefly"), null);
+  // Updating the current theme reuses the same theme id; there is no different theme to go back to.
+  assert.equal(previousThemeForFailure(themeRecord({ previousThemeId: "fuwari", themeId: "fuwari" }), run(10, { sha: "c3" }), "firefly"), null);
+});
+
+test("theme ids are read from Colophon theme commit messages for cross-theme filtering", () => {
+  assert.equal(themeIdFromCommitMessage("colophon: apply theme fuwari"), "fuwari");
+  assert.equal(themeIdFromCommitMessage("colophon: update theme firefly"), "firefly");
+  assert.equal(themeIdFromCommitMessage("colophon: switch theme to fi-re-fly_2"), "fi-re-fly_2");
+  assert.equal(themeIdFromCommitMessage("colophon: roll back to abc1234"), null);
+  assert.equal(themeIdFromCommitMessage("colophon: update 1 (1 file)"), null);
+  assert.equal(themeIdFromCommitMessage("manual theme change"), null);
+  assert.equal(themeIdFromCommitMessage(null), null);
+
+  const entries = [
+    { ...entry("c3"), message: "colophon: publish failed" },
+    { ...entry("c2"), message: "colophon: switch theme to firefly" },
+    { ...entry("c1"), message: "colophon: apply theme fuwari" },
+  ];
+  const selection = findPreviousUsableVersion(entries, "c3", {
+    successfulShas: ["c2", "c1"],
+    currentThemeId: "fuwari",
+    themeIdOf: (item) => themeIdFromCommitMessage(item.message),
+  });
+  assert.equal(selection.entry?.sha, "c1");
+  const onlyCross = findPreviousUsableVersion([entries[0], entries[1]], "c3", {
+    successfulShas: ["c2"],
+    currentThemeId: "fuwari",
+    themeIdOf: (item) => themeIdFromCommitMessage(item.message),
+  });
+  assert.deepEqual(onlyCross, { entry: null, reason: "cross-theme" });
 });
 
 test("recovery errors classify permission, API and network failures", () => {
@@ -181,20 +212,34 @@ test("failed state surfaces retry and restore without automatic recovery", () =>
   const theme = read("../src/pages/Theme.tsx");
   assert.ok(theme.includes("activeThemeFailure("));
   assert.ok(theme.includes("<PublishRecovery"));
-  assert.ok(theme.includes("onSwitchTheme={performThemeAction}"));
+  // Back-to-previous-theme must go through the dirty/pending guard, not raw performThemeAction.
+  assert.ok(theme.includes("onSwitchTheme={performThemeBackAction}"));
+  assert.ok(theme.includes("themeBackBlocked={themeBackBlockedReason}"));
+  assert.ok(theme.includes("if (dirty || pendingId || themeSwitching || app.busy !== \"\" || app.pending.length > 0) return false;"));
+  assert.ok(!theme.includes("onSwitchTheme={performThemeAction}"));
 
   const recovery = read("../src/components/PublishRecovery.tsx");
   assert.equal((recovery.match(/app\.retryBuild\(/g) ?? []).length, 1);
   assert.equal((recovery.match(/app\.rollbackPlan\(/g) ?? []).length, 1);
   assert.equal((recovery.match(/app\.switchTheme\(/g) ?? []).length, 1);
   assert.ok(!recovery.includes("app.rollback("));
-  assert.ok(recovery.includes("RollbackConfirmDialog"));
+  // The confirmation dialog is owned by Layout so it survives the failed panel unmounting.
+  assert.ok(recovery.includes("app.openRollbackPrompt("));
+  assert.ok(!recovery.includes("<RollbackConfirmDialog"));
   assert.ok(recovery.includes("previousThemeForFailure"));
   assert.ok(recovery.includes("isStaleRun"));
+
+  const layoutWithDialog = read("../src/components/Layout.tsx");
+  assert.ok(layoutWithDialog.includes("app.rollbackPrompt"));
+  assert.ok(layoutWithDialog.includes("<RollbackConfirmDialog"));
+  assert.ok(layoutWithDialog.includes("onDone={app.closeRollbackPrompt}"));
 
   const dialog = read("../src/components/RollbackConfirmDialog.tsx");
   assert.ok(dialog.includes("app.rollback(entry.sha, plan.baseSha)"));
   assert.ok(dialog.includes("requiresTypedRollbackConfirm"));
+  assert.ok(dialog.includes("cancelRef.current ?? node"));
+  assert.ok(dialog.includes("className=\"btn btn--sm btn-danger-solid\""));
+  assert.ok(dialog.includes("} finally {"));
 
   const app = read("../src/lib/useApp.ts");
   assert.ok(app.includes("rerunFailedJobs(gh(), target.owner, target.repo, runId)"));
@@ -202,6 +247,15 @@ test("failed state surfaces retry and restore without automatic recovery", () =>
   assert.ok(app.includes("listRuns(gh, target.owner, target.repo"));
   assert.ok(app.includes("successfulRunShas(runs)"));
   assert.ok(app.includes("retryBuild,"));
+  // Theme filtering + persisted theme switch + errors written to the global banner on rollback failure.
+  assert.ok(app.includes("themeIdOf: (entry) => themeIdFromCommitMessage(entry.message)"));
+  assert.ok(app.includes("currentThemeId: target.manifest.id ?? null"));
+  assert.ok(app.includes("const backTheme = previousThemeForFailure(tracked, failedDisplayedRun, target.manifest.id ?? null)"));
+  assert.ok(app.includes("saveThemeSwitchRecord(record)"));
+  assert.ok(app.includes("readThemeSwitchRecord("));
+  assert.ok(app.includes("const message = e instanceof Error ? e.message : String(e);"));
+  assert.ok(app.includes("// 失败确认弹窗可能因进度切换而关闭，错误必须同时进入全局横幅，不能随组件卸载丢失。"));
+  assert.ok(app.includes("setError(message);"));
   // 失败恢复只读取候选并等待点击，不在后台自动回退。
   assert.ok(!/setRecovery\([^)]*\);\s*[^}]*app\.rollback/.test(app));
   assert.ok(app.includes('if (progressRef.current?.stage === "failed") announceProgress(null, target)'));

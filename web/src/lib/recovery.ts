@@ -153,13 +153,26 @@ export function previousThemeForFailure(
   failedRun: RunInfo | null | undefined,
   currentThemeId: string | null | undefined,
 ): { themeId: string; name: string | null } | null {
-  if (!record || !failedRun || !record.previousThemeId) return null;
+  if (!record || !failedRun) return null;
+  const previousId = (record.previousThemeId ?? "").trim();
+  // “更新主题文件”复用了同一主题 id：没有可切回的上一主题，也不能把内容回退误标成换主题失败。
+  if (!previousId || previousId === record.themeId) return null;
   const matches =
     (Boolean(failedRun.sha) && failedRun.sha === record.commitSha) ||
     Boolean(record.run && record.run.id === failedRun.id);
   if (!matches) return null;
-  if (currentThemeId && record.previousThemeId === currentThemeId) return null;
-  return { themeId: record.previousThemeId, name: record.previousThemeName };
+  if (currentThemeId && previousId === currentThemeId) return null;
+  return { themeId: previousId, name: record.previousThemeName };
+}
+
+/**
+ * 从 Colophon 提交信息解析主题 id（apply / update / switch theme）。
+ * 用于在恢复候选里跳过跨主题条目；无法解析的提交（普通发布、回退、手写提交）返回 null，不据此排除。
+ */
+export function themeIdFromCommitMessage(message: string | null | undefined): string | null {
+  const line = String(message ?? "").trim().split(/\r?\n/)[0] ?? "";
+  const match = line.match(/^colophon:\s+(?:switch theme to|apply theme|update theme)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s*$/i);
+  return match?.[1] ?? null;
 }
 
 export type RecoveryErrorKind =

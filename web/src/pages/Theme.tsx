@@ -149,6 +149,26 @@ export function Theme({ app }: { app: AppApi }) {
     return receipt.executed ? Boolean(receipt.result) : false;
   }
 
+  // 失败横幅里的“回到上一主题”必须和本页切换共用同一守卫：未保存的外观选项或待保存主题选择
+  // 不能被静默丢弃，也不能绕过离开确认直接部署另一套主题。
+  const themeBackBlockedReason = dirty
+    ? t("theme.saveOptionsFirst")
+    : pendingId
+      ? t("theme.pendingLockShort")
+      : null;
+  async function performThemeBackAction(themeId: string): Promise<boolean> {
+    if (dirty || pendingId || themeSwitching || app.busy !== "" || app.pending.length > 0) return false;
+    const ok = await performThemeAction(themeId);
+    if (ok) {
+      dirtyRef.current = false;
+      setDirty(false);
+      setPendingThemeId(null);
+      setSwitched("switch");
+      focusChangeButton();
+    }
+    return ok;
+  }
+
   const focusChangeButton = () => {
     if (typeof window === "undefined") return;
     window.requestAnimationFrame(() => {
@@ -368,8 +388,9 @@ export function Theme({ app }: { app: AppApi }) {
             app={app}
             run={themeFailure.run}
             compact
-            onSwitchTheme={performThemeAction}
+            onSwitchTheme={performThemeBackAction}
             themeBusy={themeSwitching}
+            themeBackBlocked={themeBackBlockedReason}
           />
         </section>
       )}

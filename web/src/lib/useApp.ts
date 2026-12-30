@@ -121,8 +121,10 @@ import {
   findPreviousUsableVersion,
   isFailedRun,
   isStaleRun,
+  previousThemeForFailure,
   recoveryErrorKey,
   successfulRunShas,
+  themeIdFromCommitMessage,
   unsuccessfulRunShas,
   type RecoveryCandidateState,
   type ThemeSwitchRecord,
@@ -250,12 +252,22 @@ export interface AppApi {
     warning?: string;
     error?: string;
   }>;
+  /** 失败自救的恢复确认弹窗（由 Layout 挂载，不随失败面板/进度条切换而卸载） */
+  rollbackPrompt: RollbackPrompt | null;
+  openRollbackPrompt: (entry: PublishEntry, plan: RollbackPlan) => void;
+  closeRollbackPrompt: () => void;
   /** 用学生自己的 token 在我们的公开仓库开一条 issue；同标题已存在就返回那条 */
   createIssue: (title: string, body: string, key: string) => Promise<IssueResult>;
   submitFeedback: (title: string, body: string) => Promise<IssueResult>;
 }
 
+export interface RollbackPrompt {
+  entry: PublishEntry;
+  plan: RollbackPlan;
+}
+
 const SITE_KEY = "colophon.site";
+const THEME_SWITCH_KEY = "colophon.lastThemeSwitch.v1";
 
 function localGet(key: string): string | null {
   try {
@@ -290,6 +302,40 @@ function rememberedSite(): { owner: string; repo: string } | null {
   if (!raw) return null;
   const [owner, repo] = raw.split("/");
   return owner && repo ? { owner, repo } : null;
+}
+
+/** 只持久化换主题记录里的标识与提交 sha，run 由最新 state.lastRun 重建；不保存 token 或内容。 */
+function saveThemeSwitchRecord(record: ThemeSwitchRecord | null): void {
+  if (!record) {
+    localRemove(THEME_SWITCH_KEY);
+    return;
+  }
+  const stored: ThemeSwitchRecord = { ...record, run: null };
+  localSet(THEME_SWITCH_KEY, JSON.stringify(stored));
+}
+
+function readThemeSwitchRecord(siteKey: string): ThemeSwitchRecord | null {
+  const raw = localGet(THEME_SWITCH_KEY);
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw) as Partial<ThemeSwitchRecord> | null;
+    if (!data || typeof data !== "object") return null;
+    if (data.siteKey !== siteKey) return null;
+    if (typeof data.themeId !== "string" || !data.themeId.trim()) return null;
+    if (typeof data.commitSha !== "string" || !data.commitSha.trim()) return null;
+    if (data.previousThemeId != null && typeof data.previousThemeId !== "string") return null;
+    return {
+      siteKey,
+      previousThemeId: data.previousThemeId ?? null,
+      previousThemeName: typeof data.previousThemeName === "string" ? data.previousThemeName : null,
+      themeId: data.themeId,
+      themeName: typeof data.themeName === "string" ? data.themeName : null,
+      commitSha: data.commitSha,
+      run: null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function useApp(): AppApi {
@@ -335,6 +381,7 @@ export function useApp(): AppApi {
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [themeSwitch, setThemeSwitch] = useState<ThemeSwitchRecord | null>(null);
   const [recovery, setRecovery] = useState<RecoveryCandidateState | null>(null);
+  const [rollbackPrompt, setRollbackPrompt] = useState<RollbackPrompt | null>(null);
   const [retryWatch, setRetryWatch] = useState<{
     siteKey: string;
     runId: number;
@@ -827,6 +874,7 @@ export function useApp(): AppApi {
     cancelPendingConflict();
     clearToken();
     localRemove(SITE_KEY);
+    saveThemeSwitchRecord(null);
     clearAllPending();
     clearAllCache();
     clearAllActivityCaches();
@@ -1091,9 +1139,13 @@ export function useApp(): AppApi {
   }, []);
 
   useEffect(() => {
-    setThemeSwitch(null);
+    // 刷新 / 重新打开后，从本地记录重建最近一次换主题，失败面板仍能给出“回到上一主题”。
+    const restored = site ? readThemeSwitchRecord(`${site.owner}/${site.repo}`) : null;
+    themeSwitchRef.current = restored;
+    setThemeSwitch(restored);
     setRecovery(null);
     setRetryWatch(null);
+    setRollbackPrompt(null);
     recoveryReqRef.current += 1;
   }, [site?.owner, site?.repo]);
 
@@ -1494,6 +1546,7 @@ export function useApp(): AppApi {
             };
             themeSwitchRef.current = record;
             setThemeSwitch(record);
+            saveThemeSwitchRecord(record);
             if (progressRef.current?.stage === "failed") announceProgress(null, target);
             freshStateRef.current = null;
             setSite(applied.site);
@@ -1961,6 +2014,10 @@ export function useApp(): AppApi {
   );
 
   const rollbackBusyRef = useRef(false);
+  const openRollbackPrompt = useCallback((entry: PublishEntry, plan: RollbackPlan) => {
+    setRollbackPrompt({ entry, plan });
+  }, []);
+  const closeRollbackPrompt = useCallback(() => setRollbackPrompt(null), []);
 
   const rollback = useCallback(
     async (
@@ -1974,10 +2031,22 @@ export function useApp(): AppApi {
       warning?: string;
       error?: string;
     }> => {
-      if (!site) return { ok: false, error: "no site" };
+      if (!site) {
+        const message = t("recovery.unavailable");
+        setError(message);
+        return { ok: false, error: message };
+      }
       if (!requireOnline("rollback")) return { ok: false, error: remoteBlockedMessage() };
-      if (!ownsActiveLease(site)) return { ok: false, error: t("lock.blockedAction") };
-      if (rollbackBusyRef.current) return { ok: false, error: "rollback already in progress" };
+      if (!ownsActiveLease(site)) {
+        const message = t("lock.blockedAction");
+        setError(message);
+        return { ok: false, error: message };
+      }
+      if (rollbackBusyRef.current) {
+        const message = t("recovery.busy");
+        setError(message);
+        return { ok: false, error: message };
+      }
       rollbackBusyRef.current = true;
       setBusy("rollback");
       setError(null);
@@ -1989,8 +2058,11 @@ export function useApp(): AppApi {
         try {
           result = await rollbackTo(gh(), target, sha, expectedBaseSha ? { expectedBaseSha } : undefined);
         } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          // 失败确认弹窗可能因进度切换而关闭，错误必须同时进入全局横幅，不能随组件卸载丢失。
+          setError(message);
           announceProgress(null, target);
-          return { ok: false, error: e instanceof Error ? e.message : String(e) };
+          return { ok: false, error: message };
         }
 
         const partial = {
@@ -2272,7 +2344,10 @@ export function useApp(): AppApi {
     void (async () => {
       try {
         const tracked = themeSwitchRef.current;
-        if (tracked && tracked.commitSha === failedSha) {
+        // 只有确实可切回另一套主题（有效且不同于当前主题的 previousThemeId）才按换主题失败处理；
+        // “更新主题文件”失败仍走普通内容恢复。
+        const backTheme = previousThemeForFailure(tracked, failedDisplayedRun, target.manifest.id ?? null);
+        if (backTheme) {
           if (requestId === recoveryReqRef.current) {
             setRecovery({ sha: failedSha, loading: false, previous: null, unavailable: "theme-switch" });
           }
@@ -2281,18 +2356,17 @@ export function useApp(): AppApi {
         const gh = ghRef.current;
         if (!gh) return;
         const [entries, runs] = await Promise.all([
-          listPublishes(gh, target, 30),
-          listRuns(gh, target.owner, target.repo, { branch: target.branch, limit: 30 }).catch(() => null),
+          listPublishes(gh, target, 60),
+          listRuns(gh, target.owner, target.repo, { branch: target.branch, limit: 60 }),
         ]);
         if (requestId !== recoveryReqRef.current) return;
         const failedShas = new Set<string>([failedSha]);
-        if (runs) {
-          for (const sha of unsuccessfulRunShas(runs)) failedShas.add(sha);
-        }
-        const success = runs ? successfulRunShas(runs) : null;
+        for (const sha of unsuccessfulRunShas(runs)) failedShas.add(sha);
         const selection = findPreviousUsableVersion(entries, failedSha, {
           failedShas,
-          ...(success ? { successfulShas: success } : {}),
+          successfulShas: successfulRunShas(runs),
+          currentThemeId: target.manifest.id ?? null,
+          themeIdOf: (entry) => themeIdFromCommitMessage(entry.message),
         });
         if (requestId !== recoveryReqRef.current) return;
         setRecovery({
@@ -2845,6 +2919,9 @@ export function useApp(): AppApi {
     loadActivity,
     rollbackPlan,
     rollback,
+    rollbackPrompt,
+    openRollbackPrompt,
+    closeRollbackPrompt,
     createIssue,
     submitFeedback,
   };

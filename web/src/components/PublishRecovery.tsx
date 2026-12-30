@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PublishEntry, RollbackPlan, RunInfo, RunJob } from "@colophon/core";
+import type { RunInfo, RunJob } from "@colophon/core";
 import { t } from "../lib/i18n";
 import {
   RECOVERY_UNAVAILABLE_KEYS,
@@ -9,7 +9,6 @@ import {
   type RecoveryCandidateState,
 } from "../lib/recovery";
 import type { AppApi } from "../lib/useApp";
-import { RollbackConfirmDialog } from "./RollbackConfirmDialog";
 import { failureReasonText } from "./RunSteps";
 
 interface Props {
@@ -21,6 +20,8 @@ interface Props {
   /** Theme 页需要把切回主题纳入自身的切换锁与离开守卫 */
   onSwitchTheme?: (themeId: string) => Promise<boolean | void>;
   themeBusy?: boolean;
+  /** Theme 页本地的未保存选项 / 待保存主题选择等守卫原因 */
+  themeBackBlocked?: string | null;
 }
 
 function anchorOf(run: RunInfo, app: AppApi): string | null {
@@ -31,14 +32,13 @@ function anchorOf(run: RunInfo, app: AppApi): string | null {
  * 失败的发布 / 换主题自救入口：一句人话原因 + 重试构建 + 恢复上一可用版本（或回到上一主题）。
  * 这里只展示按钮，不自动重试、不自动回退；回退仍走带覆盖确认的弹窗。
  */
-export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme, themeBusy = false }: Props) {
+export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme, themeBusy = false, themeBackBlocked = null }: Props) {
   const [fetchedJobs, setFetchedJobs] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retryNotice, setRetryNotice] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [rollbackTarget, setRollbackTarget] = useState<{ entry: PublishEntry; plan: RollbackPlan } | null>(null);
   const [themeBackWorking, setThemeBackWorking] = useState(false);
   const restoreTriggerRef = useRef<HTMLButtonElement | null>(null);
   const aliveRef = useRef(true);
@@ -54,7 +54,6 @@ export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme
     setRetryError(null);
     setRetryNotice(false);
     setRestoreError(null);
-    setRollbackTarget(null);
   }, [run.id]);
 
   useEffect(() => {
@@ -128,9 +127,11 @@ export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme
       ? t("recovery.staleHint")
       : app.busy !== "" || themeBackBusy || retryActive
         ? t("recovery.busy")
-        : app.pending.length > 0
-          ? t("recovery.backThemePending", { n: app.pending.length })
-          : null;
+        : themeBackBlocked
+          ? themeBackBlocked
+          : app.pending.length > 0
+            ? t("recovery.backThemePending", { n: app.pending.length })
+            : null;
 
   const retry = async () => {
     if (retryDisabled) return;
@@ -164,7 +165,8 @@ export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme
         setRestoreError(`${t("recovery.restoreFailed")}${outcome.error ?? t("history.planFailed")}`);
         return;
       }
-      setRollbackTarget({ entry: previousEntry, plan: outcome.plan });
+      // 弹窗由 Layout 常驻挂载：回退开始后进度条出现、失败面板卸载时，确认框与错误提示都不会丢失。
+      app.openRollbackPrompt(previousEntry, outcome.plan);
     } catch (error) {
       if (!aliveRef.current) return;
       setRestoreError(
@@ -173,13 +175,6 @@ export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme
     } finally {
       if (aliveRef.current) setPlanning(false);
     }
-  };
-
-  const closeRollback = () => {
-    setRollbackTarget(null);
-    requestAnimationFrame(() => {
-      if (restoreTriggerRef.current?.isConnected) restoreTriggerRef.current.focus();
-    });
   };
 
   const backToPreviousTheme = async () => {
@@ -270,15 +265,6 @@ export function PublishRecovery({ app, run, jobs, compact = false, onSwitchTheme
           <div className="banner bad recovery-error" role="alert">{restoreError}</div>
         )}
       </div>
-      {rollbackTarget && (
-        <RollbackConfirmDialog
-          app={app}
-          entry={rollbackTarget.entry}
-          plan={rollbackTarget.plan}
-          onClose={closeRollback}
-          onDone={() => setRollbackTarget(null)}
-        />
-      )}
     </>
   );
 }

@@ -35,6 +35,7 @@ export function RollbackConfirmDialog({ app, entry, plan, onClose, onDone }: Pro
   const [working, setWorking] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const workingRef = useRef(false);
   const composingRef = useRef(false);
   const titleId = useId();
@@ -56,7 +57,8 @@ export function RollbackConfirmDialog({ app, entry, plan, onClose, onDone }: Pro
           'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
         ) ?? []),
       ];
-    (focusables()[0] ?? node)?.focus();
+    // 默认聚焦“取消”，避免回车误触回退；Tab 仍由焦点陷阱接管。
+    (cancelRef.current ?? node)?.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -125,19 +127,24 @@ export function RollbackConfirmDialog({ app, entry, plan, onClose, onDone }: Pro
     workingRef.current = true;
     setWorking(true);
     setRunError(null);
-    const outcome = await app.rollback(entry.sha, plan.baseSha);
-    workingRef.current = false;
-    setWorking(false);
-    if (outcome.ok) {
-      onDone({
-        ok: true,
-        ...(outcome.previousSha ? { previousSha: outcome.previousSha } : {}),
-        ...(outcome.commitSha ? { commitSha: outcome.commitSha } : {}),
-        ...(outcome.stage ? { stage: outcome.stage } : {}),
-        ...(outcome.warning ? { warning: outcome.warning } : {}),
-      });
-    } else {
-      setRunError(outcome.error ?? t("history.planFailed"));
+    try {
+      const outcome = await app.rollback(entry.sha, plan.baseSha);
+      if (outcome.ok) {
+        onDone({
+          ok: true,
+          ...(outcome.previousSha ? { previousSha: outcome.previousSha } : {}),
+          ...(outcome.commitSha ? { commitSha: outcome.commitSha } : {}),
+          ...(outcome.stage ? { stage: outcome.stage } : {}),
+          ...(outcome.warning ? { warning: outcome.warning } : {}),
+        });
+      } else {
+        setRunError(outcome.error ?? t("history.planFailed"));
+      }
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : String(error));
+    } finally {
+      workingRef.current = false;
+      setWorking(false);
     }
   };
 
@@ -280,13 +287,13 @@ export function RollbackConfirmDialog({ app, entry, plan, onClose, onDone }: Pro
         )}
 
         <div className="row row--between" style={{ marginTop: 6 }}>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={close} disabled={working}>
+          <button ref={cancelRef} type="button" className="btn btn--secondary btn--sm" onClick={close} disabled={working}>
             {noChanges ? t("common.close") : t("common.cancel")}
           </button>
           {!noChanges && (
             <button
               type="button"
-              className={`btn btn--sm ${needsTyped ? "btn-danger-solid" : "btn--primary"}`}
+              className="btn btn--sm btn-danger-solid"
               disabled={!canConfirm || working || app.busy !== ""}
               onClick={run}
             >
