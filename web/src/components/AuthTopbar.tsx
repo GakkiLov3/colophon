@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { t, type Locale } from "../lib/i18n";
 import { AppearanceControl } from "./AppearanceControl";
+import { BrowserSupportNotice } from "./BrowserSupportNotice";
 import { UpdatesButton } from "./UpdatesButton";
 
 /** 登录 / 建站首屏的轻量顶栏：品牌、更新日志、三态外观与语言；主内容位于 main#main-content。 */
@@ -50,6 +51,7 @@ export function AuthTopbar({
         </button>
       </header>
       <main id="main-content" tabIndex={-1} className="auth-main">
+        <BrowserSupportNotice />
         {children}
       </main>
       <footer className="auth-legal">

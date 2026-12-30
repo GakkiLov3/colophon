@@ -36,6 +36,11 @@ const dict = {
     "GitHub 登录没有完成，请稍后重试。",
     "GitHub sign-in could not be completed. Please try again.",
   ],
+  "browser.noticeLabel": ["浏览器兼容提示", "Browser compatibility note"],
+  "browser.noticeBody": [
+    "目前仅桌面版 Chrome / Edge 已验证。你仍可继续查看和登录，但建站与发布在当前浏览器未验证，可能异常。",
+    "Only desktop Chrome / Edge has been verified. You can still browse and sign in, but site creation and publishing are not verified in this browser and may fail.",
+  ],
   "login.oauthFailed": [
     "GitHub 登录未完成（可能已取消授权），请重试。",
     "GitHub sign-in was not completed (it may have been cancelled). Please try again.",
@@ -64,6 +69,31 @@ const dict = {
   "setup.publicRepoNote": [
     "创建的仓库是公开仓库，网站内容与主题代码对任何人可见。",
     "The repository created is public: your site content and theme code are visible to anyone.",
+  ],
+  "setup.consentLegend": ["创建前请逐项确认", "Confirm before creating"],
+  "setup.consentIntro": [
+    "以下每一项都需要单独勾选，全部确认后才能创建网站。",
+    "Each item must be checked individually before the site can be created.",
+  ],
+  "setup.consent.publicRepo": [
+    "仓库公开：网站内容与主题代码对任何人可见，仓库本身也是公开的。",
+    "Public repository: your site content and theme code are visible to anyone, and the repository itself is public.",
+  ],
+  "setup.consent.freeQuota": [
+    "免费额度：构建与托管受 GitHub Actions / Pages 免费配额限制；超限后可能无法构建或发布，直至配额恢复或另行处理。",
+    "Free quota: builds and hosting depend on GitHub Actions / Pages free quotas; once exceeded, builds or publishing may fail until the quota resets or you arrange otherwise.",
+  ],
+  "setup.consent.noSla": [
+    "个人维护、无 SLA：Colophon 由个人维护，不提供可用性承诺；平台故障不影响已发布站点与你的仓库。",
+    "Maintained by an individual, no SLA: Colophon is maintained by one person with no availability guarantee; a platform outage does not affect your published site or repository.",
+  ],
+  "setup.consent.gitHistory": [
+    "Git 历史：删除的内容仍可能留在仓库的 Git 历史中，请勿提交敏感信息。",
+    "Git history: deleted content may remain in the repository's Git history, so do not commit sensitive information.",
+  ],
+  "setup.consentMissing": [
+    "还需勾选并确认 {n} 项后才能创建网站。",
+    "Check and confirm {n} more item(s) before creating your site.",
   ],
   "setup.newTitle": ["新建另一个网站", "Create another site"],
   "setup.newLede": [

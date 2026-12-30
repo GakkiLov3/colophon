@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getLocale, t } from "../lib/i18n";
 import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import { DEFAULT_THEME, SUGGESTED_REPO, userSiteRepo } from "../lib/config";
+import { SETUP_CONSENT_KEYS, allSetupConsentsGiven, initialSetupConsents, missingSetupConsents, withSetupConsent, type SetupConsentState } from "../lib/setup-consent";
 import type { AppApi } from "../lib/useApp";
 import { OfflineBanner } from "../components/OfflineBanner";
 
@@ -16,6 +17,7 @@ export function Setup({ app }: { app: AppApi }) {
   const [themeId, setThemeId] = useState(app.themes[0]?.id ?? DEFAULT_THEME);
   const [existing, setExisting] = useState("");
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [consents, setConsents] = useState<SetupConsentState>(() => initialSetupConsents());
 
   useEffect(() => {
     void app.ensureThemes();
@@ -65,9 +67,12 @@ export function Setup({ app }: { app: AppApi }) {
     return `https://${login.toLowerCase()}.github.io/${cleanName || "…"}/`;
   }, [mode, rootRepo, login, cleanName]);
 
+  const consentsReady = allSetupConsentsGiven(consents);
+  const missingConsents = missingSetupConsents(consents);
   const canCreate =
     app.busy === "" &&
     remoteReady &&
+    consentsReady &&
     (mode === "root" ? rootAvailable : validName && !checking && taken === false);
 
   const selectedCapSummary = selectedCaps.slice(0, 3).map((item) => (locale === "en" ? item.labelEn : item.label));
@@ -217,12 +222,38 @@ export function Setup({ app }: { app: AppApi }) {
           </section>
 
           <p className="hint" id="setup-public-note">{t("setup.publicRepoNote")}</p>
+
+          <fieldset className="setup-consent">
+            <legend>{t("setup.consentLegend")}</legend>
+            <p className="hint setup-consent__intro">{t("setup.consentIntro")}</p>
+            <div className="setup-consent__list">
+              {SETUP_CONSENT_KEYS.map((key) => (
+                <label className="setup-consent__item" key={key} htmlFor={`setup-consent-${key}`}>
+                  <input
+                    id={`setup-consent-${key}`}
+                    name={`setup-consent-${key}`}
+                    type="checkbox"
+                    checked={consents[key]}
+                    onChange={(event) => setConsents((prev) => withSetupConsent(prev, key, event.target.checked))}
+                  />
+                  <span className="setup-consent__text">{t(`setup.consent.${key}`)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {!consentsReady && (
+            <p className="hint setup-consent__hint" id="setup-consent-hint" role="status" aria-live="polite">
+              {t("setup.consentMissing", { n: missingConsents.length })}
+            </p>
+          )}
+
           <button
             type="button"
             className="btn btn-primary btn-lg setup-create"
             disabled={!canCreate}
             title={remoteBlockedReason}
-            aria-describedby="setup-public-note"
+            aria-describedby={consentsReady ? "setup-public-note" : "setup-public-note setup-consent-hint"}
             onClick={() => void app.create(mode === "root" ? rootRepo : cleanName, themeId)}
           >
             {app.busy === "create" ? t("setup.creating") : t("setup.create")}
