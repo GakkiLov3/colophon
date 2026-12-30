@@ -13,6 +13,7 @@
     "verify:tests": "pnpm -r test",
     "verify:build": "pnpm --filter @colophon/mcp build && pnpm --filter @colophon/web build",
     "mcp:sync-local": "node scripts/sync-mcp-local.mjs",
-    "stats:report": "node scripts/stats-report.mjs"
+    "stats:report": "node scripts/stats-report.mjs",
+    "verify:release": "node scripts/verify-release.mjs"
   }
 }

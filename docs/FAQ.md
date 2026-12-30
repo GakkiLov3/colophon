@@ -57,6 +57,44 @@ D1 first-party events count Landing views, Studio opens, normalized Studio route
 
 No Colophon API key is needed. Colophon MCP is a local stdio server that your own AI agent (for example Claude Code, Codex, Cursor or OpenCode) can connect to. It stages content changes in memory, shows previews and validation, and only writes to GitHub after you explicitly confirm `publish(confirm=true)`. Version 1.0 has 18 tools: all 16 previous tools plus `rename_tag` and `delete_tag` (article tags only), and `get_site` supports a read-only `query` search. See [mcp/README.md](../mcp/README.md) and [mcp/prompts/](../mcp/prompts/). Browser history rollback is not exposed over MCP.
 
+## Upgrading a 0.x site to 1.0
+
+Updating an older Colophon site has two parts. The app can update theme files for you, but **you must sync the GitHub Actions workflow file yourself** because the app's GitHub OAuth token only has the `public_repo` scope and cannot write `.github/workflows/*` (that requires the `workflow` scope).
+
+**1. Update theme files from the app (works as before)**
+
+Open your site in the Studio, go to the **Theme** page and click **Update theme files** (「更新主题文件」). This syncs the current theme's files and the shared base scripts into your site repository while keeping your posts, projects, notes, profile, site settings, about page and images. Resolve any unpublished note drafts or unsaved forms first. If the remote branch has changed or conflicts, the app keeps your local edits and tells you instead of overwriting the remote.
+
+**2. Sync `.github/workflows/deploy.yml` manually when needed**
+
+The app does **not** update `.github/workflows/deploy.yml`. Sync it when your site's GitHub Actions build fails because of the old workflow, or when you need the 1.0 workflow fixes (updated Node / Action versions and deploy steps). Copy the latest file from [`GakkiLov3/colophon-template`](https://github.com/GakkiLov3/colophon-template/blob/main/.github/workflows/deploy.yml) (raw: `https://raw.githubusercontent.com/GakkiLov3/colophon-template/main/.github/workflows/deploy.yml`) using one of these methods:
+
+- **GitHub web editor (needs your GitHub account, which owns the repository):** open your site repository on GitHub, open `.github/workflows/deploy.yml`, click the pencil icon to edit, replace the whole contents with the template's `deploy.yml`, and commit the change to your default branch. Your GitHub account has workflow permission; the Colophon app itself does not.
+- **Local clone:** clone your site repository, copy the template workflow in, commit and push:
+
+  ```bash
+  git clone https://github.com/<your-username>/<your-site-repo>.git
+  cd <your-site-repo>
+  mkdir -p .github/workflows
+  curl -fsSL https://raw.githubusercontent.com/GakkiLov3/colophon-template/main/.github/workflows/deploy.yml -o .github/workflows/deploy.yml
+  git switch -c sync-1.0-workflow   # optional branch; open a PR or merge
+  git add .github/workflows/deploy.yml
+  git commit -m "chore: sync 1.0 deploy workflow"
+  git push
+  ```
+
+  If you prefer not to use `curl`, download `deploy.yml` from the template repository page and copy it to `.github/workflows/deploy.yml`.
+
+**Before upgrading**
+
+- Back up by cloning or downloading your site repository; everything (Markdown, `src/data/*.json`, `public/uploads/`, `.site.json`, theme files, workflow) is already in Git. Note the last working commit and your current theme name, and check that your latest publish succeeded.
+
+**After upgrading**
+
+- Open the **Actions** tab of your site repository and confirm the newest `Deploy` run finishes successfully and the Pages deployment step succeeds.
+- Open your published site URL and confirm it returns HTTP 200 and the page loads correctly. The update commit touches your site, so review the changed files if anything looks unexpected.
+- **If the build fails or the site is broken:** open the failed Actions run and read the build log; report it with the log link via [GitHub Issues](https://github.com/GakkiLov3/colophon/issues) if it is a Colophon problem. To recover, go back to the previous working state with a **new commit** (do not force-push): `git revert <bad-commit>` is the fastest route for a workflow-only change, or use the app's History rollback for content. To go back to the previous theme, open **Theme** in the app, switch back to your old theme and choose **Update theme files**, then publish. GitHub Actions keeps every build in its history for reference.
+
 ## Known limitations
 
 - **Theme supply chain**: themes are copied into your repository with their lockfiles and build tooling. Colophon audits and updates theme dependencies, but your site build runs third-party open-source packages in GitHub Actions; you are responsible for reviewing your own fork or theme updates.
