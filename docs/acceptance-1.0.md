@@ -23,11 +23,13 @@
 - 主题（`colophon-themes`）：`d6853c0`、`1b047c3`、`4f5bf52`。11 套主题及模板升级 Astro 7.4.13（Cactus 7.3.2），Fuwari 迁移到 Content Layer（`src/content.config.ts`、移除旧 config、`.id` 路由）并 `astro check` 0 errors；`pnpm-workspace.yaml` overrides 固定 high/critical 传递依赖；Cactus 用共享 `robotsResponse` 端点替代 `astro-robots-txt`。
 - 公开材料：`CONTRIBUTING.md`、`docs/FAQ.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/`、`.github/pull_request_template.md`；README / Landing 浏览器支持边界（Chrome + Edge，Firefox/Safari 未验证）；版本/changelog/SECURITY 同步 1.0.0；`docs/README.md` 索引补齐。
 - 品牌图标：按 `ip-as-logo-skill`（App Icon 风格）产出深绿底黑墨池羽毛笔图标；favicon / PWA / og / 登录页与 OpenCode 项目图标统一为 macOS 连续圆角 squircle（`apple-touch-icon.png` 与 `icon-maskable-512.png` 按平台要求在圆角外保留满版底图）。
+- 工作台预览刷新：Overview 预览栏与“网站已上线”操作区新增“刷新”按钮（重新加载预览、绕过缓存并刷新最新发布状态），发布从进行中变为成功时自动刷新预览一次；新增 `web/src/lib/preview-refresh.ts` 与 `web/test/preview-refresh.test.ts`（2 项）。
 
 ## 3. 本地门禁
 
 - `pnpm verify`（最终本地运行，2026-12-28 16:24 UTC 左右）：exit 0；Core 314 tests（26 files）、MCP **91** tests、Web **184** tests；typecheck / strict unused / build / SW `colophon-shell-308f56b48822` / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
 - `pnpm verify`（2026-12-29 G1 修复后）：exit 0；Core **316** tests（26 files）、MCP **91** tests、Web **186** tests（新增模态背景 inert 回归、等待提交 run / HEAD run 选择、SW 拒收 HTML 回退预缓存与坏缓存自愈）；typecheck / strict unused / build / SW `colophon-shell-447e4a655017` / `check-arch` / `plan-local` / Landing PASS。
+- `pnpm verify`（2026-12-30 预览刷新功能后）：exit 0；Core **316** tests（26 files）、MCP **91** tests、Web **188** tests（+2 预览刷新）；typecheck / strict unused / build / SW `colophon-shell-1d62042566c8` / `check-arch` / `plan-local` / Landing PASS。
 - 本地 `colophon`: HEAD `a8ee21f`（包含 `2e67e7d`、`84afe96`、`6f34140`）；`colophon-themes`: HEAD `196fdda`（含 `d6853c0`、`1b047c3`、`4f5bf52`）。App CI：`2e67e7d` run `52253833752`、`84afe96` run `52255965814`、`6f34140` run `52256182945`、`f0e1fbe` run `52256780147` 均 success（`a8ee21f` 的 run `52256654771` 为 failure：第 12 步 `verify:landing` 报 `Chrome did not expose DevToolsActivePort`，属 CI 环境偶发，前 11 步 core/web typecheck+test+build 全绿；同一份代码在 `f0e1fbe` / `fe03b5a` / `226c7d3` 重跑 `verify:landing` 三次均通过，run `52256780147` / `52257045431` / `52257510954`，非代码回归）；Themes CI：`4f5bf52` run `52255894148`、`196fdda` run `52256553863` 均 success。
 - Landing 手工门禁：`copy-lint dist/index.html --kind software` 0 FAIL / 0 WARN（仅 INFO）；layout 1440×900 `no findings`；390×844 仅已登记的 `hero-fold` waiver。
 - `colophon-themes`：`pnpm sync:kit:check` 通过；`pnpm check:theme all` 12/12 PASS；Fuwari `astro check` 0 errors / 0 warnings；各主题 `pnpm audit --prod` 0 critical、0 high。
@@ -35,7 +37,7 @@
 
 ## 4. 生产候选与真实浏览器验收
 
-生产候选部署：`73d42469` → Overview 宽度修复 `1e753488` → `1025c0bf` → 1.0 候选 `987296fe`（`https://987296fe.colophonapp.pages.dev`；`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` `/manifest.webmanifest` 均 200；changelog 首条 `1.0.0`；当时候选 `/app/` 资产 `assets/app-MRejbO1z.js` / `assets/app-Cn7-_LQ8.css`，SW `colophon-shell-5a6a2accfaea`；Ego Browser 验证 `app-MRejbO1z.js`：`main main--wide`，`.inspect` 右缘 1868 / 窗口宽 1908，无横向溢出）→ G1 修复迭代 `5f078aed` / `e50eee49` / `ff5136db` / `5dd5af47` / `fa90aac7` / 最终 **`2be52037`**（`https://2be52037.colophonapp.pages.dev`，`https://colophonapp.pages.dev` 已指向）。最终生产：上述 7 个路径均 200；`/app/` 资产 `assets/app-BrhO-twa.js` / `assets/app-Cn7-_LQ8.css`，Service Worker `colophon-shell-447e4a655017`；MCP 单文件 1.0.0、18 tools。任务空间 `colophon-10-acceptance` 已 `finish({keep:[]})`。
+生产候选部署：`73d42469` → Overview 宽度修复 `1e753488` → `1025c0bf` → 1.0 候选 `987296fe`（`https://987296fe.colophonapp.pages.dev`；`/` `/app/` `/privacy/` `/terms/` `/changelog.json` `/mcp/colophon-mcp.mjs` `/manifest.webmanifest` 均 200；changelog 首条 `1.0.0`；当时候选 `/app/` 资产 `assets/app-MRejbO1z.js` / `assets/app-Cn7-_LQ8.css`，SW `colophon-shell-5a6a2accfaea`；Ego Browser 验证 `app-MRejbO1z.js`：`main main--wide`，`.inspect` 右缘 1868 / 窗口宽 1908，无横向溢出）→ G1 修复迭代 `5f078aed` / `e50eee49` / `ff5136db` / `5dd5af47` / `fa90aac7` / `2be52037` → 预览刷新功能 **`7c0a1d63`**（`https://7c0a1d63.colophonapp.pages.dev`，`https://colophonapp.pages.dev` 已指向）。最终生产：上述 7 个路径均 200；`/app/` 资产 `assets/app-DY6mCVsB.js` / `assets/app-tLMdbHBT.css`，Service Worker `colophon-shell-1d62042566c8`；MCP 单文件 1.0.0、18 tools。任务空间 `colophon-10-acceptance` 已 `finish({keep:[]})`。
 
 真实 Ego Browser 任务 `colophon-10-acceptance`（Chrome）：
 - Landing：标题/中文 lang 正常；无横向溢出；Privacy / Terms 链接与 favicon.ico 存在；页面含 18 tools；加载 1.0.0 更新日志。
@@ -62,6 +64,12 @@
   3. **Actions 列表顺序竞态仍可能取到旧 run**：首个修复版在 `g1-retest-site` 上仍缓存了 Initial commit run `52481921446`（旧 run 状态 in_progress），即使 apply-theme run `52481954851` 已创建。`core/src/runs.ts` 新增 `getLatestRunForHead`（优先匹配当前 HEAD 的 run，再回退 `getLatestRun`），`core/src/site.ts` 与 `core/src/graphql-site.ts` 接入并补测试；重载后同一站点概览显示 `52481954851` 与正确上线时间；`g1-retest-2` 二次建站全流程验证通过。
   4. **PWA 预缓存污染导致渲染崩溃**：部署传播窗口内，新 SW `cache.addAll` 把 SPA HTML 回退（200 `text/html`）缓存成 `/assets/ActivityHeatmap-*.js`，动态 import 拿 HTML 触发 ErrorBoundary“工作台渲染失败”。修复：`web/scripts/sw-source.mjs` install 逐项校验 Content-Type（非 HTML 路径拒收 `text/html`）、校验失败清理并让安装失败；`cacheFirst` 校验并丢弃坏缓存后重新拉取；`SERVICE_WORKER_VERSION` 参与 `cacheName` 哈希（坏缓存随版本切换清理）；`ErrorBoundary` 的“重新加载”改走 `reloadAfterRenderFailure()`（有 waiting SW 先 `SKIP_WAITING` 再刷新）。`web/test/pwa.test.ts` 增加拒收 HTML 回退与坏缓存自愈测试；生产恢复并验证新 SW `colophon-shell-447e4a655017` 生效、缓存只剩干净壳。
 - 其他本地门禁修复：`web/test/stats.test.ts` 的事件排序断言原先依赖随机 visitor，按 `views` 排序消除偶发失败。
+
+### 4.2 工作台预览刷新验收（2026-12-30，生产 Chrome）
+
+- 背景：用户反馈工作台只有“打开网站”，部署中预览 404 或部署完成后内容未更新时只能等或整页刷新。
+- 实现：Overview 预览栏与“网站已上线”操作区各增加“刷新”按钮；点击后给 iframe 预览加 `colophon_preview=<nonce>` 绕过缓存重载，同时调用 `app.refresh()` 检查最新发布状态（按钮显示“刷新中…”并禁用）；发布 run 从进行中变为成功时自动刷新预览一次（首次加载不重复加载）。
+- 生产验证（Ego Browser，账号 `Neal1882`，站点 `Neal1882/g1-retest-2`）：两处刷新按钮均用真实指针点击，预览 iframe `src` 依次变为 `?colophon_preview=1` / `?colophon_preview=2`，按钮显示“刷新中…”后恢复“刷新”，无报错；编辑 `hello-world` 并用真实指针发布（commit `dd95ecf`，run `52661094339` success，96 秒），预览 src 在发布完成后自动从 `https://neal1882.github.io/g1-retest-2/` 变为 `?colophon_preview=1`，线上页面确认包含新正文“用于验证发布完成后预览会自动刷新”。
 
 ## 5. 独立对抗式复审
 
