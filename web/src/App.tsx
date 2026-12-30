@@ -26,6 +26,7 @@ import { consumeLoginUpdatesMarker } from "./lib/session";
 import {
   firstTourSiteKey,
   shouldAutoStartFirstTour,
+  advanceSigninIntent,
   stripSigninFromUrl,
   type FirstTourIntent,
 } from "./lib/first-site-tour";
@@ -283,8 +284,7 @@ export function App() {
 
   // 落地页的按钮带 ?signin=1 过来：首次 render 捕获登录意图，URL 参数随后立即抹掉，
   // 防止已登录用户残留 ?signin=1 后在 SPA 内退出登录时被立刻拉回 GitHub 登录。
-  const signinStarted = useRef(false);
-  const signinIntentRef = useRef(new URLSearchParams(location.search).get("signin") === "1");
+  const signinStateRef = useRef({ intent: new URLSearchParams(location.search).get("signin") === "1", started: false });
   const signinCleanedRef = useRef(false);
   useEffect(() => {
     if (signinCleanedRef.current) return;
@@ -293,10 +293,9 @@ export function App() {
     history.replaceState(history.state, "", stripSigninFromUrl(location.href));
   }, []);
   useEffect(() => {
-    if (app.phase !== "login" || signinStarted.current || !signinIntentRef.current) return;
-    signinStarted.current = true;
-    signinIntentRef.current = false;
-    app.login();
+    const next = advanceSigninIntent(signinStateRef.current, app.phase);
+    signinStateRef.current = next.state;
+    if (next.trigger) app.login();
   }, [app.phase, app.login]);
 
   const tourGate = tourStartGate({

@@ -62,3 +62,26 @@ export function stripSigninFromUrl(href: string): string {
   url.searchParams.delete("signin");
   return `${url.pathname}${url.search}${url.hash}`;
 }
+
+export interface SigninIntentState {
+  intent: boolean;
+  started: boolean;
+}
+
+/**
+ * `?signin=1` 意图状态机：仅在登录页且未消费时触发一次 `app.login()`；
+ * 一旦进入工作台或建站流程（ready / setup），URL 上的登录意图立即作废，
+ * 保证同一次 SPA 会话内随后退出登录不会被自动拉回 GitHub 授权。
+ */
+export function advanceSigninIntent(
+  state: SigninIntentState,
+  phase: string,
+): { state: SigninIntentState; trigger: boolean } {
+  if (phase === "ready" || phase === "setup") {
+    return state.intent ? { state: { intent: false, started: state.started }, trigger: false } : { state, trigger: false };
+  }
+  if (phase === "login" && state.intent && !state.started) {
+    return { state: { intent: false, started: true }, trigger: true };
+  }
+  return { state, trigger: false };
+}

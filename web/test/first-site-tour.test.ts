@@ -4,6 +4,7 @@ import {
   firstTourSiteKey,
   hasSuccessfulSiteBuild,
   shouldAutoStartFirstTour,
+  advanceSigninIntent,
   stripSigninFromUrl,
 } from "../src/lib/first-site-tour.ts";
 
@@ -58,4 +59,25 @@ test("hasSuccessfulSiteBuild mirrors overview publish success state", () => {
   assert.equal(hasSuccessfulSiteBuild({ status: "in_progress", conclusion: null }), false);
   assert.equal(hasSuccessfulSiteBuild({ status: "completed", conclusion: "failure" }), false);
   assert.equal(hasSuccessfulSiteBuild({ status: "completed", conclusion: "success" }), true);
+});
+
+test("advanceSigninIntent triggers once on login phase and expires once ready/setup", () => {
+  // 落地页 /app/?signin=1 首次进入未登录：boot 不触发，到 login 触发一次
+  let r = advanceSigninIntent({ intent: true, started: false }, "boot");
+  assert.equal(r.trigger, false);
+  r = advanceSigninIntent(r.state, "login");
+  assert.equal(r.trigger, true);
+  assert.deepEqual(r.state, { intent: false, started: true });
+  assert.equal(advanceSigninIntent(r.state, "login").trigger, false, "never re-triggers during same OAuth flow");
+
+  // 已登录态带 ?signin=1 完整进入：经 boot -> ready 消费掉意图，随后 SPA 内退出到 login 不得自动登录
+  r = advanceSigninIntent({ intent: true, started: false }, "boot");
+  r = advanceSigninIntent(r.state, "ready");
+  assert.deepEqual(r.state, { intent: false, started: false });
+  r = advanceSigninIntent(r.state, "login");
+  assert.equal(r.trigger, false, "logout after already-authenticated ?signin=1 visit must NOT auto-login");
+
+  // 建站到 setup 阶段同样作废
+  r = advanceSigninIntent({ intent: true, started: false }, "setup");
+  assert.equal(advanceSigninIntent(r.state, "login").trigger, false);
 });
