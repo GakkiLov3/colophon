@@ -8,6 +8,7 @@ import { InstallAppButton } from "../components/InstallAppButton";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
 import type { TourProgress, TourStartChoice } from "../lib/tour";
+import { previewRunKey, previewSrc, shouldRefreshPreview } from "../lib/preview-refresh";
 
 const ActivityHeatmap = lazy(() =>
   import("../components/ActivityHeatmap").then((module) => ({ default: module.ActivityHeatmap })),
@@ -68,6 +69,8 @@ export function Overview({
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [statsState, setStatsState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [jobsState, setJobsState] = useState<{ runId: number; jobs: RunJob[] | null } | null>(null);
+  const [previewNonce, setPreviewNonce] = useState(0);
+  const previewRunKeyRef = useRef<string | null | undefined>(undefined);
 
   const analyticsCode =
     typeof state?.options?.analytics === "object" && state?.options?.analytics !== null
@@ -100,6 +103,15 @@ export function Overview({
     && state!.projects.length === 0
     && state!.notes.length === 0
     && !lastRunStatus;
+
+  useEffect(() => {
+    const nextKey = previewRunKey(lastRunStatus);
+    const previousKey = previewRunKeyRef.current;
+    previewRunKeyRef.current = nextKey;
+    if (shouldRefreshPreview(previousKey, nextKey, lastRunStatus)) {
+      setPreviewNonce((nonce) => nonce + 1);
+    }
+  }, [lastRunStatus?.id, lastRunStatus?.status, lastRunStatus?.conclusion]);
 
   useEffect(() => {
     if (!lastRunId) {
@@ -165,6 +177,11 @@ export function Overview({
 
   const time = last ? formatRunTime(last.updatedAt) : { short: "", full: "" };
   const profile = state?.profile;
+  const refreshingSite = app.busy === "refresh";
+  const refreshSiteView = () => {
+    setPreviewNonce((nonce) => nonce + 1);
+    if (app.remoteReady && !refreshingSite) void app.refresh();
+  };
 
   return (
     <div className="studio">
@@ -212,11 +229,20 @@ export function Overview({
             </span>
             <span className="mono muted">{site.url.replace("https://", "")}</span>
             <span className="grow" />
+            <button
+              type="button"
+              className="browser__refresh small muted"
+              onClick={refreshSiteView}
+              disabled={refreshingSite}
+              title={t("overview.refreshHint")}
+            >
+              {refreshingSite ? t("overview.refreshing") : t("overview.refresh")}
+            </button>
             <a className="small muted" href={site.url} target="_blank" rel="noreferrer" data-tour="open-site">
               {t("overview.openSite")} ↗
             </a>
           </div>
-          <PreviewFrame url={site.url} title={t("overview.preview")} />
+          <PreviewFrame url={previewSrc(site.url, previewNonce)} title={t("overview.preview")} />
         </figure>
 
         <Suspense fallback={<ActivitySkeleton />}>
@@ -272,6 +298,15 @@ export function Overview({
                 <a className="btn btn--primary btn--sm" href={site.url} target="_blank" rel="noreferrer">
                   {t("overview.openSite")} ↗
                 </a>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={refreshSiteView}
+                  disabled={refreshingSite}
+                  title={t("overview.refreshHint")}
+                >
+                  {refreshingSite ? t("overview.refreshing") : t("overview.refresh")}
+                </button>
                 <InstallAppButton compact />
               </div>
             </div>

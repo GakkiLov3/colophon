@@ -100,6 +100,9 @@ const dict = {
   "overview.publish": ["发布", "Publish"],
   "overview.publishing": ["发布中…", "Publishing…"],
   "overview.openSite": ["打开网站", "Open site"],
+  "overview.refresh": ["刷新", "Refresh"],
+  "overview.refreshing": ["刷新中…", "Refreshing…"],
+  "overview.refreshHint": ["重新加载预览并检查最新发布状态", "Reload the preview and check the latest publish status"],
   "overview.actions": ["构建记录", "Build history"],
   "overview.broken": [
     "有 {n} 个文件读不出来（frontmatter 有问题），它们不会出现在编辑器里，也不会发布：",
