@@ -45,7 +45,7 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
-    const first = menuRef.current?.querySelector<HTMLElement>("button:not(:disabled)");
+    const first = menuRef.current?.querySelector<HTMLElement>("button:not(:disabled), a[href]");
     first?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
@@ -66,7 +66,7 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
     if (event.key !== "Tab") return;
     const panel = menuRef.current;
     if (!panel) return;
-    const items = [...panel.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter((el) => !el.hasAttribute("hidden"));
+    const items = [...panel.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]")].filter((el) => !el.hasAttribute("hidden"));
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
@@ -141,6 +141,15 @@ export function HelpButton({ progress, blockedReason, onStart }: Props) {
               </button>
             ))}
           </div>
+          <a
+            className="help-menu__link"
+            href="/terms/#leaving"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("legal.leaving")}
+            <span aria-hidden="true"> ↗</span>
+          </a>
         </div>
       )}
     </div>

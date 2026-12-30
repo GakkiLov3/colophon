@@ -138,6 +138,9 @@ export function AccountMenu({
           <a className="account-menu__link" href="/terms/" target="_blank" rel="noopener noreferrer">
             {t("legal.terms")}
           </a>
+          <a className="account-menu__link" href="/terms/#leaving" target="_blank" rel="noopener noreferrer">
+            {t("legal.leaving")}
+          </a>
         </div>
         <div className="account-menu__foot">
           {app.needsLogin ? (

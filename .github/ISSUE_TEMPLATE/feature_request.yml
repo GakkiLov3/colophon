@@ -6,6 +6,8 @@ body:
     attributes:
       value: |
         Colophon focuses on making a personal website quick to create with GitHub and Markdown. Before proposing a feature, check the [FAQ and known limitations](https://github.com/GakkiLov3/colophon/blob/main/docs/FAQ.md) and the roadmap in `PLAN.md` (maintained locally, not on GitHub).
+
+        This request is **publicly visible** and shows your GitHub username. Do not include passwords, secrets, personal email addresses or private data. For security, privacy, account issues or site-deletion requests, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately instead.
   - type: textarea
     id: problem
     attributes:

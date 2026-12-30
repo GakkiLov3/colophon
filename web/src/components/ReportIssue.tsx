@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { RunInfo, RunJob, Site } from "@colophon/core";
+import { SECURITY_ADVISORIES_URL } from "../lib/config";
 import { getLocale, t } from "../lib/i18n";
 import { useModalFocus } from "../lib/useModalFocus";
 import type { AppApi, IssueResult } from "../lib/useApp";
@@ -112,6 +113,12 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
       >
         <h2 id="report-issue-title" style={{ marginTop: 0 }}>{t("run.reportTitle")}</h2>
         <p className="hint">{t("run.reportNote")}</p>
+        <p className="hint">
+          {t("run.reportPrivateHint")}{" "}
+          <a href={SECURITY_ADVISORIES_URL} target="_blank" rel="noopener noreferrer">
+            {t("run.reportPrivateLink")}
+          </a>
+        </p>
 
         <pre className="report-preview" aria-label={t("run.reportPreview")}>{`${title}\n\n${body}`}</pre>
 
@@ -119,7 +126,7 @@ export function ReportIssue({ app, site, run, jobs, compact }: Props) {
           {result?.ok && (
             <p className="small">
               {result.existed ? t("run.reportExists") : t("run.reportSent")}{" "}
-              <a href={result.url} target="_blank" rel="noreferrer">
+              <a href={result.url} target="_blank" rel="noopener noreferrer">
                 {t("run.reportOpen")}
               </a>
             </p>

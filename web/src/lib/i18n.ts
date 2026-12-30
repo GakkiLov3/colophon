@@ -591,6 +591,7 @@ const dict = {
   "account.language": ["语言", "Language"],
   "legal.privacy": ["隐私政策", "Privacy"],
   "legal.terms": ["使用条款", "Terms"],
+  "legal.leaving": ["退出与带走数据", "Leaving & taking your data"],
   "overview.eyebrow": ["你的网站", "Your site"],
   "overview.preview": ["实时预览", "Live preview"],
   "overview.inspect": ["发布与主题", "Publish and theme"],
@@ -722,8 +723,16 @@ const dict = {
   "run.report": ["报告这个问题", "Report this"],
   "run.reportTitle": ["把这个问题报告给 Colophon", "Report this to Colophon"],
   "run.reportNote": [
-    "会用你自己的 GitHub 账号，在 Colophon 的公开仓库新建一条 issue。内容可以改，也可以取消。里面不会包含你的 token。",
-    "This opens a public issue in Colophon's repo using your own GitHub account. You can edit it first. Your token is never included.",
+    "会用你自己的 GitHub 账号，在 Colophon 的公开仓库新建一条公开可见的 issue。它会包含你的 GitHub 用户名、仓库和站点地址；内容可以改，也可以取消，且不会包含你的 token。请不要填写密码、邮箱或其他隐私 / 敏感信息。",
+    "This opens a publicly visible issue in Colophon's public repository using your own GitHub account. It includes your GitHub username, repository and site address. You can edit or cancel it first; your token is never included. Do not include passwords, email addresses or other private/sensitive information.",
+  ],
+  "run.reportPrivateHint": [
+    "账号、隐私、删站或安全问题请走私密报告：",
+    "For account, privacy, site deletion or security issues, use the private report:",
+  ],
+  "run.reportPrivateLink": [
+    "GitHub Security Advisories 私密报告 ↗",
+    "GitHub Security Advisories private report ↗",
   ],
   "run.reportSend": ["发送", "Send"],
   "run.reportFailed": ["没发出去。可以重试，或者把上面的内容复制到 GitHub 里手动开一条。", "Sending failed. Retry, or copy the text above into a new issue by hand."],
@@ -963,8 +972,16 @@ const dict = {
   "feedback.contextToggle": ["查看将提交的完整内容", "Preview exactly what will be sent"],
   "feedback.previewLabel": ["将创建的 issue", "The issue that will be created"],
   "feedback.notice": [
-    "反馈会公开提交到 GitHub，并显示你的 GitHub 账号。请不要写密码、邮箱或其他隐私信息。",
-    "Feedback is submitted publicly to GitHub and shows your GitHub account. Do not include passwords, email addresses or other private information.",
+    "反馈会公开提交到 GitHub，公开可见，并包含你的 GitHub 用户名（@登录名）和站点地址（如已选择站点）。请不要填写密码、邮箱、密钥或其他隐私 / 敏感信息。",
+    "Feedback is submitted publicly to GitHub. It is publicly visible and includes your GitHub username (@login) and site address (when a site is selected). Do not include passwords, email addresses, secrets or other private/sensitive information.",
+  ],
+  "feedback.privateHint": [
+    "账号、隐私、删站或安全问题请走私密报告：",
+    "For account, privacy, site deletion or security issues, use the private report:",
+  ],
+  "feedback.privateLink": [
+    "GitHub Security Advisories 私密报告 ↗",
+    "GitHub Security Advisories private report ↗",
   ],
   "feedback.submit": ["提交反馈", "Submit feedback"],
   "feedback.submitting": ["正在提交…", "Submitting…"],
