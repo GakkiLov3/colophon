@@ -2670,8 +2670,11 @@ html[data-theme="dark"] {
 }
 
 .setup-card .theme-current-card .theme-current-shot {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
   min-height: 0;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: auto;
   align-self: stretch;
 }
 
@@ -2716,6 +2719,8 @@ html[data-theme="dark"] {
   }
 
   .setup-card .theme-current-card .theme-current-shot {
+    width: 100%;
+    height: auto;
     aspect-ratio: 16 / 10;
     min-height: 0;
   }

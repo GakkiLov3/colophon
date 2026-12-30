@@ -124,7 +124,8 @@ test("atelier.css setup block has 160ms face keyframes, reduced-motion opt-out a
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.setup-face--forward,\s*\.setup-face--back\s*\{\s*animation:\s*none;/);
   assert.match(css, /\.setup-card \.setup-view-switch\s*\{[^}]*min-height:\s*44px;/);
   assert.match(css, /\.setup-card \.theme-current-card\.setup-theme-card\s*\{[^}]*grid-template-columns:\s*minmax\(120px, 156px\) minmax\(0, 1fr\);[^}]*margin-bottom:\s*0;/);
-  assert.match(css, /\.setup-card \.theme-current-card \.theme-current-shot\s*\{[^}]*min-height:\s*0;[^}]*aspect-ratio:\s*16 \/ 10;/);
+  // 桌面两栏下图片容器必须撑满网格列且由行高决定高度，禁止 aspect-ratio + stretch 把列宽撑大遮住按钮
+  assert.match(css, /\.setup-card \.theme-current-card \.theme-current-shot\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*aspect-ratio:\s*auto;/);
   assert.match(css, /@media \(max-width: 720px\)\s*\{\s*\.setup-card \.theme-current-card\.setup-theme-card\s*\{\s*grid-template-columns:\s*1fr;/);
 });
 
