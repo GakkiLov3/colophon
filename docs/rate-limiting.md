@@ -154,7 +154,7 @@ Cloudflare Pages 项目 `colophonapp` 只绑定现有 D1 `colophon-stats`，没�
 - **Colophon 1.0 billing budget alert**（`billing_budget_alert`，`total_spend_dollars >= 1` USD，策略 ID `33935b58f4da4f69875127af1a737552`）：出现任何非零账单消费时提醒，防止意外开启付费资源；
 - **Colophon Pages production deployment failure alerts**（`pages_event_alert`，项目 `colophonapp`，环境 `ENVIRONMENT_PRODUCTION`，事件 `EVENT_DEPLOYMENT_FAILED`，策略 ID `4755645d2a214f0da19b83bdecd87ca2`）：生产部署失败时提醒。
 
-Cloudflare 当前不为 D1 免费套餐提供专门的用量阈值告警；D1 行写入量以首周每日巡检（`docs/operations-runbook.md` §g）与 `/api/stats` 健康检查工作流（30 分钟一次）补充。策略可通过 API `GET /accounts/{account_id}/alerting/v3/policies` 或 Dashboard → Notifications → Policies 核对；不要创建 webhook destination 或写入第三方 token。
+Cloudflare 当前不为 D1 免费套餐提供专门的用量阈值告警；D1 行写入量与 API 健康依赖首周每日人工巡检（`docs/operations-runbook.md` §g）查看 D1 与 `/api/stats` 管理看板。30 分钟一次的 `.github/workflows/healthcheck.yml` 只探测 `/`、`/app/`、`/changelog.json` 三个公开静态路径，不调用带鉴权的 `/api/stats`，也不验证 D1 写路径，不能替代人工巡检。策略可通过 API `GET /accounts/{account_id}/alerting/v3/policies` 或 Dashboard → Notifications → Policies 核对；不要创建 webhook destination 或写入第三方 token。
 
 ## OAuth secret 轮换
 
