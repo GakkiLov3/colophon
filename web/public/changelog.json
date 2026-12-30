@@ -1,5 +1,30 @@
 [
   {
+    "id": "1.0.1",
+    "version": "1.0.1",
+    "publishedAt": "2026-12-30T07:45:00Z",
+    "title": {
+      "zh": "Colophon 1.0.1：更顺手的建站流程与新手导览",
+      "en": "Colophon 1.0.1: smoother site creation and onboarding"
+    },
+    "highlights": {
+      "zh": [
+        "建站页正反面切换：「新建网站」与「连接已有站点」分开呈现，底部一键切换，卡片不再冗长拥挤；移除登录与建站页底部只写提示文字的「第一次使用？」折叠项。",
+        "建站主题选择与工作台统一：主题摘要卡采用工作台样式并完整展示描述（不再两行截断），提供「更换主题 / 对比全部主题功能 / 演示 ↗」三个入口；选择器新增预选模式，点选先看详情、点「使用这套主题」确认后才回填，Esc / 遮罩关闭不改动已选主题；地板能力统一汇总、只逐项列额外能力。",
+        "首次建站成功后自动打开一次只看不写的新手导览：等编辑权就绪、无冲突或弹窗时启动；左下角「跳过导览」一键退出，折叠胶囊补关闭按钮；老用户新建第二站、连接已有站、普通登录与刷新不自动弹，并屏蔽同次登录的「最近更新」弹窗抢占。概览页新增可写第一篇与重看导览的引导卡，首次构建未完成时预览步骤给出提示。",
+        "顶栏新增一次性 GitHub Star 邀请：登录后未给主仓点过 Star 时显示星形图标，点亮后永久隐藏、不提供取消入口。",
+        "细节修复：新建或连接站点后统一回到概览路由（不再残留旧站文章编辑页）；修复概览引导卡因示例内容永不显示；子路径仓库名输入即时规范为合法小写字符（2–39 位、首尾字母数字）并对仓库占用检查失败给出重试入口；根地址被现有站点占用时提示改用子路径而非引导改名；修正创建耗时预期文案；修复已登录用户带 `?signin=1` 访问后退出会被立刻拉回登录的问题。"
+      ],
+      "en": [
+        "Two-face setup card: Create site and Connect an existing site are now separate views switched from a single link at the bottom of the card, instead of one long stacked form. Removed the placeholder \"First time here?\" disclosure from the sign-in and setup pages.",
+        "Unified theme picking: the setup summary card reuses the workspace theme card layout with the full untruncated description and three actions — Change theme, Compare all theme features, and Demo. The theme picker adds a select mode: clicking a theme previews it as a draft, and only Use this theme commits it (Esc/backdrop cancel cleanly). Floor capabilities are summarized in one line and only extra capabilities are listed individually.",
+        "Auto tour after your first site: once the first site is created and the edit lease is active with no blocking dialogs, the look-only tour opens automatically. A clear Skip tour button is always visible and the collapsed chip gains a close button. Creating additional sites, connecting an existing site, normal sign-in and page reloads never auto-open it, and the login update-notes dialog is suppressed for that run. The overview keeps an action card (write a post / start the tour), and the preview step notes when the first build is still running.",
+        "One-time GitHub Star prompt: a star icon appears in the studio top bar for signed-in users who have not starred the main repository yet, and disappears for good once clicked (no unstar UI).",
+        "Bug fixes: creating or connecting a site always lands on the overview route instead of a stale hash from the previous site; fixed the overview onboarding card never appearing because skeleton repos include sample content; repository names are normalized as you type (2–39 chars, alphanumeric start/end) and failed availability checks now show a retry button instead of silently disabling Create; clearer notice when your root address belongs to an existing Colophon site; realistic timing copy for creation (~1 minute plus 1–2 minutes first build); fixed stale `?signin=1` triggering an unwanted OAuth redirect after signing out."
+      ]
+    }
+  },
+  {
     "id": "1.0.0",
     "version": "1.0.0",
     "publishedAt": "2026-12-28T08:00:00Z",

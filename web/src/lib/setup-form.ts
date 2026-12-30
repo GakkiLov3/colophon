@@ -1,6 +1,6 @@
 /** 仓库名输入即时清洗：小写、去空白与非法字符，并限制在 GitHub 的 39 位上限内。 */
 export function normalizeRepoInput(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 39);
+  return raw.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+/, "").slice(0, 39);
 }
 
 /** 合法仓库名：2–39 位小写字母、数字或连字符，首尾必须是字母或数字。 */

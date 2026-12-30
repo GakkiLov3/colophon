@@ -54,12 +54,14 @@ export function Overview({
   onStartTour,
   tourBlockedReason = null,
   tourProgress = null,
+  recentFirstSiteKey = null,
 }: {
   app: AppApi;
   go?: (path: string) => void;
   onStartTour?: (trigger: HTMLElement | null, choice?: TourStartChoice) => void;
   tourBlockedReason?: string | null;
   tourProgress?: TourProgress | null;
+  recentFirstSiteKey?: string | null;
 }) {
   const { site, state } = app;
   const tourButtonLabel = tourProgress && !tourProgress.completed
@@ -99,9 +101,30 @@ export function Overview({
 
   const lastRunStatus = app.progress?.run ?? state?.lastRun ?? null;
   const lastRunId = lastRunStatus?.id ?? null;
-  // 主题骨架自带示例文章/作品/小笺且建仓库即触发首次构建，未完成导览时持续展示非模态行动卡。
-  const showOnboarding = Boolean(state) && Boolean(site)
-    && (tourProgress == null || !tourProgress.completed);
+  // 主题骨架自带示例文章/作品/小笺，行动卡只在本次首建或已开始但未完成导览时出现，且可手动关闭；不打扰从未跑过导览的老站。
+  const siteScope = site ? `${site.owner}/${site.repo}`.toLowerCase() : "";
+  const dismissKey = siteScope ? `colophon.guideDismissed.v1.${siteScope}` : "";
+  const [guideDismissed, setGuideDismissed] = useState(false);
+  useEffect(() => {
+    try {
+      setGuideDismissed(dismissKey !== "" && localStorage.getItem(dismissKey) === "1");
+    } catch {
+      setGuideDismissed(false);
+    }
+  }, [dismissKey]);
+  const showOnboarding = Boolean(state) && Boolean(site) && !guideDismissed
+    && (
+      (tourProgress !== null && !tourProgress.completed)
+      || (recentFirstSiteKey !== null && recentFirstSiteKey === siteScope)
+    );
+  const dismissGuide = () => {
+    try {
+      if (dismissKey) localStorage.setItem(dismissKey, "1");
+    } catch {
+      // 存储不可用时仍关闭本次显示。
+    }
+    setGuideDismissed(true);
+  };
 
   useEffect(() => {
     const nextKey = previewRunKey(lastRunStatus);
@@ -197,7 +220,7 @@ export function Overview({
               {onStartTour && (
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn--secondary btn--sm"
                   disabled={tourBlockedReason !== null}
                   title={tourBlockedReason ?? t("tour.helpTitle")}
                   aria-label={tourBlockedReason ? `${tourButtonLabel} · ${tourBlockedReason}` : undefined}
@@ -208,6 +231,9 @@ export function Overview({
                   {tourButtonLabel}
                 </button>
               )}
+              <button type="button" className="btn btn--ghost btn--sm" onClick={dismissGuide}>
+                {t("tour.dismissCard")}
+              </button>
             </div>
             {onStartTour && tourBlockedReason && (
               <p className="hint" role="status">{tourBlockedReason}</p>

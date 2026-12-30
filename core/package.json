@@ -1,6 +1,6 @@
 {
   "name": "@colophon/core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Pure TypeScript content, validation, theme and GitHub publishing core for Colophon.",
   "license": "MIT",

@@ -376,9 +376,11 @@ test("stats endpoint accepts the signed admin session cookie while keeping the l
     env: base,
   });
   assert.equal(sessionStats.status, 200);
+  const lastChar = value.endsWith("0") ? "1" : "0";
+  const tamperedCookie = ADMIN_SESSION_COOKIE + "=" + value.slice(0, -1) + lastChar;
   const tampered = await onStats({
     request: new Request(`${ORIGIN}/api/stats?days=7`, {
-      headers: { Cookie: `${ADMIN_SESSION_COOKIE}=${value.slice(0, -1)}0`, "CF-Connecting-IP": "198.51.100.41" },
+      headers: { Cookie: tamperedCookie, "CF-Connecting-IP": "198.51.100.41" },
     }),
     env: base,
   });

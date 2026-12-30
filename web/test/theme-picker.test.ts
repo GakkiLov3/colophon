@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { reconcileSelectCandidateId } from "../src/lib/theme-picker.ts";
 import {
   canStartThemeSwitch,
   cancelSelectDraft,
@@ -173,4 +174,10 @@ test("select mode confirm commits draft once and cancel preserves external activ
   assert.equal(externalActive, "firefly");
   assert.equal(cancelled.themeId, "fuwari", "earlier cancel decision never mutates new state");
   assert.equal(confirmSelectDraft("").commit, false);
+});
+
+test("reconcileSelectCandidateId keeps draft aligned with visible filtered themes", () => {
+  assert.equal(reconcileSelectCandidateId(["gyoza", "whono"], "sphere"), "gyoza");
+  assert.equal(reconcileSelectCandidateId(["gyoza", "whono"], "whono"), "whono");
+  assert.equal(reconcileSelectCandidateId([], "fuwari"), "");
 });

@@ -63,8 +63,8 @@ const dict = {
 
   "setup.title": ["给你的网站取个地址", "Pick an address for your site"],
   "setup.lede": [
-    "选好网站地址与初始主题，确认后创建仓库并开启 Pages；已有站点可直接连接。",
-    "Pick an address and an initial theme — we create the repo and enable Pages. Or connect an existing site.",
+    "选好地址与主题，确认后创建仓库并开启 Pages（通常约需 1 分钟），首次网站上线还需 1–2 分钟；完成后会自动打开一段可随时跳过的导览。",
+    "Pick an address and theme, then confirm — creating the repo and enabling Pages usually takes about a minute, and first publish needs 1–2 more. A skippable tour opens when it's ready.",
   ],
   "setup.publicRepoNote": [
     "创建的仓库是公开仓库，网站内容与主题代码对任何人可见。",
@@ -1132,8 +1132,8 @@ const dict = {
   "tour.chapter.publish": ["发布：从改动到上线", "From pending to live"],
   "tour.chapterLabel": ["第 {chapter} 章 · {title}", "Chapter {chapter} · {title}"],
   "tour.promise": [
-    "你的网站已创建。这是一段只看不写的导览：不创建或修改内容、不切换主题、不保存或发布，随时可以跳过。",
-    "Your site is created. This is a look-only tour: nothing is created or changed, switched, saved or published — you can skip it anytime.",
+    "这是一段只看不写的导览：不创建或修改内容、不切换主题、不保存或发布，随时可以跳过。",
+    "This is a look-only tour: nothing is created or changed, switched, saved or published — you can skip it anytime.",
   ],
   "tour.startTour": ["开始导览", "Start the tour"],
   "tour.directory": ["目录", "Contents"],
@@ -1148,12 +1148,13 @@ const dict = {
     "首次构建通常还需 1–2 分钟，真站预览稍后刷新即可看到。",
     "Your first build may still take 1–2 minutes — refresh the preview shortly to see the live site.",
   ],
-  "tour.nextCardTitle": ["接下来：写第一篇属于你自己的文章", "Next: write your first own post"],
+  "tour.nextCardTitle": ["接下来：写第一篇属于你自己的文章", "Next: write your first post"],
   "tour.nextCardNote": [
-    "仓库里预置了示例内容，可以随时替换或删除。完成后点右上角「发布」即可上线。",
+    "仓库里预置了示例内容，可以随时替换或删除。完成后点击「发布」即可上线。",
     "Sample posts and notes are included as placeholders — replace or delete them anytime, then hit Publish to go live.",
   ],
   "tour.nextCardWrite": ["写第一篇文章", "Write a post"],
+  "tour.dismissCard": ["关闭引导卡", "Dismiss card"],
   "tour.prev": ["上一步", "Back"],
   "tour.next": ["下一步", "Next"],
   "tour.finish": ["完成导览", "Finish tour"],
@@ -1169,11 +1170,6 @@ const dict = {
   "tour.finishTheme": ["看看主题", "Browse themes"],
   "tour.welcome.title": ["欢迎来到 Colophon", "Welcome to Colophon"],
   "tour.welcomeSite": ["当前站点：{site}", "Current site: {site}"],
-  "tour.authHintTitle": ["第一次使用？", "First time here?"],
-  "tour.authHintBody": [
-    "建好网站后，在工作台右上角点「帮助」即可开始只看不写的全流程导览。",
-    "Once your site is ready, open Help in the studio top bar for a look-only tour of the whole studio.",
-  ],
   "tour.welcome.body": [
     "这是一段只看不写的全流程导览：先看遍工作台，从当前网站一直看到发布上线。",
     "A look-only tour of the whole studio, from your live website all the way to publishing.",

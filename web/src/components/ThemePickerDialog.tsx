@@ -9,6 +9,7 @@ import {
   filterPickerThemes,
   initialSelectCandidateId,
   nextSelectCandidateId,
+  reconcileSelectCandidateId,
   themeDescription,
   themeExtraCapabilities,
   themeFloorSupport,
@@ -66,6 +67,16 @@ export function ThemePickerDialog({
     () => filterPickerThemes(themes, capabilities, { query, capabilityKey: filterKey }, locale),
     [themes, capabilities, query, filterKey, locale],
   );
+
+  // select 模式：主题异步到达、搜索或筛选变化后，把草稿候选收敛到当前可见列表中的确定一项。
+  useEffect(() => {
+    if (!open || !isSelect || themes.length === 0) return;
+    const visibleIds = filtered.map((theme) => theme.id);
+    setCandidateId((prev) => {
+      const next = reconcileSelectCandidateId(visibleIds, prev);
+      return next || (themes[0]?.id ?? "");
+    });
+  }, [open, isSelect, themes, filtered]);
   const effectivePending = effectivePendingThemeId(activeThemeId, pendingThemeId);
   const activeInList = themes.some((theme) => theme.id === activeThemeId);
   const selectDetailId = themes.some((theme) => theme.id === candidateId) ? candidateId : themes[0]?.id ?? candidateId;
@@ -74,7 +85,7 @@ export function ThemePickerDialog({
     : effectivePending ?? (activeInList ? activeThemeId : themes[0]?.id ?? activeThemeId);
   const detailTheme = themes.find((theme) => theme.id === detailId) ?? null;
   const pendingTheme = effectivePending ? themes.find((theme) => theme.id === effectivePending) ?? null : null;
-  const candidateTheme = themes.find((theme) => theme.id === selectDetailId) ?? null;
+  const candidateTheme = themes.find((theme) => theme.id === detailId) ?? null;
   const roleOf = (theme: ThemeInfo) => themeRole(theme, locale);
   const resetFilters = () => {
     setQuery("");
@@ -85,9 +96,11 @@ export function ThemePickerDialog({
     onClose();
   };
   const handleConfirmSelect = () => {
-    const outcome = confirmSelectDraft(candidateId);
-    if (outcome.commit) onSelect(outcome.themeId);
-    handleClose();
+    const outcome = confirmSelectDraft(candidateTheme?.id ?? "");
+    if (outcome.commit) {
+      onSelect(outcome.themeId);
+      handleClose();
+    }
   };
   const handlePickCandidate = (clickedId: string) => {
     setCandidateId((current) => nextSelectCandidateId(current, clickedId));
@@ -325,13 +338,15 @@ export function ThemePickerDialog({
       <div className="theme-picker-foot">
         <span className="theme-picker-status" aria-live="polite">
           {isSelect
-            ? t("theme.pickerSelectStatus", { name: candidateTheme?.name ?? "" })
+            ? candidateTheme
+              ? t("theme.pickerSelectStatus", { name: candidateTheme.name })
+              : t("theme.loadingThemesShort")
             : pendingTheme
               ? t("theme.pickerPending", { name: pendingTheme.name })
               : t("theme.pickerHint")}
         </span>
         {isSelect ? (
-          <button className="btn btn-primary btn-sm" type="button" onClick={handleConfirmSelect}>
+          <button className="btn btn-primary btn-sm" type="button" disabled={!candidateTheme} onClick={handleConfirmSelect}>
             {t("theme.pickerSelectConfirm")}
           </button>
         ) : (

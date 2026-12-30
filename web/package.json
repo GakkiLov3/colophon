@@ -1,6 +1,6 @@
 {
   "name": "@colophon/web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Colophon landing page and browser workspace for publishing GitHub-backed personal sites.",
   "license": "MIT",

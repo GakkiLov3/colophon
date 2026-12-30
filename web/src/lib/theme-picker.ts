@@ -132,6 +132,15 @@ export function confirmSelectDraft(candidateId: string): SelectDraftOutcome {
   return { themeId: candidateId, commit: candidateId !== "" };
 }
 
+/** 筛选或主题目录变化后收敛草稿候选：保证列表高亮、右侧详情与确认提交值永远一致。 */
+export function reconcileSelectCandidateId(
+  filteredIds: readonly string[],
+  candidateId: string,
+): string {
+  if (filteredIds.includes(candidateId)) return candidateId;
+  return filteredIds[0] ?? "";
+}
+
 /** select 模式取消（X / Esc / 遮罩）：只关闭弹窗，外部已选主题保持不变。 */
 export function cancelSelectDraft(activeThemeId: string): SelectDraftOutcome {
   return { themeId: activeThemeId, commit: false };

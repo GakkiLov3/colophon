@@ -1693,8 +1693,7 @@ html[data-theme="dark"] .note-card {
 .help-menu__link:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .help-menu__link:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
-.onboarding-tour-btn { margin-top: 12px; min-height: 36px; height: auto; padding-top: 0; padding-bottom: 0; }
-.onboarding-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.onboarding-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 
 @media (max-width: 720px) {
   .topbar .help-trigger { width: 40px; padding: 0; }
@@ -2729,32 +2728,6 @@ html[data-theme="dark"] {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-
-.auth-tour-hint {
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.auth-tour-hint > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.auth-tour-hint > summary:hover {
-  color: var(--ink);
-}
-
-.auth-tour-hint > p {
-  margin: 4px 0 0;
-  color: var(--muted);
-}
-
 
 /* 站点设置区块级教程外链（0.7.3） */
 .section-head {

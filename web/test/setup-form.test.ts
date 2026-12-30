@@ -7,7 +7,7 @@ import { setLocale, t } from "../src/lib/i18n.ts";
 test("normalizeRepoInput trims, lowercases, strips illegal chars and caps at 39 chars", () => {
   assert.equal(normalizeRepoInput("  My-Site_2026!  "), "my-site2026");
   assert.equal(normalizeRepoInput("HELLO World 123"), "helloworld123");
-  assert.equal(normalizeRepoInput("中文-my-blog"), "-my-blog");
+  assert.equal(normalizeRepoInput("中文-my-blog"), "my-blog");
   assert.equal(normalizeRepoInput("a".repeat(60)).length, 39);
   assert.equal(normalizeRepoInput("".padStart(40, "b")), "b".repeat(39));
   assert.equal(normalizeRepoInput(""), "");

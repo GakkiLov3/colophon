@@ -16,6 +16,12 @@ The desktop workspace is **verified on Chrome, Chromium and Edge** (Windows, mac
 
 A publish usually takes about 1–3 minutes: GitHub Actions installs dependencies, runs `astro build`, and deploys Pages. GitHub Pages can also cache the previous version for up to about 10 minutes. If a build fails, open the run link from the publish bar or the build history on the Overview page; your repository is not rolled back automatically.
 
+## Will a tour open after I create my first site? / 第一次建站后会自动弹出导览吗？
+
+Yes — when your very first site is created, Colophon opens the look-only studio tour once the editor lease is ready. You can click **Skip tour** (or Esc) right away; it never creates, edits or publishes anything. Creating another site later, connecting an existing repository, signing in normally, or refreshing the page will not auto-open it — you can always replay it from **Help** in the top bar or the overview action card.
+
+首次建站成功并拿到编辑权后，工作台会自动打开一次只看不写的新手导览，可随时点「跳过导览」或按 Esc 退出，不会创建、修改或发布任何内容。之后再新建第二站、连接已有站点、普通登录或刷新页面都不会自动弹；想重看可随时点顶栏「帮助」或概览引导卡。
+
 ## Can I use my own domain?
 
 A guided custom-domain setup is **not part of 1.0**. You can configure a custom domain in GitHub Pages settings yourself; Colophon does not currently manage DNS or domain verification. A guided flow is planned after 1.0.

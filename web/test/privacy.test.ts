@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { APP_VERSION } from "../src/lib/feedback.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -98,5 +99,5 @@ test("public entry points link to privacy and terms and SECURITY.md points to pr
   assert.match(security, /security\/advisories\/new/);
   assert.match(security, /GitHub Issues/);
   assert.match(security, /best-effort/);
-  assert.match(security, /1\.0\.0/);
+  assert.ok(security.includes(`\`${APP_VERSION}\``), "SECURITY.md supported version matches APP_VERSION");
 });

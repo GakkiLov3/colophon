@@ -101,7 +101,9 @@ test("ThemePickerDialog select mode keeps switch default intact and gates onSele
   assert.match(picker, /t\("theme\.pickerSelectBadge"\)/);
   assert.match(picker, /t\("theme\.pickerSelectTitle"\) : t\("theme\.pickerTitle"\)/);
   assert.match(picker, /t\("theme\.pickerSelectDesc"\) : t\("theme\.pickerDesc"\)/);
-  assert.match(picker, /t\("theme\.pickerSelectStatus", \{ name: candidateTheme\?\.name \?\? "" \}\)/);
+  assert.match(picker, /t\("theme\.pickerSelectStatus", \{ name: candidateTheme\.name \}\)/);
+  assert.match(picker, /reconcileSelectCandidateId/);
+  assert.match(picker, /confirmSelectDraft\(candidateTheme\?\.id \?\? ""\)/);
   assert.match(picker, /t\("theme\.pickerSelectConfirm"\)/);
   // X / Esc / 遮罩统一走 handleClose，不调用 onSelect
   const handleCloseBody = /const handleClose = \(\) => \{([\s\S]*?)\};/.exec(picker)?.[1] ?? "";

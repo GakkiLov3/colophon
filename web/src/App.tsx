@@ -373,6 +373,7 @@ export function App() {
   }, []);
 
   // 首次建站成功：登记一次性的内存导览意图（不写任何 storage），并立即消费本次登录的更新弹窗。
+  const [recentFirstSiteKey, setRecentFirstSiteKey] = useState<string | null>(null);
   const handleSetupCreated = useCallback((info: { owner: string; repo: string; hadSite: boolean }) => {
     const key = firstTourSiteKey(info);
     if (!key) return;
@@ -381,13 +382,15 @@ export function App() {
     autoContextRef.current = null;
     setRecentUpdates(null);
     setAutoAttempt(0);
+    setRecentFirstSiteKey(key);
     pendingFirstTourRef.current = { key, since: Date.now() };
     setFirstTourIntentTick((n) => n + 1);
   }, []);
 
   // 仅在有首建导览意图待处理时观察系统弹窗（确认框 / 锁屏 / 冲突遮罩），避免弹窗盖住自动导览。
   useEffect(() => {
-    if (!pendingFirstTourRef.current) {
+    const pending = pendingFirstTourRef.current;
+    if (!pending) {
       setSystemOverlayPresent(Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")));
       return;
     }
@@ -395,16 +398,26 @@ export function App() {
     const update = () => {
       if (!pendingFirstTourRef.current) {
         observer?.disconnect();
-        setSystemOverlayPresent(false);
+        setSystemOverlayPresent(Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")));
         return;
       }
       setSystemOverlayPresent(Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")));
     };
     update();
-    if (!pendingFirstTourRef.current || typeof MutationObserver === "undefined") return;
+    const timeout = window.setTimeout(() => {
+      if (pendingFirstTourRef.current === pending) pendingFirstTourRef.current = null;
+      observer?.disconnect();
+      setFirstTourIntentTick((n) => n + 1);
+    }, Math.max(0, 60_000 - (Date.now() - pending.since)));
+    if (!pendingFirstTourRef.current || typeof MutationObserver === "undefined") {
+      return () => window.clearTimeout(timeout);
+    }
     observer = new MutationObserver(update);
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      window.clearTimeout(timeout);
+      observer?.disconnect();
+    };
   }, [firstTourIntentTick]);
 
   // 首建导览意图满足门禁时启动一次；过期、锁被占用、切站或退出工作台则作废。
@@ -422,6 +435,7 @@ export function App() {
       || autoFirstTourFiredRef.current === pending.key
     ) {
       pendingFirstTourRef.current = null;
+      setFirstTourIntentTick((n) => n + 1);
       return;
     }
     if (shouldAutoStartFirstTour({
@@ -438,6 +452,7 @@ export function App() {
     })) {
       pendingFirstTourRef.current = null;
       autoFirstTourFiredRef.current = pending.key;
+      setFirstTourIntentTick((n) => n + 1);
       startTour(document.getElementById("main-content"), { kind: "fresh" });
     }
   }, [startTour, firstTourIntentTick, app.phase, app.site, app.tabLock.status, app.busy, app.conflict, app.remoteUpdate, route, tour.status, systemOverlayPresent]);
@@ -457,13 +472,9 @@ export function App() {
   }
 
   if (app.phase === "setup") {
-    // onCreated 与 Setup 分支并行开发：通过 spread 传递以兼容两端 props 类型合并前后的状态。
-    const createdCallbackProps: { onCreated?: (info: { owner: string; repo: string; hadSite: boolean }) => void } = {
-      onCreated: handleSetupCreated,
-    };
     return (
       <AuthTopbar locale={locale} onLocale={changeLocale}>
-        <Setup app={app} {...createdCallbackProps} />
+        <Setup app={app} onCreated={handleSetupCreated} />
       </AuthTopbar>
     );
   }
@@ -485,6 +496,7 @@ export function App() {
           onStartTour={startTour}
           tourBlockedReason={tourBlockedReason}
           tourProgress={tourProgress}
+          recentFirstSiteKey={recentFirstSiteKey}
         />
       </Layout>
       <UnsavedChangesDialog />
@@ -517,9 +529,10 @@ interface RouterProps {
   onStartTour: (trigger: HTMLElement | null, choice?: TourStartChoice) => void;
   tourBlockedReason: string | null;
   tourProgress: ReturnType<typeof readTourProgress>;
+  recentFirstSiteKey: string | null;
 }
 
-function Router({ app, route, onStartTour, tourBlockedReason, tourProgress }: RouterProps) {
+function Router({ app, route, onStartTour, tourBlockedReason, tourProgress, recentFirstSiteKey }: RouterProps) {
   const [first, second] = route.split("/");
   const siteScope = app.site ? `${app.site.owner}/${app.site.repo}` : "";
 
@@ -559,5 +572,5 @@ function Router({ app, route, onStartTour, tourBlockedReason, tourProgress }: Ro
     );
   }
 
-  return <Overview app={app} go={go} onStartTour={onStartTour} tourBlockedReason={tourBlockedReason} tourProgress={tourProgress} />;
+  return <Overview app={app} go={go} onStartTour={onStartTour} tourBlockedReason={tourBlockedReason} tourProgress={tourProgress} recentFirstSiteKey={recentFirstSiteKey} />;
 }
