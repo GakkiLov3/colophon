@@ -65,7 +65,7 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
   assert.equal(privacy.includes("完整简短说明"), false);
   assert.equal(privacy.includes("short <a href=\"/terms/\">Terms</a> for the full summary"), false);
   const terms = read("../public/terms/index.html");
-  for (const required of ["MIT", "GitHub Pages", "按“现状”", "安全", "隐私政策", "/privacy/", "2026-12-25", "本地运行的 Colophon MCP"]) {
+  for (const required of ["MIT", "GitHub Pages", "按“现状”", "安全", "隐私政策", "/privacy/", "2026-12-30", "本地运行的 Colophon MCP"]) {
     assert.equal(terms.includes(required), true, `terms page missing ${required}`);
   }
 });
