@@ -88,7 +88,7 @@ test("all healthy probes leave existing issues untouched and create nothing", as
   assert.equal(alert.healthy, true);
   assert.deepEqual(alert.actions, []);
   assert.deepEqual(api.calls.map((call) => `${call.method} ${call.path}`), [
-    "GET /repos/test/repo/issues?state=open&labels=incident&per_page=100",
+    "GET /repos/test/repo/issues?state=open&per_page=100",
   ]);
 });
 
