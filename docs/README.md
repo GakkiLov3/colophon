@@ -10,6 +10,7 @@
 | [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律、主题契约与工作台运行约定 |
 | [theme-capabilities.md](./theme-capabilities.md) | 主题能力总表：11 套主题定位、地板 vs 额外能力、选主题建议、新手四步与升级 / 恢复说明 |
 | [platform-stats.md](./platform-stats.md) | 平台匿名访问 / 建站统计（v0.8.2 起，1.0.0 沿用）：口径、365 天保留与无标识累计表、接口、D1 表、密钥、CLI、受保护看板与隐私边界；含 GoatCounter 只读补充统计与 Cloudflare Web Analytics 披露 |
+| [rate-limiting.md](./rate-limiting.md) | API 限流与配额防线（1.0 RC P0）：isolate 快速限流 + D1 `rate_limit_buckets` 跨 isolate 共享限流、阈值与降级策略、部署前迁移命令、429 curl 验证、Cloudflare 配额 / 告警与 OAuth secret 轮换 |
 | [LESSONS.md](../LESSONS.md) | 看起来正确、实际出过问题的经验（按主题分区） |
 | [core/README.md](../core/README.md) | Core 模块职责、单测与真实 GitHub 冒烟 |
 | [mcp/README.md](../mcp/README.md) | `@colophon/mcp` 的构建、18 个工具、客户端接入、静态工作流提示词、登录与安全约定 |

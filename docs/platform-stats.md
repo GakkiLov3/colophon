@@ -1,6 +1,6 @@
 # 平台访问与建站统计（v0.8.2 起；1.0.0 沿用）
 
-Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` 有多少访问、App `/app/` 被打开与各页面类别使用情况、有多少网站通过 Colophon 成功创建。0.8.1 起，受保护看板还通过服务端只读读取平台自有的 GoatCounter 站点，补充来源、设备、国家/地区、语言与热门页面；GoatCounter 只作为补充面板，不替代 D1 的匿名聚合口径。0.8.2 起，D1 每日聚合行保留 365 天并自动清理，累计建站总数改存不含标识的 `site_created_totals`；独立创建者只统计近 365 天（`retainedCreators`）。公开的用户说明见 `/privacy/`、`/terms/` 与 `SECURITY.md`。用户自己站点的 GoatCounter 不受影响：仍由用户自接、浏览器直连读取，Colophon 不代理、不读取、不修改。
+Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` 有多少访问、App `/app/` 被打开与各页面类别使用情况、有多少网站通过 Colophon 成功创建。0.8.1 起，受保护看板还通过服务端只读读取平台自有的 GoatCounter 站点，补充来源、设备、国家/地区、语言与热门页面；GoatCounter 只作为补充面板，不替代 D1 的匿名聚合口径。0.8.2 起，D1 每日聚合行保留 365 天并自动清理，累计建站总数改存不含标识的 `site_created_totals`；独立创建者只统计近 365 天（`retainedCreators`）。API 端点使用 `rate_limit_buckets` 做跨 isolate 共享限流（只存哈希桶键、窗口与计数），规则与运维步骤见 [rate-limiting.md](./rate-limiting.md)。公开的用户说明见 `/privacy/`、`/terms/` 与 `SECURITY.md`。用户自己站点的 GoatCounter 不受影响：仍由用户自接、浏览器直连读取，Colophon 不代理、不读取、不修改。
 
 ## 口径
 
@@ -17,7 +17,8 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 - Landing / App 访客：`HMAC-SHA256(STATS_HASH_SECRET, "day|client-ip|user-agent")`，按 UTC 日轮换；同日 UV 精确，**跨天不可相加**，接口与看板只展示每日 UV，不输出伪精确的跨日 UV。
 - 建站创建者：`HMAC-SHA256(STATS_HASH_SECRET, "github:<numeric-id>")`，跨日稳定；仅保存在 `site_created_daily` 每日行中，满 365 天后删除；`site_created_totals` 只含 `source`、`sites`、`updated_at`，不含任何 hash。
-- D1 只保存聚合行：不存原始 IP、User-Agent、GitHub token、GitHub 数字 ID、用户内容或明细事件。
+- API 限流桶：`rate_limit_buckets` 只保存桶键 `HMAC-SHA256(STATS_HASH_SECRET, "rate_limit|<endpoint>|<client-ip>")`（64 位十六进制）、窗口起点（Unix ms）与计数；窗口 60 秒，过期桶由后续请求按确定性抽样惰性清理（每次至多 50 行）。不存原始 IP、User-Agent、token、请求体或用户内容。
+- D1 只保存聚合行与匿名限流计数：不存原始 IP、User-Agent、GitHub token、GitHub 数字 ID、用户内容或明细事件。
 - 默认尊重 DNT / GPC：`navigator.doNotTrack === "1"` / `"yes"` 或 `navigator.globalPrivacyControl === true` 时客户端不发送事件。DNT / GPC 是浏览器信号，只影响浏览器中的 Colophon 页面；MCP `create_site` 成功时仍按 §匿名与隐私 的凭据边界在服务端上报一次匿名 `site_created`。
 - 第一方 D1 事件不写访客 cookie 或 localStorage 标识、不记录请求体或 token 到日志；D1 本身不加载第三方脚本。平台自有 Landing / App 在 0.8.1 起仅在生产域名且 DNT/GPC 未启用时加载 GoatCounter `count.js`（第三方统计，见下方「GoatCounter 补充统计」）；DNT/GPC 访问既不发送 D1 事件也不加载 GoatCounter。
 - **Cloudflare Web Analytics（0.8.2 起明确披露，保留）**：Cloudflare Pages Analytics 自动向生产 HTML 页面（`/`、`/app/` 及隐私 / 条款页）注入 `https://static.cloudflareinsights.com/beacon.min.js` 并向 `https://cloudflareinsights.com/cdn-cgi/rum` 发送访问测量数据；它不是仓库源码。生产实测在 DNT=1 或 GPC=true 时 Cloudflare beacon 仍加载并发送请求，因此 DNT/GPC 只抑制 Colophon 的 D1 事件与 GoatCounter，**不抑制 Cloudflare Web Analytics**；完整说明见 `/privacy/`。
@@ -28,15 +29,15 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 ### `POST /api/events`
 
-同源 POST、`application/json`、请求体 ≤ 1 KB；事件白名单 `landing_view | app_open | app_route`；`app_route` 的 `route` 必须在白名单内。每 isolate 内存限流 120 次 / 分钟 / IP。成功返回 `204`；错误 `400 / 403 / 405 / 413 / 415 / 429 / 503`。响应 `Cache-Control: no-store`，无 CORS。
+同源 POST、`application/json`、请求体 ≤ 1 KB；事件白名单 `landing_view | app_open | app_route`；`app_route` 的 `route` 必须在白名单内。每 isolate 内存限流 120 次 / 分钟 / IP 作为快速路径，再由 D1 `rate_limit_buckets` 执行同阈值的跨 isolate 共享 60 秒固定窗口限流（按 endpoint 分桶）；超限返回 `429` JSON `{"error":"rate_limited"}` 与 `Retry-After`。D1 未绑定或查询失败时降级为 isolate 限流，不让正常请求返回 500。成功返回 `204`；错误 `400 / 403 / 405 / 413 / 415 / 429 / 503`。响应 `Cache-Control: no-store`，无 CORS。
 
 ### `POST /api/site-created`
 
-`application/json`、请求体 ≤ 4 KB；body `{ token, source: "app" | "mcp" }`。`source:"app"` 必须是浏览器同源请求（`Origin` 与请求源一致）；`source:"mcp"` 允许无 `Origin` 的服务端调用，但带外部 `Origin` 拒绝。服务端用 Bearer token 调 GitHub `/user`（5 s 超时），验证 2xx 且含正整数 `id` 后写聚合表；token 无效返回 `401`，GitHub 异常 `502`。每 isolate 限流 30 次 / 分钟 / IP。成功 `204`。
+`application/json`、请求体 ≤ 4 KB；body `{ token, source: "app" | "mcp" }`。`source:"app"` 必须是浏览器同源请求（`Origin` 与请求源一致）；`source:"mcp"` 允许无 `Origin` 的服务端调用，但带外部 `Origin` 拒绝。服务端用 Bearer token 调 GitHub `/user`（5 s 超时），验证 2xx 且含正整数 `id` 后写聚合表；token 无效返回 `401`，GitHub 异常 `502`。每 isolate 限流 30 次 / 分钟 / IP + D1 共享 30 次 / 分钟 / IP（同 events 的 60 秒固定窗口与降级策略）；超限 `429` + `Retry-After`。成功 `204`。
 
 ### `GET /api/stats?days=N`
 
-`Authorization: Bearer <STATS_ADMIN_TOKEN>`；`days` 整数 1–365，默认 30。缺失 / 错误 token 统一 `401`；错误方法 `405`；非法天数 `400`。只返回聚合 JSON，不包含 visitor / creator hash、原始 IP / UA / token / id 或明细行：
+`Authorization: Bearer <STATS_ADMIN_TOKEN>`；`days` 整数 1–365，默认 30。缺失 / 错误 token 统一 `401`；错误方法 `405`；非法天数 `400`。每 isolate 限流 120 次 / 分钟 / IP + D1 共享 120 次 / 分钟 / IP，且在 Bearer 鉴权前执行（防暴力猜 token）；超限 `429` + `Retry-After`。只返回聚合 JSON，不包含 visitor / creator hash、原始 IP / UA / token / id 或明细行：
 
 ```json
 {
@@ -84,6 +85,7 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
   - `visit_daily(day, event, route, visitor, views, last_seen)`，主键 `(day, event, route, visitor)`，`event` check `landing_view|app_open|app_route`，索引 `idx_visit_daily_day(day)`。
   - `site_created_daily(day, source, creator, sites, first_seen, last_seen)`，主键 `(day, source, creator)`，`source` check `app|mcp`，索引 `idx_site_created_day(day)`。
 - 迁移 `web/migrations/0002_stats_retention.sql`：新增 `site_created_totals(source, sites, updated_at)`（无访客 / 创建者标识），并从现有 `site_created_daily` 按 `source` 汇总回填；部署查询新表的 Functions 前先应用迁移。
+- 迁移 `web/migrations/0003_rate_limits.sql`：新增 `rate_limit_buckets(bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)` 与索引 `idx_rate_limit_buckets_window_start(window_start)`。`bucket` 为 endpoint + 客户端标识的 keyed HMAC（不存原始 IP）；单条 `INSERT ... ON CONFLICT(bucket) DO UPDATE SET count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING count, window_start` 原子累加，`window_start` 为 60 秒对齐窗口起点（Unix ms）；新窗口首次计数（返回 `count === 1`）且桶哈希尾部 `% 32 === 0` 时调用 `pruneExpiredRateLimitBuckets` 删除 `window_start < now - 60_000` 最多 50 行，清理失败不影响请求。部署新 Functions 前先应用迁移，命令与验证见 [rate-limiting.md](./rate-limiting.md)。
 - 写入使用 `INSERT ... ON CONFLICT ... DO UPDATE` 累加 `views` / `sites`；`recordSiteCreated` 通过 D1 `batch` 同时写每日行与 `site_created_totals`。
 - **保留期清理**：`pruneExpiredStats(db, now)` 在删除前先幂等对账累计表，再删除 `day < utcDayStart(365, now)` 的 `visit_daily` 与 `site_created_daily` 行（含访客与创建者 HMAC），由 `/api/site-created` 与 `/api/stats` 请求惰性触发；`pruneExpiredVisits(db, now)` 只清理过期 `visit_daily` 行，由 `/api/events` 请求调用，避免每次访问事件都扫描 / 对账建站表；`site_created_totals` 不受清理影响。
 - **迁移 / 部署窗口对账**：若 `0002` 先应用、新 Functions 后上线，旧代码在窗口内只写入 `site_created_daily` 的行不会丢失。`pruneExpiredStats` 的 batch 首先执行 `RECONCILE_SITE_CREATED_TOTALS_SQL`：按 `source` 把 `SUM(site_created_daily.sites)` 与 `site_created_totals.sites` 取 `MAX` 合并（保留已有长期累计、不重复计数、更新时间取 `MAX`）；`SITE_CREATED_TOTAL_UPSERT_SQL` 在累计表已有行时用 `MAX(site_created_totals.sites + 1, SUM(site_created_daily.sites))` 追赶未对账遗留行，累计表缺行时以当前 `SUM(site_created_daily.sites)` 为起点（不重复加本次）。**前提**：MAX 对账要求每日行尚未被清理；0.8.2 升级前没有清理逻辑，所有历史每日行都完整保留到新 Functions 首次请求，因此本次升级窗口安全。未来若在已有清理后再次升级，必须先在新旧 Functions 切换窗口内完成独立回填 / 对账，不能只依赖 MAX(daily sum)。
@@ -99,7 +101,7 @@ pnpm exec wrangler pages secret put STATS_ADMIN_TOKEN --project-name colophonapp
 pnpm exec wrangler pages secret put GOATCOUNTER_API_TOKEN --project-name colophonapp
 ```
 
-本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于 HMAC；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。
+本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于访客 / 创建者 HMAC 与 API 共享限流桶键，**生产必须设置高熵值**（未设置时仅测试 / 本地开发回退到确定性常量盐，不得用于生产）；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。OAuth 的 `GITHUB_CLIENT_SECRET` 另在 Cloudflare Pages 项目设置，轮换步骤见 [rate-limiting.md](./rate-limiting.md#oauth-secret-轮换)。
 
 ## CLI 报告
 
@@ -129,8 +131,8 @@ pnpm stats:report --days 30 --json
 ## 限制与边界
 
 - 客户端事件为趋势指标：广告拦截、DNT / GPC、禁 JS、断网或 D1 瞬时失败会少计，不是计费级精确访问日志。
-- 限流是每 isolate 内存限流，不跨 isolate 共享；写接口均可被刷，故 `/api/stats` 不暴露明细、D1 只存聚合行。
+- 限流：每 isolate 内存快速限流 + D1 `rate_limit_buckets` 跨 isolate 共享限流（`endpoint + 客户端标识` 的 HMAC 桶键、60 秒固定窗口，阈值见接口节）；D1 未绑定或故障时降级回 isolate 限流并继续服务（`/api/token` 登录也不因 D1 故障中断），不返回 500；D1 只存哈希计数与窗口，不存原始 IP / UA / token / 请求体。写接口仍可能被分布式刷量，故 `/api/stats` 不暴露明细、D1 只存聚合行与匿名计数。详见 [rate-limiting.md](./rate-limiting.md)。
 - 当前只统计 `colophonapp.pages.dev`；未来若启用自定义域名需同步调整生产 host 白名单。
-- 保留期：D1 每日行（含 HMAC）保留最近 365 天（含今日，UTC），由统计接口请求惰性清理；无标识 `site_created_totals` 长期保留。Cloudflare、GitHub 与 GoatCounter 自身的日志 / 统计保留期按其各自政策，不在 Colophon 控制内。
+- 保留期：D1 每日行（含 HMAC）保留最近 365 天（含今日，UTC），由统计接口请求惰性清理；无标识 `site_created_totals` 长期保留；`rate_limit_buckets` 仅保留当前与过期待清理的 60 秒窗口哈希计数（过期行由采样请求清理，清理前可能短暂滞留）。Cloudflare、GitHub 与 GoatCounter 自身的日志 / 统计保留期按其各自政策，不在 Colophon 控制内。
 - Cloudflare Web Analytics：Cloudflare Pages Analytics 会在生产 HTML 页自动注入 beacon，DNT/GPC 下仍加载并上报（见 `/privacy/` 第 4 节与 0.8.2 验收）；公开隐私页、条款页与 `SECURITY.md` 是当前口径的单一公开说明。
 - 平台统计的 GoatCounter 补充只针对 Colophon 自有的 `colophonapp.goatcounter.com`；不替代、不代理用户站点的 GoatCounter，用户站点 Google Search Console / Bing / GoatCounter 指南保持不变。
