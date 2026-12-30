@@ -24,6 +24,12 @@ import { TourOverlay } from "./components/TourOverlay";
 import { loadChangelog, readLastLogin, updatesForLogin, writeLastLogin, type ChangelogEntry } from "./lib/changelog";
 import { consumeLoginUpdatesMarker } from "./lib/session";
 import {
+  firstTourSiteKey,
+  shouldAutoStartFirstTour,
+  stripSigninFromUrl,
+  type FirstTourIntent,
+} from "./lib/first-site-tour";
+import {
   normalizeAppRoute,
   trackAppOpen,
   trackAppRoute,
@@ -99,6 +105,10 @@ export function App() {
   const [autoAttempt, setAutoAttempt] = useState(0);
   const autoContextRef = useRef<{ login: string; previous: string | null } | null>(null);
   const updatesChecked = useRef(false);
+  const pendingFirstTourRef = useRef<FirstTourIntent | null>(null);
+  const autoFirstTourFiredRef = useRef<string | null>(null);
+  const [firstTourIntentTick, setFirstTourIntentTick] = useState(0);
+  const [systemOverlayPresent, setSystemOverlayPresent] = useState(false);
   const appOpenTracked = useRef(false);
   const lastTrackedRouteKey = useRef<string | null>(null);
   const autoDialogAllowed = app.phase === "ready"
@@ -211,8 +221,9 @@ export function App() {
   }, [route, app.phase]);
 
   // 刚完成一次 GitHub 登录：等站点加载和租约/冲突/远端更新处理后，弹一次“最近更新”。
+  // 导览期间不弹自动更新弹窗，避免盖住导览卡片。
   useEffect(() => {
-    if (!autoUpdatesEligible(app) || updatesChecked.current) return;
+    if (!autoUpdatesEligible(app) || tour.status !== "idle" || updatesChecked.current) return;
     const login = app.user?.login;
     if (!login) return;
     if (!consumeLoginUpdatesMarker()) return;
@@ -220,7 +231,7 @@ export function App() {
     autoContextRef.current = { login, previous: readLastLogin(login) };
     setRecentUpdates({ entries: [], hasNew: true, loading: true });
     setAutoAttempt((n) => n + 1);
-  }, [app.phase, app.user?.login, app.tabLock.status, app.conflict, app.remoteUpdate]);
+  }, [app.phase, app.user?.login, app.tabLock.status, app.conflict, app.remoteUpdate, tour.status]);
 
   // 真正读取日志：结果返回后重新核对登录、租约与冲突状态；任何一步失效都不写 lastLoginAt。
   useEffect(() => {
@@ -270,14 +281,21 @@ export function App() {
     setAutoAttempt((n) => n + 1);
   };
 
-  // 落地页的按钮带 ?signin=1 过来：不用再点一次，直接去 GitHub
+  // 落地页的按钮带 ?signin=1 过来：首次 render 捕获登录意图，URL 参数随后立即抹掉，
+  // 防止已登录用户残留 ?signin=1 后在 SPA 内退出登录时被立刻拉回 GitHub 登录。
   const signinStarted = useRef(false);
+  const signinIntentRef = useRef(new URLSearchParams(location.search).get("signin") === "1");
+  const signinCleanedRef = useRef(false);
   useEffect(() => {
-    if (app.phase !== "login" || signinStarted.current) return;
-    const wants = new URLSearchParams(location.search).get("signin") === "1";
-    if (!wants) return;
+    if (signinCleanedRef.current) return;
+    signinCleanedRef.current = true;
+    if (!new URLSearchParams(location.search).has("signin")) return;
+    history.replaceState(history.state, "", stripSigninFromUrl(location.href));
+  }, []);
+  useEffect(() => {
+    if (app.phase !== "login" || signinStarted.current || !signinIntentRef.current) return;
     signinStarted.current = true;
-    history.replaceState(history.state, "", location.pathname + location.hash);
+    signinIntentRef.current = false;
     app.login();
   }, [app.phase, app.login]);
 
@@ -312,7 +330,13 @@ export function App() {
       hasRemoteUpdate: Boolean(app.remoteUpdate),
     });
     if (!gate.ok || !app.site) return;
-    const origin = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const activeElement = document.activeElement;
+    const fallbackOrigin = activeElement instanceof HTMLElement
+      && activeElement !== document.body
+      && activeElement !== document.documentElement
+      ? activeElement
+      : null;
+    const origin = trigger ?? fallbackOrigin;
     const stored = readTourProgress(app.site.owner, app.site.repo);
     let index = 0;
     // 重新开始或直接选章节都清空章节完成标记；只有“继续导览”沿用已保存的进度。
@@ -348,6 +372,76 @@ export function App() {
     }
   }, []);
 
+  // 首次建站成功：登记一次性的内存导览意图（不写任何 storage），并立即消费本次登录的更新弹窗。
+  const handleSetupCreated = useCallback((info: { owner: string; repo: string; hadSite: boolean }) => {
+    const key = firstTourSiteKey(info);
+    if (!key) return;
+    consumeLoginUpdatesMarker();
+    updatesChecked.current = true;
+    autoContextRef.current = null;
+    setRecentUpdates(null);
+    setAutoAttempt(0);
+    pendingFirstTourRef.current = { key, since: Date.now() };
+    setFirstTourIntentTick((n) => n + 1);
+  }, []);
+
+  // 仅在有首建导览意图待处理时观察系统弹窗（确认框 / 锁屏 / 冲突遮罩），避免弹窗盖住自动导览。
+  useEffect(() => {
+    if (!pendingFirstTourRef.current) {
+      setSystemOverlayPresent(Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")));
+      return;
+    }
+    let observer: MutationObserver | undefined;
+    const update = () => {
+      if (!pendingFirstTourRef.current) {
+        observer?.disconnect();
+        setSystemOverlayPresent(false);
+        return;
+      }
+      setSystemOverlayPresent(Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")));
+    };
+    update();
+    if (!pendingFirstTourRef.current || typeof MutationObserver === "undefined") return;
+    observer = new MutationObserver(update);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [firstTourIntentTick]);
+
+  // 首建导览意图满足门禁时启动一次；过期、锁被占用、切站或退出工作台则作废。
+  useEffect(() => {
+    const pending = pendingFirstTourRef.current;
+    if (!pending) return;
+    const currentSiteKey = app.site ? `${app.site.owner}/${app.site.repo}` : "";
+    const siteMismatch = currentSiteKey !== "" && currentSiteKey.toLowerCase() !== pending.key;
+    if (
+      Date.now() - pending.since > 60_000
+      || app.tabLock.status === "blocked"
+      || siteMismatch
+      || app.phase === "login"
+      || app.phase === "setup"
+      || autoFirstTourFiredRef.current === pending.key
+    ) {
+      pendingFirstTourRef.current = null;
+      return;
+    }
+    if (shouldAutoStartFirstTour({
+      intentKey: pending.key,
+      currentSiteKey,
+      phase: app.phase,
+      tabLockStatus: app.tabLock.status,
+      busy: app.busy,
+      hasConflict: Boolean(app.conflict),
+      hasRemoteUpdate: Boolean(app.remoteUpdate),
+      tourStatus: tour.status,
+      // 同步复查一次 DOM，避免系统弹窗刚插入而 observer state 尚未刷新时抢跑。
+      systemOverlayPresent: systemOverlayPresent || Boolean(document.querySelector(".modal-backdrop, .lock-screen, .conflict-backdrop")),
+    })) {
+      pendingFirstTourRef.current = null;
+      autoFirstTourFiredRef.current = pending.key;
+      startTour(document.getElementById("main-content"), { kind: "fresh" });
+    }
+  }, [startTour, firstTourIntentTick, app.phase, app.site, app.tabLock.status, app.busy, app.conflict, app.remoteUpdate, route, tour.status, systemOverlayPresent]);
+
   const handleTourNavigate = useCallback((hash: string) => navigateHash(hash), []);
 
   if (app.phase === "boot") {
@@ -363,9 +457,13 @@ export function App() {
   }
 
   if (app.phase === "setup") {
+    // onCreated 与 Setup 分支并行开发：通过 spread 传递以兼容两端 props 类型合并前后的状态。
+    const createdCallbackProps: { onCreated?: (info: { owner: string; repo: string; hadSite: boolean }) => void } = {
+      onCreated: handleSetupCreated,
+    };
     return (
       <AuthTopbar locale={locale} onLocale={changeLocale}>
-        <Setup app={app} />
+        <Setup app={app} {...createdCallbackProps} />
       </AuthTopbar>
     );
   }
@@ -391,7 +489,7 @@ export function App() {
       </Layout>
       <UnsavedChangesDialog />
       <UpdatesDialog
-        open={recentUpdates !== null && autoDialogAllowed}
+        open={recentUpdates !== null && autoDialogAllowed && tour.status === "idle"}
         mode="recent"
         entries={recentUpdates?.entries ?? []}
         hasNew={recentUpdates?.hasNew ?? true}

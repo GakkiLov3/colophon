@@ -99,11 +99,9 @@ export function Overview({
 
   const lastRunStatus = app.progress?.run ?? state?.lastRun ?? null;
   const lastRunId = lastRunStatus?.id ?? null;
-  const showOnboarding = Boolean(state)
-    && state!.posts.length === 0
-    && state!.projects.length === 0
-    && state!.notes.length === 0
-    && !lastRunStatus;
+  // 主题骨架自带示例文章/作品/小笺且建仓库即触发首次构建，未完成导览时持续展示非模态行动卡。
+  const showOnboarding = Boolean(state) && Boolean(site)
+    && (tourProgress == null || !tourProgress.completed);
 
   useEffect(() => {
     const nextKey = previewRunKey(lastRunStatus);
@@ -192,18 +190,14 @@ export function Overview({
         <p className="lede">{profile?.tagline || t("overview.tip")}</p>
         {showOnboarding && (
           <section className="onboarding-card" aria-labelledby="onboarding-title">
-            <h2 id="onboarding-title">{t("onboarding.title")}</h2>
-            <ol>
-              <li>{t("onboarding.step1")}</li>
-              <li>{t("onboarding.step2")}</li>
-              <li>{t("onboarding.step3")}</li>
-              <li>{t("onboarding.step4")}</li>
-            </ol>
-            {onStartTour && (
-              <>
+            <h2 id="onboarding-title">{t("tour.nextCardTitle")}</h2>
+            <p className="hint">{t("tour.nextCardNote")}</p>
+            <div className="onboarding-actions">
+              <a className="btn btn-primary btn-sm" href="#/posts/new">{t("tour.nextCardWrite")}</a>
+              {onStartTour && (
                 <button
                   type="button"
-                  className="btn btn--primary btn--sm onboarding-tour-btn"
+                  className="btn btn-sm"
                   disabled={tourBlockedReason !== null}
                   title={tourBlockedReason ?? t("tour.helpTitle")}
                   aria-label={tourBlockedReason ? `${tourButtonLabel} · ${tourBlockedReason}` : undefined}
@@ -213,10 +207,10 @@ export function Overview({
                 >
                   {tourButtonLabel}
                 </button>
-                {tourBlockedReason && (
-                  <p className="hint" role="status">{tourBlockedReason}</p>
-                )}
-              </>
+              )}
+            </div>
+            {onStartTour && tourBlockedReason && (
+              <p className="hint" role="status">{tourBlockedReason}</p>
             )}
           </section>
         )}

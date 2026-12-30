@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import type { AppApi } from "../lib/useApp";
 import { t } from "../lib/i18n";
 import { unsavedGuard } from "../lib/unsaved-guard";
+import { hasSuccessfulSiteBuild } from "../lib/first-site-tour";
 import {
   TOUR_CHAPTERS,
   TOUR_STEPS,
@@ -135,6 +136,8 @@ function TourLayer({
     unsavedGuard.getSnapshot,
   );
   const modalOpen = Boolean(guardSnapshot.pending) || domModalOpen;
+  const lastRun = app.progress?.run ?? app.state?.lastRun ?? null;
+  const showPreviewBuildingNote = step.id === "overview-preview" && !hasSuccessfulSiteBuild(lastRun);
 
   const goToStep = useCallback((targetIndex: number, action: TourAction): boolean => {
     const target = TOUR_STEPS[targetIndex];
@@ -226,6 +229,16 @@ function TourLayer({
     return () => window.clearTimeout(timer);
   }, [route, modalOpen, step, userPaused]);
 
+  // 可选步骤推进复用同一个 action，并用 ref 保证同一步只 dispatch 一次。
+  const skipOptionalStep = useCallback(() => {
+    if (skippedOptionalRef.current === step.id) return;
+    skippedOptionalRef.current = step.id;
+    if (state.index < TOUR_TOTAL - 1) {
+      const started = goToStep(state.index + 1, { type: "advance" });
+      if (!started) setUserPaused(true);
+    }
+  }, [step.id, state.index, goToStep]);
+
   // 事件驱动地测量目标位置与圆角（滚动 / 缩放 / 布局变化 / 延迟渲染），系统弹窗期间停止测量。
   useEffect(() => {
     if (userPaused || modalOpen || !isExpectedTourRoute(step, route)) return;
@@ -272,6 +285,16 @@ function TourLayer({
         }
       }
       setRect(null);
+      if (step.optional) {
+        // 可选步骤（如未安装 PWA 时的空槽）不等 1.8s、不显示缺失提示，下一帧直接跳过。
+        if (!raf) {
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            if (!disposed) skipOptionalStep();
+          });
+        }
+        return false;
+      }
       if (missingSince === null) missingSince = performance.now();
       if (performance.now() - missingSince >= MISSING_DELAY_MS) setMissing(true);
       return false;
@@ -303,18 +326,13 @@ function TourLayer({
       window.removeEventListener("scroll", schedule, { capture: true } as EventListenerOptions);
       window.removeEventListener("resize", schedule);
     };
-  }, [step.id, step.target, route, retry, userPaused, modalOpen]);
+  }, [step.id, step.target, step.optional, route, retry, userPaused, modalOpen, skipOptionalStep]);
 
   // 可选步骤（PWA 安装）目标不存在时自动跳过，不显示错误。
   useEffect(() => {
     if (!missing || !step.optional || userPaused || modalOpen) return;
-    if (skippedOptionalRef.current === step.id) return;
-    skippedOptionalRef.current = step.id;
-    if (state.index < TOUR_TOTAL - 1) {
-      const started = goToStep(state.index + 1, { type: "advance" });
-      if (!started) setUserPaused(true);
-    }
-  }, [missing, step.optional, step.id, state.index, userPaused, modalOpen, goToStep]);
+    skipOptionalStep();
+  }, [missing, step.optional, userPaused, modalOpen, skipOptionalStep]);
 
   // 页面发生意外路由变化（例如浏览器后退）就折叠成继续胶囊，不退出导览，也不留遮罩卡死。
   useEffect(() => {
@@ -544,20 +562,33 @@ function TourLayer({
 
   if (userPaused) {
     return createPortal(
-      <button
-        type="button"
+      <div
         className="tour-chip"
         data-tour-chip
+        role="group"
+        aria-label={t("tour.chipGroupLabel")}
         style={modalOpen ? { visibility: "hidden" } : undefined}
-        onClick={handleResume}
       >
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.6 9.2a2.5 2.5 0 1 1 4.2 1.8c-.8.6-1.6 1.1-1.6 2.2" />
-          <circle cx="12.1" cy="16.5" r=".8" fill="currentColor" stroke="none" />
-        </svg>
-        <span>{t("tour.chip", { chapter: progress.chapter.number, current: progress.currentInChapter, total: progress.totalInChapter })}</span>
-      </button>,
+        <button type="button" className="tour-chip-main" onClick={handleResume}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.6 9.2a2.5 2.5 0 1 1 4.2 1.8c-.8.6-1.6 1.1-1.6 2.2" />
+            <circle cx="12.1" cy="16.5" r=".8" fill="currentColor" stroke="none" />
+          </svg>
+          <span>{t("tour.chip", { chapter: progress.chapter.number, current: progress.currentInChapter, total: progress.totalInChapter })}</span>
+        </button>
+        <button
+          type="button"
+          className="tour-chip-close"
+          aria-label={t("tour.exit")}
+          title={t("tour.exit")}
+          onClick={() => onFinish("skipped")}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>,
       document.body,
     );
   }
@@ -645,6 +676,9 @@ function TourLayer({
         </div>
         <h2 id={titleId} className="tour-title">{title}</h2>
         <p id={descId} className="tour-body">{body}</p>
+        {showPreviewBuildingNote && (
+          <p className="tour-preview-note" role="note">{t("tour.overviewPreviewBuilding")}</p>
+        )}
         {step.id === "publish-flow" && !app.remoteReady && app.remoteBlockedReason && (
           <p className="tour-note">{app.remoteBlockedReason}</p>
         )}
