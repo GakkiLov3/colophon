@@ -33,12 +33,14 @@ import {
 
 const MIGRATION = readFileSync(new URL("../migrations/0001_stats.sql", import.meta.url), "utf8");
 const MIGRATION_2 = readFileSync(new URL("../migrations/0002_stats_retention.sql", import.meta.url), "utf8");
+const MIGRATION_3 = readFileSync(new URL("../migrations/0003_rate_limits.sql", import.meta.url), "utf8");
 const ORIGIN = "https://colophonapp.pages.dev";
 
 function makeD1(includeRetentionMigration = true): D1DatabaseLike & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec(MIGRATION);
   if (includeRetentionMigration) raw.exec(MIGRATION_2);
+  raw.exec(MIGRATION_3);
   return {
     raw,
     prepare(query: string) {

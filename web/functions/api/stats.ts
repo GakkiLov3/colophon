@@ -9,9 +9,11 @@ import {
   pruneExpiredStats,
   type PagesContext,
 } from "../../functions-lib/stats.ts";
+import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/rate-limit.ts";
 
-// Best-effort per-isolate limit; never persisted and does not expose raw IPs.
-const limiter = createRateLimiter({ windowMs: 60_000, max: 120 });
+// Per-isolate fast path; limiting runs before bearer-token auth to slow guessing.
+// The D1 shared limiter below enforces the same threshold across isolates.
+const limiter = createRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: 120 });
 
 function parseDays(request: Request): number | null {
   const raw = new URL(request.url).searchParams.get("days");
@@ -25,9 +27,19 @@ async function handleStats({ request, env }: PagesContext): Promise<Response> {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   }
-  const retryAfter = limiter.check(clientKey(request));
+  const client = clientKey(request);
+  const retryAfter = limiter.check(client);
   if (retryAfter !== null) {
     return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(retryAfter) });
+  }
+  const shared = await checkSharedRateLimit(env, {
+    endpoint: "stats",
+    clientKey: client,
+    max: 120,
+    windowMs: RATE_LIMIT_WINDOW_MS,
+  });
+  if (shared.retryAfter !== null) {
+    return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(shared.retryAfter) });
   }
   if (!env.STATS_ADMIN_TOKEN || !env.STATS_DB) {
     return jsonResponse({ error: "stats_unavailable" }, 503);

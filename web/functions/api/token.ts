@@ -1,14 +1,18 @@
 /**
  * GitHub OAuth code → access_token 交换。
  *
- * 这是 Colophon 唯一的服务端逻辑：无数据库、无会话、不落盘。
- * client_secret 只存在 Cloudflare 的环境变量里，永不进入静态产物。
+ * 无会话、不持久化 token 或用户内容；client_secret 只存在 Cloudflare 的环境变量里，
+ * 永不进入静态产物。限流为 isolate 快速路径 + D1 共享哈希计数（D1 缺失或故障时
+ * 降级回 isolate 限流，避免 D1 抖动打断登录）。
  */
 
-interface Env {
+import { clientKey, createRateLimiter, type StatsEnv } from "../../functions-lib/stats.ts";
+import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/rate-limit.ts";
+
+type Env = StatsEnv & {
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
-}
+};
 
 const NO_STORE = {
   "Cache-Control": "no-store",
@@ -22,35 +26,15 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   return new Response(JSON.stringify(body), { status, headers: { ...NO_STORE, ...headers } });
 }
 
-// 尽力而为的每 isolate 限流：Pages Function 无共享存储，跨 isolate 仍依赖 Cloudflare/GitHub 层限流。
-const RATE_WINDOW_MS = 60_000;
+const RATE_WINDOW_MS = RATE_LIMIT_WINDOW_MS;
 const RATE_MAX = 20;
 const RATE_MAX_BUCKETS = 2000;
 const MAX_BODY_BYTES = 16_384;
-const rateHits = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(request: Request): number | null {
-  const now = Date.now();
-  for (const [key, bucket] of rateHits) if (bucket.resetAt <= now) rateHits.delete(key);
-  const key =
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-  const bucket = rateHits.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    // 硬上限：即使高基数活跃流量全是未过期桶，也淘汰最旧的桶，避免 isolate 内存无界增长。
-    while (rateHits.size >= RATE_MAX_BUCKETS) {
-      const oldest = rateHits.keys().next().value;
-      if (oldest === undefined) break;
-      rateHits.delete(oldest);
-    }
-    rateHits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return null;
-  }
-  if (bucket.count >= RATE_MAX) return Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-  bucket.count += 1;
-  return null;
-}
+const rateLimiter = createRateLimiter({
+  windowMs: RATE_WINDOW_MS,
+  max: RATE_MAX,
+  maxBuckets: RATE_MAX_BUCKETS,
+});
 
 async function readBodyText(
   request: Request,
@@ -90,9 +74,19 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   // 只接受同源请求：这个端点只服务于我们自己的页面。
   const sameOrigin = request.headers.get("Origin") === new URL(request.url).origin;
   if (!sameOrigin) return json({ error: "origin_not_allowed" }, 403);
-  const retryAfter = checkRateLimit(request);
+  const client = clientKey(request);
+  const retryAfter = rateLimiter.check(client);
   if (retryAfter !== null) {
     return json({ error: "rate_limited" }, 429, { "Retry-After": String(retryAfter) });
+  }
+  const shared = await checkSharedRateLimit(env, {
+    endpoint: "token",
+    clientKey: client,
+    max: RATE_MAX,
+    windowMs: RATE_WINDOW_MS,
+  });
+  if (shared.retryAfter !== null) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": String(shared.retryAfter) });
   }
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
