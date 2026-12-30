@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Service status / 服务状态
+    url: https://github.com/GakkiLov3/colophon/issues?q=is%3Aissue+label%3Aincident
+    about: Check open and recent Colophon platform incidents. Published user sites on GitHub Pages are not affected by platform outages.
   - name: Security vulnerability / 安全问题
     url: https://github.com/GakkiLov3/colophon/security/advisories/new
     about: Report vulnerabilities privately through GitHub Security Advisories. Do not open a public issue with secrets or exploit details.
