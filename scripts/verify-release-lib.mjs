@@ -14,8 +14,43 @@ export const REQUIRED_PATHS = [
   { path: "/terms/", name: "terms" },
   { path: "/changelog.json", name: "changelog" },
   { path: "/manifest.webmanifest", name: "manifest" },
+  { path: "/mcp/colophon-mcp.mjs", name: "mcp" },
   { path: "/app/sw.js", name: "service-worker" },
 ];
+
+/** Release must be verified from a clean checkout at the exact commit being released. */
+export function validateReleaseContext({ headSha, requestedSha = "", statusPorcelain = "" }) {
+  const checks = [];
+  const head = String(headSha || "").trim();
+  const requested = String(requestedSha || "").trim();
+  checks.push({
+    name: "git-head",
+    ok: Boolean(head),
+    detail: head ? `HEAD=${head}` : "cannot resolve git HEAD",
+  });
+  checks.push({
+    name: "git-sha",
+    ok: Boolean(head) && (!requested || requested === head),
+    detail: requested
+      ? requested === head
+        ? `--sha matches HEAD (${head})`
+        : `--sha ${requested} does not match HEAD ${head}`
+      : `uses HEAD (${head})`,
+  });
+  const dirtyLines = String(statusPorcelain || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  checks.push({
+    name: "git-clean",
+    ok: dirtyLines.length === 0,
+    detail:
+      dirtyLines.length === 0
+        ? "working tree is clean"
+        : `working tree has ${dirtyLines.length} uncommitted change(s): ${dirtyLines.slice(0, 5).join(", ")}`,
+  });
+  return { ok: checks.every((check) => check.ok), checks };
+}
 
 const APP_ASSET_RE = /(?:\/|["'(\s])assets\/(app-[A-Za-z0-9_-]+\.(?:js|css))/g;
 const SW_CACHE_RE = /colophon-shell-[A-Za-z0-9]+/g;
@@ -275,6 +310,10 @@ export async function verifyRelease({
   const manifest = byPath.get("/manifest.webmanifest");
   if (manifest?.ok) {
     checks.push(checkManifest(manifest.text));
+  }
+  const mcp = byPath.get("/mcp/colophon-mcp.mjs");
+  if (mcp?.ok) {
+    checks.push(checkHtml("mcp-content", "/mcp/colophon-mcp.mjs", mcp.text, ["get_site", "rename_tag"]));
   }
   const sw = byPath.get("/app/sw.js");
   if (sw?.ok) {

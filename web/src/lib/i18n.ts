@@ -38,8 +38,8 @@ const dict = {
   ],
   "browser.noticeLabel": ["浏览器兼容提示", "Browser compatibility note"],
   "browser.noticeBody": [
-    "目前仅桌面版 Chrome / Edge 已验证。你仍可继续查看和登录，但建站与发布在当前浏览器未验证，可能异常。",
-    "Only desktop Chrome / Edge has been verified. You can still browse and sign in, but site creation and publishing are not verified in this browser and may fail.",
+    "目前仅桌面版 Chrome / Chromium / Edge 已验证。你仍可继续查看和登录，但建站与发布在当前浏览器未验证，可能异常。",
+    "Only desktop Chrome, Chromium and Edge have been verified. You can still browse and sign in, but site creation and publishing are not verified in this browser and may fail.",
   ],
   "login.oauthFailed": [
     "GitHub 登录未完成（可能已取消授权），请重试。",
@@ -723,8 +723,8 @@ const dict = {
   "run.report": ["报告这个问题", "Report this"],
   "run.reportTitle": ["把这个问题报告给 Colophon", "Report this to Colophon"],
   "run.reportNote": [
-    "会用你自己的 GitHub 账号，在 Colophon 的公开仓库新建一条公开可见的 issue。它会包含你的 GitHub 用户名、仓库和站点地址；内容可以改，也可以取消，且不会包含你的 token。请不要填写密码、邮箱或其他隐私 / 敏感信息。",
-    "This opens a publicly visible issue in Colophon's public repository using your own GitHub account. It includes your GitHub username, repository and site address. You can edit or cancel it first; your token is never included. Do not include passwords, email addresses or other private/sensitive information.",
+    "会用你自己的 GitHub 账号，在 Colophon 的公开仓库新建一条公开可见的 issue。它会包含你的 GitHub 用户名、仓库和站点地址；发送前可先预览，也可以取消，且不会包含你的 token。请不要填写密码、邮箱或其他隐私 / 敏感信息。",
+    "This opens a publicly visible issue in Colophon's public repository using your own GitHub account. It includes your GitHub username, repository and site address. You can review the preview before sending, or cancel; your token is never included. Do not include passwords, email addresses or other private/sensitive information.",
   ],
   "run.reportPrivateHint": [
     "账号、隐私、删站或安全问题请走私密报告：",

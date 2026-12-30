@@ -43,9 +43,9 @@ test("terms and FAQ provide the complete six-step exit checklist and Git history
   for (const step of [
     /^1\.\s+\*\*Download or clone/m,
     /^2\.\s+\*\*Disable GitHub Pages/m,
-    /^3\.\s+\*\*Revoke the GitHub OAuth grant/m,
-    /^4\.\s+\*\*Delete the repository/m,
-    /^5\.\s+\*\*Clear browser-local data/m,
+    /^3\.\s+\*\*Clear browser-local data/m,
+    /^4\.\s+\*\*Revoke the GitHub OAuth grant/m,
+    /^5\.\s+\*\*Delete the repository/m,
     /^6\.\s+\*\*Remove MCP credentials/m,
   ]) {
     assert.match(faqSection, step);

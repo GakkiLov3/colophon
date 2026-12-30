@@ -10,7 +10,7 @@ GitHub Pages on the free plan requires a public repository. Colophon creates a p
 
 ## Which browsers and systems are supported?
 
-The desktop workspace is **verified on Chrome and Edge** (macOS/Windows desktop, latest stable releases). Firefox and Safari are **not verified** for 1.0 and are listed as unsupported/unknown; mobile layout is not a target. The Landing page, privacy page and terms page are responsive, but the Studio is designed for desktop use. If you use an unverified browser, keep a copy of your drafts and expect rough edges.
+The desktop workspace is **verified on Chrome, Chromium and Edge** (Windows, macOS and Linux desktop, latest stable releases). Firefox, Safari, Opera, legacy Edge and mobile browsers are **not verified** for 1.0 and show a non-blocking notice (you can still browse and sign in); mobile layout is not a target. The Landing page, privacy page and terms page are responsive, but the Studio is designed for desktop use. If you use an unverified browser, keep a copy of your drafts and expect rough edges.
 
 ## How long does publishing take?
 
@@ -32,10 +32,10 @@ Everything lives in your own GitHub repository, so leaving is six steps (the sam
 
 1. **Download or clone your repository** — use **Code → Download ZIP** on the repository page, or run `git clone https://github.com/<username>/<repo>.git`. Your Markdown, images, theme copy and settings are all inside.
 2. **Disable GitHub Pages** — in the repository's **Settings → Pages**, unpublish the site or set the source to None so it stops serving publicly.
-3. **Revoke the GitHub OAuth grant** — under GitHub **Settings → Applications → Authorized OAuth Apps**, find and revoke Colophon; the token in the current browser tab becomes invalid immediately.
-4. **Delete the repository (optional)** — use **Settings → Danger Zone → Delete this repository** if you no longer need the code or content. Free GitHub Pages requires a public repository, so back up first.
-5. **Clear browser-local data** — sign out from the account menu to clear the session token, site caches, drafts and GoatCounter key, then clear this site's data in your browser settings to remove the remaining `localStorage` (UI preferences, tour progress, `colophon.changelog.v1.*`, etc.).
-6. **Remove MCP credentials** — delete `~/.config/colophon-mcp/auth.json` on your computer if you signed in through local Colophon MCP Device Flow, and check whether `GITHUB_TOKEN` remains in your local environment.
+3. **Clear browser-local data** — sign out from the account menu to clear the session token, site caches, drafts and GoatCounter key, then clear this site's data in your browser settings to remove the remaining `localStorage` (UI preferences, tour progress, `colophon.changelog.v1.*`, etc.). If you already revoked access and cannot open the account menu, clear this site's data directly.
+4. **Revoke the GitHub OAuth grant** — under GitHub **Settings → Applications → Authorized OAuth Apps**, find and revoke Colophon; the token in the current browser tab becomes invalid immediately.
+5. **Delete the repository (optional)** — use **Settings → Danger Zone → Delete this repository** if you no longer need the code or content. Free GitHub Pages requires a public repository, so back up first.
+6. **Remove MCP credentials** — delete `~/.config/colophon-mcp/auth.json` on your computer if you signed in through local Colophon MCP Device Flow, or `$XDG_CONFIG_HOME/colophon-mcp/auth.json` when `XDG_CONFIG_HOME` is set (for a custom path check `COLOPHON_MCP_AUTH_FILE`); also check whether `GITHUB_TOKEN` remains in your local environment.
 
 **Deleting content or a repository does not immediately erase every copy.** Deleted files may remain in **Git history**, forks or clones, GitHub Actions logs, GitHub Pages CDN caches (about 10 minutes) and search-engine or third-party archive caches. Never put phone numbers, home addresses, secrets or other sensitive information in a public repository; to scrub Git history you must rewrite it yourself or contact GitHub — Colophon cannot delete copies held by those platforms. See the [Privacy Notice](/privacy/) for what the platform stores locally.
 
@@ -101,7 +101,7 @@ The app does **not** update `.github/workflows/deploy.yml`. Sync it when your si
 - **Lazy retention cleanup**: expired D1 daily rows are deleted when the relevant stats endpoint receives a request; they may remain until that next request. The identifier-free lifetime total is not deleted with them.
 - **Vercel/Cloudflare or other hosts**: custom hosting, custom domains and a self-hosted Colophon server are not supported in 1.0.
 - **Real-time collaboration**: multi-tab locking exists, but simultaneous editing across browsers/devices is not real-time collaboration; use one tab at a time.
-- **Feedback issues are public**: the in-app feedback dialog and the “Report this” deployment dialog open a publicly visible GitHub issue containing your GitHub username, repository and site URL. Review and edit the preview before sending, and never include passwords, email addresses, secrets or other private information. For account, privacy, site-deletion or security issues, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately instead.
+- **Feedback issues are public**: the in-app feedback dialog and the “Report this” deployment dialog open a publicly visible GitHub issue containing your GitHub username, repository and site URL. Review the preview before sending (or cancel), and never include passwords, email addresses, secrets or other private information. For account, privacy, site-deletion or security issues, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately instead.
 - **Third-party services**: GitHub, Cloudflare and GoatCounter process data under their own policies; availability and quotas depend on them.
 - **Best-effort support**: Colophon is maintained by an individual with best-effort response times; there is no uptime SLA or legal entity behind it.
 

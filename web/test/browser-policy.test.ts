@@ -50,6 +50,11 @@ test("verified browser matrix rejects Safari, Firefox, mobile, touch and unknown
   assert.equal(isVerifiedBrowser(UA.unknown, ""), false);
   assert.equal(isVerifiedBrowser("", ""), false);
   assert.equal(isVerifiedBrowser("Mozilla/5.0 (Unknown)"), false);
+  // Opera and legacy EdgeHTML carry Chrome/ compatibility tokens but are not verified Chromium builds.
+  const opera = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/115.0.0.0";
+  const legacyEdge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.102 Safari/537.36 Edge/18.19582";
+  assert.equal(isVerifiedBrowser(opera, "MacIntel"), false);
+  assert.equal(isVerifiedBrowser(legacyEdge, "Win32"), false);
 });
 
 test("browser support policy leaves existing install detection untouched", () => {
@@ -73,9 +78,9 @@ test("auth shells surface a non-blocking bilingual browser notice only when unve
   const zh = t("browser.noticeBody");
   setLocale("en");
   const en = t("browser.noticeBody");
-  assert.ok(zh.includes("Chrome") && zh.includes("Edge"));
+  assert.ok(zh.includes("Chrome") && zh.includes("Chromium") && zh.includes("Edge"));
   assert.ok(zh.includes("未验证") && zh.includes("建站") && zh.includes("发布"));
-  assert.ok(en.includes("Chrome") && en.includes("Edge"));
+  assert.ok(en.includes("Chrome") && en.includes("Chromium") && en.includes("Edge"));
   assert.ok(en.includes("not verified") && en.includes("publishing"));
   assert.match(t("browser.noticeLabel"), /Browser compatibility/i);
 

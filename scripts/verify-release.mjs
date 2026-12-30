@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEFAULT_BASE_URL,
   DEFAULT_TIMEOUT_MS,
+  validateReleaseContext,
   verifyRelease,
 } from "./verify-release-lib.mjs";
 
@@ -59,6 +60,14 @@ function resolveHeadSha() {
   }
 }
 
+function readWorkingTreeStatus() {
+  try {
+    return execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
+  } catch {
+    return "UNAVAILABLE";
+  }
+}
+
 async function main() {
   let options;
   try {
@@ -72,9 +81,23 @@ async function main() {
     console.log(usage());
     return;
   }
-  const sha = options.sha || resolveHeadSha() || "unknown";
+  const headSha = resolveHeadSha();
+  const sha = options.sha || headSha || "unknown";
+  const context = validateReleaseContext({
+    headSha,
+    requestedSha: options.sha || "",
+    statusPorcelain: readWorkingTreeStatus(),
+  });
   const distDir = path.resolve(root, options.dist);
   console.log(`[verify-release] base=${options.base} dist=${distDir} sha=${sha}`);
+  for (const check of context.checks) {
+    console.log(`${check.ok ? "PASS" : "FAIL"}  ${check.name}: ${check.detail}`);
+  }
+  if (!context.ok) {
+    const failed = context.checks.filter((check) => !check.ok).length;
+    console.error(`\n[verify-release] FAIL (${failed} release-context check(s) failed). Commit or clean the working tree, rebuild from that exact commit, then re-run.`);
+    process.exit(1);
+  }
   const result = await verifyRelease({
     baseUrl: options.base,
     sha,
@@ -86,10 +109,10 @@ async function main() {
   }
   if (!result.ok) {
     const failed = result.checks.filter((check) => !check.ok).length;
-    console.error(`\n[verify-release] FAIL (${failed} check(s) failed). If production and local dist differ, check that main was pushed from a clean tree and Cloudflare Pages deployed the same SHA.`);
+    console.error(`\n[verify-release] FAIL (${failed} check(s) failed). If production and local dist differ, check that main was pushed from a clean tree and Cloudflare Pages deployed the same SHA (deployment metadata commit_hash must equal ${sha}).`);
     process.exit(1);
   }
-  console.log(`\n[verify-release] PASS (${result.checks.length} checks) for ${sha}`);
+  console.log(`\n[verify-release] PASS (${context.checks.length + result.checks.length} checks) for ${sha}`);
 }
 
 main().catch((error) => {

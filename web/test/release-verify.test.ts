@@ -4,6 +4,7 @@ import {
   checkAssetConsistency,
   checkChangelog,
   checkSwConsistency,
+  validateReleaseContext,
   extractAppAssets,
   extractSwCacheName,
   extractSwCacheNames,
@@ -24,8 +25,27 @@ const REMOTE_PAGES: Record<string, string> = {
   "/terms/": "<!doctype html><title>Terms · Colophon</title><h1>Terms</h1>",
   "/changelog.json": JSON.stringify([{ id: "1.0.0", version: "1.0.0" }]),
   "/manifest.webmanifest": JSON.stringify({ name: "Colophon", icons: [{ src: "/icon-192.png" }] }),
+  "/mcp/colophon-mcp.mjs": "export const tools = ['get_site', 'rename_tag'];\n",
   "/app/sw.js": LOCAL_SW,
 };
+
+test("release context requires a clean tree at the requested commit", () => {
+  const head = "a".repeat(40);
+  assert.equal(validateReleaseContext({ headSha: head, statusPorcelain: "" }).ok, true);
+  assert.equal(validateReleaseContext({ headSha: head, requestedSha: head, statusPorcelain: "" }).ok, true);
+
+  const mismatch = validateReleaseContext({ headSha: head, requestedSha: "b".repeat(40), statusPorcelain: "" });
+  assert.equal(mismatch.ok, false);
+  assert.match(mismatch.checks.find((check) => check.name === "git-sha")?.detail ?? "", /does not match HEAD/);
+
+  const dirty = validateReleaseContext({ headSha: head, statusPorcelain: " M web/src/App.tsx\n?? tmp.txt\n" });
+  assert.equal(dirty.ok, false);
+  assert.match(dirty.checks.find((check) => check.name === "git-clean")?.detail ?? "", /2 uncommitted/);
+
+  const noGit = validateReleaseContext({ headSha: "", statusPorcelain: "" });
+  assert.equal(noGit.ok, false);
+  assert.equal(noGit.checks.find((check) => check.name === "git-head")?.ok, false);
+});
 
 function fakeFetch(pages: Record<string, string> = REMOTE_PAGES, statuses: Record<string, number> = {}) {
   return async (url: string | URL | Request) => {

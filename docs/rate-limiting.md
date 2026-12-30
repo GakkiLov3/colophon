@@ -30,7 +30,7 @@ Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 
   - `rate_limit_buckets(bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)`
   - 索引 `idx_rate_limit_buckets_window_start(window_start)`
 - 库：`web/functions-lib/rate-limit.ts`
-  - 桶键：`HMAC-SHA-256(STATS_HASH_SECRET, "rate_limit|<endpoint>|<client-ip>")`，64 位十六进制；前缀与访客 / 创建者 HMAC 不同，不冲突。
+  - 桶键：`HMAC-SHA-256(STATS_HASH_SECRET, "rate_limit|<endpoint>|<client-ip>")`，64 个十六进制字符（256 位）；前缀与访客 / 创建者 HMAC 不同，不冲突。
   - 原子累加：单条 `INSERT INTO rate_limit_buckets ... ON CONFLICT(bucket) DO UPDATE SET count = CASE WHEN rate_limit_buckets.window_start = excluded.window_start THEN rate_limit_buckets.count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING count, window_start`；`window_start = floor(now / 60_000) * 60_000`，新窗口自动从 1 重新计数。
   - 超限：`count > max` 时 `retryAfter = max(1, ceil((window_start + 60_000 - now) / 1000))`。
   - 清理：`pruneExpiredRateLimitBuckets` 删除 `window_start < now - 60_000` 的最多 50 行（`WHERE bucket IN (SELECT ... ORDER BY window_start ASC LIMIT ?)`）；`checkSharedRateLimit` 在返回 `count === 1`（新桶或新窗口首计数）且桶哈希尾部 `% 32 === 0` 时确定性抽样触发，清理失败被吞掉，不影响限流结果与请求。
@@ -141,11 +141,20 @@ curl -s -i -X POST "$BASE/api/events" \
 
 Cloudflare Pages 项目 `colophonapp` 只绑定现有 D1 `colophon-stats`，没有新增账单资源。请在 Cloudflare Dashboard 核对并配置：
 
-- **D1**：`Storage & Databases → D1 → colophon-stats`，查看当前套餐的行读取 / 行写入配额、存储与近 24h 指标。注意共享限流会让每次通过 isolate 快速路径的 API 请求多一次 `rate_limit_buckets` upsert（写入 / 冲突更新），大量流量时关注行写入量；最坏情况每个 IP 每分钟四端点合计 290 次请求。
+- **D1 配额预算**：`Storage & Databases → D1 → colophon-stats`，查看当前套餐的行读取 / 行写入配额、存储与近 24h 指标。共享限流会让每次通过 isolate 快速路径的 API 请求多一次 `rate_limit_buckets` upsert（写入 / 冲突更新）。按现有阈值，单个 IP 每分钟四个端点合计最多 290 次请求（20 + 120 + 30 + 120），理论最坏约 41.7 万次行写入/天，超过 D1 免费套餐约 10 万行写入/天的额度；异常流量持续数小时可能耗尽免费写入额度，使统计写入返回 503，并让共享限流降级回 isolate（不会 500）。因此首周巡检必须关注 D1 行写入量与 `rate_limit_buckets` 增长；若记录到异常来源，按下方故障处置下调端点常量或升级套餐。
 - **Workers & Pages / Functions**：`Workers & Pages → colophonapp` 的请求、错误与调用指标；Pages Functions 请求数与套餐上限以控制台当前显示为准。
-- **告警**：在 Cloudflare Dashboard 的 Notifications / Billing → Usage limits（按账号当前控制台提供项）为 Workers / Pages Functions 请求量或错误率、D1 行读写量 / 存储、账单用量配置邮件告警到管理员邮箱；定期检查 D1 `rate_limit_buckets` 行数与表大小，确认过期桶被惰性清理、没有异常增长。
+- **告警**：Cloudflare Notifications 已为本账号配置邮件通知策略（见下方“已配置的通知策略”）；请在 Dashboard 的 Notifications → Policies 确认策略启用，并定期检查 D1 `rate_limit_buckets` 行数与表大小，确认过期桶被惰性清理、没有异常增长。Cloudflare 免费套餐不提供硬配额熔断，达到额度后相关写入会失败，因此告警 + 首周巡检是主要防线。
 - **为什么不用 WAF Rate Limiting**：`pages.dev` 不属于自定义 zone，无法挂 zone 级 WAF 规则。未来若启用自定义域名并接入 Cloudflare zone，可在 D1 应用层限流外再叠加 WAF Rate Limiting 规则作为边缘缓解。
 - 若出现持续异常流量：优先下调对应 endpoint 常量（`web/functions/api/*.ts` 与本文阈值表同步，需走代码发布）或升级套餐；不要删除迁移表（删除后共享限流会静默降级为 isolate，见上）。
+
+### 已配置的通知策略
+
+以下策略已在 Cloudflare 账号通知中心创建并启用，接收人为 Cloudflare 账号管理员邮箱（不写进仓库）；无需代码或 secret：
+
+- **Colophon 1.0 billing budget alert**（`billing_budget_alert`，`total_spend_dollars >= 1` USD，策略 ID `33935b58f4da4f69875127af1a737552`）：出现任何非零账单消费时提醒，防止意外开启付费资源；
+- **Colophon Pages production deployment failure alerts**（`pages_event_alert`，项目 `colophonapp`，环境 `ENVIRONMENT_PRODUCTION`，事件 `EVENT_DEPLOYMENT_FAILED`，策略 ID `4755645d2a214f0da19b83bdecd87ca2`）：生产部署失败时提醒。
+
+Cloudflare 当前不为 D1 免费套餐提供专门的用量阈值告警；D1 行写入量以首周每日巡检（`docs/operations-runbook.md` §g）与 `/api/stats` 健康检查工作流（30 分钟一次）补充。策略可通过 API `GET /accounts/{account_id}/alerting/v3/policies` 或 Dashboard → Notifications → Policies 核对；不要创建 webhook destination 或写入第三方 token。
 
 ## OAuth secret 轮换
 

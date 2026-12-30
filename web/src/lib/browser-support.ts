@@ -13,6 +13,8 @@ export function isVerifiedBrowser(userAgent: string, platform = "", maxTouchPoin
   // iPadOS 的“桌面模式”UA 伪装成 Macintosh，只能靠触控点识别；Windows 触屏笔记本仍是桌面 Chrome。
   if ((Number(maxTouchPoints) || 0) > 1 && (/MacIntel/i.test(String(platform || "")) || /Macintosh/i.test(ua))) return false;
   if (/Firefox\/|FxiOS\//i.test(ua)) return false;
+  // Opera（OPR/）和旧版 EdgeHTML（Edge/）也带 Chrome/ 兼容标记，但不是已验证的 Chromium 桌面浏览器。
+  if (/\b(?:OPR|Edge)\/\d+/i.test(ua)) return false;
   // 桌面 Chrome / Chromium / Edge（含 Linux 桌面 Chrome）；Safari 没有 Chromium 引擎标记。
   return CHROMIUM_UA.test(ua) || EDGE_UA.test(ua);
 }

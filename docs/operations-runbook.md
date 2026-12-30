@@ -10,7 +10,7 @@
 | 托管 | Cloudflare Pages 项目 `colophonapp`（`web/wrangler.toml`，输出 `web/dist`） |
 | 源码 | GitHub `GakkiLov3/colophon`，分支 `main`；主题在独立仓库 `GakkiLov3/colophon-themes` |
 | Pages Functions | `/api/token`（OAuth code 交换）、`/api/events`、`/api/site-created`、`/api/stats`（管理看板用 `STATS_ADMIN_TOKEN`） |
-| D1 | 绑定 `STATS_DB` → `colophon-stats`（匿名聚合，每日行 365 天懒清理） |
+| D1 | 绑定 `STATS_DB` → `colophon-stats`（匿名聚合，每日行 365 天懒清理；`rate_limit_buckets` 为 60 秒限流桶，见 [rate-limiting.md](./rate-limiting.md)） |
 | 关键路径 | `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/app/sw.js`、`/mcp/colophon-mcp.mjs` |
 | OAuth 回调 | GitHub OAuth App 的 Authorization callback URL：`https://colophonapp.pages.dev/`；scope `public_repo` |
 | 管理看板 | `https://colophonapp.pages.dev/admin/stats/`（只读，token 只存当前标签页 `sessionStorage`） |
@@ -44,12 +44,12 @@ node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
 
 `scripts/verify-release.mjs` 为只读脚本，不会 push / tag / deploy。它接受：
 
-- `--sha <sha>`：本次核对的提交（默认 `git rev-parse HEAD`），请确保本地 `dist` 由该 SHA 构建。
+- `--sha <sha>`：本次核对的提交（默认 `git rev-parse HEAD`）。若显式传入，必须等于当前 `git rev-parse HEAD`；脚本还要求工作树干净（`git status --porcelain` 为空），否则直接失败，防止把非同一 SHA 或 dirty 产物当通过。请确保本地 `dist` 由该 SHA 重新构建。
 - `--dist <dir>`：本地构建目录（默认 `web/dist`）。
 - `--base <url>`：核对地址（默认 `https://colophonapp.pages.dev`；也可指向 `https://<deployment-hash>.colophonapp.pages.dev`）。
 - `--timeout <ms>`：单请求超时（默认 `15000`）。
 
-脚本检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/app/sw.js` 均返回 200 且含基本标记；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 为 `1.0.0`。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。
+脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 为 `1.0.0`。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
 
 确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），然后再做：
 
@@ -74,10 +74,19 @@ Release 至少包含中英文摘要、验收链接（`docs/acceptance-1.0.md`）
 5. 核对回滚后的生产：
 
    ```bash
-   for path in / /app/ /changelog.json; do
-     curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" "https://colophonapp.pages.dev$path"
+   for base in "https://colophonapp.pages.dev" "https://<deployment-id>.colophonapp.pages.dev"; do
+     for path in / /app/ /changelog.json; do
+       curl -fsS -o /dev/null -w "%{http_code} ${base}${path}\n" "${base}${path}"
+     done
    done
-   node scripts/verify-release.mjs --base "https://<deployment-id>.colophonapp.pages.dev" --dist <匹配该部署的本地 dist>
+   ```
+
+   若本地保留了与该旧 deployment 匹配的 dist，可继续跑 `node scripts/verify-release.mjs --base "https://<deployment-id>.colophonapp.pages.dev" --dist <匹配该部署的本地 dist>`；通常旧 dist 已不存在，此时退化用上面的三路径 curl 核对，或在一个独立 worktree 检出旧 SHA 后构建再核对：
+
+   ```bash
+   git worktree add ../colophon-rollback <rollback-sha>
+   (cd ../colophon-rollback && pnpm install --offline --frozen-lockfile && pnpm --filter @colophon/web build)
+   node scripts/verify-release.mjs --base "https://<deployment-id>.colophonapp.pages.dev" --dist ../colophon-rollback/web/dist
    ```
 
    注意 Pages CDN 缓存约 10 分钟，生效可能有延迟；同时确认 `https://colophonapp.pages.dev` 与回滚目标一致。
@@ -87,7 +96,7 @@ Release 至少包含中英文摘要、验收链接（`docs/acceptance-1.0.md`）
 - 平台回滚**只影响 `colophonapp.pages.dev`**（Landing、Studio、平台 Functions/统计、MCP 静态文件）。用户发布到 GitHub Pages 的站点、仓库内容、构建工作流完全不受影响。
 - Cloudflare 的 deployment rollback 是重新指向已有构建，不会修改 Git 仓库；`main` 上的问题代码仍在，**必须在 `main` 上 `git revert`**（见 §c）后再按正常流程发布，否则下一次 push 可能重新部署问题版本。
 - 当前固定的 Wrangler CLI（4.176.0）**没有 `wrangler pages rollback` 命令**；回滚通过 Cloudflare 控制台完成，不要依赖 CLI 子命令。
-- 若回滚到旧版本后 D1 schema 不兼容（例如新迁移），优先评估迁移是否向后兼容（当前 `0002` 迁移按设计兼容旧 Functions）；不确定时先保留错误日志、勿反复回滚，按故障升级处理。
+- 若回滚到旧版本后 D1 schema 不兼容（例如新迁移），优先评估迁移是否向后兼容（`0002_stats_retention.sql` 与 `0003_rate_limits.sql` 均为向后兼容的增量迁移：旧 Functions 不读取新列 / 新表）；不确定时先保留错误日志、勿反复回滚，按故障升级处理。
 
 ## c. GitHub 提交回滚 / 前滚
 
@@ -183,8 +192,11 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 
 ### 限流 / 429 排查
 
-- `/api/token` 有按客户端 best-effort 限流，超限返回 429 `rate_limited` 和 `Retry-After`：让用户等待 `Retry-After` 秒后重试；不要在短时间反复触发 OAuth code 交换。
-- `/api/events`、`/api/stats` 为每 isolate 约 120 次/分钟的 best-effort 限流，同样返回 429 与 `Retry-After`；偶发 429 属保护行为，持续大量 429 先看是否有异常流量 / 脚本循环。
+完整阈值、降级与验证命令见 [rate-limiting.md](./rate-limiting.md)，要点：
+
+- 四个 API 端点均为「isolate 内存快速路径 + D1 `rate_limit_buckets` 60 秒固定窗口共享限流」两层，阈值：`/api/token` 20 次/分、`/api/events` 120 次/分、`/api/site-created` 30 次/分、`/api/stats` 120 次/分（`/api/stats` 在 Bearer 鉴权前限流）。超限统一返回 429 `{"error":"rate_limited"}`、`Retry-After`（1–60 秒，按固定窗口剩余时间计算）与 `Cache-Control: no-store`。
+- D1 未绑定 / 查询异常 / 未迁移时自动降级为 isolate 限流（不会 500）；`/api/token` 降级时也保持 20 次/分/isolate。降级期间跨 isolate 共享失效，应在修复 D1 后确认恢复正常。
+- 偶发 429 属保护行为：让用户等待 `Retry-After` 秒后重试；持续大量 429 先看 Cloudflare Functions 日志是否有异常流量 / 脚本循环。若怀疑单个出口 IP 持续刷，可临时下调对应 `web/functions/api/*.ts` 阈值并走正常发布，或由 Cloudflare 侧处置。
 - GitHub API 限流：在维护者本机用 `gh api rate_limit` 查看剩余额度；用户发布 / 建站遇到 GitHub 403 rate limit 时按 GitHub 重置时间等待，不重试风暴。
 - 不要通过伪造 `X-Forwarded-For` 或绕过同源校验来"修" 429；先定位触发源。
 
@@ -231,7 +243,7 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 
 每天固定时间（如北京时间上午）执行一次并记录日期 / 结果 / 异常与跟进 Issue：
 
-- [ ] **可用性三路径**：`node scripts/healthcheck.mjs --dry-run` 全 PASS；或手动 `curl -fsS -o /dev/null -w '%{http_code}\n' https://colophonapp.pages.dev/ https://colophonapp.pages.dev/app/ https://colophonapp.pages.dev/changelog.json` 均为 200。
+- [ ] **可用性三路径**：`node scripts/healthcheck.mjs --dry-run` 全 PASS；或手动 `for path in / /app/ /changelog.json; do curl -fsS -o /dev/null -w "%{http_code} %{url_effective}\n" "https://colophonapp.pages.dev$path"; done` 均为 200。
 - [ ] **GitHub Actions 失败率**：`gh run list --workflow ci.yml --limit 20`（以及 `healthcheck.yml`）无连续失败；偶发 `verify:landing` Chrome 启动失败等基础设施噪声按历史记录判断，必要时重跑。
 - [ ] **Cloudflare Pages / Functions / D1**：Dashboard → Workers & Pages → `colophonapp` → Deployments / Functions 日志，查看 5xx、`origin_not_allowed`、`rate_limited`、`exchange_failed` 与 D1 错误；查看 D1 `colophon-stats` 用量与写入是否正常（无异常增长），无 secret 暴露在日志中。
 - [ ] **构建失败**：检查仓库 Actions 与用户反馈的站点构建失败；区分平台问题与用户内容 / 主题 / workflow 问题（旧站 workflow 同步指引见 FAQ）。
@@ -248,4 +260,5 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 - [ ] **RC-07 旧站升级**：按 FAQ 步骤在真实 0.x 旧站同步 `deploy.yml`（网页或本地 clone），确认 Actions 成功、站点 200；记录一份真实升级证据。
 - [ ] **RC-08 回滚演练**：在低风险窗口用 Cloudflare Pages Dashboard 回滚一次到上一 production deployment，记录 deployment ID / URL、核对三路径，再前滚回最新版本；确认用户站点不受影响；不在生产故障时才第一次操作。
 - [ ] **RC-09 告警演练**：按 §f 用 `workflow_dispatch` + `simulate_failure=true` 触发真实 Issue 创建 / 评论，确认维护者 GitHub 通知送达，再用正常 run 恢复并关闭 Issue；记录 Issue 链接。
+- [ ] **RC-10 限流与配额**：0003 迁移已应用并回读 `rate_limit_buckets`；生产 429 演练覆盖四端点（按 `rate-limiting.md`）；Cloudflare 通知策略已配置并记录实际策略（见 [rate-limiting.md](./rate-limiting.md) §Cloudflare 控制台配额与告警）；确认生产 `STATS_HASH_SECRET` 已存在（不读取 / 不打印值，可用限流表抽查桶为 64 位十六进制哈希且无原始 IP 间接验证）；记录 `pages.dev` 无法挂 zone WAF 的原因与应用层 D1 替代方案。
 - [ ] **Secrets 轮换演练**：至少在非高峰窗口演练一次 `GOATCOUNTER_API_TOKEN` 或 `GITHUB_CLIENT_SECRET` 轮换（按 §e 保留旧值直到验证通过），确认重新部署后生效；`STATS_HASH_SECRET` 若轮换在记录中注明 UTC 时间与同日 UV 口径变化。

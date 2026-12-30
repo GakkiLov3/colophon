@@ -169,6 +169,10 @@
               <span data-l="en"><strong>Disable GitHub Pages:</strong> in the repository's <strong>Settings → Pages</strong>, unpublish the site or set Source to None so it stops serving publicly.</span>
             </li>
             <li>
+              <span data-l="zh"><strong>清理浏览器本地数据：</strong>在账号菜单退出登录可清除会话 token、站点缓存、草稿与 GoatCounter key；再在浏览器站点设置中清除本站数据，删除剩余的 <code>localStorage</code>（界面偏好、导览进度、<code>colophon.changelog.v1.*</code> 等）。若此前已撤销授权而无法打开账号菜单，直接清除本站数据即可。详见 <a href="/privacy/">隐私政策</a>。</span>
+              <span data-l="en"><strong>Clear browser-local data:</strong> sign out from the account menu to clear the session token, site caches, drafts and GoatCounter key, then clear this site's data in your browser settings to remove the remaining <code>localStorage</code> (UI preferences, tour progress, <code>colophon.changelog.v1.*</code>, etc.). If you already revoked access and cannot open the account menu, clear this site's data directly. See the <a href="/privacy/">Privacy Notice</a>.</span>
+            </li>
+            <li>
               <span data-l="zh"><strong>撤销 GitHub OAuth 授权：</strong>在 GitHub <strong>Settings → Applications → Authorized OAuth Apps</strong> 中找到 Colophon 并撤销；当前浏览器标签页里的 token 会立即失效。</span>
               <span data-l="en"><strong>Revoke the GitHub OAuth grant:</strong> under GitHub <strong>Settings → Applications → Authorized OAuth Apps</strong>, find Colophon and revoke it; the token in the current browser tab becomes invalid immediately.</span>
             </li>
@@ -177,12 +181,8 @@
               <span data-l="en"><strong>Delete the repository (optional):</strong> if you no longer need the code or content, permanently delete it via <strong>Settings → Danger Zone → Delete this repository</strong>; free GitHub Pages requires a public repository, so confirm you have a backup first.</span>
             </li>
             <li>
-              <span data-l="zh"><strong>清理浏览器本地数据：</strong>在账号菜单退出登录可清除会话 token、站点缓存、草稿与 GoatCounter key；再在浏览器站点设置中清除本站数据，删除剩余的 <code>localStorage</code>（界面偏好、导览进度、<code>colophon.changelog.v1.*</code> 等）。详见 <a href="/privacy/">隐私政策</a>。</span>
-              <span data-l="en"><strong>Clear browser-local data:</strong> sign out from the account menu to clear the session token, site caches, drafts and GoatCounter key, then clear this site's data in your browser settings to remove the remaining <code>localStorage</code> (UI preferences, tour progress, <code>colophon.changelog.v1.*</code>, etc.). See the <a href="/privacy/">Privacy Notice</a>.</span>
-            </li>
-            <li>
-              <span data-l="zh"><strong>清理 MCP 凭据：</strong>如果你用过本地 Colophon MCP 的 Device Flow 登录，删除你电脑上的 <code>~/.config/colophon-mcp/auth.json</code>；同时检查本地环境变量里是否还留有 <code>GITHUB_TOKEN</code>。</span>
-              <span data-l="en"><strong>Remove MCP credentials:</strong> if you signed in through local Colophon MCP Device Flow, delete <code>~/.config/colophon-mcp/auth.json</code> on your computer, and check whether <code>GITHUB_TOKEN</code> remains in your local environment.</span>
+              <span data-l="zh"><strong>清理 MCP 凭据：</strong>如果你用过本地 Colophon MCP 的 Device Flow 登录，删除你电脑上的 <code>~/.config/colophon-mcp/auth.json</code>（若设置过 <code>XDG_CONFIG_HOME</code> 则为 <code>$XDG_CONFIG_HOME/colophon-mcp/auth.json</code>；自定义路径见 <code>COLOPHON_MCP_AUTH_FILE</code>）；同时检查本地环境变量里是否还留有 <code>GITHUB_TOKEN</code>。</span>
+              <span data-l="en"><strong>Remove MCP credentials:</strong> if you signed in through local Colophon MCP Device Flow, delete <code>~/.config/colophon-mcp/auth.json</code> on your computer (or <code>$XDG_CONFIG_HOME/colophon-mcp/auth.json</code> when <code>XDG_CONFIG_HOME</code> is set; for a custom path check <code>COLOPHON_MCP_AUTH_FILE</code>), and check whether <code>GITHUB_TOKEN</code> remains in your local environment.</span>
             </li>
           </ol>
           <div class="notice">
