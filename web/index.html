@@ -26,11 +26,17 @@
     <meta name="theme-color" content="#f3efe6" />
     <link rel="preload" href="/fonts/urbanist-400-700.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      // 首屏前定好语言和明暗，避免闪一下；登录回调与老书签转到 /app/
+      // 首屏前定好语言和明暗，避免闪一下；登录回调与老书签转到 /app/ 或管理员看板
       (function () {
         var search = location.search;
         if (/(^|[?&])(code|error)=/.test(search)) {
-          location.replace("/app/" + search + location.hash);
+          var oauthState = "";
+          try { oauthState = new URLSearchParams(search).get("state") || ""; } catch (e) {}
+          if (oauthState.indexOf("admin.") === 0) {
+            location.replace("/admin/stats/" + search + location.hash);
+          } else {
+            location.replace("/app/" + search + location.hash);
+          }
           return;
         }
         if (location.hash.indexOf("#/") === 0) {
@@ -338,6 +344,8 @@
       .footer-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 22px; padding-top: 20px; color: color-mix(in srgb, var(--closing-fg) 72%, transparent); font-size: 0.8125rem; }
       .footer-row a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
       .footer-row a:hover { color: var(--closing-fg); text-decoration: underline; text-underline-offset: 3px; }
+      .footer-row .footer-admin { justify-content: center; min-width: 24px; padding: 0 6px; margin-left: 2px; opacity: .32; font-size: 1.1em; line-height: 1; text-decoration: none; }
+      .footer-row .footer-admin:hover, .footer-row .footer-admin:focus-visible { opacity: 1; color: var(--closing-fg); text-decoration: none; }
       .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
 
       /* updates / changelog */
@@ -936,7 +944,7 @@
         </div>
         <p class="lede"><span data-l="zh">不需要安装任何东西。我们只读写你公开仓库里的内容文件，不碰代码，服务端也不保存你的 token。</span><span data-l="en">Nothing to install. We only read and write content files in your public repository, never your code, and our servers do not store your token.</span></p>
         <div class="footer-row">
-          <span>Colophon · MIT · GitHub Pages</span>
+          <span>Colophon · MIT · GitHub Pages<a class="footer-admin" href="/admin/stats/" aria-label="管理员统计 / Admin stats" title="Admin stats">·</a></span>
           <span class="footer-links">
             <a href="https://github.com/GakkiLov3/colophon-themes" target="_blank" rel="noopener noreferrer"><span data-l="zh">主题源码</span><span data-l="en">Theme source</span></a>
             <a href="/privacy/"><span data-l="zh">隐私</span><span data-l="en">Privacy</span></a>

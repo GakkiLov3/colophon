@@ -156,16 +156,12 @@
 
       <main id="main-content">
         <section id="auth-view" class="card auth" aria-labelledby="auth-title">
-          <h1 id="auth-title" data-i18n="authTitle">输入管理员 Token</h1>
-          <p data-i18n="authHint">Token 只保存在当前标签页的 sessionStorage，用于读取匿名聚合访问统计。</p>
-          <form id="auth-form" novalidate>
-            <label for="admin-token" data-i18n="tokenLabel">管理员 Token</label>
-            <input id="admin-token" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required />
-            <div class="auth-row">
-              <button class="btn btn--primary" type="submit" data-i18n="viewStats">查看统计</button>
-              <button class="btn" type="button" id="auth-clear" data-i18n="clearInput">清空</button>
-            </div>
-          </form>
+          <h1 id="auth-title" data-i18n="authTitle">管理员登录</h1>
+          <p data-i18n="authHint">仅限管理员 GitHub 账号登录；登录后会话保存在 HttpOnly Cookie 中，约 8 小时有效，不在浏览器保存 GitHub access token。</p>
+          <div class="auth-row">
+            <button class="btn btn--primary" type="button" id="github-login-btn" data-i18n="githubLogin">用 GitHub 登录</button>
+          </div>
+          <p id="auth-status" class="status" role="status" aria-live="polite"></p>
           <p id="auth-error" class="error hidden" role="alert"></p>
         </section>
 
@@ -181,7 +177,7 @@
             <div class="toolbar-meta">
               <span id="updated-at"></span>
               <button class="btn" type="button" id="refresh-btn" data-i18n="refresh">刷新</button>
-              <button class="btn btn--danger" type="button" id="clear-token-btn" data-i18n="clearToken">清除 Token</button>
+              <button class="btn btn--danger" type="button" id="logout-btn" data-i18n="logout">退出登录</button>
             </div>
           </div>
           <p id="status-line" class="status" role="status" aria-live="polite"></p>
@@ -358,7 +354,9 @@
 
     <script>
       (function () {
-        var KEY = "colophon.statsKey";
+        var CLIENT_ID = "Ov23liRpc1itUcXFLL4M";
+        var STATE_KEY = "colophon.adminState";
+        var OAUTH_SCOPES = "read:user";
         var I18N = {
           zh: {
             title: "平台统计",
@@ -366,16 +364,15 @@
             switchLang: "切换语言",
             switchTheme: "切换主题",
             adminOnly: "仅管理员",
-            authTitle: "输入管理员 Token",
-            authHint: "Token 只保存在当前标签页的 sessionStorage，用于读取匿名聚合访问统计。",
-            tokenLabel: "管理员 Token",
-            viewStats: "查看统计",
-            clearInput: "清空",
+            authTitle: "管理员登录",
+            authHint: "仅限管理员 GitHub 账号登录；登录后会话保存在 HttpOnly Cookie 中，约 8 小时有效，不在浏览器保存 GitHub access token。",
+            githubLogin: "用 GitHub 登录",
+            authChecking: "正在完成 GitHub 登录…",
+            logout: "退出登录",
             dashboardTitle: "平台访问与建站统计",
             rangeLabel: "范围",
             days: "天",
             refresh: "刷新",
-            clearToken: "清除 Token",
             landingViews: "Landing 访问量",
             appOpens: "App 打开量",
             sitesCreated: "区间新建网站",
@@ -412,13 +409,16 @@
             colVisits: "访问",
             gcNotConfigured: "GoatCounter 尚未配置只读 API token。",
             gcUnavailable: "GoatCounter 暂时无法读取，上方第一方统计不受影响。",
-            privacyNote: "上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。每日聚合行满 365 天后清理；累计新建网站来自不含创建者标识的累计表，独立创建者只统计近 365 天。GoatCounter 补充面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。",
+            privacyNote: "上方 D1 第一方统计只保存在 Colophon 的匿名聚合表中，不包含原始 IP、User-Agent、GitHub token 或用户站点内容。管理员看板通过 GitHub OAuth 登录，仅校验管理员账号并设置 HttpOnly 会话 Cookie，不在浏览器保存 GitHub access token。每日聚合行满 365 天后清理；累计新建网站来自不含创建者标识的累计表，独立创建者只统计近 365 天。GoatCounter 补充面板读取 Colophon 自有 GoatCounter 站点的只读数据；DNT / GPC 访问不发送 D1 事件且不加载 GoatCounter。",
             noData: "暂无数据",
             updated: "更新于",
             statusLoading: "正在加载…",
-            errorAuth: "Token 无效或已失效，请重新输入。",
+            errorSession: "登录已失效或没有权限，请重新用 GitHub 登录。",
+            errorOauth: "GitHub 授权未完成，请重试。",
+            errorState: "登录状态校验失败，请重新登录。",
+            errorForbidden: "当前 GitHub 账号不是 Colophon 管理员。",
+            errorStorage: "浏览器阻止了会话存储，无法发起 GitHub 登录。",
             errorNetwork: "加载失败，请检查网络或稍后重试。",
-            errorForbidden: "无法加载统计。",
             todayUv: "今日 UV：",
             creatorsCount: "独立创建者：",
             allSites: "累计新建网站：",
@@ -432,16 +432,15 @@
             switchLang: "Switch language",
             switchTheme: "Switch theme",
             adminOnly: "Admin only",
-            authTitle: "Enter admin token",
-            authHint: "The token stays only in this tab's sessionStorage and is used to read anonymous aggregate visit stats.",
-            tokenLabel: "Admin token",
-            viewStats: "View stats",
-            clearInput: "Clear",
+            authTitle: "Admin sign in",
+            authHint: "Only the admin GitHub account can sign in. The session is kept in an HttpOnly cookie for about 8 hours, and no GitHub access token is stored in the browser.",
+            githubLogin: "Sign in with GitHub",
+            authChecking: "Completing GitHub sign-in…",
+            logout: "Sign out",
             dashboardTitle: "Platform visits and site creation",
             rangeLabel: "Range",
             days: "days",
             refresh: "Refresh",
-            clearToken: "Clear token",
             landingViews: "Landing views",
             appOpens: "App opens",
             sitesCreated: "New sites (range)",
@@ -478,13 +477,16 @@
             colVisits: "Visits",
             gcNotConfigured: "GoatCounter read-only API token is not configured.",
             gcUnavailable: "GoatCounter is temporarily unavailable; the first-party stats above are unaffected.",
-            privacyNote: "The D1 first-party stats above live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. Daily aggregate rows are deleted after 365 days; all-time created sites come from an identifier-free totals table, while creators cover only the last 365 days. The GoatCounter supplement reads Colophon's own GoatCounter site with a read-only token; DNT / GPC visits send no D1 events and do not load GoatCounter.",
+            privacyNote: "The D1 first-party stats above live only in Colophon's anonymous aggregate tables, without raw IP, User-Agent, GitHub token or user site content. The admin dashboard signs in with GitHub OAuth, verifies only the admin account and sets an HttpOnly session cookie; no GitHub access token is stored in the browser. Daily aggregate rows are deleted after 365 days; all-time created sites come from an identifier-free totals table, while creators cover only the last 365 days. The GoatCounter supplement reads Colophon's own GoatCounter site with a read-only token; DNT / GPC visits send no D1 events and do not load GoatCounter.",
             noData: "No data yet",
             updated: "Updated",
             statusLoading: "Loading…",
-            errorAuth: "Invalid or expired token. Enter it again.",
+            errorSession: "Your session expired or lacks access. Sign in with GitHub again.",
+            errorOauth: "GitHub authorization was not completed. Please try again.",
+            errorState: "Sign-in state check failed. Please sign in again.",
+            errorForbidden: "This GitHub account is not a Colophon admin.",
+            errorStorage: "The browser blocked session storage, so GitHub sign-in cannot start.",
             errorNetwork: "Failed to load. Check your connection and try again.",
-            errorForbidden: "Could not load stats.",
             todayUv: "Today UV: ",
             creatorsCount: "Creators: ",
             allSites: "All-time sites: ",
@@ -528,21 +530,13 @@
           root.style.colorScheme = next;
           try { localStorage.setItem("colophon.mode", next); } catch (e) {}
         }
-        function readToken() {
-          try { return sessionStorage.getItem(KEY) || ""; } catch (e) { return ""; }
-        }
-        function writeToken(token) {
-          try {
-            if (token) sessionStorage.setItem(KEY, token);
-            else sessionStorage.removeItem(KEY);
-          } catch (e) {}
-        }
         var authView = document.getElementById("auth-view");
         var dashboardView = document.getElementById("dashboard-view");
         var authError = document.getElementById("auth-error");
+        var authStatus = document.getElementById("auth-status");
+        var loginBtn = document.getElementById("github-login-btn");
         var dashboardError = document.getElementById("dashboard-error");
         var statusLine = document.getElementById("status-line");
-        var tokenInput = document.getElementById("admin-token");
         var state = { report: null, days: 30, loading: false, error: "" };
         var requestSeq = 0;
 
@@ -551,8 +545,8 @@
           authView.classList.remove("hidden");
           authError.textContent = message || "";
           authError.classList.toggle("hidden", !message);
-          tokenInput.value = "";
-          tokenInput.focus();
+          authStatus.textContent = "";
+          if (loginBtn && typeof loginBtn.focus === "function") loginBtn.focus();
         }
         function showDashboard() {
           authView.classList.add("hidden");
@@ -563,6 +557,97 @@
         function setAuthError(message) {
           authError.textContent = message || "";
           authError.classList.toggle("hidden", !message);
+        }
+        function setAuthStatus(message) {
+          authStatus.textContent = message || "";
+        }
+        function randomState() {
+          try {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+              return "admin." + window.crypto.randomUUID();
+            }
+            if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+              var bytes = new Uint8Array(16);
+              window.crypto.getRandomValues(bytes);
+              var hex = "";
+              for (var i = 0; i < bytes.length; i += 1) hex += bytes[i].toString(16).padStart(2, "0");
+              return "admin." + hex;
+            }
+          } catch (e) {}
+          return "";
+        }
+        function startLogin() {
+          var stateToken = randomState();
+          if (!stateToken) {
+            setAuthError(t("errorStorage"));
+            return;
+          }
+          try {
+            sessionStorage.setItem(STATE_KEY, stateToken);
+          } catch (e) {
+            setAuthError(t("errorStorage"));
+            return;
+          }
+          var url = new URL("https://github.com/login/oauth/authorize");
+          url.searchParams.set("client_id", CLIENT_ID);
+          url.searchParams.set("redirect_uri", location.origin + "/");
+          url.searchParams.set("scope", OAUTH_SCOPES);
+          url.searchParams.set("state", stateToken);
+          location.assign(url.toString());
+        }
+        function handleOAuthCallback() {
+          var params;
+          try {
+            params = new URLSearchParams(location.search || "");
+          } catch (e) {
+            return Promise.resolve(false);
+          }
+          var code = params.get("code");
+          var oauthError = params.get("error");
+          if (!code && !oauthError) return Promise.resolve(false);
+          var expected = "";
+          try {
+            expected = sessionStorage.getItem(STATE_KEY) || "";
+            sessionStorage.removeItem(STATE_KEY);
+          } catch (e) {}
+          try {
+            history.replaceState(history.state, "", location.pathname || "/admin/stats/");
+          } catch (e) {}
+          if (oauthError) {
+            showAuth(t("errorOauth"));
+            return Promise.resolve(true);
+          }
+          if (!code || !expected || params.get("state") !== expected || expected.indexOf("admin.") !== 0) {
+            showAuth(t("errorState"));
+            return Promise.resolve(true);
+          }
+          showAuth("");
+          setAuthStatus(t("authChecking"));
+          return fetch("/api/admin/session", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: code })
+          }).then(function (response) {
+            if (response.status === 403) {
+              setAuthStatus("");
+              setAuthError(t("errorForbidden"));
+              return false;
+            }
+            if (!response.ok) {
+              setAuthStatus("");
+              setAuthError(t("errorNetwork"));
+              return false;
+            }
+            setAuthStatus("");
+            load(30, true);
+            return true;
+          }).catch(function () {
+            setAuthStatus("");
+            setAuthError(t("errorNetwork"));
+            return true;
+          });
         }
         function setDashboardError(message) {
           dashboardError.textContent = message || "";
@@ -696,30 +781,24 @@
           });
           document.getElementById("updated-at").textContent = t("updated") + " " + new Date(state.report.generatedAt).toLocaleString(t("dateLocale"));
         }
-        function load(days) {
-          var token = readToken();
-          if (!token) {
-            showAuth("");
-            return;
-          }
+        function load(days, quietAuth) {
           var seq = ++requestSeq;
           state.loading = true;
           state.error = "";
           setDashboardError("");
           statusLine.textContent = t("statusLoading");
-          showDashboard();
-          renderAll();
+          if (state.report) renderAll();
           fetch("/api/stats?days=" + encodeURIComponent(String(days)), {
             method: "GET",
-            headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
+            credentials: "same-origin",
+            headers: { "Cache-Control": "no-store" },
             cache: "no-store"
           }).then(function (response) {
             if (seq !== requestSeq) return null;
             if (response.status === 401) {
-              writeToken("");
               state.loading = false;
               state.report = null;
-              showAuth(t("errorAuth"));
+              showAuth(quietAuth ? "" : t("errorSession"));
               return null;
             }
             if (!response.ok) throw new Error("http_" + response.status);
@@ -732,66 +811,38 @@
             state.days = Number(report.days) || days;
             statusLine.textContent = "";
             setDashboardError("");
+            showDashboard();
             renderAll();
           }).catch(function () {
             if (seq !== requestSeq) return;
             state.loading = false;
             statusLine.textContent = "";
+            if (!state.report) {
+              showAuth(t("errorNetwork"));
+              return;
+            }
             setDashboardError(t("errorNetwork"));
-            if (state.report) renderAll();
+            renderAll();
           });
         }
-        document.getElementById("auth-form").addEventListener("submit", function (event) {
-          event.preventDefault();
-          var token = tokenInput.value.trim();
-          if (!token) {
-            setAuthError(t("errorAuth"));
-            tokenInput.focus();
-            return;
-          }
-          var seq = ++requestSeq;
-          // Verify via the same API before leaving the auth view.
-          fetch("/api/stats?days=" + state.days, {
-            method: "GET",
-            headers: { "Authorization": "Bearer " + token, "Cache-Control": "no-store" },
-            cache: "no-store"
-          }).then(function (response) {
-            if (seq !== requestSeq) return null;
-            if (response.status === 401) {
-              setAuthError(t("errorAuth"));
-              return null;
-            }
-            if (!response.ok) throw new Error("http_" + response.status);
-            return response.json();
-          }).then(function (report) {
-            if (seq !== requestSeq) return;
-            if (!report) return;
-            writeToken(token);
-            tokenInput.value = "";
-            state.report = report;
-            state.days = Number(report.days) || state.days;
-            state.loading = false;
-            setAuthError("");
-            showDashboard();
-            renderAll();
-          }).catch(function () {
-            if (seq !== requestSeq) return;
-            setAuthError(t("errorNetwork"));
-          });
-        });
-        document.getElementById("auth-clear").addEventListener("click", function () {
-          tokenInput.value = "";
+        loginBtn.addEventListener("click", function () {
           setAuthError("");
-          tokenInput.focus();
+          startLogin();
         });
         document.getElementById("refresh-btn").addEventListener("click", function () { load(state.days); });
-        document.getElementById("clear-token-btn").addEventListener("click", function () {
+        document.getElementById("logout-btn").addEventListener("click", function () {
           requestSeq += 1;
-          writeToken("");
-          state.report = null;
-          state.days = 30;
-          state.error = "";
-          showAuth("");
+          fetch("/api/admin/session", {
+            method: "DELETE",
+            credentials: "same-origin",
+            cache: "no-store"
+          }).catch(function () {}).then(function () {
+            requestSeq += 1;
+            state.report = null;
+            state.days = 30;
+            state.error = "";
+            showAuth("");
+          });
         });
         document.querySelectorAll(".range-btn").forEach(function (button) {
           button.addEventListener("click", function () {
@@ -807,8 +858,9 @@
           applyThemeToggle();
         });
         applyLang();
-        if (readToken()) load(30);
-        else showAuth("");
+        handleOAuthCallback().then(function (handled) {
+          if (!handled) load(30, true);
+        });
       })();
     </script>
   </body>

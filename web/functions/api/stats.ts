@@ -10,6 +10,7 @@ import {
   type PagesContext,
 } from "../../functions-lib/stats.ts";
 import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/rate-limit.ts";
+import { adminGithubId, verifyAdminRequestSession } from "../../functions-lib/admin-auth.ts";
 
 // Per-isolate fast path; limiting runs before bearer-token auth to slow guessing.
 // The D1 shared limiter below enforces the same threshold across isolates.
@@ -41,14 +42,20 @@ async function handleStats({ request, env }: PagesContext): Promise<Response> {
   if (shared.retryAfter !== null) {
     return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(shared.retryAfter) });
   }
-  if (!env.STATS_ADMIN_TOKEN || !env.STATS_DB) {
+  const adminSessionConfigured = Boolean(env.STATS_HASH_SECRET && adminGithubId(env) !== null);
+  if (!env.STATS_DB || (!env.STATS_ADMIN_TOKEN && !adminSessionConfigured)) {
     return jsonResponse({ error: "stats_unavailable" }, 503);
   }
 
+  let authorized = false;
   const supplied = bearerToken(request);
-  if (!supplied || !(await constantTimeEqual(supplied, env.STATS_ADMIN_TOKEN))) {
-    return jsonResponse({ error: "unauthorized" }, 401);
+  if (supplied && env.STATS_ADMIN_TOKEN) {
+    authorized = await constantTimeEqual(supplied, env.STATS_ADMIN_TOKEN);
   }
+  if (!authorized && adminSessionConfigured) {
+    authorized = await verifyAdminRequestSession(request, env);
+  }
+  if (!authorized) return jsonResponse({ error: "unauthorized" }, 401);
 
   const days = parseDays(request);
   if (days === null) return jsonResponse({ error: "invalid_days" }, 400);

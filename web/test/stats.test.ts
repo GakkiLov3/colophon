@@ -617,18 +617,20 @@ test("landing, app, create flow, and dashboard are wired without leaking secrets
 
   const dashboard = readFileSync(new URL("../admin/stats/index.html", import.meta.url), "utf8");
   assert.match(dashboard, /<meta name="robots" content="noindex,nofollow" \/>/);
-  assert.match(dashboard, /sessionStorage\.getItem\(KEY\)/);
-  assert.match(dashboard, /var KEY = "colophon\.statsKey"/);
-  assert.match(dashboard, /Authorization": "Bearer " \+ token/);
+  assert.match(dashboard, /id="github-login-btn"/);
+  assert.match(dashboard, /\/api\/admin\/session/);
+  assert.match(dashboard, /credentials: "same-origin"/);
   assert.match(dashboard, /fetch\("\/api\/stats\?days="/);
   assert.equal(/localStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);
+  assert.equal(/sessionStorage\.(getItem|setItem)\("colophon\.statsKey"/.test(dashboard), false);
+  assert.equal(/Authorization": "Bearer|admin-token|type="password"/.test(dashboard), false);
   assert.equal(/console\.(log|debug|info)/.test(dashboard), false);
   assert.equal(/<script[^>]+src=/.test(dashboard), false);
   assert.equal(/%s.*token|token=/.test(dashboard), false);
   assert.match(readFileSync(new URL("../public/_headers", import.meta.url), "utf8"), /\/admin\/stats[\s\S]*X-Robots-Tag: noindex, nofollow/);
   assert.match(dashboard, /requestSeq/);
   assert.match(dashboard, /state\.days = Number\(report\.days\) \|\| days/);
-  assert.equal(readFileSync(new URL("../index.html", import.meta.url), "utf8").includes("/admin/stats"), false);
+  assert.match(landing, /<a class="footer-admin" href="\/admin\/stats\/"/);
 });
 
 test("MCP site-created reporting helper is fire-and-forget and sends only expected fields", async () => {

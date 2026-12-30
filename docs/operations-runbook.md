@@ -9,11 +9,11 @@
 | 生产站点 | `https://colophonapp.pages.dev`（Landing `/`，工作台 `/app/`） |
 | 托管 | Cloudflare Pages 项目 `colophonapp`（`web/wrangler.toml`，输出 `web/dist`） |
 | 源码 | GitHub `GakkiLov3/colophon`，分支 `main`；主题在独立仓库 `GakkiLov3/colophon-themes` |
-| Pages Functions | `/api/token`（OAuth code 交换）、`/api/events`、`/api/site-created`、`/api/stats`（管理看板用 `STATS_ADMIN_TOKEN`） |
+| Pages Functions | `/api/token`（工作台 OAuth code 交换）、`/api/admin/session`（管理员 GitHub 登录 / 退出）、`/api/events`、`/api/site-created`、`/api/stats`（管理员会话 Cookie 或应急 Bearer token） |
 | D1 | 绑定 `STATS_DB` → `colophon-stats`（匿名聚合，每日行 365 天懒清理；`rate_limit_buckets` 为 60 秒限流桶，见 [rate-limiting.md](./rate-limiting.md)） |
 | 关键路径 | `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/app/sw.js`、`/mcp/colophon-mcp.mjs` |
-| OAuth 回调 | GitHub OAuth App 的 Authorization callback URL：`https://colophonapp.pages.dev/`；scope `public_repo` |
-| 管理看板 | `https://colophonapp.pages.dev/admin/stats/`（只读，token 只存当前标签页 `sessionStorage`） |
+| OAuth 回调 | GitHub OAuth App 的 Authorization callback URL：`https://colophonapp.pages.dev/`；工作台 scope `public_repo`，管理员登录 scope `read:user`（同一 OAuth App，Landing 按 `state` 前缀 `admin.` 转回 `/admin/stats/`） |
+| 管理看板 | `https://colophonapp.pages.dev/admin/stats/`（只读；Landing 页脚隐藏 `·` 链接；仅 `STATS_ADMIN_GITHUB_ID` 指定的 GitHub 账号可登录，8 小时 HttpOnly Cookie；`STATS_ADMIN_TOKEN` 仅保留为服务端/curl Bearer 回退） |
 | 健康检查工作流 | `.github/workflows/healthcheck.yml` → `scripts/healthcheck.mjs` |
 | 发布核对脚本 | `scripts/verify-release.mjs`（`pnpm verify:release`） |
 
@@ -142,14 +142,15 @@ gh release view v1.0.0
 
 ## e. OAuth、secrets 轮换与限流排查
 
-Cloudflare Pages 项目 `colophonapp` 的四个 secret（值不入库、不入文档、不进日志）：
+Cloudflare Pages 项目 `colophonapp` 的四个 secret（值不入库、不入文档、不进日志）与一个管理员配置项：
 
-| Secret | 用途 | 轮换后是否需重新部署 |
+| 名称 | 用途 | 修改后是否需重新部署 |
 |---|---|---|
-| `GITHUB_CLIENT_SECRET` | `/api/token` 用 OAuth code 换 token | 是 |
-| `STATS_ADMIN_TOKEN` | 读取 `/api/stats` 与管理看板 | 是 |
-| `STATS_HASH_SECRET` | 匿名访客 / 建站创建者 HMAC | 是（影响同日口径，见下） |
+| `GITHUB_CLIENT_SECRET` | `/api/token` 与 `/api/admin/session` 用 OAuth code 换 token | 是 |
+| `STATS_ADMIN_TOKEN` | 读取 `/api/stats` 的 Bearer 应急 / 脚本回退（看板 UI 不使用） | 是 |
+| `STATS_HASH_SECRET` | 匿名访客 / 建站创建者 HMAC、管理员会话 Cookie 签名 | 是（影响同日口径与管理员会话，见下） |
 | `GOATCOUNTER_API_TOKEN` | 服务端只读拉取 GoatCounter 补充统计 | 是 |
+| `STATS_ADMIN_GITHUB_ID` | 允许登录管理看板的单个 GitHub 不可变数字用户 ID（当前生产为 `19407928`，即 `GakkiLov3`）；不是密钥，缺失 / 非法时管理员 GitHub 登录与 Cookie 鉴权 fail closed | 是 |
 
 通用命令（在 `web/` 下执行，交互式输入新值）：
 
@@ -165,17 +166,24 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 1. GitHub → Settings → Developer settings → OAuth Apps → Colophon 生产 OAuth App → **Generate a new client secret**（旧 secret 暂不撤销）。
 2. `pnpm exec wrangler pages secret put GITHUB_CLIENT_SECRET --project-name colophonapp`，然后重新部署并等生效。
 3. 用测试账号在 `https://colophonapp.pages.dev/app/?signin=1` 验证完整登录；确认 `/api/token` 无 `exchange_failed`。
-4. 登录验证通过后，在原 OAuth App 页面撤销旧 client secret；若验证失败，先用旧 secret 重新写入并排查（见下），不要先撤销旧 secret。
+4. 用管理员 GitHub 账号在 `/admin/stats/` 验证 GitHub 登录；确认 `/api/admin/session` 返回 200 且能看到统计。再用非管理员账号确认返回 403。
+5. 登录验证通过后，在原 OAuth App 页面撤销旧 client secret；若验证失败，先用旧 secret 重新写入并排查（见下），不要先撤销旧 secret。
 
-### `STATS_ADMIN_TOKEN`
+### `STATS_ADMIN_TOKEN`（应急 / 脚本回退）
 
 1. 生成高熵随机值（如 `openssl rand -hex 32`），不要复用其他密钥。
 2. 写入 `STATS_ADMIN_TOKEN` 并重新部署。
-3. 打开 `/admin/stats/`：新 token 可读取；旧 token 应返回 401。无需迁移数据。
+3. 管理看板 UI 已改为 GitHub 登录，不再输入 token；用 `curl -H "Authorization: Bearer $STATS_ADMIN_TOKEN" https://colophonapp.pages.dev/api/stats?days=7` 验证新 token 返回 200、旧 token 返回 401。无需迁移数据。仅当需要完全停用静态 token 回退时才删除该 secret。
+
+### `STATS_ADMIN_GITHUB_ID`
+
+- 唯一允许登录管理看板的 GitHub 数字用户 ID；当前管理员 `GakkiLov3` 为 `19407928`。通过 Cloudflare 项目变量或 `pnpm exec wrangler pages secret put STATS_ADMIN_GITHUB_ID --project-name colophonapp` 写入（不是密钥，值也不进仓库），修改后重新部署。
+- 更换管理员：先在 GitHub 读取新账号数字 ID（`gh api users/<login> --jq .id`），更新该配置并重新部署；旧管理员会话 Cookie 因签名绑定 ID 立即失效。不要按可变 login 判断。
+- 缺失或非法时 `/api/admin/session` 返回 503 `admin_unavailable`，Cookie 鉴权拒绝；`STATS_ADMIN_TOKEN` Bearer 回退仍可读取 `/api/stats`。
 
 ### `STATS_HASH_SECRET`
 
-- 轮换会改变当日匿名访客 HMAC：**同一 UTC 日内**旋转前后同一访客会被计成不同 hash，当日 UV 口径会偏高 / 分裂；历史每日行仍保留旧 hash，累计建站总数在 `site_created_totals` 中不受影响。尽量在 UTC 日切换附近轮换，并在轮换记录中注明 UTC 时间。
+- 轮换会改变当日匿名访客 HMAC：**同一 UTC 日内**旋转前后同一访客会被计成不同 hash，当日 UV 口径会偏高 / 分裂；历史每日行仍保留旧 hash，累计建站总数在 `site_created_totals` 中不受影响。尽量在 UTC 日切换附近轮换，并在轮换记录中注明 UTC 时间。该 secret 也用于管理员会话 HMAC 签名，轮换后所有管理员会被要求重新用 GitHub 登录。
 - 写入 `STATS_HASH_SECRET` → 重新部署 → 验证 `/api/events`、`/api/site-created` 正常写入，`pnpm stats:report --days 1` 可读。
 
 ### `GOATCOUNTER_API_TOKEN`
@@ -187,7 +195,8 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 - 现象：GitHub 授权页报 `redirect_uri_mismatch`：检查 GitHub OAuth App 的 Authorization callback URL 是否精确为 `https://colophonapp.pages.dev/`（应用使用 `location.origin + "/"` 作为 `redirect_uri`，协议、主机、结尾 `/` 都要匹配；本地 `wrangler pages dev` 联调时回调需使用本地 origin，不要与生产混用）。
 - 现象：`/api/token` 返回 403 `origin_not_allowed`：请求 `Origin` 必须与请求 URL 的 origin 完全一致（`web/functions/api/token.ts` 同源校验）；通过代理 / 自定义域名访问时检查是否被改写。
 - 现象：`exchange_failed` / `bad_verification_code`：code 只能使用一次且很快过期；刷新页面重新登录；检查 `GITHUB_CLIENT_SECRET` 是否与当前 OAuth App 匹配（是否刚轮换但旧部署仍在使用）；确认 GitHub OAuth App 未被删除 / 停用。
-- 现象：`state` 校验失败 / 登录后回到未登录：浏览器阻止 `sessionStorage`（隐私模式 / 第三方存储限制）或登录流程跨标签页；换普通窗口重试，确认授权 scope 包含 `public_repo`（应用常量 `SCOPES`）。
+- 现象：`state` 校验失败 / 登录后回到未登录：浏览器阻止 `sessionStorage`（隐私模式 / 第三方存储限制）或登录流程跨标签页；换普通窗口重试，确认授权 scope 包含 `public_repo`（工作台）或 `read:user`（管理员看板）。
+- 现象：管理员 GitHub 登录返回 403 `forbidden`：当前 GitHub 账号数字 ID 与 `STATS_ADMIN_GITHUB_ID` 不一致；用管理员账号重试或核对配置。返回 503 `admin_unavailable`：缺少 `STATS_ADMIN_GITHUB_ID` / `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `STATS_HASH_SECRET`；检查 Cloudflare 生产环境变量并重新部署。登录后刷新仍要求登录：检查 Cookie `colophon_admin_session` 是否被浏览器拦截，或 `STATS_HASH_SECRET` 是否刚轮换；重新登录即可。
 - 现象：登录后 API 返回 403 / 无法建站：确认授予的 token 具有 `public_repo`（用户组织可能限制 OAuth App 访问，需要在 GitHub 授权页批准组织访问）；检查 GitHub API 限流。
 
 ### 限流 / 429 排查

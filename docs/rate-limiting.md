@@ -16,12 +16,13 @@ Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 
 | 端点 | 方法 | isolate 快速限流 | D1 共享阈值 | 窗口 | endpoint 桶名 | 执行时机 |
 |---|---|---|---|---|---|---|
 | `/api/token` | POST | 20 次 / 分钟 / IP | 20 次 / 分钟 / IP | 60s 固定窗口 | `token` | 同源检查后、读取 body / 交换 code 前 |
+| `/api/admin/session` | POST | 20 次 / 分钟 / IP | 20 次 / 分钟 / IP | 60s 固定窗口 | `token`（与 `/api/token` 共用预算） | 同源检查后、读取 body / 交换 code 前；`DELETE` 退出登录不占限流桶 |
 | `/api/events` | POST | 120 次 / 分钟 / IP | 120 次 / 分钟 / IP | 60s 固定窗口 | `events` | 方法与同源检查后、解析 body 前 |
 | `/api/site-created` | POST | 30 次 / 分钟 / IP | 30 次 / 分钟 / IP | 60s 固定窗口 | `site-created` | 方法检查后、解析 body / 调 GitHub 前 |
-| `/api/stats` | GET | 120 次 / 分钟 / IP | 120 次 / 分钟 / IP | 60s 固定窗口 | `stats` | 方法检查后、Bearer 鉴权前（防暴力猜 token） |
+| `/api/stats` | GET | 120 次 / 分钟 / IP | 120 次 / 分钟 / IP | 60s 固定窗口 | `stats` | 方法检查后、鉴权前（防暴力猜 token / 会话 Cookie） |
 
 - 阈值沿用原 isolate 数值，不新增环境变量。
-- 桶键按 endpoint 分开，同一客户端打满一个端点不会拖累其他端点。
+- 桶键按 endpoint 分开，同一客户端打满一个端点不会拖累其他端点；唯一共用桶的是两个 OAuth code 交换端点（`/api/token` 与 `/api/admin/session` POST，共享 `token` 桶 20 次 / 分钟 / IP）。
 - 客户端标识由 `cf-connecting-ip` → `x-forwarded-for` 第一项 → `unknown` 依次取得（与既有 `clientKey` 一致）。
 
 ## 实现与数据边界
@@ -43,7 +44,7 @@ Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 
 
 - **D1 未绑定**：直接使用 isolate 回退限流器（同时端点本身已有 isolate 快速路径）。
 - **D1 查询 / upsert / `RETURNING` 异常或表不存在**：吞掉错误并回退到 isolate 内存限流器，业务继续。
-- **`/api/token` 端点选择**：D1 故障时**不 fail-closed**，而是降级为每 isolate 20 次 / 分钟 / IP 并继续正常换取 GitHub OAuth token（仍由 GitHub 校验 code 合法性、同源检查保护）。理由：D1 瞬时故障不应打断登录；代价是 D1 故障期间跨 isolate 的分布式攻击只受每 isolate 限额约束，且这是从旧行为（仅 isolate）的平滑降级。该选择由 `web/test/rate-limit.test.ts` 显式覆盖（D1 抛错时 20 次请求仍按原逻辑返回，第 21 次 429）。
+- **`/api/token` 与 `/api/admin/session` 端点选择**：D1 故障时**不 fail-closed**，而是降级为每 isolate 20 次 / 分钟 / IP 并继续正常换取 GitHub OAuth token / 管理员会话（仍由 GitHub 校验 code 合法性、同源检查与管理员数字 ID 校验保护）。理由：D1 瞬时故障不应打断登录；代价是 D1 故障期间跨 isolate 的分布式攻击只受每 isolate 限额约束，且这是从旧行为（仅 isolate）的平滑降级。该选择由 `web/test/rate-limit.test.ts` 显式覆盖（D1 抛错时 20 次请求仍按原逻辑返回，第 21 次 429）。
 - **统计端点**：限流表故障时 `/api/events`、`/api/site-created`、`/api/stats` 照常服务（若整个 D1 不可用，业务表写入本身仍按原逻辑返回 503，不是限流层引入的 500）。
 
 ## 部署前迁移（先迁移，再部署 Functions）

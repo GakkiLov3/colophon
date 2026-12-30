@@ -52,6 +52,11 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
     "colophon-demo",
     "/terms/",
     "2026-12-25",
+    "colophon_admin_session",
+    "colophon.adminState",
+    "read:user",
+    "HttpOnly",
+    "SameSite=Strict",
   ]) {
     assert.equal(privacy.includes(required), true, `privacy page missing ${required}`);
   }
@@ -60,6 +65,7 @@ test("privacy notice covers data flows, retention, vendors, contacts, and measur
   assert.match(privacy, /GITHUB_TOKEN<\/code> 环境变量不会被发送/);
   assert.match(privacy, /visit_daily<\/code> 的过期行在后续 <code>\/api\/events<\/code> 请求时清理/);
   assert.match(privacy, /site_created_daily<\/code> 的过期行在后续 <code>\/api\/site-created<\/code> 或 <code>\/api\/stats<\/code> 请求时清理/);
+  assert.equal(privacy.includes("colophon.statsKey"), false);
   assert.equal(privacy.includes("不会发送给 Colophon 服务器"), false);
   assert.equal(privacy.includes("is not sent to Colophon servers"), false);
   assert.equal(privacy.includes("完整简短说明"), false);

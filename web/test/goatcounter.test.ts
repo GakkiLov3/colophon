@@ -470,19 +470,21 @@ test("admin dashboard renders GoatCounter states and ignores stale out-of-order 
       removeItem: (key: string) => { data.delete(key); },
     };
   };
-  const fetchCalls: Array<{ days: string; resolve: (response: Response) => void }> = [];
-  const fetchImpl = (input: string | URL | Request) => {
+  const fetchCalls: Array<{ days: string; credentials: RequestCredentials | undefined; resolve: (response: Response) => void }> = [];
+  const fetchImpl = (input: string | URL | Request, init?: RequestInit) => {
     const days = new URL(String(input), "https://colophonapp.pages.dev").searchParams.get("days") ?? "";
-    return new Promise<Response>((resolve) => fetchCalls.push({ days, resolve }));
+    return new Promise<Response>((resolve) => fetchCalls.push({ days, credentials: init?.credentials, resolve }));
   };
   const session = storage();
-  session.setItem("colophon.statsKey", "admin-test");
   const context = vm.createContext({
     document: doc,
     window: { matchMedia: () => ({ matches: false }) },
     navigator: { language: "zh-CN" },
     localStorage: storage(),
     sessionStorage: session,
+    location: { search: "", origin: "https://colophonapp.pages.dev", pathname: "/admin/stats/", assign() {} },
+    history: { state: null, replaceState() {} },
+    URLSearchParams,
     fetch: fetchImpl,
   });
   vm.runInContext(script, context);
@@ -515,6 +517,7 @@ test("admin dashboard renders GoatCounter states and ignores stale out-of-order 
   await flush();
   assert.equal(fetchCalls.length, 1);
   assert.equal(fetchCalls[0]!.days, "30");
+  assert.equal(fetchCalls[0]!.credentials, "same-origin");
   // Start a 7-day request while 30-day request is still pending.
   ranges[0]!.listeners.click?.[0]?.({});
   await flush();

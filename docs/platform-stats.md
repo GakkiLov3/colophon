@@ -35,9 +35,13 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 `application/json`、请求体 ≤ 4 KB；body `{ token, source: "app" | "mcp" }`。`source:"app"` 必须是浏览器同源请求（`Origin` 与请求源一致）；`source:"mcp"` 允许无 `Origin` 的服务端调用，但带外部 `Origin` 拒绝。服务端用 Bearer token 调 GitHub `/user`（5 s 超时），验证 2xx 且含正整数 `id` 后写聚合表；token 无效返回 `401`，GitHub 异常 `502`。每 isolate 限流 30 次 / 分钟 / IP + D1 共享 30 次 / 分钟 / IP（同 events 的 60 秒固定窗口与降级策略）；超限 `429` + `Retry-After`。成功 `204`。
 
+### `POST /api/admin/session` 与 `DELETE /api/admin/session`
+
+管理员看板 GitHub 登录使用。`POST` 为同源 `application/json`，body `{ code }`（GitHub OAuth 授权码，≤ 512 字符，请求体 ≤ 16 KB），与服务端 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 换取 GitHub access token，再调 GitHub `/user` 取得不可变数字用户 ID；只有数字 ID 等于 Cloudflare 变量 `STATS_ADMIN_GITHUB_ID` 时才签发 HttpOnly 会话 Cookie `colophon_admin_session`（约 8 小时，值仅含过期时间与 HMAC-SHA-256 签名，`Path=/api/stats; HttpOnly; SameSite=Strict; Secure`，不含 token 或数字 ID）。GitHub access token 只在服务端使用，不返回浏览器、不写日志、不落库。非管理员账号 `403 forbidden`；缺少配置 `503 admin_unavailable`；exchange / GitHub 身份校验失败分别返回 `400 exchange_failed` / `401 unauthorized` / `502 upstream_failed`。`POST` 与 `/api/token` 共用 20 次 / 分钟 / IP 的 OAuth code 交换限流桶。`DELETE` 同源清除 Cookie（`204`，`Max-Age=0`）。所有响应 `Cache-Control: no-store`、`X-Robots-Tag: noindex, nofollow`，无 CORS。
+
 ### `GET /api/stats?days=N`
 
-`Authorization: Bearer <STATS_ADMIN_TOKEN>`；`days` 整数 1–365，默认 30。缺失 / 错误 token 统一 `401`；错误方法 `405`；非法天数 `400`。每 isolate 限流 120 次 / 分钟 / IP + D1 共享 120 次 / 分钟 / IP，且在 Bearer 鉴权前执行（防暴力猜 token）；超限 `429` + `Retry-After`。只返回聚合 JSON，不包含 visitor / creator hash、原始 IP / UA / token / id 或明细行：
+鉴权二选一：管理员看板发送同源 Cookie `colophon_admin_session`（服务端校验 HMAC 签名、过期时间与 `STATS_ADMIN_GITHUB_ID`）；应急 / 脚本回退仍接受 `Authorization: Bearer <STATS_ADMIN_TOKEN>`。`days` 整数 1–365，默认 30。缺失 / 错误凭证统一 `401`；错误方法 `405`；非法天数 `400`；`STATS_DB` 或全部管理员鉴权配置缺失时 fail closed 返回 `503 stats_unavailable`。每 isolate 限流 120 次 / 分钟 / IP + D1 共享 120 次 / 分钟 / IP，且在鉴权前执行（防暴力猜 token / Cookie）；超限 `429` + `Retry-After`。只返回聚合 JSON，不包含 visitor / creator hash、原始 IP / UA / token / id 或明细行：
 
 ```json
 {
@@ -92,16 +96,17 @@ Colophon 自身的匿名聚合统计，用于回答三类问题：Landing `/` �
 
 ## Secrets
 
-在 Cloudflare Pages 项目 `colophonapp` 设置三个独立高熵 secret（不写进仓库 / 前端 bundle / 文档 / 日志）：
+在 Cloudflare Pages 项目 `colophonapp` 设置以下独立高熵 secret（不写进仓库 / 前端 bundle / 文档 / 日志），并配置管理员 GitHub 数字 ID：
 
 ```bash
 cd web
 pnpm exec wrangler pages secret put STATS_HASH_SECRET --project-name colophonapp
 pnpm exec wrangler pages secret put STATS_ADMIN_TOKEN --project-name colophonapp
 pnpm exec wrangler pages secret put GOATCOUNTER_API_TOKEN --project-name colophonapp
+pnpm exec wrangler pages secret put STATS_ADMIN_GITHUB_ID --project-name colophonapp
 ```
 
-本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于访客 / 创建者 HMAC 与 API 共享限流桶键，**生产必须设置高熵值**（未设置时仅测试 / 本地开发回退到确定性常量盐，不得用于生产）；`STATS_ADMIN_TOKEN` 仅用于读取 `/api/stats` 与受保护看板；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。OAuth 的 `GITHUB_CLIENT_SECRET` 另在 Cloudflare Pages 项目设置，轮换步骤见 [rate-limiting.md](./rate-limiting.md#oauth-secret-轮换)。
+本地联调只写 `web/.dev.vars`（已 gitignore）。`STATS_HASH_SECRET` 用于访客 / 创建者 HMAC、API 共享限流桶键与管理员会话 Cookie 签名，**生产必须设置高熵值**（未设置时仅测试 / 本地开发回退到确定性常量盐，不得用于生产）；`STATS_ADMIN_GITHUB_ID` 是允许登录管理看板的单个 GitHub 不可变数字用户 ID（当前生产为 `19407928` / `GakkiLov3`，不是密钥；缺失或非法时管理员登录与 Cookie 鉴权 fail closed）；`STATS_ADMIN_TOKEN` 仅保留为 `/api/stats` 的 Bearer 应急 / 脚本回退，看板 UI 不再使用；`GOATCOUNTER_API_TOKEN` 是 GoatCounter 中仅授予 `Read statistics` 且只限 `colophonapp.goatcounter.com` 的只读 token（`colophon-platform-dashboard`），由 `/api/stats` 服务端读取，绝不发送到浏览器。创建路径：GoatCounter 右上角账号名 → Preferences → API → Add new API Token；更新 token 后需重新部署 Pages 才生效。OAuth 的 `GITHUB_CLIENT_SECRET` 另在 Cloudflare Pages 项目设置（`/api/token` 与 `/api/admin/session` 共用），轮换步骤见 [operations-runbook.md](./operations-runbook.md)。
 
 ## CLI 报告
 
@@ -117,16 +122,17 @@ pnpm stats:report --days 30 --json
 - 平台自有站点：GoatCounter 账号下独立站点 `colophonapp`（`https://colophonapp.goatcounter.com`，站点域名 `colophonapp.pages.dev`），与用户的 `gakkilov3` 等站点数据互相隔离；GoatCounter 一个账号支持在「设置 → 站点」创建多个独立站点，一个 site 也可接收多个域名。
 - 采集（仅生产）：Landing `web/index.html` 与 App 通过 `web/src/lib/visits.ts` 只在 `colophonapp.pages.dev` 且 DNT/GPC 未启用时加载 `https://gc.zgo.at/count.js`，`data-goatcounter` 指向 `https://colophonapp.goatcounter.com/count`；本地、预览域名、DNT/GPC 均不加载。Landing 自动记录 `/`；App 使用 `data-goatcounter-settings='{"no_onload":true}'`，打开时记录 `/app/`，每个规范化路由记录 `/app/<category>`（仅白名单类别，不含 slug / 查询串；只读导览激活期间不记录路由），与 D1 的 `app_open` / `app_route` 并行。
 - 读取：`GET /api/stats` 除 D1 字段外返回 `goatcounter` 对象（总访问、按日、热门页面、来源、浏览器、系统、国家/地区、语言），由服务端以 `GOATCOUNTER_API_TOKEN` 只读请求 GoatCounter API；不返回 token、原始明细或用户内容。GoatCounter 超时、限流重试失败或未配置时只把 `goatcounter.available` 置 false，不使 `/api/stats` 失败。
-- 看板：`/admin/stats/` 新增「GoatCounter 补充统计」区块（中英、明暗、响应式）和「打开 GoatCounter」外链；仍以 `STATS_ADMIN_TOKEN` 保护，无公开入口。
+- 看板：`/admin/stats/` 新增「GoatCounter 补充统计」区块（中英、明暗、响应式）和「打开 GoatCounter」外链；现以管理员 GitHub 登录（HttpOnly 会话 Cookie）保护，Landing 页脚仅保留低对比的 `·` 隐藏入口。
 - 口径差异：GoatCounter 的访问量按其自身口径统计（页面浏览 / 会话 / 自动过滤机器人等），与 D1 的 `landing_view` / `app_open` / `app_route` 事件不完全相同；两者并列展示，不互相回填或替换。
 - 边界：GoatCounter 是第三方脚本，可能被广告拦截器拦截；断网、DNT/GPC、禁用 JS 或 GoatCounter 瞬时不可用会少计。`pnpm stats:report` CLI 仍只输出 D1 第一方报表；GoatCounter 面板只在受保护看板与 `/api/stats` 中提供。
 
 ## 受保护看板 `/admin/stats/`
 
-- 公开可到达的页面壳，但**不含数据或 token**；`<meta name="robots" content="noindex,nofollow">`，不在 Landing / App / MCP / 公开导航放入口。
-- 输入管理员 token 后调 `GET /api/stats`；token 只保存在当前标签页 `sessionStorage["colophon.statsKey"]`，支持清除 / 替换，不进入 URL、localStorage、cookie、HTML 或 JS bundle，不打印到 console。
-- 支持 7 / 30 / 90 天切换、刷新、中英切换、明暗（沿用 `colophon.locale` / `colophon.mode`）、加载 / 401 / 网络错误 / 空数据态，以及 1440 / 1024 / 768 / 390 响应式；0.8.1 增加 GoatCounter 补充区块，未配置 / 不可用 / 空数据均有独立提示，不影响 D1 区块；0.8.2 将创建者卡片改为「近 365 天独立创建者」并注明 365 天保留与无标识累计口径。
-- v1 用 `STATS_ADMIN_TOKEN` 保护，不依赖 Cloudflare Access；后续可在外层叠加 Access。无第三方图表库。
+- 公开可到达的页面壳，但**不含数据、token 或 Cookie 值**；`<meta name="robots" content="noindex,nofollow">`；不在 App / MCP / 公开导航放入口，Landing 页脚保留一个低对比 `·` 隐藏链接（`aria-label="管理员统计 / Admin stats"`，仅供维护者快速打开，不是安全边界）。
+- 管理员点击「用 GitHub 登录」后走 GitHub OAuth（同一 OAuth App，scope `read:user`，随机 `state` 存 `sessionStorage["colophon.adminState"]`）；Landing 回调按 `state` 前缀 `admin.` 转回 `/admin/stats/`，页面用授权码 `POST /api/admin/session`。服务端换取 GitHub token、校验 `/user` 的不可变数字 ID 等于 `STATS_ADMIN_GITHUB_ID`，成功后设置 8 小时 `colophon_admin_session` HttpOnly Cookie；GitHub token 只在服务端使用，不进入页面、URL、`sessionStorage` / `localStorage`、HTML 或 JS bundle，不打印到 console。
+- 登录后调 `GET /api/stats`（同源 `credentials` 携带 Cookie）；「退出登录」调用 `DELETE /api/admin/session` 清除 Cookie。`STATS_ADMIN_TOKEN` 仅保留为服务端 / curl 的 Bearer 回退，页面不再提供 token 输入。
+- 支持 7 / 30 / 90 天切换、刷新、中英切换、明暗（沿用 `colophon.locale` / `colophon.mode`）、加载 / 401 会话失效 / 403 非管理员 / 网络错误 / 空数据态，以及 1440 / 1024 / 768 / 390 响应式；0.8.1 增加 GoatCounter 补充区块，未配置 / 不可用 / 空数据均有独立提示，不影响 D1 区块；0.8.2 将创建者卡片改为「近 365 天独立创建者」并注明 365 天保留与无标识累计口径。
+- 不依赖 Cloudflare Access；后续可在外层叠加 Access。无第三方图表库。
 
 ## 限制与边界
 
