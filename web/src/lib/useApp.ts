@@ -39,7 +39,9 @@ import {
   getThemeCapabilityCatalog,
   listSites as listUserSites,
   applyPendingChanges,
-  applyTheme,
+  applyThemeWithResult,
+  listRuns,
+  rerunFailedJobs,
   loadSiteState,
   manifestNotesDir,
   noteChange,
@@ -114,6 +116,17 @@ import {
   type TabMessage,
 } from "./tabSync";
 import { useBeforeUnload } from "./useUnsavedGuard";
+import {
+  classifyRecoveryError,
+  findPreviousUsableVersion,
+  isFailedRun,
+  isStaleRun,
+  recoveryErrorKey,
+  successfulRunShas,
+  unsuccessfulRunShas,
+  type RecoveryCandidateState,
+  type ThemeSwitchRecord,
+} from "./recovery";
 
 export type Phase = "boot" | "login" | "setup" | "ready";
 
@@ -211,6 +224,14 @@ export interface AppApi {
   runJobs: (runId: number) => Promise<RunJobInfo[] | null>;
   /** 仅刷新单次构建的状态并更新 lastRun，不清空待发布草稿 */
   refreshRun: (runId: number) => Promise<RunInfo | null>;
+  /** 重新运行失败构建（POST rerun-failed-jobs），成功后刷新状态并继续 3 秒轮询；不清空草稿 */
+  retryBuild: (runId: number) => Promise<{ ok: boolean; run?: RunInfo; error?: string }>;
+  /** 当前正在后台轮询的重试 run id（用于禁用重复点击） */
+  retryingRunId: number | null;
+  /** 最近一次主题切换记录（用于失败后回到上一主题） */
+  themeSwitch: ThemeSwitchRecord | null;
+  /** 当前失败构建的上一可用版本选择结果（只读，不自动回退） */
+  recovery: RecoveryCandidateState | null;
   history: PublishEntry[];
   historyLoading: boolean;
   historyError: string | null;
@@ -312,6 +333,13 @@ export function useApp(): AppApi {
   const [peerPublish, setPeerPublish] = useState<PeerPublishState | null>(null);
   const [remoteUpdate, setRemoteUpdate] = useState<RemoteUpdateState | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [themeSwitch, setThemeSwitch] = useState<ThemeSwitchRecord | null>(null);
+  const [recovery, setRecovery] = useState<RecoveryCandidateState | null>(null);
+  const [retryWatch, setRetryWatch] = useState<{
+    siteKey: string;
+    runId: number;
+    previousUpdatedAt: string | null;
+  } | null>(null);
 
   const ghRef = useRef<GitHub | null>(null);
   const siteRef = useRef<Site | null>(null);
@@ -323,6 +351,9 @@ export function useApp(): AppApi {
   const formSessionRef = useRef<object | null>(null);
   const phaseRef = useRef<Phase>(phase);
   const progressRef = useRef<PublishProgress | null>(progress);
+  const themeSwitchRef = useRef<ThemeSwitchRecord | null>(themeSwitch);
+  const recoveryReqRef = useRef(0);
+  const retryBusyRef = useRef(false);
   const tabLockRef = useRef<TabLockState>(tabLock);
   const remoteUpdateRef = useRef<RemoteUpdateState | null>(remoteUpdate);
   const conflictRef = useRef<ConflictState | null>(conflict);
@@ -355,6 +386,7 @@ export function useApp(): AppApi {
   stateRef.current = state;
   phaseRef.current = phase;
   progressRef.current = progress;
+  themeSwitchRef.current = themeSwitch;
   tabLockRef.current = tabLock;
   remoteUpdateRef.current = remoteUpdate;
   conflictRef.current = conflict;
@@ -1029,6 +1061,42 @@ export function useApp(): AppApi {
     [broadcast, ownsActiveLease],
   );
 
+  /** 把某个 run 的最新状态同步进 state.lastRun（只覆盖当前 HEAD 或同一个 run）。 */
+  const adoptRunIntoState = useCallback((next: RunInfo) => {
+    const current = stateRef.current;
+    if (!current) return;
+    const matchesHead = Boolean(next.sha && current.headSha && next.sha === current.headSha);
+    const matchesLast = current.lastRun?.id === next.id;
+    if (!matchesHead && !matchesLast) return;
+    stateRef.current = { ...current, lastRun: next };
+    setState((prev) => (prev ? { ...prev, lastRun: next } : prev));
+  }, []);
+
+  /** 后台轮询到的 run 状态同步回最近一次主题切换记录。 */
+  const syncThemeSwitchRun = useCallback((next: RunInfo) => {
+    const current = themeSwitchRef.current;
+    if (!current) return;
+    const matches = current.run?.id === next.id || Boolean(next.sha && next.sha === current.commitSha);
+    if (!matches) return;
+    const unchanged =
+      current.run &&
+      current.run.id === next.id &&
+      current.run.status === next.status &&
+      current.run.conclusion === next.conclusion &&
+      current.run.updatedAt === next.updatedAt;
+    if (unchanged) return;
+    const updated = { ...current, run: next };
+    themeSwitchRef.current = updated;
+    setThemeSwitch(updated);
+  }, []);
+
+  useEffect(() => {
+    setThemeSwitch(null);
+    setRecovery(null);
+    setRetryWatch(null);
+    recoveryReqRef.current += 1;
+  }, [site?.owner, site?.repo]);
+
   /** 自身提交（上传图片/保存设置）成功后，如父提交正是当前草稿/表单基准，则同步推进基准 */
   const adoptOwnCommit = useCallback(
     (target: Site, info: { previousSha: string; commitSha: string }) => {
@@ -1387,6 +1455,7 @@ export function useApp(): AppApi {
       const target = site;
       if (!ownsActiveLease(target)) return false;
       setBusy("theme");
+      setRetryWatch(null);
       setError(null);
       setNotice(null);
       try {
@@ -1397,12 +1466,14 @@ export function useApp(): AppApi {
           setError(t("notes.switchBlocked", { n: pendingNoteDrafts.size }));
           return false;
         }
+        const previousThemeId = target.manifest.id ?? null;
+        const previousThemeName = target.manifest.name ?? null;
         let expected = stateRef.current?.headSha;
         let inspectedFresh = false;
         while (true) {
           if (!ownsActiveLease(target)) return false;
           try {
-            const next = await applyTheme(
+            const applied = await applyThemeWithResult(
               gh(),
               target,
               { themes: THEMES, themeId },
@@ -1411,9 +1482,29 @@ export function useApp(): AppApi {
             // 上传/提交期间租约可能已被另一个标签页接管：不能再清草稿或覆盖对方状态。
             if (!ownsActiveLease(target)) return false;
             if (!clearPendingFor(target)) return false;
+            const commitSha = applied.commit.commitSha;
+            const record: ThemeSwitchRecord = {
+              siteKey: `${target.owner}/${target.repo}`,
+              previousThemeId,
+              previousThemeName,
+              themeId,
+              themeName: applied.site.manifest.name ?? null,
+              commitSha,
+              run: null,
+            };
+            themeSwitchRef.current = record;
+            setThemeSwitch(record);
+            if (progressRef.current?.stage === "failed") announceProgress(null, target);
             freshStateRef.current = null;
-            setSite(next);
-            await loadState(next, { clearPending: true });
+            setSite(applied.site);
+            const loaded = await loadState(applied.site, { clearPending: true });
+            const loadedRun =
+              loaded?.lastRun && loaded.lastRun.sha === commitSha ? loaded.lastRun : null;
+            if (loadedRun && ownsActiveLease(target) && themeSwitchRef.current?.commitSha === commitSha) {
+              const updated = { ...record, run: loadedRun };
+              themeSwitchRef.current = updated;
+              setThemeSwitch(updated);
+            }
             return true;
           } catch (e) {
             if (!isCommitConflict(e)) throw e;
@@ -1451,7 +1542,7 @@ export function useApp(): AppApi {
         setBusy("");
       }
     },
-    [site, gh, loadState, fail, ownsActiveLease, inspectConflict, askConflict, clearPendingFor],
+    [site, gh, loadState, fail, ownsActiveLease, inspectConflict, askConflict, clearPendingFor, announceProgress],
   );
 
   const uploadImage = useCallback(async (file: File, context?: UploadContext): Promise<string | null> => {
@@ -1697,13 +1788,137 @@ export function useApp(): AppApi {
       if (!site || !onlineRef.current || !ghRef.current) return null;
       try {
         const next = await getRun(gh(), site.owner, site.repo, runId);
-        setState((prev) => (prev ? { ...prev, lastRun: next } : prev));
+        adoptRunIntoState(next);
+        syncThemeSwitchRun(next);
+        const active = progressRef.current;
+        if (active?.run?.id === runId) {
+          // 重试已被接受但 GitHub 暂时仍返回旧的 failure：保留排队中，交给重试 watcher 判断。
+          const staleOptimisticFailure =
+            active.stage === "queued" &&
+            next.status === "completed" &&
+            next.conclusion === "failure" &&
+            active.run?.updatedAt === next.updatedAt;
+          if (staleOptimisticFailure) return next;
+          let stage = active.stage;
+          if (next.status === "completed") {
+            stage =
+              next.conclusion === "success"
+                ? "done"
+                : next.conclusion === "cancelled" || next.conclusion === "skipped"
+                  ? "cancelled"
+                  : "failed";
+          } else if (active.stage === "failed") {
+            stage = "queued";
+          }
+          if (stage !== active.stage || next.updatedAt !== active.run.updatedAt) {
+            announceProgress({ stage, run: next }, siteRef.current ?? site);
+          }
+        }
         return next;
       } catch {
         return null;
       }
     },
-    [site, gh],
+    [site, gh, adoptRunIntoState, syncThemeSwitchRun, announceProgress],
+  );
+
+  const retryBuild = useCallback(
+    async (runId: number): Promise<{ ok: boolean; run?: RunInfo; error?: string }> => {
+      if (!site) return { ok: false, error: t("recovery.unavailable") };
+      if (!requireOnline("publish")) return { ok: false, error: remoteBlockedMessage() };
+      const target = site;
+      if (!ownsActiveLease(target)) return { ok: false, error: t("lock.blockedAction") };
+      if (retryBusyRef.current || busyRef.current !== "") {
+        return { ok: false, error: t("recovery.busy") };
+      }
+      const knownRun =
+        progressRef.current?.run?.id === runId
+          ? progressRef.current.run
+          : stateRef.current?.lastRun?.id === runId
+            ? stateRef.current.lastRun
+            : themeSwitchRef.current?.run?.id === runId
+              ? themeSwitchRef.current.run
+              : null;
+      // 旧提交的失败构建不能重跑，否则可能把旧内容重新部署到 Pages。
+      if (isStaleRun(knownRun, stateRef.current?.headSha)) {
+        return { ok: false, error: t("recovery.staleHint") };
+      }
+      const previousUpdatedAt = knownRun?.updatedAt ?? null;
+      retryBusyRef.current = true;
+      setBusy("retry");
+      setError(null);
+      setNotice(null);
+      try {
+        try {
+          await rerunFailedJobs(gh(), target.owner, target.repo, runId);
+        } catch (error) {
+          const kind = classifyRecoveryError(error);
+          return { ok: false, error: t(recoveryErrorKey(kind)) };
+        }
+        if (!ownsActiveLease(target)) return { ok: false, error: t("lock.blockedAction") };
+        // GitHub 偶尔会在 rerun 后短暂仍返回旧的 failure 结论；有限重试直到看到状态变化，
+        // 之后交给后台 3 秒轮询继续刷新（不把草稿或页面状态押在这次刷新上）。
+        let next: RunInfo | null = null;
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          if (attempt > 0) await sleep(attempt === 1 ? 400 : 1000);
+          if (!ownsActiveLease(target)) break;
+          try {
+            next = await getRun(gh(), target.owner, target.repo, runId);
+          } catch {
+            next = null;
+            break;
+          }
+          if (next && !(next.status === "completed" && next.conclusion === "failure" && next.updatedAt === previousUpdatedAt)) {
+            break;
+          }
+        }
+        if (!ownsActiveLease(target)) return { ok: false, error: t("lock.blockedAction") };
+        const staleFailure = Boolean(
+          next &&
+            next.status === "completed" &&
+            next.conclusion === "failure" &&
+            next.updatedAt === previousUpdatedAt,
+        );
+        const active = next && !staleFailure ? next : null;
+        if (active) {
+          const jobs = await getRunJobs(gh(), target.owner, target.repo, runId).catch(() => []);
+          if (!ownsActiveLease(target)) return { ok: false, error: t("lock.blockedAction") };
+          const stage = runStage(active, jobs);
+          adoptRunIntoState(active);
+          syncThemeSwitchRun(active);
+          announceProgress({ stage, run: active }, target);
+          if (active.status === "completed") {
+            if (active.conclusion === "success") {
+              setTimeout(() => {
+                if (progressRef.current?.run?.id === active.id && progressRef.current.stage === "done") {
+                  announceProgress(null, siteRef.current ?? target);
+                }
+              }, 6000);
+            }
+            return { ok: true, run: active };
+          }
+        } else if (knownRun) {
+          // 先在界面上切到排队中；真实状态由下面的后台轮询替换。
+          const queued: RunInfo = { ...knownRun, status: "queued", conclusion: null };
+          announceProgress({ stage: "queued", run: queued }, target);
+        }
+        setRetryWatch({ siteKey: `${target.owner}/${target.repo}`, runId, previousUpdatedAt });
+        return { ok: true, ...(active ? { run: active } : {}) };
+      } finally {
+        retryBusyRef.current = false;
+        setBusy("");
+      }
+    },
+    [
+      site,
+      gh,
+      requireOnline,
+      remoteBlockedMessage,
+      ownsActiveLease,
+      adoptRunIntoState,
+      syncThemeSwitchRun,
+      announceProgress,
+    ],
   );
 
   const [history, setHistory] = useState<PublishEntry[]>([]);
@@ -1893,6 +2108,218 @@ export function useApp(): AppApi {
     },
     [site, gh, loadState, loadHistory, ownsActiveLease, announceProgress, clearPendingFor, remoteBlockedMessage],
   );
+
+  /** 最近一次换主题后的构建追踪：找到新 commit 对应的 run 并轮询到结束。 */
+  useEffect(() => {
+    const tracker = themeSwitch;
+    if (!tracker || !site) return;
+    if (tracker.siteKey !== `${site.owner}/${site.repo}`) return;
+    if (tracker.run?.status === "completed") return;
+    if (!online || needsLogin) return;
+    const target = site;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const deadline = Date.now() + 6 * 60 * 1000;
+    const poll = async () => {
+      if (!alive) return;
+      const current = themeSwitchRef.current;
+      if (
+        !current ||
+        current.commitSha !== tracker.commitSha ||
+        current.themeId !== tracker.themeId
+      ) {
+        return;
+      }
+      if (current.run?.status === "completed") return;
+      const gh = ghRef.current;
+      if (!gh) return;
+      try {
+        const next = current.run
+          ? await getRun(gh, target.owner, target.repo, current.run.id)
+          : await getRunForCommit(gh, target.owner, target.repo, current.commitSha);
+        if (!alive) return;
+        if (next) {
+          syncThemeSwitchRun(next);
+          adoptRunIntoState(next);
+          if (next.status === "completed") return;
+        }
+      } catch {
+        // 瞬时网络错误：继续等到 deadline
+      }
+      if (Date.now() < deadline) timer = setTimeout(() => void poll(), 3000);
+    };
+    timer = setTimeout(() => void poll(), tracker.run ? 3000 : 1200);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [
+    themeSwitch?.commitSha,
+    themeSwitch?.themeId,
+    themeSwitch?.run?.id,
+    themeSwitch?.run?.status,
+    site?.owner,
+    site?.repo,
+    online,
+    needsLogin,
+    syncThemeSwitchRun,
+    adoptRunIntoState,
+  ]);
+
+  /** 重试构建后的 3 秒轮询：更新 progress、state.lastRun 与主题切换记录，结束或切站时自动停止。 */
+  useEffect(() => {
+    const watch = retryWatch;
+    if (!watch || !site) return;
+    if (watch.siteKey !== `${site.owner}/${site.repo}`) return;
+    if (!online || needsLogin) return;
+    const target = site;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+    let seenActive = false;
+    const startedAt = Date.now();
+    const stop = () => {
+      setRetryWatch((current) => (current === watch ? null : current));
+    };
+    const poll = async () => {
+      if (!alive) return;
+      const gh = ghRef.current;
+      if (!gh) return;
+      if (!onlineRef.current || !getToken()) {
+        stop();
+        return;
+      }
+      try {
+        const next = await getRun(gh, target.owner, target.repo, watch.runId);
+        if (!alive) return;
+        failures = 0;
+        const oldFailure =
+          next.status === "completed" &&
+          next.conclusion === "failure" &&
+          next.updatedAt === watch.previousUpdatedAt;
+        if (!oldFailure) seenActive = true;
+        if (oldFailure && !seenActive && Date.now() - startedAt <= 30_000) {
+          timer = setTimeout(() => void poll(), 3000);
+          return;
+        }
+        const jobs = await getRunJobs(gh, target.owner, target.repo, next.id).catch(() => []);
+        if (!alive) return;
+        const stage = runStage(next, jobs);
+        adoptRunIntoState(next);
+        syncThemeSwitchRun(next);
+        if (progressRef.current?.run?.id === next.id) {
+          announceProgress({ stage, run: next }, target);
+        }
+        if (next.status === "completed") {
+          if (next.conclusion === "success") {
+            setTimeout(() => {
+              if (progressRef.current?.run?.id === next.id && progressRef.current.stage === "done") {
+                announceProgress(null, siteRef.current ?? target);
+              }
+            }, 6000);
+          }
+          stop();
+          return;
+        }
+      } catch {
+        if (!alive) return;
+        failures += 1;
+        if (failures >= 3) {
+          if (progressRef.current?.run?.id === watch.runId) {
+            announceProgress(null, target);
+            setNotice(t("recovery.retryError.network"));
+          }
+          stop();
+          return;
+        }
+      }
+      timer = setTimeout(() => void poll(), 3000);
+    };
+    timer = setTimeout(() => void poll(), 3000);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [
+    retryWatch,
+    site,
+    online,
+    needsLogin,
+    adoptRunIntoState,
+    syncThemeSwitchRun,
+    announceProgress,
+  ]);
+
+  const displayedRun = progress?.run ?? state?.lastRun ?? null;
+  const failedDisplayedRun = isFailedRun(displayedRun) ? displayedRun : null;
+
+  /** 失败构建出现时读取发布历史与近期构建，找出上一可用版本（只读，不自动回退）。 */
+  useEffect(() => {
+    if (!failedDisplayedRun) {
+      recoveryReqRef.current += 1;
+      setRecovery(null);
+      return;
+    }
+    const failedSha = failedDisplayedRun.sha ?? stateRef.current?.headSha ?? null;
+    if (!failedSha) {
+      setRecovery({ sha: null, loading: false, previous: null, unavailable: "no-history" });
+      return;
+    }
+    if (!site || !online || needsLogin || !ghRef.current) return;
+    const target = site;
+    const requestId = ++recoveryReqRef.current;
+    setRecovery({ sha: failedSha, loading: true, previous: null, unavailable: null });
+    void (async () => {
+      try {
+        const tracked = themeSwitchRef.current;
+        if (tracked && tracked.commitSha === failedSha) {
+          if (requestId === recoveryReqRef.current) {
+            setRecovery({ sha: failedSha, loading: false, previous: null, unavailable: "theme-switch" });
+          }
+          return;
+        }
+        const gh = ghRef.current;
+        if (!gh) return;
+        const [entries, runs] = await Promise.all([
+          listPublishes(gh, target, 30),
+          listRuns(gh, target.owner, target.repo, { branch: target.branch, limit: 30 }).catch(() => null),
+        ]);
+        if (requestId !== recoveryReqRef.current) return;
+        const failedShas = new Set<string>([failedSha]);
+        if (runs) {
+          for (const sha of unsuccessfulRunShas(runs)) failedShas.add(sha);
+        }
+        const success = runs ? successfulRunShas(runs) : null;
+        const selection = findPreviousUsableVersion(entries, failedSha, {
+          failedShas,
+          ...(success ? { successfulShas: success } : {}),
+        });
+        if (requestId !== recoveryReqRef.current) return;
+        setRecovery({
+          sha: failedSha,
+          loading: false,
+          previous: selection.entry,
+          unavailable: selection.entry ? null : selection.reason ?? "no-previous",
+        });
+      } catch {
+        if (requestId !== recoveryReqRef.current) return;
+        setRecovery({ sha: failedSha, loading: false, previous: null, unavailable: "error" });
+      }
+    })();
+  }, [
+    failedDisplayedRun?.id,
+    failedDisplayedRun?.sha,
+    failedDisplayedRun?.status,
+    failedDisplayedRun?.conclusion,
+    failedDisplayedRun?.updatedAt,
+    site?.owner,
+    site?.repo,
+    site?.branch,
+    state?.headSha,
+    online,
+    needsLogin,
+    themeSwitch?.commitSha,
+  ]);
 
   const reported = useRef(new Map<string, string>());
 
@@ -2405,6 +2832,11 @@ export function useApp(): AppApi {
     clearError: () => setError(null),
     runJobs,
     refreshRun,
+    retryBuild,
+    retryingRunId:
+      retryWatch && site && retryWatch.siteKey === `${site.owner}/${site.repo}` ? retryWatch.runId : null,
+    themeSwitch,
+    recovery,
     history,
     historyLoading,
     historyError,

@@ -204,6 +204,12 @@ export function RunSteps({ run, jobs, jobsLoaded = true, postCount, report }: Ru
   );
 }
 
+/** 失败构建的一句人话原因（jobs 尚未拿到时退回通用提示）。 */
+export function failureReasonText(run: RunInfo, jobs: RunJob[]): string {
+  const summary = summarizeRunStages(run, jobs);
+  return t(HINT_KEY[summary.failureKind ?? "generic"]);
+}
+
 /** 给问题报告用的失败步骤名（用友好名称，绝不透传原始 shell 命令；jobs 未拿到时返回 null） */
 export function failedStepName(run: RunInfo, jobs: RunJob[]): string | null {
   if (jobs.length === 0) return null;

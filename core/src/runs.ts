@@ -152,6 +152,42 @@ export async function getRun(gh: GitHub, owner: string, repo: string, runId: num
   return mapRun(raw);
 }
 
+/** 重新运行一次失败构建里失败的 job；GitHub 复用同一个 run id，状态会回到 queued。 */
+export async function rerunFailedJobs(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  runId: number,
+): Promise<void> {
+  await gh.request<unknown>(
+    "POST",
+    `/repos/${owner}/${repo}/actions/runs/${runId}/rerun-failed-jobs`,
+  );
+}
+
+export interface ListRunsOptions {
+  branch?: string;
+  limit?: number;
+}
+
+/** 最近的部署构建（新→旧），给失败自救判断历史提交是否成功构建。 */
+export async function listRuns(
+  gh: GitHub,
+  owner: string,
+  repo: string,
+  options?: ListRunsOptions,
+): Promise<RunInfo[]> {
+  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 100);
+  const { workflowId, data } = await fetchWorkflowRuns(gh, owner, repo, () => {
+    const query = new URLSearchParams({ per_page: String(Math.min(100, Math.max(limit * 2, 20))) });
+    if (options?.branch) query.set("branch", options.branch);
+    return query;
+  });
+  const rawRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  const runs = workflowId === null ? rawRuns.filter(isDeployRun) : rawRuns;
+  return runs.slice(0, limit).map(mapRun);
+}
+
 /**
  * 按 commit sha 找对应的构建。
  * 刚发布完时它还没出现在列表里，这是正常的——调用方要等。

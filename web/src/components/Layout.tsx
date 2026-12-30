@@ -8,6 +8,7 @@ import { t, type Locale } from "../lib/i18n";
 import type { AppApi } from "../lib/useApp";
 import { runGuardedAction } from "../lib/unsaved-guard";
 import { InstallAppButton } from "./InstallAppButton";
+import { PublishRecovery } from "./PublishRecovery";
 import { OfflineBanner } from "./OfflineBanner";
 import { lockModalBackground } from "../lib/useModalFocus";
 import type { TourProgress, TourStartChoice } from "../lib/tour";
@@ -383,38 +384,57 @@ export function Layout({ app, route, locale, onLocale, onStartTour, tourBlockedR
           {(pending.length > 0 || (progress && progress.stage !== "done")) && (
             <div className="publishbar">
               {progress ? (
-                <>
-                  <span className="badge pending">
-                    {t(STAGE_LABEL[progress.stage])}
-                  </span>
-                  <div
-                    className="progress grow"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={STAGE_WIDTH[progress.stage]}
-                    aria-label={t(STAGE_LABEL[progress.stage])}
-                  >
-                    <span style={{ width: `${STAGE_WIDTH[progress.stage]}%` }} />
-                  </div>
-                  {progress.stage === "failed" && (
-                    <>
-                      {progress.run && (
-                        <a className="small error-text" href={progress.run.url} target="_blank" rel="noreferrer">
-                          {t("overview.actions")} ↗
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn--sm btn--ghost"
-                        aria-label={t("common.close")}
-                        onClick={app.dismissProgress}
-                      >
-                        {t("common.close")}
-                      </button>
-                    </>
-                  )}
-                </>
+                progress.stage === "failed" && progress.run ? (
+                  <>
+                    <span className="badge bad">{t(STAGE_LABEL.failed)}</span>
+                    <PublishRecovery app={app} run={progress.run} compact />
+                    <a className="small error-text" href={progress.run.url} target="_blank" rel="noreferrer">
+                      {t("overview.actions")} ↗
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn--sm btn--ghost"
+                      aria-label={t("common.close")}
+                      onClick={app.dismissProgress}
+                    >
+                      {t("common.close")}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="badge pending">
+                      {t(STAGE_LABEL[progress.stage])}
+                    </span>
+                    <div
+                      className="progress grow"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={STAGE_WIDTH[progress.stage]}
+                      aria-label={t(STAGE_LABEL[progress.stage])}
+                    >
+                      <span style={{ width: `${STAGE_WIDTH[progress.stage]}%` }} />
+                    </div>
+                    {progress.stage === "failed" && (
+                      <>
+                        <span className="small error-text">{t("run.hintGeneric")}</span>
+                        {progress.run && (
+                          <a className="small error-text" href={progress.run.url} target="_blank" rel="noreferrer">
+                            {t("overview.actions")} ↗
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn--sm btn--ghost"
+                          aria-label={t("common.close")}
+                          onClick={app.dismissProgress}
+                        >
+                          {t("common.close")}
+                        </button>
+                      </>
+                    )}
+                  </>
+                )
               ) : (
                 <>
                   <span className="badge pending">{t("overview.pending", { n: pending.length })}</span>
