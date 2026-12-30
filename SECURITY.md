@@ -45,8 +45,12 @@ Out of scope: vulnerabilities in third-party services (report them to GitHub, Cl
 
 范围包括：Colophon 平台（`https://colophonapp.pages.dev`）、`web`、`core`、`mcp`、`colophon-themes`、官方站点骨架 / 模板仓库以及发布的 MCP 单文件服务器。第三方服务自身漏洞请直接报告给 GitHub、Cloudflare 或 GoatCounter；需要访问他人账号 / 私有数据才能复现的问题、没有证明影响的缺失响应头、以及没有复现步骤的自动扫描结果不在范围内。
 
-## Privacy and other issues / 隐私与其他问题
+## Privacy, account and other issues / 隐私、账号与其他问题
 
-For non-security privacy questions or general bugs, use GitHub Issues: <https://github.com/GakkiLov3/colophon/issues>. See the [Privacy Notice](https://colophonapp.pages.dev/privacy/) and [Terms](https://colophonapp.pages.dev/terms/).
+For security vulnerabilities, privacy or account concerns, site-deletion requests, or anything else sensitive, use GitHub Security Advisories privately: <https://github.com/GakkiLov3/colophon/security/advisories/new>. Do not include secrets, tokens, personal email addresses or private data in a public issue.
 
-非安全类的隐私问题或一般缺陷请使用 GitHub Issues：<https://github.com/GakkiLov3/colophon/issues>。隐私与数据说明见 [隐私政策](https://colophonapp.pages.dev/privacy/) 与 [使用条款](https://colophonapp.pages.dev/terms/)。
+Public GitHub Issues (<https://github.com/GakkiLov3/colophon/issues>) are for non-sensitive bugs and feature requests only. See the [Privacy Notice](https://colophonapp.pages.dev/privacy/) and [Terms](https://colophonapp.pages.dev/terms/).
+
+安全漏洞、隐私或账号问题、删站请求及其他敏感事项，请通过 GitHub Security Advisories 私密报告：<https://github.com/GakkiLov3/colophon/security/advisories/new>。不要在公开 Issue 中附上密钥、token、个人邮箱或隐私数据。
+
+公开的 GitHub Issues（<https://github.com/GakkiLov3/colophon/issues>）仅用于非敏感的缺陷与功能建议。数据说明见 [隐私政策](https://colophonapp.pages.dev/privacy/) 与 [使用条款](https://colophonapp.pages.dev/terms/)。

@@ -11,6 +11,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - Demos (same persona, same content, different themes): [Colophon demo (Fuwari)](https://gakkilov3.github.io/colophon-demo/) · [Fuwari (colophon-fuwari)](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Misthaven](https://gakkilov3.github.io/colophon-misthaven/) · [Zaggonaut](https://gakkilov3.github.io/colophon-zaggonaut/) · [Multiterm](https://gakkilov3.github.io/colophon-multiterm/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - Releases: <https://github.com/GakkiLov3/colophon/releases> · License: MIT · [Contributing](./CONTRIBUTING.md) · [FAQ and known limitations](./docs/FAQ.md)
 - Privacy & terms: [Privacy Notice](https://colophonapp.pages.dev/privacy/) · [Terms](https://colophonapp.pages.dev/terms/) · Security: [SECURITY.md](./SECURITY.md)
+- Leaving with your data: [six-step exit checklist](https://colophonapp.pages.dev/terms/#leaving) · [FAQ: how do I leave?](./docs/FAQ.md#leaving)
 
 ## Features
 

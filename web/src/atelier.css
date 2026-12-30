@@ -1641,6 +1641,21 @@ html[data-theme="dark"] .note-card {
 .help-menu__chapter:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .help-menu__chapter:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .help-menu__chapter:active { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.help-menu__link {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.help-menu__link:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.help-menu__link:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 .onboarding-tour-btn { margin-top: 12px; min-height: 36px; height: auto; padding-top: 0; padding-bottom: 0; }
 

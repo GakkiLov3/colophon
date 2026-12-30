@@ -11,6 +11,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - 演示站（同一人物、同一份内容、不同主题）：[Colophon 演示站（Fuwari）](https://gakkilov3.github.io/colophon-demo/) · [Fuwari（colophon-fuwari）](https://gakkilov3.github.io/colophon-fuwari/) · [Firefly](https://gakkilov3.github.io/colophon-firefly/) · [Gyoza](https://gakkilov3.github.io/colophon-gyoza/) · [Whono](https://gakkilov3.github.io/colophon-whono/) · [Constructa](https://gakkilov3.github.io/colophon-constructa/) · [Starfolio](https://gakkilov3.github.io/colophon-starfolio/) · [Misthaven](https://gakkilov3.github.io/colophon-misthaven/) · [Zaggonaut](https://gakkilov3.github.io/colophon-zaggonaut/) · [Multiterm](https://gakkilov3.github.io/colophon-multiterm/) · [Cactus](https://gakkilov3.github.io/colophon-cactus/) · [Sphere](https://gakkilov3.github.io/colophon-sphere/)
 - 版本更新：<https://github.com/GakkiLov3/colophon/releases> · 开源：MIT · [参与贡献](./CONTRIBUTING.md) · [常见问题与已知边界](./docs/FAQ.md)
 - 隐私与条款：[隐私政策](https://colophonapp.pages.dev/privacy/) · [使用条款](https://colophonapp.pages.dev/terms/) · 安全：[SECURITY.md](./SECURITY.md)
+- 退场与带走数据：[六步退出清单](https://colophonapp.pages.dev/terms/#leaving) · [常见问题：如何退出？](./docs/FAQ.md#leaving)
 
 ## 功能
 

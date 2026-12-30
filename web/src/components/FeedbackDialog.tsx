@@ -8,6 +8,7 @@ import {
   type FeedbackContext,
   type FeedbackTextError,
 } from "../lib/feedback";
+import { SECURITY_ADVISORIES_URL } from "../lib/config";
 import { getLocale, t } from "../lib/i18n";
 import { normalizeAppRoute } from "../lib/visits";
 import type { AppApi, IssueResult } from "../lib/useApp";
@@ -273,7 +274,12 @@ export function FeedbackDialog({ app, open, onClose }: Props) {
             </pre>
           </details>
 
-          <p className="feedback-notice">{t("feedback.notice")}</p>
+          <p className="feedback-notice">
+            {t("feedback.notice")} {t("feedback.privateHint")}{" "}
+            <a href={SECURITY_ADVISORIES_URL} target="_blank" rel="noopener noreferrer">
+              {t("feedback.privateLink")}
+            </a>
+          </p>
 
           <div className="feedback-actions">
             <button type="button" className="btn btn-sm btn--ghost" disabled={sending} onClick={attemptClose}>

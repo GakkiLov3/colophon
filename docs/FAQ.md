@@ -22,7 +22,22 @@ A guided custom-domain setup is **not part of 1.0**. You can configure a custom 
 
 ## Can I export or migrate my site?
 
-Everything is already in your GitHub repository (Markdown, `src/data/*.json`, images under `public/uploads/`, `.site.json`, theme files). A one-click export/import and a migration wizard are planned after 1.0; until then, clone or download your repository. Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` when redistributing theme code.
+Everything is already in your GitHub repository (Markdown, `src/data/*.json`, images under `public/uploads/`, `.site.json`, theme files). A one-click export/import and a migration wizard are planned after 1.0; until then, clone or download your repository. Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` when redistributing theme code. To stop using Colophon entirely, follow the [exit checklist](#leaving).
+
+<a id="leaving"></a>
+
+## How do I leave Colophon and take my data?
+
+Everything lives in your own GitHub repository, so leaving is six steps (the same checklist is on the bilingual [Terms — Leaving and data sovereignty](https://colophonapp.pages.dev/terms/#leaving) page):
+
+1. **Download or clone your repository** — use **Code → Download ZIP** on the repository page, or run `git clone https://github.com/<username>/<repo>.git`. Your Markdown, images, theme copy and settings are all inside.
+2. **Disable GitHub Pages** — in the repository's **Settings → Pages**, unpublish the site or set the source to None so it stops serving publicly.
+3. **Revoke the GitHub OAuth grant** — under GitHub **Settings → Applications → Authorized OAuth Apps**, find and revoke Colophon; the token in the current browser tab becomes invalid immediately.
+4. **Delete the repository (optional)** — use **Settings → Danger Zone → Delete this repository** if you no longer need the code or content. Free GitHub Pages requires a public repository, so back up first.
+5. **Clear browser-local data** — sign out from the account menu to clear the session token, site caches, drafts and GoatCounter key, then clear this site's data in your browser settings to remove the remaining `localStorage` (UI preferences, tour progress, `colophon.changelog.v1.*`, etc.).
+6. **Remove MCP credentials** — delete `~/.config/colophon-mcp/auth.json` on your computer if you signed in through local Colophon MCP Device Flow, and check whether `GITHUB_TOKEN` remains in your local environment.
+
+**Deleting content or a repository does not immediately erase every copy.** Deleted files may remain in **Git history**, forks or clones, GitHub Actions logs, GitHub Pages CDN caches (about 10 minutes) and search-engine or third-party archive caches. Never put phone numbers, home addresses, secrets or other sensitive information in a public repository; to scrub Git history you must rewrite it yourself or contact GitHub — Colophon cannot delete copies held by those platforms. See the [Privacy Notice](/privacy/) for what the platform stores locally.
 
 ## What about cookies, analytics and privacy?
 
@@ -48,10 +63,10 @@ No Colophon API key is needed. Colophon MCP is a local stdio server that your ow
 - **Lazy retention cleanup**: expired D1 daily rows are deleted when the relevant stats endpoint receives a request; they may remain until that next request. The identifier-free lifetime total is not deleted with them.
 - **Vercel/Cloudflare or other hosts**: custom hosting, custom domains and a self-hosted Colophon server are not supported in 1.0.
 - **Real-time collaboration**: multi-tab locking exists, but simultaneous editing across browsers/devices is not real-time collaboration; use one tab at a time.
-- **Feedback issues are public**: the in-app feedback dialog lets you review and edit the title/body before opening a GitHub issue containing your GitHub login and site URL. Do not include private information.
+- **Feedback issues are public**: the in-app feedback dialog and the “Report this” deployment dialog open a publicly visible GitHub issue containing your GitHub username, repository and site URL. Review and edit the preview before sending, and never include passwords, email addresses, secrets or other private information. For account, privacy, site-deletion or security issues, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately instead.
 - **Third-party services**: GitHub, Cloudflare and GoatCounter process data under their own policies; availability and quotas depend on them.
 - **Best-effort support**: Colophon is maintained by an individual with best-effort response times; there is no uptime SLA or legal entity behind it.
 
 ## How do I report a bug or a security issue?
 
-Use [GitHub Issues](https://github.com/GakkiLov3/colophon/issues) for bugs and feature requests (templates are provided). Report vulnerabilities privately through [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new); please do not open a public issue with exploit details or secrets. See [SECURITY.md](../SECURITY.md).
+Use [GitHub Issues](https://github.com/GakkiLov3/colophon/issues) only for non-sensitive bugs and feature requests (templates are provided). Public issues are visible to everyone and show your GitHub username, so do not include passwords, email addresses, secrets or other private information. For security vulnerabilities, privacy or account concerns, or site-deletion requests, report privately through [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new); please do not open a public issue with exploit details, secrets or personal data. See [SECURITY.md](../SECURITY.md).
