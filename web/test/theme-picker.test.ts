@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canStartThemeSwitch,
+  cancelSelectDraft,
+  confirmSelectDraft,
   createThemeActionGate,
   effectivePendingThemeId,
   filterPickerThemes,
+  initialSelectCandidateId,
   nextPendingThemeId,
+  nextSelectCandidateId,
   pendingAfterSwitchOutcome,
   pickerThemeSearchText,
   themeDescription,
@@ -119,4 +123,54 @@ test("theme action gate allows one in-flight action and recovers after success o
   assert.deepEqual(await gate.run(async () => "third"), { executed: true, result: "third" });
   await assert.rejects(gate.run(async () => { throw new Error("boom"); }), /boom/);
   assert.equal(gate.isInFlight(), false);
+});
+
+test("select mode draft resets to active theme with first-item fallback on open", () => {
+  assert.equal(initialSelectCandidateId(themes, "sphere"), "sphere");
+  assert.equal(initialSelectCandidateId(themes, "missing"), "fuwari");
+  assert.equal(initialSelectCandidateId(themes, ""), "fuwari");
+  assert.equal(initialSelectCandidateId([], "sphere"), "sphere");
+});
+
+test("select mode draft candidate moves on every click and never toggles off", () => {
+  let draft = initialSelectCandidateId(themes, "fuwari");
+  draft = nextSelectCandidateId(draft, "firefly");
+  assert.equal(draft, "firefly");
+  draft = nextSelectCandidateId(draft, "firefly");
+  assert.equal(draft, "firefly", "clicking the candidate again keeps it selected in select mode");
+  draft = nextSelectCandidateId(draft, "");
+  assert.equal(draft, "firefly");
+  draft = nextSelectCandidateId(draft, "sphere");
+  assert.equal(draft, "sphere");
+});
+
+test("select mode confirm commits draft once and cancel preserves external active theme", () => {
+  let externalActive = "fuwari";
+  const outcomes: string[] = [];
+  const onSelect = (id: string) => {
+    outcomes.push(id);
+    externalActive = id;
+  };
+
+  // 草稿阶段点击切换不触发 onSelect，外部 activeThemeId 不变。
+  let draft = initialSelectCandidateId(themes, externalActive);
+  draft = nextSelectCandidateId(draft, "sphere");
+  assert.equal(externalActive, "fuwari");
+  assert.deepEqual(outcomes, []);
+
+  // 取消（X / Esc / 遮罩）：不 commit，外部保持 fuwari。
+  const cancelled = cancelSelectDraft(externalActive);
+  assert.deepEqual(cancelled, { themeId: "fuwari", commit: false });
+  assert.equal(cancelled.commit, false);
+  assert.equal(externalActive, "fuwari");
+
+  // 再次打开草稿重新以 activeThemeId 初始化；确认后提交草稿并关闭。
+  draft = initialSelectCandidateId(themes, externalActive);
+  draft = nextSelectCandidateId(draft, "firefly");
+  const confirmed = confirmSelectDraft(draft);
+  if (confirmed.commit) onSelect(confirmed.themeId);
+  assert.deepEqual(outcomes, ["firefly"]);
+  assert.equal(externalActive, "firefly");
+  assert.equal(cancelled.themeId, "fuwari", "earlier cancel decision never mutates new state");
+  assert.equal(confirmSelectDraft("").commit, false);
 });

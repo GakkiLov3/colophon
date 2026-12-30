@@ -692,7 +692,8 @@ export function useApp(): AppApi {
       }
     }
 
-    setSetup({ login, userSiteExists: false, userSiteIsColophon: false });
+    // 根仓库在 GitHub 上真实存在（仅因归档 / manifest 异常未能连接）时仍视为已占用，不能允许创建根地址。
+    setSetup({ login, userSiteExists: exists !== null, userSiteIsColophon: false });
     setPhase("setup");
   }, [loadState, openConnected]);
 
@@ -930,6 +931,7 @@ export function useApp(): AppApi {
       siteSyncUntilRef.current = 0;
       setSetup(null);
       setPhase("ready");
+      resetHashRoute();
       broadcast({ type: "site", tabId, site: { owner: created.owner, repo: created.repo } });
       return true;
     } catch (e) {
@@ -952,6 +954,7 @@ export function useApp(): AppApi {
       siteSyncUntilRef.current = 0;
       setSetup(null);
       setPhase("ready");
+      resetHashRoute();
       broadcast({ type: "site", tabId, site: { owner: connected.owner, repo: connected.repo } });
     } catch (e) {
       fail(e);
@@ -1011,8 +1014,18 @@ export function useApp(): AppApi {
     setBusy("setup");
     setError(null);
     try {
-      const root = await getRepo(gh(), user.login, userSiteRepo(user.login));
-      setSetup({ login: user.login, userSiteExists: root !== null, userSiteIsColophon: false });
+      const rootRepo = userSiteRepo(user.login);
+      const root = await getRepo(gh(), user.login, rootRepo);
+      const active = siteRef.current;
+      const isCurrentColophonRoot =
+        active !== null &&
+        active.owner.toLowerCase() === user.login.toLowerCase() &&
+        active.repo.toLowerCase() === rootRepo.toLowerCase();
+      setSetup({
+        login: user.login,
+        userSiteExists: root !== null,
+        userSiteIsColophon: root !== null && isCurrentColophonRoot,
+      });
       setPhase("setup");
     } catch (e) {
       fail(e);
