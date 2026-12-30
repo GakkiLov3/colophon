@@ -4,6 +4,7 @@ import { getLocale, t } from "../lib/i18n";
 import { ReportIssue } from "../components/ReportIssue";
 import { AgentConnectSection } from "../components/AgentConnectSection";
 import { RunSteps } from "../components/RunSteps";
+import { PublishRecovery } from "../components/PublishRecovery";
 import { InstallAppButton } from "../components/InstallAppButton";
 import type { RunJob } from "@colophon/core";
 import type { AppApi } from "../lib/useApp";
@@ -289,6 +290,7 @@ export function Overview({
               report={isFailed && site ? <ReportIssue app={app} site={site} run={last} jobs={jobs} compact /> : null}
             />
           )}
+          {isFailed && last && <PublishRecovery app={app} run={last} jobs={jobs} />}
           {isSuccess && last && (
             <div className="publish-done" data-published-summary>
               <p className="publish-done__title">{t("overview.published")}</p>

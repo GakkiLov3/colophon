@@ -441,7 +441,7 @@ img { max-width: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .publishbar {
-  display: flex; align-items: center; gap: var(--s-3);
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3);
   margin-top: var(--s-5);
   padding: 10px 12px 10px var(--s-4);
   background: var(--panel);
@@ -449,6 +449,22 @@ img { max-width: 100%; }
   border-radius: var(--r-md);
   position: sticky; bottom: var(--s-4);
 }
+
+.recovery { display: grid; gap: 8px; margin-top: 10px; }
+.recovery--compact {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  flex: 1 1 320px; min-width: 0; margin-top: 0;
+}
+.recovery-reason { margin: 0; }
+.recovery--compact .recovery-reason { flex: 1 1 220px; min-width: 0; }
+.recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recovery-hint { margin: 0; }
+.recovery-error { margin: 0; }
+.recovery--compact .recovery-hint,
+.recovery--compact .recovery-error { flex-basis: 100%; margin: 0; }
+.theme-failure { display: grid; gap: 8px; }
+.theme-failure .recovery-reason { color: var(--ink); }
+.theme-failure .recovery { margin-top: 0; }
 
 /* Studio overview */
 .studio { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: var(--s-5); align-items: start; }

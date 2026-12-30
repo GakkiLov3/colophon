@@ -3,6 +3,8 @@ import { effectiveOptions, optionSupported, type SiteManifest, type SiteOption }
 import { ThemeComparisonDialog } from "../components/ThemeComparisonDialog";
 import { ThemePickerDialog } from "../components/ThemePickerDialog";
 import { UploadButton } from "../components/UploadButton";
+import { PublishRecovery } from "../components/PublishRecovery";
+import { activeThemeFailure } from "../lib/recovery";
 import { getLocale, t } from "../lib/i18n";
 import {
   canStartThemeSwitch,
@@ -229,6 +231,11 @@ export function Theme({ app }: { app: AppApi }) {
       : activeThemeId || t("theme.loadingThemesShort"));
   const currentRole = currentTheme ? themeRole(currentTheme, locale) : "";
   const currentDesc = currentTheme ? themeDescription(currentTheme, locale) : "";
+  const themeFailure = activeThemeFailure(
+    app.themeSwitch,
+    app.state?.lastRun ?? null,
+    app.state?.headSha,
+  );
 
   return (
     <>
@@ -349,6 +356,22 @@ export function Theme({ app }: { app: AppApi }) {
         <div className="banner" role="status" aria-live="polite" style={{ marginTop: 16 }}>
           {switched === "switch" ? t("theme.switchSaved") : t("theme.updated")}
         </div>
+      )}
+
+      {themeFailure && (
+        <section className="banner bad theme-failure" role="alert" aria-labelledby="theme-failure-title" style={{ marginTop: 16 }}>
+          <div>
+            <strong id="theme-failure-title">{t("recovery.themeFailureTitle")}</strong>
+            <p className="small" style={{ margin: "4px 0 0" }}>{t("recovery.themeFailureHint")}</p>
+          </div>
+          <PublishRecovery
+            app={app}
+            run={themeFailure.run}
+            compact
+            onSwitchTheme={performThemeAction}
+            themeBusy={themeSwitching}
+          />
+        </section>
       )}
 
       {options.length > 0 && (

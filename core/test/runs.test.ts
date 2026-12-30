@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getLatestRunForHead, getRunForCommit, waitForCommitRun, waitForCommitRunAppear } from "../src/runs";
+import {
+  getLatestRunForHead,
+  getRunForCommit,
+  listRuns,
+  rerunFailedJobs,
+  waitForCommitRun,
+  waitForCommitRunAppear,
+} from "../src/runs";
+import { CoreError } from "../src/errors";
 import { makeGitHub } from "./helpers";
 
 const run = (sha: string, status = "completed", conclusion: string | null = "success") => ({
@@ -86,6 +94,30 @@ describe("runs", () => {
     ).toBeNull();
   });
 
+  it("lists recent deploy runs newest first with branch and limit", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.path.includes("/actions/workflows?")) return { status: 404, body: {} };
+      if (call.path.includes("/actions/runs?")) {
+        return {
+          body: {
+            workflow_runs: [
+              run("newsha01", "completed", "failure"),
+              { ...run("ci000002"), name: "CI", path: ".github/workflows/ci.yml" },
+              run("oldsha03", "completed", "success"),
+            ],
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    });
+    const runs = await listRuns(gh, "student", "site", { branch: "main", limit: 2 });
+    expect(runs.map((item) => item.sha)).toEqual(["newsha01", "oldsha03"]);
+    expect(runs[0]?.conclusion).toBe("failure");
+    const runsCall = calls.find((call) => call.path.includes("/actions/runs?"));
+    expect(runsCall?.path).toContain("branch=main");
+    expect(runsCall?.path).toContain("per_page=20");
+  });
+
   it("waits for the run to appear, then to finish", async () => {
     let polls = 0;
     const { gh } = makeGitHub((call) => {
@@ -109,6 +141,44 @@ describe("runs", () => {
     expect(result.timedOut).toBe(false);
     expect(result.run.conclusion).toBe("success");
     expect(polls).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("rerunFailedJobs", () => {
+  it("POSTs to the rerun-failed-jobs endpoint", async () => {
+    const { gh, calls } = makeGitHub((call) => {
+      if (call.method === "POST" && call.path === "/repos/student/site/actions/runs/42/rerun-failed-jobs") {
+        return { status: 201, body: {} };
+      }
+      return { status: 404, body: {} };
+    });
+    await rerunFailedJobs(gh, "student", "site", 42);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/repos/student/site/actions/runs/42/rerun-failed-jobs",
+    });
+  });
+
+  it("keeps CoreError semantics for 401, 403 and 422 responses", async () => {
+    for (const [status, code] of [
+      [401, "unauthorized"],
+      [403, "forbidden"],
+      [422, "unknown"],
+    ] as const) {
+      const { gh } = makeGitHub(() => ({ status, body: { message: "nope" } }));
+      await expect(rerunFailedJobs(gh, "student", "site", 7)).rejects.toMatchObject({
+        name: "CoreError",
+        code,
+        status,
+      });
+      await expect(rerunFailedJobs(gh, "student", "site", 7)).rejects.toBeInstanceOf(CoreError);
+    }
+  });
+
+  it("accepts an empty 204 response from a rerun", async () => {
+    const { gh } = makeGitHub(() => ({ status: 204, body: undefined }));
+    await expect(rerunFailedJobs(gh, "student", "site", 9)).resolves.toBeUndefined();
   });
 });
 
