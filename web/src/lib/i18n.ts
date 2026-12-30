@@ -63,8 +63,8 @@ const dict = {
 
   "setup.title": ["给你的网站取个地址", "Pick an address for your site"],
   "setup.lede": [
-    "先检查名字，再创建仓库。创建过程约 10 秒。",
-    "We check the name first, then create the repo. About 10 seconds.",
+    "选好网站地址与初始主题，确认后创建仓库并开启 Pages；已有站点可直接连接。",
+    "Pick an address and an initial theme — we create the repo and enable Pages. Or connect an existing site.",
   ],
   "setup.publicRepoNote": [
     "创建的仓库是公开仓库，网站内容与主题代码对任何人可见。",
@@ -96,10 +96,18 @@ const dict = {
     "Check and confirm {n} more item(s) before creating your site.",
   ],
   "setup.newTitle": ["新建另一个网站", "Create another site"],
+  "setup.newTitlePlain": ["新建网站", "Create a new site"],
   "setup.newLede": [
-    "新网站会创建在同一个 GitHub 账号下，之后可以随时从顶栏切换。",
-    "The new site will live under the same GitHub account, and you can switch sites from the top bar at any time.",
+    "新网站会创建在同一个 GitHub 账号下，选好地址与主题后创建，之后可随时切换。",
+    "The new site lives under the same GitHub account. Choose an address and theme; switch sites anytime.",
   ],
+  "setup.connectTitle": ["连接已有站点", "Connect an existing site"],
+  "setup.connectLede": [
+    "输入你账号下已用 Colophon 搭建的仓库名；连接不会修改主题或内容。",
+    "Enter the repository name of a Colophon site under your account. Connecting never changes its theme or content.",
+  ],
+  "setup.switchToConnect": ["已有站点？连接到已有站点", "Already have a site? Connect an existing site"],
+  "setup.switchToCreate": ["返回新建网站", "Back to create a new site"],
   "setup.back": ["返回当前网站", "Back to current site"],
   "setup.rootLabel": ["根地址", "Root address"],
   "setup.rootNote": ["最好记，但每个账号只有一个。", "The nicest one, but each account has only one."],
@@ -117,8 +125,20 @@ const dict = {
   ],
   "setup.openSettings": ["去 GitHub 改名", "Rename on GitHub"],
   "setup.connect": ["连接这个已有站点", "Connect this existing site"],
+  "setup.connecting": ["正在连接…", "Connecting…"],
+  "setup.connectAction": ["连接网站", "Connect site"],
   "setup.url": ["网站地址", "Site address"],
-  "setup.invalidName": ["输入 2–39 位小写字母、数字或连字符。", "Enter 2–39 lowercase letters, digits or hyphens."],
+  "setup.addressTypeLabel": ["网站地址类型", "Site address type"],
+  "setup.selectedTheme": ["所选主题", "Selected theme"],
+  "setup.checkFailed": ["检查失败", "Check failed"],
+  "setup.rootInUseBySite": [
+    "根地址已用于你现有的网站，可选用子路径再建一个站点。",
+    "Your root address is already used by your current site. You can create another site at a sub-path.",
+  ],
+  "setup.invalidName": [
+    "2–39 位小写字母、数字或连字符，首尾须为字母或数字",
+    "2–39 lowercase letters, digits or hyphens; must start and end with a letter or digit",
+  ],
   "theme.default": ["使用默认主题", "Use default theme"],
   "setup.changeTheme": ["更换主题", "Change theme"],
   "setup.hideTheme": ["收起主题列表", "Hide themes"],
@@ -518,6 +538,14 @@ const dict = {
   "theme.pickerHint": ["点击主题查看详情；选择不会部署站点。", "Click a theme to inspect it; choosing never deploys your site."],
   "theme.pickerDone": ["完成选择", "Done choosing"],
   "theme.pickerSelected": ["已选择", "Selected"],
+  "theme.pickerSelectTitle": ["选择主题", "Choose a theme"],
+  "theme.pickerSelectDesc": [
+    "点击主题查看完整介绍、额外功能和演示；确认后作为新网站的初始主题。",
+    "Click a theme to inspect its preview, extras and demo. Confirm to use it as your new site's theme.",
+  ],
+  "theme.pickerSelectBadge": ["已选择", "Selected"],
+  "theme.pickerSelectStatus": ["建站时将使用 {name}", "{name} will be used for your new site"],
+  "theme.pickerSelectConfirm": ["使用这套主题", "Use this theme"],
   "theme.floor": ["地板", "Floor"],
   "theme.extra": ["额外", "Extra"],
   "theme.preserveNotice": [

@@ -2303,6 +2303,7 @@ html[data-theme="dark"] {
 
 .setup-card {
   max-width: 640px;
+  scroll-margin-top: 16px;
 }
 
 .setup-create {
@@ -2557,71 +2558,136 @@ html[data-theme="dark"] {
   }
 }
 
-.setup-theme-summary {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: color-mix(in oklab, var(--panel) 72%, var(--bg));
-}
-
-.setup-theme-summary__thumb {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  object-position: top;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.setup-theme-summary__thumb--empty {
-  display: block;
-}
-
-.setup-theme-summary__body {
-  display: grid;
-  gap: 3px;
+/* Setup 正反面切换：只挂载当前面，轻量淡入位移；尊重减少动态效果 */
+.setup-face {
   min-width: 0;
 }
 
-.setup-theme-summary__body .label {
-  margin: 0;
+.setup-face--forward {
+  animation: setup-face-forward 160ms ease-out;
 }
 
-.setup-theme-summary__body .title {
-  font-weight: 600;
-  font-size: 1.0625rem;
+.setup-face--back {
+  animation: setup-face-back 160ms ease-out;
 }
 
-.setup-theme-summary__body .meta {
+.setup-face h1:focus {
+  outline: none;
+}
+
+@keyframes setup-face-forward {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes setup-face-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-face--forward,
+  .setup-face--back {
+    animation: none;
+  }
+}
+
+.setup-card .setup-view-switch {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+  justify-content: center;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.setup-inline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setup-theme-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.setup-face--back .btn-lg {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Setup 所选主题摘要卡：复用工作台 theme-current-* 结构，防 .auth-card p 外层样式污染 */
+.setup-card .theme-current-card.setup-theme-card {
+  grid-template-columns: minmax(120px, 156px) minmax(0, 1fr);
+  margin-bottom: 0;
+}
+
+.setup-card .theme-current-card .theme-current-shot {
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  align-self: stretch;
+}
+
+.setup-card .theme-current-card .theme-current-body {
+  padding: 14px 16px;
+}
+
+.setup-card .theme-current-card .theme-current-body h2 {
   margin: 0;
+  font: 600 1.4375rem/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.setup-card .theme-current-card .eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.setup-card .theme-current-card .theme-current-desc {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.4;
 }
 
-.setup-theme-summary__toggle {
-  justify-self: start;
-  margin-top: 5px;
+.setup-card .theme-current-card .theme-role {
+  margin-top: 3px;
 }
 
-.setup-theme-picker {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px;
-  background: var(--panel);
+.setup-card .theme-current-actions {
+  margin-top: 10px;
+  gap: 8px;
 }
 
-@media (max-width: 420px) {
-  .setup-theme-summary {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 10px;
-    padding: 10px;
+.setup-card .theme-current-actions .btn {
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .setup-card .theme-current-card.setup-theme-card {
+    grid-template-columns: 1fr;
+  }
+
+  .setup-card .theme-current-card .theme-current-shot {
+    aspect-ratio: 16 / 10;
+    min-height: 0;
   }
 }
 

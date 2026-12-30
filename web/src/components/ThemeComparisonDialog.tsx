@@ -10,6 +10,8 @@ interface Props {
   capabilities: ThemeCapabilityInfo[];
   activeThemeId?: string;
   pendingThemeId?: string | null;
+  /** 当前选中列的徽标文案；不传时默认“当前”，建站预选场景可传“已选择”。 */
+  activeBadgeLabel?: string;
   onClose: () => void;
 }
 
@@ -23,8 +25,9 @@ function YesNo({ supported }: { supported: boolean }) {
 }
 
 /** 主题功能对比浮窗：动态主题列 + 全部额外能力行 + 固定在末行的 Colophon 基础能力。 */
-export function ThemeComparisonDialog({ open, themes, capabilities, activeThemeId, pendingThemeId, onClose }: Props) {
+export function ThemeComparisonDialog({ open, themes, capabilities, activeThemeId, pendingThemeId, activeBadgeLabel, onClose }: Props) {
   const locale = getLocale();
+  const activeLabel = activeBadgeLabel ?? t("theme.current");
   const extras = capabilities.filter((item) => item.tier === "extra");
   const roleOf = (theme: ThemeInfo) => themeRole(theme, locale);
   const localized = (item: ThemeCapabilityInfo) => ({
@@ -94,7 +97,7 @@ export function ThemeComparisonDialog({ open, themes, capabilities, activeThemeI
                     <span className="theme-compare-theme-name">{theme.name}</span>
                     {role && <span className="theme-compare-theme-role">{role}</span>}
                     <span className="theme-compare-theme-badges">
-                      {theme.id === activeThemeId && <span className="badge ok">{t("theme.current")}</span>}
+                      {theme.id === activeThemeId && <span className="badge ok">{activeLabel}</span>}
                       {theme.id === pendingThemeId && theme.id !== activeThemeId && (
                         <span className="badge theme-picker-badge">{t("theme.pickerSelected")}</span>
                       )}

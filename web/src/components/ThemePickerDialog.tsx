@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ThemeCapabilityInfo, ThemeInfo } from "@colophon/core";
 import { getLocale, t } from "../lib/i18n";
 import { THEME_THUMB_HEIGHT, THEME_THUMB_WIDTH, themePreviewSrc } from "../lib/theme-thumb";
 import {
   capabilityLabel,
+  confirmSelectDraft,
   effectivePendingThemeId,
   filterPickerThemes,
+  initialSelectCandidateId,
+  nextSelectCandidateId,
   themeDescription,
   themeExtraCapabilities,
   themeFloorSupport,
   themeRole,
+  type ThemePickerMode,
 } from "../lib/theme-picker";
 import { Modal } from "./Modal";
 
@@ -19,30 +23,39 @@ interface Props {
   capabilities: ThemeCapabilityInfo[];
   activeThemeId: string;
   pendingThemeId: string | null;
+  /** 默认 switch 保持工作台换主题逻辑；select 用于建站前预选初始主题（草稿确认才回调 onSelect）。 */
+  mode?: ThemePickerMode;
   /** 只更新本地候选；不触发任何 GitHub 写入或部署 */
   onSelect: (themeId: string) => void;
   onClose: () => void;
 }
 
-/** 更换主题选择器：搜索、按额外能力筛选、查看详情；选择与关闭都不会部署。 */
+/** 主题选择器：switch 模式即点即更新待保存项；select 模式内部草稿确认后才提交，关闭/取消不改动外部已选。 */
 export function ThemePickerDialog({
   open,
   themes,
   capabilities,
   activeThemeId,
   pendingThemeId,
+  mode = "switch",
   onSelect,
   onClose,
 }: Props) {
   const locale = getLocale();
   const zh = locale === "zh";
+  const isSelect = mode === "select";
   const [query, setQuery] = useState("");
   const [filterKey, setFilterKey] = useState<string | null>(null);
+  const [candidateId, setCandidateId] = useState(activeThemeId);
+  const detailRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
     setFilterKey(null);
+    setCandidateId(initialSelectCandidateId(themes, activeThemeId));
+    // 只在每次打开时重置草稿；打开期间不随父组件刷新而覆盖用户草稿。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const extraFilters = useMemo(
@@ -55,9 +68,13 @@ export function ThemePickerDialog({
   );
   const effectivePending = effectivePendingThemeId(activeThemeId, pendingThemeId);
   const activeInList = themes.some((theme) => theme.id === activeThemeId);
-  const detailId = effectivePending ?? (activeInList ? activeThemeId : themes[0]?.id ?? activeThemeId);
+  const selectDetailId = themes.some((theme) => theme.id === candidateId) ? candidateId : themes[0]?.id ?? candidateId;
+  const detailId = isSelect
+    ? selectDetailId
+    : effectivePending ?? (activeInList ? activeThemeId : themes[0]?.id ?? activeThemeId);
   const detailTheme = themes.find((theme) => theme.id === detailId) ?? null;
   const pendingTheme = effectivePending ? themes.find((theme) => theme.id === effectivePending) ?? null : null;
+  const candidateTheme = themes.find((theme) => theme.id === selectDetailId) ?? null;
   const roleOf = (theme: ThemeInfo) => themeRole(theme, locale);
   const resetFilters = () => {
     setQuery("");
@@ -66,6 +83,18 @@ export function ThemePickerDialog({
   const handleClose = () => {
     resetFilters();
     onClose();
+  };
+  const handleConfirmSelect = () => {
+    const outcome = confirmSelectDraft(candidateId);
+    if (outcome.commit) onSelect(outcome.themeId);
+    handleClose();
+  };
+  const handlePickCandidate = (clickedId: string) => {
+    setCandidateId((current) => nextSelectCandidateId(current, clickedId));
+    if (typeof window !== "undefined" && window.innerWidth <= 860) {
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      detailRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    }
   };
 
   return (
@@ -79,8 +108,10 @@ export function ThemePickerDialog({
       <div className="theme-picker-head">
         <div>
           <p className="theme-compare-eyebrow">{t("theme.pickerEyebrow")}</p>
-          <h2 id="theme-picker-title">{t("theme.pickerTitle")}</h2>
-          <p className="theme-picker-desc" id="theme-picker-desc">{t("theme.pickerDesc")}</p>
+          <h2 id="theme-picker-title">{isSelect ? t("theme.pickerSelectTitle") : t("theme.pickerTitle")}</h2>
+          <p className="theme-picker-desc" id="theme-picker-desc">
+            {isSelect ? t("theme.pickerSelectDesc") : t("theme.pickerDesc")}
+          </p>
         </div>
         <button
           type="button"
@@ -162,18 +193,24 @@ export function ThemePickerDialog({
           ) : (
             <div className="theme-picker-list">
               {filtered.map((theme) => {
-                const current = theme.id === activeThemeId;
-                const selected = theme.id === detailId;
+                const current = !isSelect && theme.id === activeThemeId;
+                const selected = isSelect ? theme.id === candidateId : theme.id === detailId;
                 const preview = themePreviewSrc(theme);
                 const role = roleOf(theme);
+                const itemClass = isSelect
+                  ? `theme-picker-item ${selected ? "is-selected" : ""}`.trim()
+                  : `theme-picker-item ${current ? "is-current" : ""} ${selected ? "is-selected" : ""}`;
+                const itemAriaLabel = isSelect
+                  ? `${theme.name}${role ? ` · ${role}` : ""}${selected ? ` · ${t("theme.pickerSelectBadge")}` : ""}`
+                  : `${theme.name}${role ? ` · ${role}` : ""}${current ? ` · ${t("theme.current")}` : ""}${selected && !current ? ` · ${t("theme.pickerSelected")}` : ""}`;
                 return (
                   <button
                     key={theme.id}
                     type="button"
-                    className={`theme-picker-item ${current ? "is-current" : ""} ${selected ? "is-selected" : ""}`}
+                    className={itemClass}
                     aria-pressed={selected}
-                    aria-label={`${theme.name}${role ? ` · ${role}` : ""}${current ? ` · ${t("theme.current")}` : ""}${selected && !current ? ` · ${t("theme.pickerSelected")}` : ""}`}
-                    onClick={() => onSelect(theme.id)}
+                    aria-label={itemAriaLabel}
+                    onClick={() => (isSelect ? handlePickCandidate(theme.id) : onSelect(theme.id))}
                   >
                     <span className="theme-picker-thumb">
                       {preview ? (
@@ -195,8 +232,14 @@ export function ThemePickerDialog({
                       <span className="theme-picker-item-name">{theme.name}</span>
                       {role && <span className="theme-picker-item-role">{role}</span>}
                       <span className="theme-picker-item-badges">
-                        {current && <span className="badge ok">{t("theme.current")}</span>}
-                        {selected && !current && <span className="badge theme-picker-badge">{t("theme.pickerSelected")}</span>}
+                        {isSelect ? (
+                          selected && <span className="badge theme-picker-badge">{t("theme.pickerSelectBadge")}</span>
+                        ) : (
+                          <>
+                            {current && <span className="badge ok">{t("theme.current")}</span>}
+                            {selected && !current && <span className="badge theme-picker-badge">{t("theme.pickerSelected")}</span>}
+                          </>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -206,7 +249,7 @@ export function ThemePickerDialog({
           )}
         </div>
 
-        <aside className="theme-picker-detail" aria-label={t("theme.pickerPreview")} aria-live="polite">
+        <aside ref={detailRef} className="theme-picker-detail" aria-label={t("theme.pickerPreview")} aria-live="polite">
           {detailTheme ? (
             <>
               <div className="theme-picker-detail-shot">
@@ -231,7 +274,9 @@ export function ThemePickerDialog({
                 <p className="theme-picker-detail-desc">{themeDescription(detailTheme, locale)}</p>
               )}
               <div className="theme-picker-detail-actions">
-                {detailTheme.id === activeThemeId ? (
+                {isSelect ? (
+                  <span className="badge theme-picker-badge">{t("theme.pickerSelectBadge")}</span>
+                ) : detailTheme.id === activeThemeId ? (
                   <span className="badge ok">{t("theme.current")}</span>
                 ) : effectivePending === detailTheme.id ? (
                   <span className="badge theme-picker-badge">{t("theme.pendingBadge")}</span>
@@ -279,13 +324,21 @@ export function ThemePickerDialog({
 
       <div className="theme-picker-foot">
         <span className="theme-picker-status" aria-live="polite">
-          {pendingTheme
-            ? t("theme.pickerPending", { name: pendingTheme.name })
-            : t("theme.pickerHint")}
+          {isSelect
+            ? t("theme.pickerSelectStatus", { name: candidateTheme?.name ?? "" })
+            : pendingTheme
+              ? t("theme.pickerPending", { name: pendingTheme.name })
+              : t("theme.pickerHint")}
         </span>
-        <button className="btn btn-primary btn-sm" type="button" onClick={handleClose}>
-          {pendingTheme ? t("theme.pickerDone") : t("common.close")}
-        </button>
+        {isSelect ? (
+          <button className="btn btn-primary btn-sm" type="button" onClick={handleConfirmSelect}>
+            {t("theme.pickerSelectConfirm")}
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-sm" type="button" onClick={handleClose}>
+            {pendingTheme ? t("theme.pickerDone") : t("common.close")}
+          </button>
+        )}
       </div>
     </Modal>
   );

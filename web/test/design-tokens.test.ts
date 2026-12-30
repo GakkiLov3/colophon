@@ -117,7 +117,7 @@ test("landing removes decorative card indexing and caption floors stay at 12px",
 });
 
 test("0.7.2 shells and controls are present with keyboard-sized targets", () => {
-  for (const cls of ["auth-shell", "appearance-control", "appearance-option", "account-menu__panel", "setup-theme-summary", "setup-theme-picker", "setup-create", "publish-done"]) {
+  for (const cls of ["auth-shell", "appearance-control", "appearance-option", "account-menu__panel", "setup-theme-card", "setup-face", "setup-view-switch", "setup-create", "publish-done"]) {
     assert.ok(atelier.includes(`.${cls}`), `missing .${cls}`);
   }
   const sm = /\.btn--sm,\s*\.btn-sm\s*\{([^}]*)\}/.exec(atelier)?.[1] ?? "";
@@ -231,6 +231,8 @@ test("audit remediation keeps accessible names and event-driven tour measurement
   assert.equal(tour.includes("requestAnimationFrame(tick)"), false);
   assert.match(tour, /role="group" aria-label=\{t\("tour\.directoryTitle"\)\}/);
   assert.match(atelier, /\.tour-card \{[^}]*transition: transform 160ms/s);
-  assert.match(setup, /aria-controls=\{themePickerOpen \? "setup-theme-picker" : undefined\}/);
+  assert.match(setup, /<section className="theme-current-card setup-theme-card" aria-labelledby="setup-selected-theme-title">/);
+  assert.match(setup, /aria-haspopup="dialog"/);
+  assert.equal(setup.includes("themePickerOpen"), false);
   assert.match(overview, /aria-label=\{tourBlockedReason \?/);
 });

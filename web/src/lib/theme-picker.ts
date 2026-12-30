@@ -107,6 +107,36 @@ export function pendingAfterSwitchOutcome(pendingThemeId: string | null, switche
   return switched ? null : pendingThemeId;
 }
 
+export type ThemePickerMode = "switch" | "select";
+
+/** select 模式每次打开弹窗时的草稿初值：优先当前主题，不在列表里则用列表首项兜底。 */
+export function initialSelectCandidateId(themes: readonly { id: string }[], activeThemeId: string): string {
+  if (themes.length === 0 || themes.some((theme) => theme.id === activeThemeId)) return activeThemeId;
+  return themes[0]?.id ?? activeThemeId;
+}
+
+/** select 模式点击列表项只移动草稿候选；再次点击同一项保持选中，不会像 switch 那样取消。 */
+export function nextSelectCandidateId(currentCandidateId: string, clickedThemeId: string): string {
+  return clickedThemeId || currentCandidateId;
+}
+
+export interface SelectDraftOutcome {
+  /** 应生效的已选主题 id（取消时保持外部传入的原值） */
+  themeId: string;
+  /** 是否应回调 onSelect 通知外部更新已选主题 */
+  commit: boolean;
+}
+
+/** select 模式确认：把草稿候选提交给外部并关闭弹窗。 */
+export function confirmSelectDraft(candidateId: string): SelectDraftOutcome {
+  return { themeId: candidateId, commit: candidateId !== "" };
+}
+
+/** select 模式取消（X / Esc / 遮罩）：只关闭弹窗，外部已选主题保持不变。 */
+export function cancelSelectDraft(activeThemeId: string): SelectDraftOutcome {
+  return { themeId: activeThemeId, commit: false };
+}
+
 export interface ThemeActionGate {
   isInFlight(): boolean;
   run<T>(action: () => Promise<T>): Promise<{ executed: boolean; result?: T }>;

@@ -36,8 +36,14 @@ test("setup rename guidance is reachable, public repository is disclosed, and th
   assert.doesNotMatch(setup, /mode === "root" && !rootAvailable/);
   assert.ok(setup.includes('id="setup-public-note"'));
   assert.ok(setup.includes("setup.publicRepoNote"));
-  assert.ok(setup.includes("app.themesError ? t(\"theme.loadingThemes\")"));
+  assert.ok(setup.includes('app.themesError && ('));
+  assert.ok(setup.includes('t("theme.loadingThemes")'));
+  assert.ok(setup.includes('t("common.retry")'));
   assert.ok(setup.includes("app.ensureThemes()"));
+  // 根地址被现有 Colophon 主站占用时只提示子路径，不引导用户去 GitHub 改名。
+  assert.ok(setup.includes('setupRootNoticeKind(app.setup?.userSiteIsColophon) === "colophon-site"'));
+  assert.ok(setup.includes('t("setup.rootInUseBySite")'));
+  assert.ok(setup.includes('t("setup.renameHint")'));
   const i18n = read("../src/lib/i18n.ts");
   assert.ok(i18n.includes("创建的仓库是公开仓库"));
   assert.ok(i18n.includes("The repository created is public"));
