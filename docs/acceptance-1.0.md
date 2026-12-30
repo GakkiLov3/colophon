@@ -14,6 +14,7 @@
 | S2–S7 安全 | 已修复并补测试；主仓 Dependabot 仅余 katex 重复告警，已合并为 0.19.1 |
 | G2–G18 公开材料 / MCP M1+M2 / 发布元数据 | 已实现；G16 Projects 已关闭、PR #7 已关闭 |
 | G1 专用账号全链路 | **2026-12-29 通过**：用户提供的全新测试账号 `Neal1882` 在真实生产 Chrome（Ego Browser）完成登录 → 建站 → 写内容 → 发布 → 更新 → 回退 → 二次建站；过程中发现并修复 4 个生产问题（见 §4.1）。Edge 经用户确认不测（同 Chromium 内核） |
+| RC-01–RC-10 发布标准（1.0 RC） | **2026-12-30 生产验收通过**：失败自救、退出与隐私边界、知情同意、私密反馈边界、浏览器提示、发布一致性、旧站升级、Pages 回滚演练、外部巡检与告警、共享限流全部在真实生产环境验证；过程中发现并修复健康检查即时恢复漏关与恢复弹窗生命周期问题（见 §4.3） |
 
 ## 2. 主要改动
 
@@ -34,6 +35,8 @@
 - Landing 手工门禁：`copy-lint dist/index.html --kind software` 0 FAIL / 0 WARN（仅 INFO）；layout 1440×900 `no findings`；390×844 仅已登记的 `hero-fold` waiver。
 - `colophon-themes`：`pnpm sync:kit:check` 通过；`pnpm check:theme all` 12/12 PASS；Fuwari `astro check` 0 errors / 0 warnings；各主题 `pnpm audit --prod` 0 critical、0 high。
 - MCP 本地同步：`pnpm mcp:sync-local` → `~/.config/colophon-mcp/server.mjs`，version 1.0.0，18 tools。真实 stdio 只读检查：`get_site` `GakkiLov3/colophon-demo` / Fuwari；`validate` `ok:true, errors:0, warnings:0, issues:[], pending:[]`。
+
+- `pnpm verify`（2026-12-30 RC 最终本地门禁，healthcheck 修复 + 本验收文档）：exit 0；Core **320** tests（26 files）、MCP **91** tests、Web **234** tests；typecheck / strict unused / build / SW `colophon-shell-b90b0b120a0a` / `check-arch` / `plan-local` / Landing 1440×900 与 390×844 PASS。
 
 ## 4. 生产候选与真实浏览器验收
 
@@ -71,6 +74,22 @@
 - 实现：Overview 预览栏与“网站已上线”操作区各增加“刷新”按钮；点击后给 iframe 预览加 `colophon_preview=<nonce>` 绕过缓存重载，同时调用 `app.refresh()` 检查最新发布状态（按钮显示“刷新中…”并禁用）；发布 run 从进行中变为成功时自动刷新预览一次（首次加载不重复加载）。
 - 生产验证（Ego Browser，账号 `Neal1882`，站点 `Neal1882/g1-retest-2`）：两处刷新按钮均用真实指针点击，预览 iframe `src` 依次变为 `?colophon_preview=1` / `?colophon_preview=2`，按钮显示“刷新中…”后恢复“刷新”，无报错；编辑 `hello-world` 并用真实指针发布（commit `dd95ecf`，run `52661094339` success，96 秒），预览 src 在发布完成后自动从 `https://neal1882.github.io/g1-retest-2/` 变为 `?colophon_preview=1`，线上页面确认包含新正文“用于验证发布完成后预览会自动刷新”。
 
+### 4.3 1.0 RC 发布标准生产验收（2026-12-30，生产 `9bae17d0` / `cc425bf`）
+
+- 生产基线：干净构建部署 `9bae17d0-bfcd-4eab-a6e4-d31a929b802d`（commit `cc425bfcda91814b7380d3f1c3cf3091c62c9a2d`，`commit_dirty: false`），`https://colophonapp.pages.dev`；`node scripts/verify-release.mjs` 通过 20 项（8 路径、同 SHA 静态资产 `assets/app-DesZZAM-.js` / `assets/app-DkrDUyTY.css`、SW `colophon-shell-b90b0b120a0a`、MCP 内容、changelog 1.0.0）。生产测试使用真实账号 `GakkiLov3`（Profile 1）与 `Neal1882`（Profile 2）、Chrome / Ego Browser；Edge 不测（用户确认同 Chromium 内核）。
+- **RC-03 建站前知情同意（Setup）**：真实生产 Setup 页出现 4 个复选框 `setup-consent-publicRepo` / `setup-consent-freeQuota` / `setup-consent-noSla` / `setup-consent-gitHistory`；只勾选 3 项时创建按钮禁用并提示“还需勾选并确认 1 项后才能创建网站。”，勾选第 4 项后按钮启用。以 `GakkiLov3/colophon-rc-lab`（Fuwari，子路径）完成建站：创建请求返回概览时初始 run `52676638280` 仍在进行，界面显示进行中而非提前成功；随后 run 成功，`https://gakkilov3.github.io/colophon-rc-lab/` 200。
+- **RC-01 失败自救（发布 / 主题失败，生产真实点击）**：
+  - 发布工作流瞬时失败：实验室仓 `GakkiLov3/colophon-rc-lab` 临时提交 `5b49f97`（`RC-01 transient failure drill`，仅 `run_attempt == 1` 失败），run `52676822074` 第 1 次尝试失败；Overview 显示可读原因“仓库或工作流配置有误，构建未能开始。”和启用的“重试构建 / 恢复上一可用版本”。真实指针点击“重试构建”后同一 run 第 2 次尝试成功（85 秒，排队 → 构建 → 部署 → 成功），确认不自动重试、由用户触发。
+  - 内容损坏回退：提交 `38aacc0` 加入带坏 frontmatter 的 `rc01-broken.md`，run `52677359805` 失败；界面提示存在读不出的文件并显示渲染阶段失败原因。真实指针点击“恢复上一可用版本”：弹窗目标为 `090cb16`、列出删除 `src/content/posts/rc01-broken.md`，未勾选确认框前确认按钮禁用且初始焦点在“取消”；勾选并确认后，弹窗在排队/构建/部署约 90 秒期间保持挂载并显示“正在回退…”，随后关闭；生成 rollback commit `9d103dd`（`colophon: roll back to 090cb16`），run 成功，线上 200 且坏文件消失。
+  - 主题失败恢复：提交 `04d3bc6` 坏文件触发失败 run `52678606049` 后，用真实 UI 从 Fuwari 切换到 Gyoza（commit `6fdc9f0`，run `52678899437` 失败）；Theme 页显示“换主题后的构建失败 / 网站仍显示上一版；可以重试构建，或回到上一主题。”及“重试构建 / 回到上一主题 / 恢复上一可用版本”，按钮标题提示“会切回「Fuwari」并重新发布一次，不会自动执行。”。修改未保存的 RSS 开关后“回到上一主题”禁用并提示“先保存当前主题设置，再更换主题。”；刷新页面后失败面板与“回到上一主题”从 `localStorage` 的最近一次换主题记录恢复且重新可用，验证刷新不丢上一主题。真实指针点击“回到上一主题”生成 commit `5dfafa0`（`colophon: switch theme to fuwari`，run `52679119963` 因坏内容仍失败），当前主题回到 Fuwari；删除坏文件提交 `e3fe9b1` 后 run `52679232932` 成功，`https://gakkilov3.github.io/colophon-rc-lab/` 200。全程未自动执行回退。
+- **RC-05 浏览器支持提示（生产 /app/ 登录页 UA 覆盖）**：Chrome UA 不显示提示；Safari、Firefox、Android Chrome 移动 UA 均显示“目前仅桌面版 Chrome / Chromium / Edge 已验证。你仍可继续查看和登录，但建站与发布在当前浏览器未验证，可能异常。”，同时“用 GitHub 登录”按钮保持可用；恢复 Chrome UA 后提示消失。Setup 共用 `AuthTopbar` / `BrowserSupportNotice` 组件，策略（Chrome/Chromium/Edge 已验收，Opera / 旧 Edge / iPad 触控模式拒绝）由 `web/test/browser-policy.test.ts` 覆盖。
+- **RC-02 / RC-04 退出与隐私边界**：生产 `/terms/` `#leaving` 为 6 步有序清单（下载/克隆、停用 GitHub Pages、清理浏览器本地数据、撤销 GitHub OAuth、删除仓库、清理 MCP 凭据），含默认 `~/.config/colophon-mcp/auth.json`、`XDG_CONFIG_HOME` 与 `COLOPHON_MCP_AUTH_FILE`；`/privacy/` 披露 D1 共享限流桶（`rate_limit_buckets`、HMAC、无原始 IP）、更新日期 `2026-12-30`、最近一次换主题的本地存储记录与退出清单入口。生产反馈弹窗明确“公开提交到 GitHub，公开可见，并包含你的 GitHub 用户名（@登录名）和站点地址（如已选择站点）”，提醒勿填密码/邮箱/密钥/敏感信息，并提供 `GitHub Security Advisories 私密报告 ↗`（`target="_blank" rel="noopener noreferrer"`）；`ReportIssue` 同一边界由测试覆盖。
+- **RC-07 0.x 旧站升级（真实旧站 `GakkiLov3/colophon-demo`）**：升级前最后提交 `0eddc03`（2026-12-20），19 篇文章 / 35 小笺 / 5 作品，`deploy.yml` 为旧版（sha256 `25838f2c…`，模板当前 `f4bacd5e…`）。在 Theme 页真实点击“更新主题文件”，生成 `5b45bd1`（`colophon: update theme fuwari`），run `52677990668` 成功；线上 `https://gakkilov3.github.io/colophon-demo/` 200 且含“林小满 / 半满”，文章数仍 19。按 FAQ 的旧站升级步骤在本地浅克隆复制模板 `deploy.yml` 并推送提交 `fd83cf3`（`chore: sync 1.0 deploy workflow`），run `52678382922` 成功；线上 200、内容保持。`docs/FAQ.md#upgrading` 已记录主题文件更新、workflow 手动同步与 D1 增量迁移（`0002` / `0003` 向后兼容）。
+- **RC-06 发布一致性门禁**：`scripts/verify-release.mjs` / `verify-release-lib.mjs` 强制来源上下文 `git-head`、`git-sha`（显式 `--sha` 必须等于 HEAD）、`git-clean`，并校验 8 个路径（新增 `/mcp/colophon-mcp.mjs` 且要求包含 `get_site`、`rename_tag`）与 3 处构建一致性（app JS/CSS、SW cache）；`web/test/release-verify.test.ts` 9 项通过。当前生产 `9bae17d0` 对应 `cc425bf`，其 verify-release 20 项全 PASS；最终同 SHA CI / Cloudflare `commit_hash` / tag / Release 在最终提交推送后执行（见 §6）。
+- **RC-08 Cloudflare Pages 回滚演练**：通过 Pages API 将生产回滚到旧生产部署 `7c0a1d63-7513-4029-b9a8-49ea00aa23cf`（commit `80a1ac5`）后，`https://colophonapp.pages.dev/app/` 即时使用旧资产 `assets/app-DY6mCVsB.js`；`/`、`/app/`、`/changelog.json` 均 200，`https://gakkilov3.github.io/colophon-demo/` 200（用户站点不受影响）。再回滚/前滚到 `9bae17d0-bfcd-4eab-a6e4-d31a929b802d`（commit `cc425bf`）后 canonical 恢复，`/app/` 即时恢复 `assets/app-DesZZAM-.js`，三路径 200，用户站 200；`verify-release` 20 项 PASS，确认回滚与恢复均可操作且不丢用户站点。
+- **RC-09 监控 / 告警 / 事故通报**：运行 `.github/workflows/healthcheck.yml` 所用脚本真实演练：`GITHUB_TOKEN=… GITHUB_REPOSITORY=GakkiLov3/colophon node scripts/healthcheck.mjs --simulate-failure` 探测 3 路径（landing / app / changelog）后自动创建 `incident` label 与 Issue #8 `[Incident] Production health check failing`（https://github.com/GakkiLov3/colophon/issues/8 ，正文标记 `Drill:`）；立即执行恢复 run 时发现 GitHub 按 label 过滤列表存在搜索索引延迟，首次恢复未发现新 Issue，遂将 `findOpenIncidents` 改为列出 open issues 后本地按 label + `[Incident]` 前缀过滤（`web/test/healthcheck.test.ts` 8 项通过）；再次执行恢复 run 自动在 #8 评论恢复信息并在 `2026-12-30T04:35:18Z` 关闭，`gh issue view 8` 确认 CLOSED。Cloudflare 通知策略已创建并启用：`Colophon 1.0 billing budget alert`（`billing_budget_alert`，阈值 1 美元，ID `33935b58f4da4f69875127af1a737552`）与 `Colophon Pages production deployment failure alerts`（Pages 项目 `colophonapp`、生产环境、`EVENT_DEPLOYMENT_FAILED`，ID `4755645d2a214f0da19b83bdecd87ca2`）；收件人 `gakkilov3@gmail.com` 状态 eligible/ready。`.github/workflows/healthcheck.yml` 的定时触发与 `workflow_dispatch -f simulate_failure=true` 远程演练需在最终推送后复验（见 §6）。
+- **RC-10 API 限流 / 配额 / 密钥**：先对生产远端应用 `0003_rate_limits.sql`（`wrangler d1 migrations apply colophon-stats --remote`，只执行 0003），回读 `rate_limit_buckets` 存在。生产四端点真实触发 429：`/api/site-created` 第 31 次起 429；`/api/token` 第 21 次起 429；`/api/events` Node 连续 130 次为 120×400 + 10×429，首个 429（第 121 次）带 `Retry-After: 11`、`Cache-Control: no-store`、body `{"error":"rate_limited"}`；`/api/stats` 并发 140 次为 35×401 + 105×429，样例 `Retry-After: 36`、`no-store`、同 body。D1 回读 `rate_limit_buckets` 5 行，bucket 全部为 64 位十六进制（SHA-256），用本地开发回退密钥对四个端点与当前出口 IP 计算 HMAC 均不匹配 → 生产使用独立 `STATS_HASH_SECRET`（未打印密钥）。Cloudflare 账户无自定义 zone，`pages.dev` 不能挂 WAF 限流规则，故以应用层 + D1 共享限流为准并写入 `docs/rate-limiting.md`、`docs/operations-runbook.md`；D1 免费额度写入风险与 OAuth/密钥轮换步骤已记录，未轮换生产密钥。
+
 ## 5. 独立对抗式复审
 
 Reviewer 会话 `ses_d444c2ae8ffeADw7xtEfMomaXj`（只读）：
@@ -86,6 +105,6 @@ Reviewer 会话 `ses_d444c2ae8ffeADw7xtEfMomaXj`（只读）：
 
 ## 6. 边界与发布
 
-- G1 已于 2026-12-29 通过；Chrome（Chromium）已验证，Edge 经用户确认不测（同 Chromium 内核），Firefox / Safari 未验证。
-- 发布步骤：本验收文档随最终代码提交推送后，以该提交创建 `v1.0.0` annotated tag 与 GitHub Release（含中英文摘要、验收链接与已知边界），发布后用 `gh release view v1.0.0` 与 `git ls-remote --tags` 核对。
-- 已记录边界：Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；manifest `lang` 保持默认主语言 `zh-CN`（description 中英双语）；主仓 `pnpm audit` 当前 0 个已知漏洞。
+- G1 已于 2026-12-29 通过；RC-01–RC-10 已于 2026-12-30 在真实生产验证（§4.3）。Chrome（Chromium）已验证，Edge 经用户确认不测（同 Chromium 内核），Firefox / Safari 未验证但显示浏览器支持提示。
+- 发布步骤：本验收文档随最终 RC 代码提交、推送 `main` 后，以最终同一提交完成 CI、干净 Cloudflare 生产部署（核对 `commit_hash` 与 `commit_dirty: false`）、`pnpm verify:release` 与远端 `healthcheck.yml` 的 `simulate_failure` 演练并记录 run；随后以该提交创建 `v1.0.0` annotated tag 与 GitHub Release（含中英文摘要、验收链接与已知边界），发布后用 `gh release view v1.0.0` 与 `git ls-remote --tags` 核对。推送、部署、打 tag、发布 Release 属对外动作，须先获得用户明确确认。
+- 已记录边界：Cloudflare Pages Analytics beacon 仍在 DNT/GPC 下加载（0.8.2 披露）；D1 每日行 365 天懒清理；MCP 建站成功后仍上报匿名 `site_created`；`PLAN.md` 仅本地；历史验收文档不重写；主题剩余 moderate/low 为构建期传递依赖；manifest `lang` 保持默认主语言 `zh-CN`（description 中英双语）；主仓 `pnpm audit` 当前 0 个已知漏洞；`STATS_HASH_SECRET` 已存在并用于生产限流桶，但本轮未执行生产密钥轮换（仅把轮换步骤写入 runbook）；`0003_rate_limits.sql` 已应用到远端 D1，`pages.dev` 无 zone 可挂 WAF 限流，接受应用层 + D1 共享限流；Cloudflare 无 D1 免费额度阈值告警，依赖 30 分钟巡检与首周人工检查。
