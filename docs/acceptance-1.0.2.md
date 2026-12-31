@@ -1,7 +1,7 @@
 # Colophon 1.0.2 验收记录
 
 日期：2026-12-31（Asia/Shanghai）  
-状态：代码、本地门禁与部署前预览已完成，生产复验后定稿并创建 `v1.0.2` tag 与 GitHub Release。
+状态：**验收完成**。本验收文档随最终发布提交推送，经同 SHA CI、生产部署与 `verify-release` 核对后，以该提交创建 `v1.0.2` annotated tag 与 GitHub Release。
 
 ## 1. 范围
 
@@ -22,6 +22,21 @@
   - 英文深色：三按钮仍一行（`Change theme / Compare all theme features / Demo ↗`），无折行。
   - 窄屏（390 视口）：无横向溢出（`scrollWidth <= innerWidth`），确认与地址单列回落。
 
-## 3. CI、生产部署与生产复验证据（定稿填入）
+## 3. CI 与生产部署核对
 
-（待部署与生产 Ego 复验后填写。）
+- 验收代码提交：`b54eae507cdd91fe4961f64bd51871941dd2590a`（`web/` 代码自此到 tag 提交零改动）。
+  - App CI run `52887788772`：首轮在 `verify:landing` 启动 Chrome 时遇到 GitHub runner DevTools socket 抽风（`Chrome did not expose DevToolsActivePort: Could not parse server address`，与本次未改动的 `web/index.html` 无关，所有测试步骤均已通过）；`gh run rerun --failed` 后 **completed success**。
+  - Cloudflare Pages Production 部署：`https://bd398c81.colophonapp.pages.dev`，Cloudflare API 核对 `commit_hash = b54eae507cdd91fe4961f64bd51871941dd2590a`、`commit_dirty = false`、`latest_stage.status = success`。
+  - `verify-release --sha b54eae5…`：**20 项 PASS**（入口资产 `app-Dec1jv7O.js` / `app-CcRQJDEe.css` 同源，SW 缓存 `colophon-shell-4dcc59e71f00` 一致，线上 `/changelog.json` 首条 `1.0.2`）。
+- 最终发布提交（含本文档定稿）：推送后同流程复跑 App CI、干净构建部署、`commit_dirty=false` 与 `verify-release --sha` 全部 PASS 后再打 tag 与 Release。
+
+## 4. 生产 Ego 浏览器复验与 MCP 说明
+
+- **渠道一：真实生产浏览器（Ego Browser，Profile 2 / `Neal1882`）**
+  - 在 `https://colophonapp.pages.dev/app/` 通过顶栏「切换网站 → 新建网站」进入 Setup（只查看不创建，随后点「← 返回当前网站」回到原站概览，确认 `setupGone: true`、URL 回到概览，未创建任何仓库）。
+  - 实测计算尺寸与状态：卡片宽 **800px**；「更换主题 / 对比全部主题功能 / 演示 ↗」`btnRowCount = 1`（同一行）；单选项两列并排；四条确认 2 行（2×2）；缩略图 **168×105（16:10）**；返回按钮存在；因该账号根站 `neal1882.github.io` 已占用，根单选正确禁用（徽标「已被占用」）并自动选中子路径，横幅提示「根地址已用于你现有的网站，可选用子路径再建一个站点。」。
+  - 多站模式卡片高 1247px（比首建版多出「返回当前网站」按钮、子路径仓库名输入框/预览地址行与根占用横幅约 209px，与 §2 首建态 1038px 相符）。
+  - 线上 `fetch("/changelog.json")` 首条为 `1.0.2`。
+- **渠道二：Colophon MCP（单渠道例外说明，按 `docs/ACCEPTANCE.md` 例外 1）**
+  - 本次改动全部为 CSS 布局与卡片宽度呈现，**无对应 MCP 协议变化**。
+  - MCP 侧绑定契约替代核对：`verify-release.mjs` 已核对生产 `https://colophonapp.pages.dev/mcp/colophon-mcp.mjs` HTTP 200 且仍含完整工具入口（`get_site`、`rename_tag`），与 1.0.1 验证过的 18 工具 MCP 产物一致；本次未改动 `core/`、`mcp/` 或任何仓库契约代码。
