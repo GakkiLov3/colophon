@@ -1,5 +1,26 @@
 [
   {
+    "id": "1.0.2",
+    "version": "1.0.2",
+    "publishedAt": "2026-12-31T02:34:00Z",
+    "title": {
+      "zh": "Colophon 1.0.2：更宽敞的建站卡片",
+      "en": "Colophon 1.0.2: roomier site setup card"
+    },
+    "highlights": {
+      "zh": [
+        "建站卡片加宽至 800px、内边距收紧：根地址与子路径并排成两列，四项创建确认改为 2×2 排列，整张卡片纵向高度减少约 240px。",
+        "主题摘要卡的三枚按钮「更换主题 / 对比全部主题功能 / 演示」在桌面端排成一行，左侧缩略图恢复完整 16:10 比例垂直居中；英文说明文字不再被省略号截断。",
+        "窄屏自动回落：760px 以下地址与确认区回到单列、按钮自然换行，720px 以下主题卡改上下堆叠。"
+      ],
+      "en": [
+        "Wider 800px setup card with tighter padding: root/subpath options sit side by side and the four consent items form a 2×2 grid, cutting about 240px of vertical height.",
+        "The three theme card actions (Change theme / Compare all theme features / Demo) stay on one row on desktop, and the thumbnail shows a full 16:10 preview centered vertically; helper text wraps instead of truncating.",
+        "Graceful narrow-screen fallback: below 760px options and consents stack in one column and buttons wrap naturally; below 720px the theme card stacks vertically."
+      ]
+    }
+  },
+  {
     "id": "1.0.1",
     "version": "1.0.1",
     "publishedAt": "2026-12-30T07:45:00Z",

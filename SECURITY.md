@@ -2,9 +2,9 @@
 
 ## Supported versions / 支持版本
 
-Security fixes are provided for the latest released Colophon `1.x` version (currently `1.0.1`) and the `main` branch. Older releases may not receive fixes; please reproduce on the latest release before reporting.
+Security fixes are provided for the latest released Colophon `1.x` version (currently `1.0.2`) and the `main` branch. Older releases may not receive fixes; please reproduce on the latest release before reporting.
 
-安全问题针对最新发布的 Colophon `1.x` 版本（当前 `1.0.1`）和 `main` 分支处理；旧版本不保证修复。报告前请先在最新版本上复现。
+安全问题针对最新发布的 Colophon `1.x` 版本（当前 `1.0.2`）和 `main` 分支处理；旧版本不保证修复。报告前请先在最新版本上复现。
 
 ## Reporting a vulnerability / 报告漏洞
 

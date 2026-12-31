@@ -145,7 +145,7 @@ export function Setup({ app, onCreated }: {
               <div className="stack">
                 <div className="field" role="radiogroup" aria-labelledby="setup-address-label">
                   <span id="setup-address-label" className="field-label">{t("setup.addressTypeLabel")}</span>
-                  <div className="stack stack--tight">
+                  <div className="setup-address-options">
                     <label className="item" style={{ cursor: rootAvailable ? "pointer" : "not-allowed" }}>
                       <input
                         type="radio"

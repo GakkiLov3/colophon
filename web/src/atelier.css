@@ -2332,8 +2332,25 @@ html[data-theme="dark"] {
 }
 
 .setup-card {
-  max-width: 640px;
+  max-width: 800px;
+  padding: 32px;
   scroll-margin-top: 16px;
+}
+
+.setup-address-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.setup-address-options .item {
+  margin: 0;
+}
+
+.setup-address-options .item .title,
+.setup-address-options .item .meta {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .setup-create {
@@ -2363,6 +2380,7 @@ html[data-theme="dark"] {
 
 .setup-consent__list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 10px;
 }
@@ -2665,17 +2683,18 @@ html[data-theme="dark"] {
 
 /* Setup 所选主题摘要卡：复用工作台 theme-current-* 结构，防 .auth-card p 外层样式污染 */
 .setup-card .theme-current-card.setup-theme-card {
-  grid-template-columns: minmax(120px, 156px) minmax(0, 1fr);
+  grid-template-columns: 168px minmax(0, 1fr);
   margin-bottom: 0;
 }
 
+/* 固定 16:10 完整缩略图并垂直居中；禁用 stretch 高度防止图片容器宽度被 aspect-ratio 撑大 */
 .setup-card .theme-current-card .theme-current-shot {
   width: 100%;
   min-width: 0;
-  height: 100%;
+  height: auto;
   min-height: 0;
-  aspect-ratio: auto;
-  align-self: stretch;
+  aspect-ratio: 16 / 10;
+  align-self: center;
 }
 
 .setup-card .theme-current-card .theme-current-body {
@@ -2706,11 +2725,27 @@ html[data-theme="dark"] {
 
 .setup-card .theme-current-actions {
   margin-top: 10px;
+  flex-wrap: nowrap;
   gap: 8px;
 }
 
 .setup-card .theme-current-actions .btn {
-  white-space: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .setup-address-options,
+  .setup-consent__list {
+    grid-template-columns: 1fr;
+  }
+
+  .setup-card .theme-current-actions {
+    flex-wrap: wrap;
+  }
+
+  .setup-card .theme-current-actions .btn {
+    white-space: normal;
+  }
 }
 
 @media (max-width: 720px) {
@@ -2723,6 +2758,7 @@ html[data-theme="dark"] {
     height: auto;
     aspect-ratio: 16 / 10;
     min-height: 0;
+    align-self: start;
   }
 }
 

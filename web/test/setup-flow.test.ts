@@ -123,9 +123,11 @@ test("atelier.css setup block has 160ms face keyframes, reduced-motion opt-out a
   assert.match(css, /\.setup-face--forward\s*\{\s*animation:\s*setup-face-forward 160ms/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.setup-face--forward,\s*\.setup-face--back\s*\{\s*animation:\s*none;/);
   assert.match(css, /\.setup-card \.setup-view-switch\s*\{[^}]*min-height:\s*44px;/);
-  assert.match(css, /\.setup-card \.theme-current-card\.setup-theme-card\s*\{[^}]*grid-template-columns:\s*minmax\(120px, 156px\) minmax\(0, 1fr\);[^}]*margin-bottom:\s*0;/);
-  // 桌面两栏下图片容器必须撑满网格列且由行高决定高度，禁止 aspect-ratio + stretch 把列宽撑大遮住按钮
-  assert.match(css, /\.setup-card \.theme-current-card \.theme-current-shot\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*aspect-ratio:\s*auto;/);
+  assert.match(css, /\.setup-card \.theme-current-card\.setup-theme-card\s*\{[^}]*grid-template-columns:\s*168px minmax\(0, 1fr\);[^}]*margin-bottom:\s*0;/);
+  // 图片容器固定 16:10 且 align-self 非 stretch（高度不拉伸），宽度严格等于 100% 网格列宽，绝不溢出遮挡按钮
+  assert.match(css, /\.setup-card \.theme-current-card \.theme-current-shot\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*height:\s*auto;[^}]*aspect-ratio:\s*16 \/ 10;[^}]*align-self:\s*center;/);
+  assert.match(css, /\.setup-card \.theme-current-actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
+  assert.match(css, /@media \(max-width: 760px\)\s*\{\s*\.setup-address-options,\s*\.setup-consent__list\s*\{\s*grid-template-columns:\s*1fr;/);
   assert.match(css, /@media \(max-width: 720px\)\s*\{\s*\.setup-card \.theme-current-card\.setup-theme-card\s*\{\s*grid-template-columns:\s*1fr;/);
 });
 

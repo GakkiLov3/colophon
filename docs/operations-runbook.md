@@ -49,16 +49,16 @@ node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
 - `--base <url>`：核对地址（默认 `https://colophonapp.pages.dev`；也可指向 `https://<deployment-hash>.colophonapp.pages.dev`）。
 - `--timeout <ms>`：单请求超时（默认 `15000`）。
 
-脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.1`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
+脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.2`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
 
 确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），然后再做：
 
 ```bash
-git tag -a v1.0.1 -m "Colophon 1.0.1"
-git push origin v1.0.1
-gh release create v1.0.1 --title "v1.0.1" --notes-file <release-notes.md>
-gh release view v1.0.1
-git ls-remote --tags origin | grep v1.0.1
+git tag -a v1.0.2 -m "Colophon 1.0.2"
+git push origin v1.0.2
+gh release create v1.0.2 --title "Colophon 1.0.2" --notes-file <release-notes.md>
+gh release view v1.0.2
+git ls-remote --tags origin | grep v1.0.2
 ```
 
 Release 至少包含中英文摘要、验收链接（`docs/acceptance-1.0.md`）与已知边界。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
