@@ -1,3 +1,4 @@
+import { isDesktopApp } from "./desktop";
 import {
   detectDesktopBrowser,
   detectInstallMode,
@@ -68,9 +69,9 @@ function refreshInstallMode(): void {
   });
 }
 
-/** 必须在 React 挂载前调用，才能尽早接住 beforeinstallprompt。 */
+/** 必须在 React 挂载前调用，才能尽早接住 beforeinstallprompt。桌面壳内不注册 Service Worker。 */
 export function initPwa(): void {
-  if (initialized || typeof window === "undefined") return;
+  if (initialized || typeof window === "undefined" || isDesktopApp()) return;
   initialized = true;
   browser = detectDesktopBrowser(navigator.userAgent || "", navigator.platform || "", navigator.maxTouchPoints || 0);
 

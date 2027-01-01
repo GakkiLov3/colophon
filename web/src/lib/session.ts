@@ -1,8 +1,11 @@
+import { desktopClearToken, desktopGetToken, isDesktopApp } from "./desktop";
 import { t } from "./i18n";
 
 const TOKEN_KEY = "colophon.token";
 const STATE_KEY = "colophon.state";
 const LOGIN_UPDATES_KEY = "colophon.loginUpdatesPending";
+let desktopMemoryToken: string | null = null;
+let desktopMemoryUpdatesPending = false;
 
 function sessionGet(key: string): string | null {
   try {
@@ -109,22 +112,55 @@ export async function handleCallback(): Promise<string | null> {
   return token;
 }
 
+/** 保存已验证的登录 token；桌面端额外保留内存兜底，避免受限 WebView 禁用 sessionStorage。 */
+export function setToken(token: string, markFreshLogin = false): boolean {
+  const trimmed = token.trim();
+  if (!trimmed) return false;
+  const saved = sessionSet(TOKEN_KEY, trimmed);
+  if (isDesktopApp()) desktopMemoryToken = trimmed;
+  if (markFreshLogin) {
+    if (!sessionSet(LOGIN_UPDATES_KEY, "1") && isDesktopApp()) {
+      desktopMemoryUpdatesPending = true;
+    }
+  }
+  return saved || isDesktopApp();
+}
+
+/** 桌面端启动时从系统钥匙串恢复 token；浏览器环境直接返回 null。 */
+export async function restoreDesktopToken(): Promise<string | null> {
+  if (!isDesktopApp()) return null;
+  const existing = getToken();
+  if (existing) return existing;
+  const restored = await desktopGetToken();
+  if (!restored) return null;
+  setToken(restored, false);
+  return restored;
+}
+
 /** 一次性消费刚登录标记：无标记返回 false，有标记删除并返回 true。 */
 export function consumeLoginUpdatesMarker(): boolean {
   try {
-    const pending = sessionGet(LOGIN_UPDATES_KEY) === "1";
-    if (pending) sessionRemove(LOGIN_UPDATES_KEY);
+    const pending = sessionGet(LOGIN_UPDATES_KEY) === "1" || desktopMemoryUpdatesPending;
+    if (pending) {
+      sessionRemove(LOGIN_UPDATES_KEY);
+      desktopMemoryUpdatesPending = false;
+    }
     return pending;
   } catch {
-    return false;
+    const pending = desktopMemoryUpdatesPending;
+    desktopMemoryUpdatesPending = false;
+    return pending;
   }
 }
 
 export function getToken(): string | null {
-  return sessionGet(TOKEN_KEY);
+  return sessionGet(TOKEN_KEY) ?? (isDesktopApp() ? desktopMemoryToken : null);
 }
 
 export function clearToken(): void {
+  desktopMemoryToken = null;
+  desktopMemoryUpdatesPending = false;
   sessionRemove(TOKEN_KEY);
   sessionRemove(LOGIN_UPDATES_KEY);
+  if (isDesktopApp()) void desktopClearToken();
 }

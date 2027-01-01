@@ -1,0 +1,138 @@
+name: Desktop Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Create a GitHub Pre-release with unsigned desktop installers
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "desktop-preview-*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Universal
+            os: macos-latest
+            tauri_args: --target universal-apple-darwin
+            artifact_name: colophon-desktop-macos-universal
+            bundle_glob: |
+              desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - label: Windows x64
+            os: windows-latest
+            tauri_args: ""
+            artifact_name: colophon-desktop-windows-x64
+            bundle_glob: |
+              desktop/src-tauri/target/release/bundle/msi/*.msi
+              desktop/src-tauri/target/release/bundle/nsis/*.exe
+          - label: Linux x64
+            os: ubuntu-22.04
+            tauri_args: --bundles deb,appimage
+            artifact_name: colophon-desktop-linux-x64
+            bundle_glob: |
+              desktop/src-tauri/target/release/bundle/deb/*.deb
+              desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.5
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Linux WebKitGTK and keyring dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsecret-1-dev
+
+      - name: Ensure Rust toolchain and macOS universal targets
+        shell: bash
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+
+      - name: Install frontend dependencies and build web studio
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @colophon/web test
+          pnpm --filter @colophon/web build
+
+      - name: Run desktop Rust unit tests
+        run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Install Tauri v2 CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build unsigned desktop preview bundle
+        working-directory: desktop
+        shell: bash
+        run: cargo tauri build ${{ matrix.tauri_args }}
+
+      - name: Upload preview bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.bundle_glob }}
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Unsigned Preview Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-preview-') || inputs.publish_release == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-artifacts
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
+            TAG="desktop-preview-$(date -u +%Y%m%d-%H%M)"
+          fi
+          gh release create "${TAG}" release-artifacts/* \
+            --prerelease \
+            --title "Colophon Desktop Preview (${TAG})" \
+            --notes $'Unsigned cross-platform desktop preview built with Tauri v2 (macOS Universal, Windows x64, Linux x64).\n\n- Sign-in uses GitHub Device Flow (`public_repo`, no client secret) with OS keychain persistence.\n- Because preview builds are unsigned, macOS Gatekeeper and Windows SmartScreen will show a warning on first launch.\n- Verify downloads against `SHA256SUMS.txt`.'

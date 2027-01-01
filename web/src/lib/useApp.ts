@@ -98,7 +98,15 @@ import {
   writePending,
   writePendingBase,
 } from "./pending";
-import { clearToken, getToken, handleCallback, startLogin } from "./session";
+import {
+  desktopCancelDeviceLogin,
+  desktopOpenExternalUrl,
+  desktopPollDeviceLogin,
+  desktopStartDeviceLogin,
+  isDesktopApp,
+  type DesktopDeviceCode,
+} from "./desktop";
+import { clearToken, getToken, handleCallback, restoreDesktopToken, setToken, startLogin } from "./session";
 import { trackSiteCreated } from "./visits";
 import {
   HEARTBEAT_MS,
@@ -138,6 +146,8 @@ export interface SetupInfo {
   userSiteExists: boolean;
   userSiteIsColophon: boolean;
 }
+
+export type DesktopAuthState = DesktopDeviceCode;
 
 export interface PublishProgress {
   stage: RunStage;
@@ -200,6 +210,9 @@ export interface AppApi {
   conflict: ConflictState | null;
   resolveConflict: (choice: ConflictChoice) => void;
   refresh: () => Promise<void>;
+  desktopAuth: DesktopAuthState | null;
+  cancelDesktopLogin: () => void;
+  openDesktopAuthPage: () => void;
   login: () => void;
   logout: () => void;
   create: (repoName: string, themeId: string) => Promise<boolean>;
@@ -385,6 +398,7 @@ export function useApp(): AppApi {
   const [themeSwitch, setThemeSwitch] = useState<ThemeSwitchRecord | null>(null);
   const [recovery, setRecovery] = useState<RecoveryCandidateState | null>(null);
   const [rollbackPrompt, setRollbackPrompt] = useState<RollbackPrompt | null>(null);
+  const [desktopAuth, setDesktopAuth] = useState<DesktopAuthState | null>(null);
   const [retryWatch, setRetryWatch] = useState<{
     siteKey: string;
     runId: number;
@@ -424,6 +438,7 @@ export function useApp(): AppApi {
   const syncSiteInProgressRef = useRef(false);
   const pageHiddenRef = useRef(false);
   const loadSeqRef = useRef(0);
+  const desktopLoginRunRef = useRef(0);
   const busyRef = useRef("");
   const peerPublishRef = useRef<PeerPublishState | null>(null);
   peerPublishRef.current = peerPublish;
@@ -696,13 +711,14 @@ export function useApp(): AppApi {
     setPhase("setup");
   }, [loadState, openConnected]);
 
-  const boot = useCallback(async () => {
+  const boot = useCallback(async (freshOverride = false) => {
     setBusy("boot");
     let hasCached = false;
     try {
       const token = await handleCallback();
-      const freshLogin = token !== null;
-      const current = token ?? getToken();
+      const restored = token ? null : await restoreDesktopToken();
+      const freshLogin = token !== null || freshOverride;
+      const current = token ?? restored ?? getToken();
       if (!current) {
         const offlineNow = typeof navigator !== "undefined" && !isBrowserOnline(navigator.onLine);
         const rememberedNoToken = rememberedSite();
@@ -864,15 +880,68 @@ export function useApp(): AppApi {
     // 主题列表或能力目录加载失败不影响建站以外的功能；失败时页面显示错误与重试，下次进入 Theme / Setup 也会重试。
   }, [themes, themeCapabilities, themeCapabilitiesLoaded, gh]);
 
+  const cancelDesktopLogin = useCallback(() => {
+    desktopLoginRunRef.current += 1;
+    setDesktopAuth(null);
+    if (busyRef.current === "login") setBusy("");
+    void desktopCancelDeviceLogin();
+  }, [setBusy]);
+
+  const openDesktopAuthPage = useCallback(() => {
+    if (!desktopAuth?.verificationUri) return;
+    void desktopOpenExternalUrl(desktopAuth.verificationUri).catch(() => undefined);
+  }, [desktopAuth]);
+
   const login = useCallback(() => {
     if (!onlineRef.current) {
       setError(t("offline.blocked"));
       return;
     }
-    if (!startLogin()) setError(t("login.storageUnavailable"));
-  }, []);
+    if (!isDesktopApp()) {
+      if (!startLogin()) setError(t("login.storageUnavailable"));
+      return;
+    }
+    if (busyRef.current !== "") return;
+    const runId = desktopLoginRunRef.current + 1;
+    desktopLoginRunRef.current = runId;
+    setError(null);
+    setDesktopAuth(null);
+    if (phaseRef.current !== "login") setPhase("login");
+    setBusy("login");
+    void (async () => {
+      try {
+        const code = await desktopStartDeviceLogin();
+        if (desktopLoginRunRef.current !== runId) return;
+        setDesktopAuth(code);
+        void desktopOpenExternalUrl(code.verificationUri).catch(() => undefined);
+        const result = await desktopPollDeviceLogin();
+        if (desktopLoginRunRef.current !== runId) return;
+        setDesktopAuth(null);
+        setBusy("");
+        if (!setToken(result.token, true)) {
+          setError(t("login.storageUnavailable"));
+          return;
+        }
+        if (!result.persisted) {
+          setNotice(t("login.keychainUnavailable"));
+        }
+        await boot(true);
+      } catch (e) {
+        if (desktopLoginRunRef.current !== runId) return;
+        setDesktopAuth(null);
+        setBusy("");
+        const message = e instanceof Error ? e.message : String(e ?? "");
+        if (message === "cancelled") return;
+        setError(message && message !== "desktop_unavailable" ? message : t("login.exchangeFailed"));
+      }
+    })();
+  }, [boot, setBusy]);
 
   const logout = useCallback(() => {
+    desktopLoginRunRef.current += 1;
+    setDesktopAuth(null);
+    if (busyRef.current === "login") setBusy("");
+    void desktopCancelDeviceLogin();
     releaseOwnedLease();
     cancelPendingConflict();
     clearToken();
@@ -2936,6 +3005,9 @@ export function useApp(): AppApi {
     conflict,
     resolveConflict,
     refresh,
+    desktopAuth,
+    cancelDesktopLogin,
+    openDesktopAuthPage,
     login,
     logout,
     create,

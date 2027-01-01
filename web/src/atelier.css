@@ -2800,3 +2800,44 @@ html[data-theme="dark"] {
 }
 .guide-link:hover { color: var(--ok); }
 .guide-link:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+/* 桌面端 GitHub Device Flow 登录验证码区 */
+.desktop-auth {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.desktop-auth__lead {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.desktop-auth__code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.desktop-auth__code {
+  font-family: var(--font-mono);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  user-select: all;
+}
+.desktop-auth__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.desktop-auth__wait {
+  margin: 0;
+  font-size: 0.8125rem;
+}

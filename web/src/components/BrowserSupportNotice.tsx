@@ -1,7 +1,9 @@
 import { t } from "../lib/i18n";
 import { isVerifiedBrowser } from "../lib/browser-support";
+import { isDesktopApp } from "../lib/desktop";
 
 function currentBrowserVerified(): boolean {
+  if (isDesktopApp()) return true;
   if (typeof navigator === "undefined") return true;
   return isVerifiedBrowser(navigator.userAgent ?? "", navigator.platform ?? "", navigator.maxTouchPoints ?? 0);
 }

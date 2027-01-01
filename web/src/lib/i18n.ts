@@ -45,6 +45,21 @@ const dict = {
     "GitHub 登录未完成（可能已取消授权），请重试。",
     "GitHub sign-in was not completed (it may have been cancelled). Please try again.",
   ],
+  "login.devicePrompt": [
+    "已在浏览器打开 GitHub 授权页，输入下方一次性验证码即可完成登录：",
+    "GitHub sign-in opened in your browser. Enter this one-time code to continue:",
+  ],
+  "login.deviceCopy": ["复制验证码", "Copy code"],
+  "login.deviceCopied": ["已复制", "Copied"],
+  "login.deviceOpenBrowser": ["重新打开 GitHub ↗", "Open GitHub again ↗"],
+  "login.deviceWaiting": [
+    "正在等待浏览器中完成授权…",
+    "Waiting for authorization in your browser…",
+  ],
+  "login.keychainUnavailable": [
+    "已完成登录，但系统钥匙串暂不可用；下次打开桌面版时可能需要重新登录。",
+    "Signed in, though your system keychain was unavailable; you may need to sign in again next time you launch the app.",
+  ],
   "editor.slugTaken": [
     "这个链接名已经被另一篇内容使用，请换一个。",
     "That slug is already used by another entry. Please choose a different one.",

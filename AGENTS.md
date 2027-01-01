@@ -35,7 +35,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 | 内容 | Markdown + frontmatter，用户仓库里的内容可整包迁走 |
 | 生成器 | Astro（fork 现成主题，统一内容目录；不自己写生成器） |
 | 主题清单 | 每套主题自带 `.site.json`；加新主题时应用一行代码都不用改 |
-| 外壳 | 浏览器 + 桌面 PWA；不做需要签名 / 公证的桌面 App |
+| 外壳 | 浏览器 + 桌面 PWA + 主仓 Tauri v2 未签名桌面预览版（`desktop/`）；纯 Rust + CPUI 原生端独立建仓（`../ColophonGUI`） |
 | 托管 / 登录 | GitHub Actions → Pages；GitHub OAuth App + 一个 serverless 回调（不用 PAT） |
 | 入口 | 根地址 `/` 是静态落地页，工作台在 `/app/` |
 | 组织内容 | 只用标签，不做分类；小笺不支持标签 |
@@ -102,6 +102,7 @@ pnpm verify                    # 架构 / 文档 / 类型 / unused / 全量测�
 (cd core && pnpm smoke)        # 真实 GitHub 冒烟（只读）；--publish 会真实提交
 (cd web && pnpm exec wrangler pages dev dist --compatibility-date 2026-01-01)
 (cd ../colophon-themes && pnpm sync:kit:check && pnpm check:theme all)
+cargo test --manifest-path desktop/src-tauri/Cargo.toml   # Tauri v2 桌面预览版 Rust 单测
 ```
 
 OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写在 `web/.dev.vars`（已 gitignore）；`GITHUB_CLIENT_ID` 是公开的，写在 `web/src/lib/session.ts`。
