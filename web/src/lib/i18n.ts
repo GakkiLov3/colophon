@@ -60,6 +60,34 @@ const dict = {
     "已完成登录，但系统钥匙串暂不可用；下次打开桌面版时可能需要重新登录。",
     "Signed in, though your system keychain was unavailable; you may need to sign in again next time you launch the app.",
   ],
+  "login.deviceError.timeout": [
+    "连接 GitHub 登录服务超时，请检查网络或系统代理后重试。",
+    "Timed out reaching GitHub sign-in. Check your network or system proxy and try again.",
+  ],
+  "login.deviceError.connect": [
+    "连不上 GitHub 登录服务，请检查网络或系统代理后重试。",
+    "Could not connect to GitHub sign-in. Check your network or system proxy and try again.",
+  ],
+  "login.deviceError.network": [
+    "连接 GitHub 登录服务时网络异常，请检查网络或系统代理后重试。",
+    "Network error while reaching GitHub sign-in. Check your network or system proxy and try again.",
+  ],
+  "login.deviceError.pollNetwork": [
+    "等待 GitHub 授权时网络中断，请重试。",
+    "Lost connection while waiting for GitHub authorization. Please try again.",
+  ],
+  "login.deviceError.invalidResponse": [
+    "GitHub 返回了无法解析的登录响应，请重试。",
+    "GitHub returned an unreadable sign-in response. Please try again.",
+  ],
+  "login.deviceError.expired": [
+    "GitHub 登录验证码已过期，请重新点击登录。",
+    "The GitHub sign-in code expired. Please sign in again.",
+  ],
+  "login.deviceError.denied": [
+    "你取消了 GitHub 授权。",
+    "GitHub authorization was cancelled.",
+  ],
   "editor.slugTaken": [
     "这个链接名已经被另一篇内容使用，请换一个。",
     "That slug is already used by another entry. Please choose a different one.",

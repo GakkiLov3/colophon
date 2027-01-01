@@ -33,3 +33,4 @@
 18. **`aria-label` 数量不等于可达性**：键盘 Tab 走一遍核心流程，比数属性有用；组件库式“看起来都合规”要逐个对。
 19. **审计报告写清证据边界**：没跑的 Lighthouse / 没有的权限 / 没有的数据要明写，不猜排名收益。
 20. **脚本小坑**：Python 字符串替换要 `assert old in s`；zsh 不要把循环变量命名为 `path`（会覆盖 `PATH`）；macOS 系统代理挂了会让浏览器全打不开，而 `curl` 直连正常——先分别测直连和代理，不改用户代理设置。
+21. **Rust 桌面客户端必须显式开启系统代理**：`reqwest` 设 `default-features = false` 会顺带关掉 `system-proxy`，而 macOS / Windows 图形应用从访达/桌面启动时不继承终端的 `HTTPS_PROXY` 环境变量，会导致直连失败。→ 必须显式启用 `system-proxy`、`socks`、`rustls-tls-native-roots` 与 `rustls-tls-webpki-roots`，并用单测锁住 `Cargo.toml`。

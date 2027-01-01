@@ -18,6 +18,41 @@ export interface DesktopPollResult {
   persisted: boolean;
 }
 
+export type DesktopAuthErrorKey =
+  | "login.deviceError.timeout"
+  | "login.deviceError.connect"
+  | "login.deviceError.network"
+  | "login.deviceError.pollNetwork"
+  | "login.deviceError.invalidResponse"
+  | "login.deviceError.expired"
+  | "login.deviceError.denied"
+  | "login.exchangeFailed";
+
+/** 将 Rust 端返回的结构化错误码映射为前端 i18n 键；主动取消返回 null。 */
+export function desktopAuthErrorKey(error: unknown): DesktopAuthErrorKey | null {
+  const code = (error instanceof Error ? error.message : String(error ?? "")).trim();
+  switch (code) {
+    case "cancelled":
+      return null;
+    case "network_timeout":
+      return "login.deviceError.timeout";
+    case "network_connect":
+      return "login.deviceError.connect";
+    case "network_error":
+      return "login.deviceError.network";
+    case "poll_network":
+      return "login.deviceError.pollNetwork";
+    case "invalid_response":
+      return "login.deviceError.invalidResponse";
+    case "expired_token":
+      return "login.deviceError.expired";
+    case "access_denied":
+      return "login.deviceError.denied";
+    default:
+      return "login.exchangeFailed";
+  }
+}
+
 interface TauriCoreLike {
   invoke?: <T = unknown>(command: string, args?: Record<string, unknown>) => Promise<T>;
 }

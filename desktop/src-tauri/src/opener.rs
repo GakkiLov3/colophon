@@ -5,12 +5,12 @@ use url::Url;
 pub fn validate_external_url(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control()) {
-        return Err("无效的链接地址。".to_string());
+        return Err("invalid_url".to_string());
     }
-    let parsed = Url::parse(trimmed).map_err(|_| "无效的链接地址。".to_string())?;
+    let parsed = Url::parse(trimmed).map_err(|_| "invalid_url".to_string())?;
     match parsed.scheme() {
         "https" | "http" | "mailto" => Ok(parsed.to_string()),
-        _ => Err("不支持的链接协议。".to_string()),
+        _ => Err("unsupported_scheme".to_string()),
     }
 }
 
@@ -19,7 +19,7 @@ pub fn open_external_url(app: tauri::AppHandle, url: String) -> Result<(), Strin
     let safe = validate_external_url(&url)?;
     app.opener()
         .open_url(safe, None::<&str>)
-        .map_err(|_| "无法在系统浏览器中打开该链接。".to_string())
+        .map_err(|_| "open_failed".to_string())
 }
 
 #[cfg(test)]

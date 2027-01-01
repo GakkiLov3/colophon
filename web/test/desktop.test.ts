@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   CANONICAL_WEB_ORIGIN,
+  desktopAuthErrorKey,
   desktopCancelDeviceLogin,
   desktopClearToken,
   desktopGetToken,
@@ -12,6 +13,7 @@ import {
   isDesktopApp,
   resolveDesktopExternalUrl,
 } from "../src/lib/desktop.ts";
+import { setLocale, t } from "../src/lib/i18n.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -99,4 +101,34 @@ test("desktop runtime suppresses browser support warning and PWA SW registration
   assert.match(pwa, /if \(initialized \|\| typeof window === "undefined" \|\| isDesktopApp\(\)\) return;/);
   const main = read("../src/main.tsx");
   assert.match(main, /initDesktopLinks\(\);/);
+});
+
+test("desktop auth error codes map cleanly to active frontend locale without mixed bilingual strings", () => {
+  assert.equal(desktopAuthErrorKey("cancelled"), null);
+  assert.equal(desktopAuthErrorKey(new Error("cancelled")), null);
+
+  const cases: Array<[string, string]> = [
+    ["network_timeout", "login.deviceError.timeout"],
+    ["network_connect", "login.deviceError.connect"],
+    ["network_error", "login.deviceError.network"],
+    ["poll_network", "login.deviceError.pollNetwork"],
+    ["invalid_response", "login.deviceError.invalidResponse"],
+    ["expired_token", "login.deviceError.expired"],
+    ["access_denied", "login.deviceError.denied"],
+    ["http_error", "login.exchangeFailed"],
+    ["desktop_unavailable", "login.exchangeFailed"],
+    ["unexpected", "login.exchangeFailed"],
+  ];
+
+  for (const [code, expectedKey] of cases) {
+    const key = desktopAuthErrorKey(code);
+    assert.equal(key, expectedKey, code);
+    setLocale("zh");
+    const zh = t(key);
+    assert.equal(zh.includes(" / "), false, `zh message should not mix languages: ${zh}`);
+    setLocale("en");
+    const en = t(key);
+    assert.equal(en.includes(" / "), false, `en message should not mix languages: ${en}`);
+    assert.notEqual(zh, en, `locale strings should differ for ${code}`);
+  }
 });

@@ -99,6 +99,7 @@ import {
   writePendingBase,
 } from "./pending";
 import {
+  desktopAuthErrorKey,
   desktopCancelDeviceLogin,
   desktopOpenExternalUrl,
   desktopPollDeviceLogin,
@@ -930,9 +931,9 @@ export function useApp(): AppApi {
         if (desktopLoginRunRef.current !== runId) return;
         setDesktopAuth(null);
         setBusy("");
-        const message = e instanceof Error ? e.message : String(e ?? "");
-        if (message === "cancelled") return;
-        setError(message && message !== "desktop_unavailable" ? message : t("login.exchangeFailed"));
+        const key = desktopAuthErrorKey(e);
+        if (!key) return;
+        setError(t(key));
       }
     })();
   }, [boot, setBusy]);

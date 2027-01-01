@@ -71,15 +71,12 @@ struct GitHubDeviceCodePayload {
     verification_uri: Option<String>,
     expires_in: Option<u64>,
     interval: Option<u64>,
-    error: Option<String>,
-    error_description: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct GitHubTokenPayload {
     access_token: Option<String>,
     error: Option<String>,
-    error_description: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -89,24 +86,13 @@ pub enum PollDecision {
     Fail(String),
 }
 
-pub fn classify_device_poll_error(error: &str, description: Option<&str>) -> PollDecision {
+pub fn classify_device_poll_error(error: &str) -> PollDecision {
     match error {
         "authorization_pending" => PollDecision::Continue,
         "slow_down" => PollDecision::SlowDown,
-        "expired_token" => PollDecision::Fail(
-            "GitHub 登录码已过期，请重新点击登录。 / GitHub sign-in code expired. Please try again."
-                .to_string(),
-        ),
-        "access_denied" => PollDecision::Fail(
-            "你取消了 GitHub 授权。 / GitHub authorization was cancelled.".to_string(),
-        ),
-        _ => {
-            let detail = description
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or("GitHub 登录未能完成，请重试。 / GitHub sign-in failed. Please try again.");
-            PollDecision::Fail(detail.to_string())
-        }
+        "expired_token" => PollDecision::Fail("expired_token".to_string()),
+        "access_denied" => PollDecision::Fail("access_denied".to_string()),
+        _ => PollDecision::Fail("exchange_failed".to_string()),
     }
 }
 
@@ -115,7 +101,17 @@ fn http_client() -> Result<Client, String> {
         .timeout(REQUEST_TIMEOUT)
         .user_agent(concat!("Colophon-Desktop/", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|_| "无法初始化网络客户端。".to_string())
+        .map_err(|_| "client_init_failed".to_string())
+}
+
+fn describe_network_error(err: &reqwest::Error) -> &'static str {
+    if err.is_timeout() {
+        "network_timeout"
+    } else if err.is_connect() {
+        "network_connect"
+    } else {
+        "network_error"
+    }
 }
 
 #[tauri::command]
@@ -147,30 +143,26 @@ pub async fn auth_start_device_flow(
         .form(&[("client_id", CLIENT_ID), ("scope", SCOPE)])
         .send()
         .await
-        .map_err(|_| "连不上 GitHub 登录服务，请检查网络后重试。 / Could not reach GitHub sign-in. Check your network and try again.".to_string())?;
+        .map_err(|err| describe_network_error(&err).to_string())?;
 
     let status = response.status();
     let payload: GitHubDeviceCodePayload = response
         .json()
         .await
-        .map_err(|_| "GitHub 返回了无法解析的登录响应。 / GitHub returned an unreadable sign-in response.".to_string())?;
+        .map_err(|_| "invalid_response".to_string())?;
 
     if !status.is_success() {
-        let detail = payload
-            .error_description
-            .or(payload.error)
-            .unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
-        return Err(format!("无法发起 GitHub 登录（{detail}）。"));
+        return Err("http_error".to_string());
     }
 
     let device_code = payload
         .device_code
         .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "GitHub 没有返回完整的登录码。".to_string())?;
+        .ok_or_else(|| "invalid_response".to_string())?;
     let user_code = payload
         .user_code
         .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "GitHub 没有返回完整的登录码。".to_string())?;
+        .ok_or_else(|| "invalid_response".to_string())?;
     let verification_uri = payload
         .verification_uri
         .filter(|s| s.starts_with("https://"))
@@ -231,7 +223,7 @@ pub async fn auth_poll_device_flow(
             ])
             .send()
             .await
-            .map_err(|_| "轮询 GitHub 登录状态时网络中断，请重试。 / Lost connection while waiting for GitHub sign-in.".to_string())?;
+            .map_err(|_| "poll_network".to_string())?;
 
         if !state.is_current(flow.generation).await {
             return Err("cancelled".to_string());
@@ -241,7 +233,7 @@ pub async fn auth_poll_device_flow(
         let payload: GitHubTokenPayload = response
             .json()
             .await
-            .map_err(|_| "GitHub 登录响应异常，请重试。 / Invalid response from GitHub sign-in.".to_string())?;
+            .map_err(|_| "invalid_response".to_string())?;
 
         if let Some(token) = payload.access_token.filter(|s| !s.trim().is_empty()) {
             let trimmed = token.trim().to_string();
@@ -259,29 +251,32 @@ pub async fn auth_poll_device_flow(
         }
 
         let error_code = payload.error.as_deref().unwrap_or("");
-        match classify_device_poll_error(error_code, payload.error_description.as_deref()) {
+        match classify_device_poll_error(error_code) {
             PollDecision::Continue => continue,
             PollDecision::SlowDown => {
                 wait_secs = wait_secs.saturating_add(5).min(60);
                 continue;
             }
-            PollDecision::Fail(message) => {
+            PollDecision::Fail(code) => {
                 state.cancel().await;
                 if !status.is_success() && error_code.is_empty() {
-                    return Err(format!("GitHub 登录失败（HTTP {}）。", status.as_u16()));
+                    return Err("http_error".to_string());
                 }
-                return Err(message);
+                return Err(code);
             }
         }
     }
 
     state.cancel().await;
-    Err("GitHub 登录码已过期，请重新点击登录。 / GitHub sign-in code expired. Please try again.".to_string())
+    Err("expired_token".to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_device_poll_error, PollDecision, CLIENT_ID, SCOPE};
+    use super::{
+        classify_device_poll_error, http_client, GitHubDeviceCodePayload, PollDecision, CLIENT_ID,
+        DEVICE_CODE_URL, SCOPE,
+    };
 
     #[test]
     fn uses_public_client_id_and_public_repo_scope() {
@@ -290,26 +285,70 @@ mod tests {
     }
 
     #[test]
+    fn reqwest_enables_system_proxy_socks_and_native_roots() {
+        // GUI 应用在 macOS / Windows 上不继承终端代理环境变量，必须启用系统代理与系统根证书。
+        let manifest = include_str!("../Cargo.toml");
+        for required in [
+            "\"system-proxy\"",
+            "\"socks\"",
+            "\"rustls-tls-native-roots\"",
+            "\"rustls-tls-webpki-roots\"",
+        ] {
+            assert!(
+                manifest.contains(required),
+                "desktop Cargo.toml must keep reqwest feature {required}"
+            );
+        }
+        assert!(http_client().is_ok());
+    }
+
+    #[test]
     fn classifies_github_device_flow_poll_errors() {
         assert_eq!(
-            classify_device_poll_error("authorization_pending", None),
+            classify_device_poll_error("authorization_pending"),
             PollDecision::Continue
         );
         assert_eq!(
-            classify_device_poll_error("slow_down", None),
+            classify_device_poll_error("slow_down"),
             PollDecision::SlowDown
         );
-        assert!(matches!(
-            classify_device_poll_error("expired_token", None),
-            PollDecision::Fail(msg) if msg.contains("过期")
-        ));
-        assert!(matches!(
-            classify_device_poll_error("access_denied", None),
-            PollDecision::Fail(msg) if msg.contains("取消")
-        ));
         assert_eq!(
-            classify_device_poll_error("unsupported_grant_type", Some("custom reason")),
-            PollDecision::Fail("custom reason".to_string())
+            classify_device_poll_error("expired_token"),
+            PollDecision::Fail("expired_token".to_string())
         );
+        assert_eq!(
+            classify_device_poll_error("access_denied"),
+            PollDecision::Fail("access_denied".to_string())
+        );
+        assert_eq!(
+            classify_device_poll_error("unsupported_grant_type"),
+            PollDecision::Fail("exchange_failed".to_string())
+        );
+    }
+
+    #[test]
+    #[ignore = "live network check against GitHub Device Flow using OS system proxy"]
+    fn live_device_code_uses_system_proxy() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime");
+        let payload: GitHubDeviceCodePayload = rt.block_on(async {
+            let client = http_client().expect("http_client");
+            let resp = client
+                .post(DEVICE_CODE_URL)
+                .header("Accept", "application/json")
+                .form(&[("client_id", CLIENT_ID), ("scope", SCOPE)])
+                .send()
+                .await
+                .expect("device code request should succeed via system proxy");
+            assert!(resp.status().is_success(), "HTTP {}", resp.status());
+            resp.json().await.expect("valid json payload")
+        });
+        assert!(payload.user_code.as_deref().is_some_and(|s| !s.is_empty()));
+        assert!(payload
+            .verification_uri
+            .as_deref()
+            .is_some_and(|s| s.starts_with("https://")));
     }
 }
