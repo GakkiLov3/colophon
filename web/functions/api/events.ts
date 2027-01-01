@@ -9,10 +9,12 @@ import {
   isRecord,
   isVisitEvent,
   jsonResponse,
-  pruneExpiredVisits,
+  pruneExpiredStats,
   readJsonBody,
   recordVisit,
   sameOrigin,
+  utcDay,
+  type D1DatabaseLike,
   type PagesContext,
 } from "../../functions-lib/stats.ts";
 import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/rate-limit.ts";
@@ -20,6 +22,8 @@ import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/
 // Per-isolate fast path; the D1 shared limiter below enforces the same
 // threshold across isolates without storing raw IPs.
 const limiter = createRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: 120 });
+// Run full 365-day retention cleanup (both visit_daily and site_created_daily) at most once per UTC day per isolate.
+const lastPrunedDayByDb = new WeakMap<D1DatabaseLike, string>();
 
 export async function onRequest({ request, env }: PagesContext): Promise<Response> {
   if (request.method !== "POST") {
@@ -61,9 +65,14 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   }
 
   try {
-    const visitor = await dailyVisitorHash(env.STATS_HASH_SECRET, request);
-    await pruneExpiredVisits(env.STATS_DB);
-    await recordVisit(env, event, route, visitor);
+    const now = new Date();
+    const today = utcDay(now);
+    const visitor = await dailyVisitorHash(env.STATS_HASH_SECRET, request, today);
+    if (lastPrunedDayByDb.get(env.STATS_DB) !== today) {
+      await pruneExpiredStats(env.STATS_DB, now);
+      lastPrunedDayByDb.set(env.STATS_DB, today);
+    }
+    await recordVisit(env, event, route, visitor, now);
     return emptyResponse(204);
   } catch {
     return jsonResponse({ error: "stats_unavailable" }, 503);

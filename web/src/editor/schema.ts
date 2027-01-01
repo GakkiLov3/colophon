@@ -79,23 +79,38 @@ export const highlightSchema = $markSchema("colophonHighlight", () => ({
   },
 }));
 
+const SAFE_CSS_COLOR =
+  /^(?:#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}(?:deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-z]{3,20})$/i;
+const SAFE_CSS_FONT_SIZE =
+  /^(?:\d{1,3}(?:\.\d{1,2})?(?:px|rem|em|%)|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)$/i;
+
+export function sanitizeCssColor(value: unknown, fallback = "#c0392b"): string {
+  const trimmed = String(value ?? "").trim();
+  return SAFE_CSS_COLOR.test(trimmed) ? trimmed : fallback;
+}
+
+export function sanitizeCssFontSize(value: unknown, fallback = "20px"): string {
+  const trimmed = String(value ?? "").trim();
+  return SAFE_CSS_FONT_SIZE.test(trimmed) ? trimmed : fallback;
+}
+
 export const colorSchema = $markSchema("colophonColor", () => ({
   attrs: { color: { default: "#c0392b", validate: "string" } },
   parseDOM: [
     {
       tag: "span[data-color]",
-      getAttrs: (dom: HTMLElement) => ({ color: dom.getAttribute("data-color") || "#c0392b" }),
+      getAttrs: (dom: HTMLElement) => ({ color: sanitizeCssColor(dom.getAttribute("data-color")) }),
     },
     {
       style: "color",
-      getAttrs: (value: string) => ({ color: value || "#c0392b" }),
+      getAttrs: (value: string) => ({ color: sanitizeCssColor(value) }),
     },
   ],
-  toDOM: (mark: any) => ["span", { style: `color:${String(mark.attrs.color || "").replace(/[;}"<>]/g, "")}` }, 0],
+  toDOM: (mark: any) => ["span", { style: `color:${sanitizeCssColor(mark.attrs.color)}` }, 0],
   parseMarkdown: {
     match: (node: { type: string }) => node.type === "colophonColor",
     runner: (state: any, node: any, markType: any) => {
-      state.openMark(markType, { color: node.color || "#c0392b" });
+      state.openMark(markType, { color: sanitizeCssColor(node.color) });
       state.next(node.children);
       state.closeMark(markType);
     },
@@ -103,7 +118,7 @@ export const colorSchema = $markSchema("colophonColor", () => ({
   toMarkdown: {
     match: (mark: any) => mark.type.name === "colophonColor",
     runner: (state: any, mark: any) => {
-      state.withMark(mark, "colophonColor", undefined, { color: mark.attrs.color });
+      state.withMark(mark, "colophonColor", undefined, { color: sanitizeCssColor(mark.attrs.color) });
     },
   },
 }));
@@ -113,18 +128,18 @@ export const fontSizeSchema = $markSchema("colophonFontSize", () => ({
   parseDOM: [
     {
       tag: "span[data-font-size]",
-      getAttrs: (dom: HTMLElement) => ({ size: dom.getAttribute("data-font-size") || "20px" }),
+      getAttrs: (dom: HTMLElement) => ({ size: sanitizeCssFontSize(dom.getAttribute("data-font-size")) }),
     },
     {
       style: "font-size",
-      getAttrs: (value: string) => ({ size: value || "20px" }),
+      getAttrs: (value: string) => ({ size: sanitizeCssFontSize(value) }),
     },
   ],
-  toDOM: (mark: any) => ["span", { style: `font-size:${String(mark.attrs.size || "").replace(/[;}"<>]/g, "")}` }, 0],
+  toDOM: (mark: any) => ["span", { style: `font-size:${sanitizeCssFontSize(mark.attrs.size)}` }, 0],
   parseMarkdown: {
     match: (node: { type: string }) => node.type === "colophonFontSize",
     runner: (state: any, node: any, markType: any) => {
-      state.openMark(markType, { size: node.size || "20px" });
+      state.openMark(markType, { size: sanitizeCssFontSize(node.size) });
       state.next(node.children);
       state.closeMark(markType);
     },
@@ -132,7 +147,7 @@ export const fontSizeSchema = $markSchema("colophonFontSize", () => ({
   toMarkdown: {
     match: (mark: any) => mark.type.name === "colophonFontSize",
     runner: (state: any, mark: any) => {
-      state.withMark(mark, "colophonFontSize", undefined, { size: mark.attrs.size });
+      state.withMark(mark, "colophonFontSize", undefined, { size: sanitizeCssFontSize(mark.attrs.size) });
     },
   },
 }));

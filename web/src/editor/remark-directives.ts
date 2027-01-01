@@ -361,9 +361,17 @@ export const colophonStringifyHandlers: Record<string, (node: AnyNode, parent: A
     return `<mark>${containerPhrasing(node, state, info)}</mark>`;
   },
   colophonColor(node, _parent, state, info) {
-    return `<span style="color:${escapeDirectiveAttr(node.color).replace(/"/g, "&quot;")}">${containerPhrasing(node, state, info)}</span>`;
+    const raw = String(node.color ?? "").trim();
+    const safe = /^(?:#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}(?:deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-z]{3,20})$/i.test(raw)
+      ? raw
+      : "#c0392b";
+    return `<span style="color:${safe}">${containerPhrasing(node, state, info)}</span>`;
   },
   colophonFontSize(node, _parent, state, info) {
-    return `<span style="font-size:${escapeDirectiveAttr(node.size).replace(/"/g, "&quot;")}">${containerPhrasing(node, state, info)}</span>`;
+    const raw = String(node.size ?? "").trim();
+    const safe = /^(?:\d{1,3}(?:\.\d{1,2})?(?:px|rem|em|%)|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)$/i.test(raw)
+      ? raw
+      : "20px";
+    return `<span style="font-size:${safe}">${containerPhrasing(node, state, info)}</span>`;
   },
 };

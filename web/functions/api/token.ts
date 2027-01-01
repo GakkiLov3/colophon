@@ -108,6 +108,9 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   if (typeof code !== "string" || code.length === 0 || code.length > 512) {
     return json({ error: "missing_code" }, 400);
   }
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+    return json({ error: "oauth_unavailable" }, 503);
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
@@ -155,4 +158,11 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     scope: data.scope,
     token_type: data.token_type,
   });
+};
+
+export const onRequest = async (context: { request: Request; env: Env }): Promise<Response> => {
+  if (context.request.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  }
+  return onRequestPost(context);
 };

@@ -87,7 +87,20 @@ function NoteMarkdown({ markdown }: { markdown: string }) {
   if (html === null) {
     return <p className="note-card__body note-card__body--plain">{markdown}</p>;
   }
-  return <div className="md-preview note-card__body" dangerouslySetInnerHTML={{ __html: html }} />;
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = (event.target as HTMLElement | null)?.closest?.("button[data-copy-code]") as HTMLButtonElement | null;
+    if (!target) return;
+    const code = target.closest(".md-code")?.querySelector("pre > code")?.textContent ?? "";
+    if (!code) return;
+    void navigator.clipboard?.writeText(code).then(() => {
+      const original = target.textContent;
+      target.textContent = t("editor.copied");
+      setTimeout(() => {
+        target.textContent = original;
+      }, 1500);
+    }).catch(() => undefined);
+  };
+  return <div className="md-preview note-card__body" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function Notes({ app, slug, go }: Props) {

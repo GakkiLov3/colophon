@@ -1,5 +1,5 @@
 /**
- * 访问统计走学生自己的 GoatCounter：我们只存只读 key 到 sessionStorage，
+ * 访问统计走用户自己的 GoatCounter：我们只存只读 key 到 sessionStorage，
  * 请求从浏览器直连，服务端不接触、不落库。
  */
 export interface SiteStats {
@@ -70,6 +70,7 @@ async function get(code: string, key: string, start?: string): Promise<number | 
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) return null;
   return totalOf(await response.json());

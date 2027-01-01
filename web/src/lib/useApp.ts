@@ -507,7 +507,6 @@ export function useApp(): AppApi {
   }, []);
 
   const fail = useCallback((e: unknown) => {
-    (globalThis as unknown as { __lastError?: unknown }).__lastError = e;
     console.error("[colophon]", e);
     if (e instanceof CoreError) setError(e.message);
     else if (e instanceof Error) setError(e.message);
@@ -845,7 +844,7 @@ export function useApp(): AppApi {
   }, [boot]);
 
   const ensureThemes = useCallback(async () => {
-    if ((themes.length > 0 && themeCapabilitiesLoaded) || !onlineRef.current) return;
+    if ((themes.length > 0 && themeCapabilitiesLoaded) || !onlineRef.current || !ghRef.current) return;
     setThemesLoading(true);
     setThemesError(false);
     try {
@@ -901,7 +900,7 @@ export function useApp(): AppApi {
   }, [releaseOwnedLease, cancelPendingConflict, setLock, broadcast, tabId]);
 
   const refresh = useCallback(async () => {
-    if (!site) return;
+    if (!site || busyRef.current !== "") return;
     if (!requireOnline("refresh")) return;
     setBusy("refresh");
     try {
@@ -1009,7 +1008,7 @@ export function useApp(): AppApi {
   );
 
   const startSetup = useCallback(async () => {
-    if (!user) return;
+    if (!user || busyRef.current !== "") return;
     if (!requireOnline("createSite")) return;
     setBusy("setup");
     setError(null);
@@ -1509,7 +1508,15 @@ export function useApp(): AppApi {
       }
       if (poll.stage === "done") {
         setTimeout(() => {
-          if (progressRef.current?.stage === "done") announceProgress(null, target);
+          const cur = siteRef.current;
+          if (
+            cur &&
+            cur.owner.toLowerCase() === target.owner.toLowerCase() &&
+            cur.repo.toLowerCase() === target.repo.toLowerCase() &&
+            progressRef.current?.stage === "done"
+          ) {
+            announceProgress(null, target);
+          }
         }, 6000);
       }
     },
@@ -1518,7 +1525,7 @@ export function useApp(): AppApi {
 
   const switchTheme = useCallback(
     async (themeId: string): Promise<boolean> => {
-      if (!site) return false;
+      if (!site || busyRef.current !== "") return false;
       if (!requireOnline("switchTheme")) return false;
       const target = site;
       if (!ownsActiveLease(target)) return false;
@@ -1528,7 +1535,7 @@ export function useApp(): AppApi {
       setNotice(null);
       try {
         // 小笺草稿保护：任何换主题 / 更新主题文件都会清理待发布草稿；
-        // 只要还有未发布的小笺改动就先拦截，要求学生先发布或在小笺页放弃。
+        // 只要还有未发布的小笺改动就先拦截，要求用户先发布或在小笺页放弃。
         const pendingNoteDrafts = pendingNoteSlugs(pendingRef.current, manifestNotesDir(target.manifest));
         if (pendingNoteDrafts.size > 0) {
           setError(t("notes.switchBlocked", { n: pendingNoteDrafts.size }));
@@ -1618,6 +1625,10 @@ export function useApp(): AppApi {
     if (!site || busyRef.current !== "") return null;
     if (!requireOnline("upload")) return null;
     if (!ownsActiveLease(site)) return null;
+    if (file.size > 5 * 1024 * 1024) {
+      fail(new CoreError("invalid_input", "图片太大了，控制在 5MB 以内。"));
+      return null;
+    }
     setBusy("upload");
     setError(null);
     try {
@@ -2058,7 +2069,7 @@ export function useApp(): AppApi {
         setError(message);
         return { ok: false, error: message };
       }
-      if (rollbackBusyRef.current) {
+      if (rollbackBusyRef.current || busyRef.current !== "") {
         const message = t("recovery.busy");
         setError(message);
         return { ok: false, error: message };
@@ -2176,7 +2187,15 @@ export function useApp(): AppApi {
         await loadHistory().catch(() => {});
         if (finalStage === "done") {
           setTimeout(() => {
-            if (progressRef.current?.stage === "done") announceProgress(null, target);
+            const cur = siteRef.current;
+            if (
+              cur &&
+              cur.owner.toLowerCase() === target.owner.toLowerCase() &&
+              cur.repo.toLowerCase() === target.repo.toLowerCase() &&
+              progressRef.current?.stage === "done"
+            ) {
+              announceProgress(null, target);
+            }
           }, 6000);
         } else if (finalStage !== "failed") {
           // 避免 no_run / poll_error / 超时 / cancelled 时底部进度条永久卡住
@@ -2266,11 +2285,20 @@ export function useApp(): AppApi {
     let failures = 0;
     let seenActive = false;
     const startedAt = Date.now();
+    const deadline = startedAt + 6 * 60 * 1000;
     const stop = () => {
       setRetryWatch((current) => (current === watch ? null : current));
     };
     const poll = async () => {
       if (!alive) return;
+      if (Date.now() >= deadline) {
+        if (progressRef.current?.run?.id === watch.runId) {
+          announceProgress(null, target);
+          setNotice(t("recovery.retryError.network"));
+        }
+        stop();
+        return;
+      }
       const gh = ghRef.current;
       if (!gh) return;
       if (!onlineRef.current || !getToken()) {

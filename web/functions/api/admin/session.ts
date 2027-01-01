@@ -9,6 +9,7 @@
 import {
   ADMIN_SESSION_MAX_AGE_SECONDS,
   adminGithubId,
+  adminSessionSecret,
   clearAdminSessionCookie,
   createAdminSessionCookie,
   exchangeOAuthCode,
@@ -75,7 +76,7 @@ async function handleSession(request: Request, env: AdminSessionEnv): Promise<Re
   if (!code || code.length > 512) return jsonResponse({ error: "missing_code" }, 400);
 
   const adminId = adminGithubId(env);
-  if (!adminId || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.STATS_HASH_SECRET) {
+  if (!adminId || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !adminSessionSecret(env)) {
     return jsonResponse({ error: "admin_unavailable" }, 503);
   }
 

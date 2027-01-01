@@ -18,9 +18,6 @@ import {
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_PRUNE_LIMIT = 50;
 export const RATE_LIMIT_PRUNE_MAX_LIMIT = 500;
-// Deterministic salt for local/test environments without STATS_HASH_SECRET.
-// Production must set a high-entropy STATS_HASH_SECRET (see docs/platform-stats.md).
-export const RATE_LIMIT_DEV_FALLBACK_SECRET = "colophon-rate-limit-dev-fallback";
 // Roughly 1/32 of window-resetting buckets trigger a bounded lazy cleanup.
 const RATE_LIMIT_PRUNE_SAMPLE = 32;
 
@@ -103,15 +100,16 @@ export async function pruneExpiredRateLimitBuckets(
   return Number(result.meta?.changes ?? 0);
 }
 
-function shouldPruneRateLimitBucket(bucket: string): boolean {
+function shouldPruneRateLimitBucket(bucket: string, windowStart: number, windowMs: number): boolean {
   const sample = Number.parseInt(bucket.slice(-2), 16);
-  return Number.isFinite(sample) && sample % RATE_LIMIT_PRUNE_SAMPLE === 0;
+  const windowIndex = Math.floor(windowStart / Math.max(1, windowMs));
+  return Number.isFinite(sample) && ((sample + windowIndex) >>> 0) % RATE_LIMIT_PRUNE_SAMPLE === 0;
 }
 
 /**
  * Checks and increments the shared fixed-window counter for one endpoint/client.
  * Callers should run their per-isolate limiter first as the cheap fast path.
- * - D1 missing or failing -> isolate fallback limiter (never throws).
+ * - D1 or STATS_HASH_SECRET missing, or D1 failing -> isolate fallback limiter (never writes weakly salted IP hashes to D1).
  * - `retryAfter` is seconds until the current fixed window ends when limited.
  */
 export async function checkSharedRateLimit(
@@ -121,11 +119,11 @@ export async function checkSharedRateLimit(
   const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
   const now = options.now ?? Date.now();
   const db = env.STATS_DB;
-  if (!db) {
+  const secret = env.STATS_HASH_SECRET?.trim() ?? "";
+  if (!db || !secret) {
     return { retryAfter: checkFallback(options, windowMs, now) };
   }
   try {
-    const secret = env.STATS_HASH_SECRET || RATE_LIMIT_DEV_FALLBACK_SECRET;
     const bucket = await rateLimitBucketKey(secret, options.endpoint, options.clientKey);
     const windowStart = Math.floor(now / windowMs) * windowMs;
     const result = await db
@@ -144,7 +142,7 @@ export async function checkSharedRateLimit(
         retryAfter: Math.max(1, Math.ceil((rowWindowStart + windowMs - now) / 1000)),
       };
     }
-    if (count === 1 && shouldPruneRateLimitBucket(bucket)) {
+    if (count === 1 && shouldPruneRateLimitBucket(bucket, rowWindowStart, windowMs)) {
       try {
         await pruneExpiredRateLimitBuckets(db, now, RATE_LIMIT_PRUNE_LIMIT, windowMs);
       } catch {

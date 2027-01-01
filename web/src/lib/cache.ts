@@ -127,11 +127,10 @@ export function clearCache(owner: string, repo: string): void {
 
 export function clearAllCache(): void {
   try {
-    const prefix = `colophon.state.v${VERSION}.`;
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(prefix)) keys.push(k);
+      if (k && /^colophon\.state\.v\d+\./.test(k)) keys.push(k);
     }
     for (const k of keys) localStorage.removeItem(k);
   } catch {

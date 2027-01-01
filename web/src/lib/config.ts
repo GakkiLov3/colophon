@@ -7,7 +7,7 @@ export function userSiteRepo(login: string): string {
   return `${login}.github.io`;
 }
 
-/** 学生点「报告这个问题」时，issue 发到这个仓库（公开仓库，public_repo 够用） */
+/** 用户点「报告这个问题」时，issue 发到这个仓库（公开仓库，public_repo 够用） */
 export const ISSUE_REPO = { owner: "GakkiLov3", repo: "colophon" };
 
 /** 安全、隐私、账号与删站等敏感问题的私密报告入口 */

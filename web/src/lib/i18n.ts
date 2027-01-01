@@ -253,6 +253,7 @@ const dict = {
   "editor.githubRepo": ["仓库（owner/repo）", "Repository (owner/repo)"],
   "editor.spoiler": ["剧透（悬停显示）", "Spoiler (reveal on hover)"],
   "editor.copy": ["复制", "Copy"],
+  "editor.copied": ["已复制", "Copied"],
   "editor.copyCode": ["复制代码", "Copy code"],
   "editor.h1": ["一级标题", "Heading 1"],
   "editor.h2": ["二级标题", "Heading 2"],

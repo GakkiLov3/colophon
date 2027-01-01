@@ -81,7 +81,7 @@ export interface EditorImageContext {
 
 /**
  * Resolve a Markdown image path for display inside the Studio (which lives on a
- * different origin than the student's published site). The stored Markdown path
+ * different origin than the user's published site). The stored Markdown path
  * stays untouched.
  */
 export function resolveEditorImageSrc(src: string, context: EditorImageContext | null | undefined): string {

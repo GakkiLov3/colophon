@@ -633,12 +633,12 @@
             if (response.status === 403) {
               setAuthStatus("");
               setAuthError(t("errorForbidden"));
-              return false;
+              return true;
             }
             if (!response.ok) {
               setAuthStatus("");
               setAuthError(t("errorNetwork"));
-              return false;
+              return true;
             }
             setAuthStatus("");
             load(30, true);

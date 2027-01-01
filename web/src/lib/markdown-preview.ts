@@ -224,6 +224,10 @@ function installIframeHook(DOMPurify: typeof import("dompurify")["default"]): vo
   if (iframeHookInstalled) return;
   iframeHookInstalled = true;
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
+      node.setAttribute("rel", "noopener noreferrer");
+      return;
+    }
     if (node.tagName !== "IFRAME") return;
     node.removeAttribute("srcdoc");
     const src = node.getAttribute("src") ?? "";

@@ -30,6 +30,7 @@
       (function () {
         var search = location.search;
         if (/(^|[?&])(code|error)=/.test(search)) {
+          window.__colophonRedirecting = true;
           var oauthState = "";
           try { oauthState = new URLSearchParams(search).get("state") || ""; } catch (e) {}
           if (oauthState.indexOf("admin.") === 0) {
@@ -40,6 +41,7 @@
           return;
         }
         if (location.hash.indexOf("#/") === 0) {
+          window.__colophonRedirecting = true;
           location.replace("/app/" + location.hash);
           return;
         }
@@ -1502,7 +1504,7 @@
           heroMeta.innerHTML = heroCopy[lang][heroTheme];
         }
         function setHeroTheme(theme) {
-          if (!heroStage || !heroUrls[theme]) return;
+          if (!heroStage || !Object.prototype.hasOwnProperty.call(heroUrls, theme)) return;
           heroTheme = theme;
           heroStage.dataset.theme = theme;
           heroButtons.forEach(function (button) {
@@ -1554,6 +1556,7 @@
         // 匿名访问统计：仅生产域名、仅页面加载一次；不阻塞渲染，失败静默。
         (function () {
           try {
+            if (window.__colophonRedirecting) return;
             if (location.hostname !== "colophonapp.pages.dev") return;
             if (navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || navigator.globalPrivacyControl === true) return;
             // GoatCounter（仅生产域名）：提供来源、设备、地域等补充维度；DNT/GPC 时不加载。

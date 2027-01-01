@@ -101,3 +101,40 @@ test("public entry points link to privacy and terms and SECURITY.md points to pr
   assert.match(security, /best-effort/);
   assert.ok(security.includes(`\`${APP_VERSION}\``), "SECURITY.md supported version matches APP_VERSION");
 });
+
+test("every colophon.* browser storage key used in web code is disclosed in privacy/index.html", async () => {
+  const { readdirSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const privacy = read("../public/privacy/index.html");
+  const scanFiles = [path.join(webRoot, "index.html"), path.join(webRoot, "admin/stats/index.html")];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) scanFiles.push(full);
+    }
+  };
+  walk(path.join(webRoot, "src"));
+  const foundKeys = new Set<string>();
+  const keyRe = /["'`](colophon\.[a-zA-Z0-9._-]+)/g;
+  for (const file of scanFiles) {
+    const content = readFileSync(file, "utf8");
+    for (const match of content.matchAll(keyRe)) {
+      const key = match[1] ?? "";
+      // Ignore BroadcastChannel names not used as storage keys
+      if (key === "colophon.sync" || key === "colophon.studio.v1") continue;
+      // Normalize dynamic version/suffix prefixes (e.g. colophon.state.v3. -> colophon.state.v)
+      const normalized = key.replace(/\.v\d+\.$/, ".v").replace(/\.$/, "");
+      foundKeys.add(normalized);
+    }
+  }
+  assert.ok(foundKeys.size >= 10, `expected >=10 colophon.* storage keys, found ${foundKeys.size}`);
+  for (const key of foundKeys) {
+    assert.ok(
+      privacy.includes(key),
+      `storage key "${key}" used in web code is not disclosed in web/public/privacy/index.html`,
+    );
+  }
+});

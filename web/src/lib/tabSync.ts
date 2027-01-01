@@ -78,12 +78,16 @@ export function isLeaseRecord(value: unknown): value is LeaseRecord {
 // 存储被禁用或配额满时退回本标签页内存租约：不能因为写不进 localStorage 就把自己永久锁在 claiming 状态。
 const memoryLeaseRaw = new Map<string, string>();
 function leaseReadRaw(key: string): string | null {
-  if (memoryLeaseRaw.has(key)) return memoryLeaseRaw.get(key) ?? null;
   try {
-    return localStorage.getItem(key);
+    const stored = localStorage.getItem(key);
+    if (stored !== null) {
+      memoryLeaseRaw.delete(key);
+      return stored;
+    }
   } catch {
-    return null;
+    // fall back to in-memory copy when storage is unreadable
   }
+  return memoryLeaseRaw.get(key) ?? null;
 }
 function leaseWriteRaw(key: string, value: string): void {
   try {

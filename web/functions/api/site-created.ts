@@ -26,6 +26,10 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   if (request.method !== "POST") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "POST" });
   }
+  if (request.headers.get("Origin") !== null && !sameOrigin(request)) {
+    return jsonResponse({ error: "origin_not_allowed" }, 403);
+  }
+  if (!isJsonRequest(request)) return jsonResponse({ error: "invalid_content_type" }, 415);
   const client = clientKey(request);
   const retryAfter = limiter.check(client);
   if (retryAfter !== null) {
@@ -40,7 +44,6 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   if (shared.retryAfter !== null) {
     return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(shared.retryAfter) });
   }
-  if (!isJsonRequest(request)) return jsonResponse({ error: "invalid_content_type" }, 415);
 
   const body = await readJsonBody(request, MAX_SITE_CREATED_BODY_BYTES);
   if (!body.ok) return body.response;

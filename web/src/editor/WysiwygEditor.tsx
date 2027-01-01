@@ -30,7 +30,7 @@ export interface WysiwygEditorProps {
   onUpload?: (file: File, context?: UploadContext) => Promise<string | null>;
   uploadContext?: UploadContext;
   placeholder?: string;
-  /** Current student site; used only to resolve `/uploads/...` image display URLs in the Studio. */
+  /** Current user site; used only to resolve `/uploads/...` image display URLs in the Studio. */
   site?: Pick<Site, "owner" | "repo" | "branch" | "url"> | null;
 }
 
@@ -714,7 +714,7 @@ export function WysiwygEditor({ value, onChange, onUpload, uploadContext, placeh
           </button>
         </div>
         <Suspense fallback={<div className="md-loading">{t("editor.loadingEditor")}</div>}>
-          <LazySourceEditor value={value} onChange={onChange} onUpload={sourceUpload} placeholder={placeholder} hideMarkers={false} />
+          <LazySourceEditor value={value} onChange={onChange} onUpload={sourceUpload} placeholder={placeholder} />
         </Suspense>
       </div>
     );

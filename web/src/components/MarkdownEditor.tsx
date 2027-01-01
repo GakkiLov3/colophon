@@ -14,8 +14,6 @@ import { history } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, placeholder as placeholderExt } from "@codemirror/view";
-import { Compartment } from "@codemirror/state";
-import { hideMarkersExtension } from "./editor-decorations";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { findTableAt, serializeTable, type TableModel } from "@colophon/core";
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
@@ -50,11 +48,7 @@ interface Props {
   placeholder?: string;
   /** 每次光标移动或文档变化都会回调，用来决定工具栏显示什么 */
   onContext?: (context: EditorContext) => void;
-  /** 是否把 ### ** 这类标记藏起来 */
-  hideMarkers?: boolean;
 }
-
-const markerHiding = new Compartment();
 
 const theme = EditorView.theme({
   "&": {
@@ -81,7 +75,7 @@ const theme = EditorView.theme({
 });
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function MarkdownEditor(
-  { value, onChange, onUpload, placeholder, onContext, hideMarkers = true },
+  { value, onChange, onUpload, placeholder, onContext },
   ref,
 ) {
   const host = useRef<HTMLDivElement | null>(null);
@@ -125,7 +119,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": t("editor.body"), "aria-multiline": "true" }),
           theme,
-          markerHiding.of(hideMarkers ? [hideMarkersExtension] : []),
           keymap.of([
             ...defaultKeymap,
             indentWithTab,
@@ -196,13 +189,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     // 只挂载一次：value 的后续变化由下面那个 effect 处理
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // 打开/关闭"隐藏标记"时只换装饰层，文档一个字都不动
-  useEffect(() => {
-    view.current?.dispatch({
-      effects: markerHiding.reconfigure(hideMarkers ? [hideMarkersExtension] : []),
-    });
-  }, [hideMarkers]);
 
   // 外部值变（例如切到别的文章、切换到阅读模式再回来）时同步，但不打断用户正在输入的选区
   useEffect(() => {

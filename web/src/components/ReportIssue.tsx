@@ -15,7 +15,7 @@ interface Props {
   compact?: boolean;
 }
 
-/** 失败时的「报告这个问题」：先给预览，学生确认后才用他自己的账号开 issue */
+/** 失败时的「报告这个问题」：先给预览，用户确认后才用自己的账号开 issue */
 export function ReportIssue({ app, site, run, jobs, compact }: Props) {
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState("");

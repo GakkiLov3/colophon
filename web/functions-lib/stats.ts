@@ -29,6 +29,7 @@ export interface D1DatabaseLike {
 export interface StatsEnv {
   STATS_DB?: D1DatabaseLike;
   STATS_HASH_SECRET?: string;
+  STATS_ADMIN_SESSION_SECRET?: string;
   STATS_ADMIN_TOKEN?: string;
   STATS_ADMIN_GITHUB_ID?: string;
   GOATCOUNTER_API_TOKEN?: string;

@@ -423,6 +423,7 @@ function PreviewFrame({ url, title }: { url: string; title: string }) {
         src={url}
         title={title}
         loading="lazy"
+        referrerPolicy="no-referrer"
         style={{ width: 1280, height: 760, transform: `scale(${scale})` }}
       />
     </div>

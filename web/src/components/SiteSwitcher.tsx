@@ -144,7 +144,7 @@ export function SiteSwitcher({ app, site }: { app: AppApi; site: Site }) {
             {loading && <p className="site-menu__empty">{t("sites.loading")}</p>}
             {!loading && loadError && (
               <p className="site-menu__empty" role="alert">
-                {switching ? t("sites.switchFailed") : t("sites.error")}
+                {t("sites.error")}
               </p>
             )}
             {!loading && !loadError && sites.length === 0 && <p className="site-menu__empty">{t("sites.empty")}</p>}

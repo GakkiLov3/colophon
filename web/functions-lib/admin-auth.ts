@@ -15,7 +15,12 @@ export const ADMIN_SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
 export const ADMIN_OAUTH_SCOPE = "read:user";
 export const ADMIN_STATE_PREFIX = "admin.";
 
-export type AdminAuthEnv = Pick<StatsEnv, "STATS_HASH_SECRET" | "STATS_ADMIN_GITHUB_ID">;
+export type AdminAuthEnv = Pick<StatsEnv, "STATS_HASH_SECRET" | "STATS_ADMIN_SESSION_SECRET" | "STATS_ADMIN_GITHUB_ID">;
+
+/** Resolve the admin session signing secret; dedicated secret takes precedence so revocation does not reset analytics hashes. */
+export function adminSessionSecret(env: Pick<StatsEnv, "STATS_HASH_SECRET" | "STATS_ADMIN_SESSION_SECRET">): string {
+  return (env.STATS_ADMIN_SESSION_SECRET ?? "").trim() || (env.STATS_HASH_SECRET ?? "").trim();
+}
 
 /** Parse the configured single admin GitHub numeric id; invalid/missing fails closed. */
 export function adminGithubId(env: Pick<StatsEnv, "STATS_ADMIN_GITHUB_ID">): number | null {
@@ -45,14 +50,15 @@ export async function verifyAdminSessionValue(
   value: string | null,
   nowMs: number = Date.now(),
 ): Promise<boolean> {
-  if (!value || !env.STATS_HASH_SECRET) return false;
+  const secret = adminSessionSecret(env);
+  if (!value || !secret) return false;
   const adminId = adminGithubId(env);
   if (adminId === null) return false;
   const match = /^v1\.(\d+)\.([0-9a-f]{64})$/.exec(value);
   if (!match) return false;
   const expiresAt = Number(match[1]);
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(nowMs / 1000)) return false;
-  const expected = await sessionSignature(env.STATS_HASH_SECRET, adminId, expiresAt);
+  const expected = await sessionSignature(secret, adminId, expiresAt);
   return constantTimeEqual(match[2] ?? "", expected);
 }
 
@@ -85,8 +91,9 @@ export async function createAdminSessionCookie(
   adminId: number,
   nowMs: number = Date.now(),
 ): Promise<string> {
-  if (!env.STATS_HASH_SECRET) throw new Error("admin_unavailable");
-  const { value } = await createAdminSessionValue(env.STATS_HASH_SECRET, adminId, nowMs);
+  const secret = adminSessionSecret(env);
+  if (!secret) throw new Error("admin_unavailable");
+  const { value } = await createAdminSessionValue(secret, adminId, nowMs);
   return adminSessionCookie(request, value, ADMIN_SESSION_MAX_AGE_SECONDS);
 }
 

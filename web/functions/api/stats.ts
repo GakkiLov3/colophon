@@ -10,7 +10,7 @@ import {
   type PagesContext,
 } from "../../functions-lib/stats.ts";
 import { RATE_LIMIT_WINDOW_MS, checkSharedRateLimit } from "../../functions-lib/rate-limit.ts";
-import { adminGithubId, verifyAdminRequestSession } from "../../functions-lib/admin-auth.ts";
+import { adminGithubId, adminSessionSecret, verifyAdminRequestSession } from "../../functions-lib/admin-auth.ts";
 
 // Per-isolate fast path; limiting runs before bearer-token auth to slow guessing.
 // The D1 shared limiter below enforces the same threshold across isolates.
@@ -42,7 +42,7 @@ async function handleStats({ request, env }: PagesContext): Promise<Response> {
   if (shared.retryAfter !== null) {
     return jsonResponse({ error: "rate_limited" }, 429, { "Retry-After": String(shared.retryAfter) });
   }
-  const adminSessionConfigured = Boolean(env.STATS_HASH_SECRET && adminGithubId(env) !== null);
+  const adminSessionConfigured = Boolean(adminSessionSecret(env) && adminGithubId(env) !== null);
   if (!env.STATS_DB || (!env.STATS_ADMIN_TOKEN && !adminSessionConfigured)) {
     return jsonResponse({ error: "stats_unavailable" }, 503);
   }

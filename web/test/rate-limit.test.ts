@@ -8,7 +8,6 @@ import { onRequest as onStats } from "../functions/api/stats.ts";
 import { onRequestPost as onToken } from "../functions/api/token.ts";
 import {
   PRUNE_RATE_LIMIT_BUCKETS_SQL,
-  RATE_LIMIT_DEV_FALLBACK_SECRET,
   RATE_LIMIT_UPSERT_SQL,
   RATE_LIMIT_WINDOW_MS,
   checkSharedRateLimit,
@@ -400,7 +399,7 @@ test("D1 failures degrade to the isolate limiter without failing requests or tok
   });
 });
 
-test("shared limiter runs deterministically without STATS_HASH_SECRET for test / dev environments", async () => {
+test("shared limiter falls back to in-memory isolate limiter without writing weakly salted hashes to D1 when STATS_HASH_SECRET is missing", async () => {
   const db = makeD1();
   const ip = "198.51.100.85";
   const env = { STATS_DB: db };
@@ -417,12 +416,7 @@ test("shared limiter runs deterministically without STATS_HASH_SECRET for test /
     max: 1,
     now: FIXED_NOW,
   });
-  assert.equal(second.retryAfter, 30);
+  assert.equal(second.retryAfter, 60);
   const rows = db.raw.prepare("SELECT bucket FROM rate_limit_buckets").all() as { bucket: string }[];
-  assert.equal(
-    rows[0]?.bucket,
-    await rateLimitBucketKey(RATE_LIMIT_DEV_FALLBACK_SECRET, "no-secret-unit", ip),
-  );
-  assert.match(rows[0]?.bucket ?? "", /^[0-9a-f]{64}$/);
-  assert.equal(JSON.stringify(rows).includes(ip), false);
+  assert.equal(rows.length, 0);
 });
