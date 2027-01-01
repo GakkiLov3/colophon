@@ -148,8 +148,8 @@ async function commitOnce(
   const base = repoApiPath(target.owner, target.repo);
   const refPath = encodeRefPath(target.branch);
 
-  const ref = await gh.request<RefResponse>("GET", `${base}/git/ref/heads/${refPath}`);
-  const parentSha = ref.object.sha;
+  const ref = await gh.request<RefResponse | null>("GET", `${base}/git/ref/heads/${refPath}`);
+  const parentSha = ref?.object?.sha;
   if (!parentSha) throw new CoreError("unknown", "读不到仓库当前版本，请稍后重试。");
   if (expectedParentSha && parentSha !== expectedParentSha) {
     const localPaths = [...new Set(changes.map((change) => change.path))].sort();
@@ -159,7 +159,9 @@ async function commitOnce(
       { details: { expectedParentSha, parentSha, localPaths } },
     );
   }
-  const parent = await gh.request<CommitResponse>("GET", `${base}/git/commits/${parentSha}`);
+  const parent = await gh.request<CommitResponse | null>("GET", `${base}/git/commits/${parentSha}`);
+  const baseTreeSha = parent?.tree?.sha;
+  if (!baseTreeSha) throw new CoreError("unknown", "读不到父提交目录树，请稍后重试。");
 
   interface TreeEntry {
     path: string;
@@ -191,23 +193,26 @@ async function commitOnce(
     }
   }
   for (const binary of binaryBlobs) {
-    const blob = await gh.request<{ sha: string }>("POST", `${base}/git/blobs`, {
+    const blob = await gh.request<{ sha?: string } | null>("POST", `${base}/git/blobs`, {
       content: binary.base64.replace(/\s+/g, ""),
       encoding: "base64",
     });
+    if (!blob?.sha) throw new CoreError("unknown", "创建二进制文件对象失败，请稍后重试。");
     entries[binary.index] = { path: binary.path, mode: "100644", type: "blob", sha: blob.sha };
   }
 
-  const tree = await gh.request<TreeResponse>("POST", `${base}/git/trees`, {
-    base_tree: parent.tree.sha,
+  const tree = await gh.request<TreeResponse | null>("POST", `${base}/git/trees`, {
+    base_tree: baseTreeSha,
     tree: entries,
   });
+  if (!tree?.sha) throw new CoreError("unknown", "创建目录树失败，请稍后重试。");
 
-  const commit = await gh.request<CommitResponse>("POST", `${base}/git/commits`, {
+  const commit = await gh.request<CommitResponse | null>("POST", `${base}/git/commits`, {
     message,
     tree: tree.sha,
     parents: [parentSha],
   });
+  if (!commit?.sha) throw new CoreError("unknown", "创建提交失败，请稍后重试。");
 
   try {
     await gh.request("PATCH", `${base}/git/refs/heads/${refPath}`, {
@@ -425,11 +430,17 @@ function matchesImageMagic(ext: string, binary: string): boolean {
   }
   if (lower === "avif") {
     if (binary.length < 16 || ascii(4, 4) !== "ftyp") return false;
-    const boxSize = (byte(0) << 24) | (byte(1) << 16) | (byte(2) << 8) | byte(3);
-    const end = Math.min(binary.length, boxSize >= 16 ? boxSize : binary.length);
-    const brands: string[] = [ascii(8, 4)];
-    for (let offset = 16; offset + 4 <= end; offset += 4) brands.push(ascii(offset, 4));
-    return brands.some((item) => item === "avif" || item === "avis");
+    const boxSize = ((byte(0) << 24) | (byte(1) << 16) | (byte(2) << 8) | byte(3)) >>> 0;
+    if (boxSize < 16 || boxSize > Math.min(binary.length, 4096) || (boxSize - 16) % 4 !== 0) {
+      return false;
+    }
+    const major = ascii(8, 4);
+    if (major === "avif" || major === "avis") return true;
+    for (let offset = 16; offset + 4 <= boxSize; offset += 4) {
+      const brand = ascii(offset, 4);
+      if (brand === "avif" || brand === "avis") return true;
+    }
+    return false;
   }
   return false;
 }

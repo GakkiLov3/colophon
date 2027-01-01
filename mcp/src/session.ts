@@ -584,13 +584,24 @@ export interface PublicIssue {
   hint?: string;
 }
 
+function sanitizeRepoPathText(text: string): string {
+  return text
+    .replace(/(?:^|[\s「（(])(?:src\/content\/(?:posts|projects|notes|blog)\/[^\s，。；：）」)]+|src\/data\/(?:site|profile)\.json|\.colophon\/[^\s，。；：）」)]+|public\/uploads\/[^\s，。；：）」)]+)/g, (match) => {
+      const lead = /^[\s「（(]/.test(match) ? match[0]! : "";
+      if (match.includes("site.json")) return `${lead}站点设置`;
+      if (match.includes("profile.json")) return `${lead}个人资料`;
+      return `${lead}目标文件`;
+    })
+    .trim();
+}
+
 /** 把 core 校验结果转换成面向 Agent 的结构化错误，不暴露仓库原始文件路径。 */
 export function publicIssue(issue: Issue): PublicIssue {
   const base = {
     level: issue.level,
     code: issue.code,
-    message: issue.message,
-    ...(issue.hint ? { hint: issue.hint } : {}),
+    message: sanitizeRepoPathText(issue.message),
+    ...(issue.hint ? { hint: sanitizeRepoPathText(issue.hint) } : {}),
   };
   const md = issue.path.match(/^(posts|projects|notes)\/(.+?)\.md(?:#(.*))?$/);
   if (md) {
@@ -1273,15 +1284,11 @@ export class AgentSession {
         `当前有 ${siteId(this.pending.site)} 的暂存改动，请先 publish 或 discard_changes，再操作其他站点。`,
       );
     }
-    if (this.pending && this.pending.key === key) {
-      // 由调用方结合 fresh head 检查；这里仅占位保持流程清晰。
-    }
   }
 
   private async ensurePendingForMutation(
     gh: GitHub,
     target: string | undefined,
-    allowIfStale = false,
   ): Promise<{ pending: PendingSession; state: SiteState; site: Site }> {
     const site = await this.resolveSite(gh, target);
     const key = siteKey(site);
@@ -1289,7 +1296,7 @@ export class AgentSession {
     const { state, headSha } = await this.freshState(gh, site);
     const freshSite = await this.freshSiteAtHead(gh, site, headSha);
     if (this.pending) {
-      if (!allowIfStale && this.pending.baseSha !== headSha) {
+      if (this.pending.baseSha !== headSha) {
         throw new CoreError(
           "commit_conflict",
           "仓库在暂存之后有新提交，暂存改动已过期。请 discard_changes 后重新读取站点再改。",
@@ -1418,8 +1425,11 @@ export class AgentSession {
 
   private async upsertPostNow(gh: GitHub, input: UpsertPostInput, now: Date = new Date(), signal?: AbortSignal) {
     this.throwIfAborted(signal);
-    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (signal?.aborted) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      this.throwIfAborted(signal);
+    }
     const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
     const existing = rawSlug !== undefined ? state.posts.find((post) => post.slug === rawSlug) : undefined;
     const slug =
@@ -1438,21 +1448,30 @@ export class AgentSession {
         body: "",
       };
     const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
-    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
-    try {
-      mergedTranslations = mergeTranslationPatch(base, input.translations);
-    } catch (error) {
-      this.pending = pending.changes.size > 0 ? pending : null;
-      throw error;
-    }
-    const post: Post = {
-      slug,
+    const primaryBase: Post = {
+      ...base,
       title: input.title !== undefined ? input.title : base.title,
       published: input.published !== undefined ? input.published : base.published,
       description: input.description !== undefined ? input.description : base.description,
       tags: input.tags !== undefined ? normalizeTags(input.tags) : base.tags,
       cover: input.cover !== undefined ? input.cover : base.cover,
       body: input.body !== undefined ? input.body : base.body,
+    };
+    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
+    try {
+      mergedTranslations = mergeTranslationPatch(primaryBase, input.translations);
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
+    const post: Post = {
+      slug,
+      title: primaryBase.title,
+      published: primaryBase.published,
+      description: primaryBase.description,
+      tags: primaryBase.tags,
+      cover: primaryBase.cover,
+      body: primaryBase.body,
       ...(lang ? { lang } : {}),
       ...(mergedTranslations.translations ? { translations: mergedTranslations.translations } : {}),
       ...(base.extra ? { extra: { ...base.extra } } : {}),
@@ -1463,11 +1482,16 @@ export class AgentSession {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw errorForIssues(issues);
     }
-    for (const change of postChanges(site.manifest, post)) pending.changes.set(change.path, change);
+    const resolvedPaths = new Set<string>();
+    for (const change of postChanges(site.manifest, post)) {
+      pending.changes.set(change.path, change);
+      resolvedPaths.add(change.path);
+    }
     const baselinePost = pending.baseline.posts.find((item) => item.slug === slug);
     const baselineLocales = new Set(Object.keys(baselinePost?.translations ?? {}));
     for (const locale of mergedTranslations.removed) {
       const translationPath = postTranslationPath(site.manifest, slug, locale);
+      resolvedPaths.add(translationPath);
       if (baselineLocales.has(locale)) {
         const del = deleteAgentTranslationChanges(site.manifest, "post", slug, [locale])[0]!;
         pending.changes.set(del.path, del);
@@ -1478,7 +1502,8 @@ export class AgentSession {
     const posts = [...state.posts.filter((item) => item.slug !== slug), post].sort((a, b) =>
       b.published.localeCompare(a.published) || b.slug.localeCompare(a.slug),
     );
-    pending.effective = { ...state, posts };
+    const broken = (state.broken ?? []).filter((item) => !resolvedPaths.has(item.path));
+    pending.effective = { ...state, posts, broken };
     return {
       status: "staged" as const,
       post,
@@ -1531,8 +1556,11 @@ export class AgentSession {
 
   private async upsertProjectNow(gh: GitHub, input: UpsertProjectInput, now: Date = new Date(), signal?: AbortSignal) {
     this.throwIfAborted(signal);
-    this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (signal?.aborted) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      this.throwIfAborted(signal);
+    }
     const rawSlug = input.slug !== undefined ? input.slug.trim() : undefined;
     const existing = rawSlug !== undefined ? state.projects.find((project) => project.slug === rawSlug) : undefined;
     const maxOrder = state.projects.reduce((max, project) => (Number.isFinite(project.order) ? Math.max(max, project.order) : max), 0);
@@ -1559,21 +1587,30 @@ export class AgentSession {
       end = trimmed ? trimmed : undefined;
     }
     const lang = input.lang === undefined ? base.lang : normalizePrimaryLang(input.lang);
-    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
-    try {
-      mergedTranslations = mergeTranslationPatch(base, input.translations);
-    } catch (error) {
-      this.pending = pending.changes.size > 0 ? pending : null;
-      throw error;
-    }
-    const project: Project = {
-      slug,
+    const primaryBase: Project = {
+      ...base,
       title: input.title !== undefined ? input.title : base.title,
       cover: input.cover !== undefined ? input.cover : base.cover,
       link: input.link !== undefined ? input.link : base.link,
       description: input.description !== undefined ? input.description : base.description,
       order: input.order !== undefined ? input.order : base.order,
       body: input.body !== undefined ? input.body : base.body,
+    };
+    let mergedTranslations: ReturnType<typeof mergeTranslationPatch>;
+    try {
+      mergedTranslations = mergeTranslationPatch(primaryBase, input.translations);
+    } catch (error) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      throw error;
+    }
+    const project: Project = {
+      slug,
+      title: primaryBase.title,
+      cover: primaryBase.cover,
+      link: primaryBase.link,
+      description: primaryBase.description,
+      order: primaryBase.order,
+      body: primaryBase.body,
       ...(start ? { start } : {}),
       ...(end ? { end } : {}),
       ...(lang ? { lang } : {}),
@@ -1585,11 +1622,16 @@ export class AgentSession {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw errorForIssues(issues);
     }
-    for (const change of projectChanges(site.manifest, project)) pending.changes.set(change.path, change);
+    const resolvedPaths = new Set<string>();
+    for (const change of projectChanges(site.manifest, project)) {
+      pending.changes.set(change.path, change);
+      resolvedPaths.add(change.path);
+    }
     const baselineProject = pending.baseline.projects.find((item) => item.slug === slug);
     const baselineLocales = new Set(Object.keys(baselineProject?.translations ?? {}));
     for (const locale of mergedTranslations.removed) {
       const translationPath = projectTranslationPath(site.manifest, slug, locale);
+      resolvedPaths.add(translationPath);
       if (baselineLocales.has(locale)) {
         const del = deleteAgentTranslationChanges(site.manifest, "project", slug, [locale])[0]!;
         pending.changes.set(del.path, del);
@@ -1600,7 +1642,8 @@ export class AgentSession {
     const projects = [...state.projects.filter((item) => item.slug !== slug), project].sort(
       (a, b) => a.order - b.order || a.slug.localeCompare(b.slug),
     );
-    pending.effective = { ...state, projects };
+    const broken = (state.broken ?? []).filter((item) => !resolvedPaths.has(item.path));
+    pending.effective = { ...state, projects, broken };
     return {
       status: "staged" as const,
       project,
@@ -1622,6 +1665,10 @@ export class AgentSession {
     rejectForbiddenNoteFields(input, typeof input.slug === "string" ? input.slug : undefined);
     this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (signal?.aborted) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      this.throwIfAborted(signal);
+    }
     if (!notesEnabled(site.manifest)) {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw new CoreError("unsupported_capability", "当前主题不支持小笺（notes），请先在浏览器工作台换到支持小笺的主题。");
@@ -1644,7 +1691,8 @@ export class AgentSession {
     const change = noteChange(site.manifest, note);
     pending.changes.set(change.path, change);
     const notes = sortNotes([...state.notes.filter((item) => item.slug !== slug), note]);
-    pending.effective = { ...state, notes };
+    const broken = (state.broken ?? []).filter((item) => item.path !== change.path);
+    pending.effective = { ...state, notes, broken };
     return {
       status: "staged" as const,
       note,
@@ -1822,8 +1870,11 @@ export class AgentSession {
         }
       }
       for (const change of changes) pending.changes.set(change.path, change);
+      const deletedPaths = new Set(changes.map((change) => change.path));
+      const broken = (state.broken ?? []).filter((item) => !deletedPaths.has(item.path));
       pending.effective = {
         ...state,
+        broken,
         ...(kind === "post"
           ? { posts: state.posts.filter((item) => item.slug !== slug) }
           : kind === "project"
@@ -1954,6 +2005,11 @@ export class AgentSession {
   private async updateProfileNow(gh: GitHub, input: UpdateProfileInput, signal?: AbortSignal) {
     this.throwIfAborted(signal);
     assertAllowedKeys(input, ["site", "name", "tagline", "avatar", "bio", "email", "social"], "个人资料更新");
+    for (const field of ["name", "tagline", "avatar", "bio", "email"] as const) {
+      if (input[field] !== undefined && typeof input[field] !== "string") {
+        throw new CoreError("invalid_input", `个人资料字段 ${field} 必须是字符串。`);
+      }
+    }
     if (input.social !== undefined) {
       if (
         !Array.isArray(input.social) ||
@@ -1966,15 +2022,14 @@ export class AgentSession {
     }
     this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (signal?.aborted) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      this.throwIfAborted(signal);
+    }
     const profileFile = String(site.manifest.content.profile ?? "src/data/profile.json").replace(/^\/+|\/+$/g, "");
     if (state.broken?.some((item) => item.path === profileFile)) {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw new CoreError("invalid_input", "个人资料文件当前不是合法 JSON，请先修复后再更新，避免覆盖原有字段。");
-    }
-    for (const field of ["name", "tagline", "avatar", "bio", "email"] as const) {
-      if (input[field] !== undefined && typeof input[field] !== "string") {
-        throw new CoreError("invalid_input", `个人资料字段 ${field} 必须是字符串。`);
-      }
     }
     const current = state.profile;
     const profile: Profile = {
@@ -2015,6 +2070,10 @@ export class AgentSession {
     if (!isRecord(input.patch)) throw new CoreError("invalid_input", "站点设置补丁必须是对象。");
     this.throwIfAborted(signal);
     const { pending, state, site } = await this.ensurePendingForMutation(gh, input.site);
+    if (signal?.aborted) {
+      this.pending = pending.changes.size > 0 ? pending : null;
+      this.throwIfAborted(signal);
+    }
     if (state.broken?.some((item) => item.path === "src/data/site.json")) {
       this.pending = pending.changes.size > 0 ? pending : null;
       throw new CoreError("invalid_input", "站点设置文件当前不是合法 JSON，请先修复后再更新，避免覆盖原有选项。");

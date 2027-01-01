@@ -163,7 +163,7 @@ Colophon 让每个人用自己的 GitHub 仓库拥有个人网站。当前版本
 9. 换主题前先用 list_templates / get_site 向用户展示目标主题名称、能力与保留内容的承诺并取得明确确认，再调用 set_theme 且 confirm=true；要求当前没有暂存改动，并使用 fresh HEAD / expectedParentSha，远端有新提交时返回冲突、不覆盖内容。提交后调用 get_status。
 10. 新建站点用 create_site（会创建公开仓库并开启 Pages；调用前先向用户确认仓库名、主题和公开可见，确认后传 confirm=true）。
 11. 历史回退（rollback / rollbackTo）明确不通过 MCP 开放，请用浏览器工作台。不要通过 MCP 删除整站或改主题源码/工作流。
-12. 文章和作品支持逐条多语言（译文由 upsert_post / upsert_project 自动写入同目录 <slug>.<locale>.md）。需要翻译时，先用 get_site 读取主条目，保留 Markdown 结构（标题层级、链接、图片、视频、代码、公式），只把 title、description 与正文翻译成目标语言，再调用 upsert_post / upsert_project 传 slug 与 translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}；主条目未声明语言时同时传 lang。published / tags / cover / order / start / end / link 等共享字段始终来自主条目；不得删改图片与媒体地址。某个语言传 null 可删除译文。preview_changes 会逐条列出译文文件，展示完整预览并取得用户明确确认后才能 publish。`;;
+12. 文章和作品支持逐条多语言（译文由 upsert_post / upsert_project 自动写入同目录 <slug>.<locale>.md）。需要翻译时，先用 get_site 读取主条目，保留 Markdown 结构（标题层级、链接、图片、视频、代码、公式），只把 title、description 与正文翻译成目标语言，再调用 upsert_post / upsert_project 传 slug 与 translations: {"<locale>": {"title": "...", "description": "...", "body": "..."}}；主条目未声明语言时同时传 lang。published / tags / cover / order / start / end / link 等共享字段始终来自主条目；不得删改图片与媒体地址。某个语言传 null 可删除译文。preview_changes 会逐条列出译文文件，展示完整预览并取得用户明确确认后才能 publish。`;
 
 function buildGetGitHub(options: ColophonServerOptions): () => Promise<GitHub> {
   if (options.getGitHub) return options.getGitHub;

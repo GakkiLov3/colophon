@@ -131,7 +131,7 @@ describe("validateSiteState", () => {
   it("passes a valid site", () => {
     const state = {
       site: baseSite,
-      profile: { name: "Yankuang", tagline: "", avatar: "", bio: "", email: "", social: [] },
+      profile: { name: "Alex", tagline: "", avatar: "", bio: "", email: "", social: [] },
       posts: [{ slug: "hello", title: "Hello", published: "2026-12-18", description: "", tags: ["x"], cover: "", body: "Body" }],
       projects: [],
       notes: [],

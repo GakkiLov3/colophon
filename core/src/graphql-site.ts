@@ -6,6 +6,7 @@ import { parseManifestText } from "./validate";
 import type { Site, SiteState } from "./types";
 
 interface Blob {
+  oid?: string;
   text?: string;
   isBinary?: boolean;
 }
@@ -282,26 +283,26 @@ export async function getSiteStateGraphQL(
   if (optionsSha) {
     const value = texts.get(optionsSha);
     if (value === null || value === undefined) {
-      broken.push({ path: optionsFile, reason: `${optionsFile} ${unreadableReason}` });
+      broken.push({ path: optionsFile, reason: unreadableReason });
     } else {
       optionsRaw = value;
     }
   }
   const options = parseOptionsObject(optionsRaw);
   const optionsProblem = jsonObjectProblem(optionsRaw);
-  if (optionsProblem) broken.push({ path: optionsFile, reason: `${optionsFile} ${optionsProblem}` });
+  if (optionsProblem) broken.push({ path: optionsFile, reason: optionsProblem });
 
   let profileRaw: string | undefined;
   if (profileSha) {
     const value = texts.get(profileSha);
     if (value === null || value === undefined) {
-      broken.push({ path: profileFile, reason: `${profileFile} ${unreadableReason}` });
+      broken.push({ path: profileFile, reason: unreadableReason });
     } else {
       profileRaw = value;
     }
   }
   const profileProblem = jsonObjectProblem(profileRaw);
-  if (profileProblem) broken.push({ path: profileFile, reason: `${profileFile} ${profileProblem}` });
+  if (profileProblem) broken.push({ path: profileFile, reason: profileProblem });
 
   return {
     site,
@@ -338,12 +339,12 @@ query Load($owner: String!, $repo: String!) {
     isArchived
     defaultBranchRef { name target { ... on Commit { oid } } }
     manifest: object(expression: "HEAD:.site.json") { ... on Blob { text } }
-    profile: object(expression: "HEAD:src/data/profile.json") { ... on Blob { text isBinary } }
-    options: object(expression: "HEAD:src/data/site.json") { ... on Blob { text isBinary } }
-    postsCanonical: object(expression: "HEAD:src/content/posts") { ... on Tree { entries { name object { ... on Blob { text isBinary } } } } }
-    postsBlog: object(expression: "HEAD:src/content/blog") { ... on Tree { entries { name object { ... on Blob { text isBinary } } } } }
-    projects: object(expression: "HEAD:src/content/projects") { ... on Tree { entries { name object { ... on Blob { text isBinary } } } } }
-    notes: object(expression: "HEAD:src/content/notes") { ... on Tree { entries { name object { ... on Blob { text isBinary } } } } }
+    profile: object(expression: "HEAD:src/data/profile.json") { ... on Blob { oid text isBinary } }
+    options: object(expression: "HEAD:src/data/site.json") { ... on Blob { oid text isBinary } }
+    postsCanonical: object(expression: "HEAD:src/content/posts") { ... on Tree { entries { name object { ... on Blob { oid text isBinary } } } } }
+    postsBlog: object(expression: "HEAD:src/content/blog") { ... on Tree { entries { name object { ... on Blob { oid text isBinary } } } } }
+    projects: object(expression: "HEAD:src/content/projects") { ... on Tree { entries { name object { ... on Blob { oid text isBinary } } } } }
+    notes: object(expression: "HEAD:src/content/notes") { ... on Tree { entries { name object { ... on Blob { oid text isBinary } } } } }
   }
 }`;
 
@@ -370,6 +371,7 @@ export async function loadSiteState(
     return null;
   }
   // 归档仓库不是正常可编辑站点：让快速启动回退到 REST connectSite，由其抛出 repo_archived。
+  if (!data.viewer?.login) return null;
   if (data.repository?.isArchived) return null;
   if (!data.repository?.manifest?.text) return null;
 
@@ -408,17 +410,26 @@ export async function loadSiteState(
   const broken: { path: string; reason: string }[] = [];
   const unreadable = "文件暂时读不到或不是 UTF-8 文本，已停止保存以免覆盖原内容。";
 
-  const parseTree = (entries: TreeEntry[] | undefined, dir: string, parser: (name: string, raw: string) => unknown) => {
+  const resolveBlobText = async (blob: Blob | null): Promise<string | null> => {
+    if (!blob) return null;
+    if (blob.isBinary !== true && typeof blob.text === "string") return blob.text;
+    if (typeof blob.oid === "string" && blob.oid !== "") {
+      return readRestBlob(gh, site, blob.oid);
+    }
+    return null;
+  };
+
+  const parseTree = async (entries: TreeEntry[] | undefined, dir: string, parser: (name: string, raw: string) => unknown) => {
     const result: unknown[] = [];
     for (const entry of entries ?? []) {
       if (!entry.name.endsWith(".md")) continue;
-      const blob = entry.object;
-      if (!blob || blob.isBinary === true || typeof blob.text !== "string") {
+      const raw = await resolveBlobText(entry.object);
+      if (raw === null) {
         broken.push({ path: `${dir}/${entry.name}`, reason: unreadable });
         continue;
       }
       try {
-        result.push(parser(entry.name, blob.text));
+        result.push(parser(entry.name, raw));
       } catch (e) {
         broken.push({ path: `${dir}/${entry.name}`, reason: e instanceof Error ? e.message : String(e) });
       }
@@ -427,32 +438,33 @@ export async function loadSiteState(
   };
 
   const noteDocs = notesEnabled(manifest)
-    ? (parseTree(data.repository.notes?.entries, notesDir || "src/content/notes", (name, raw) =>
+    ? ((await parseTree(data.repository.notes?.entries, notesDir || "src/content/notes", (name, raw) =>
         parseNote(name.replace(/\.md$/, ""), raw),
-      ) as ReturnType<typeof parseNote>[])
+      )) as ReturnType<typeof parseNote>[])
     : [];
-  const postDocs = parseTree(tree?.entries, postsDir, (name, raw) => parsePostFile(name, raw)) as Parameters<typeof groupPostEntries>[0];
+  const postDocs = (await parseTree(tree?.entries, postsDir, (name, raw) => parsePostFile(name, raw))) as Parameters<typeof groupPostEntries>[0];
   const groupedPosts = groupPostEntries(postDocs);
   for (const item of groupedPosts.broken) broken.push({ path: `${postsDir}/${item.fileName}`, reason: item.reason });
-  const projectDocs = parseTree(data.repository.projects?.entries, projectsDir, (name, raw) => parseProjectFile(name, raw)) as Parameters<typeof groupProjectEntries>[0];
+  const projectDocs = (await parseTree(data.repository.projects?.entries, projectsDir, (name, raw) => parseProjectFile(name, raw))) as Parameters<typeof groupProjectEntries>[0];
   const groupedProjects = groupProjectEntries(projectDocs);
   for (const item of groupedProjects.broken) broken.push({ path: `${projectsDir}/${item.fileName}`, reason: item.reason });
 
-  const readJsonBlob = (blob: Blob | null, path: string): string | undefined => {
+  const readJsonBlob = async (blob: Blob | null, path: string): Promise<string | undefined> => {
     if (!blob) return undefined;
-    if (blob.isBinary === true || typeof blob.text !== "string") {
+    const raw = await resolveBlobText(blob);
+    if (raw === null) {
       broken.push({ path, reason: unreadable });
       return undefined;
     }
-    return blob.text;
+    return raw;
   };
-  const optionsRaw = readJsonBlob(data.repository.options, "src/data/site.json");
+  const optionsRaw = await readJsonBlob(data.repository.options, "src/data/site.json");
   const options = parseOptionsObject(optionsRaw);
   const optionsProblem = jsonObjectProblem(optionsRaw);
-  if (optionsProblem) broken.push({ path: "src/data/site.json", reason: `src/data/site.json ${optionsProblem}` });
-  const profileRaw = readJsonBlob(data.repository.profile, profileDir);
+  if (optionsProblem) broken.push({ path: "src/data/site.json", reason: optionsProblem });
+  const profileRaw = await readJsonBlob(data.repository.profile, profileDir);
   const profileProblem = jsonObjectProblem(profileRaw);
-  if (profileProblem) broken.push({ path: profileDir, reason: `${profileDir} ${profileProblem}` });
+  if (profileProblem) broken.push({ path: profileDir, reason: profileProblem });
 
   const lastRun = await getLatestRunForHead(gh, owner, repo, branch, headSha);
 

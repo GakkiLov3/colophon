@@ -81,6 +81,15 @@ export function validatePost(post: Post): Issue[] {
     } else if (translation.title.length > 120) {
       issues.push({ level: "warning", path: tat("title"), code: "title_long", message: "译文标题超过 120 个字，列表里会被截断。" });
     }
+    if (!translation.body.trim()) {
+      issues.push({
+        level: "error",
+        path: tat("body"),
+        code: "post_empty",
+        message: "译文正文不能为空。",
+        hint: "写一段译文正文再保存。",
+      });
+    }
     if (translation.description.length > 200) {
       issues.push({ level: "warning", path: tat("description"), code: "description_long", message: "译文摘要超过 200 字，卡片上放不下。" });
     }
@@ -215,6 +224,15 @@ export function validateProject(project: Project): Issue[] {
     } else if (translation.title.length > 120) {
       issues.push({ level: "warning", path: tat("title"), code: "title_long", message: "译文标题超过 120 个字，列表里会被截断。" });
     }
+    if (!translation.body.trim()) {
+      issues.push({
+        level: "error",
+        path: tat("body"),
+        code: "project_empty",
+        message: "译文正文不能为空。",
+        hint: "写一段译文项目介绍再保存。",
+      });
+    }
     if (translation.description.length > 200) {
       issues.push({ level: "warning", path: tat("description"), code: "description_long", message: "译文摘要超过 200 字，卡片上放不下。" });
     }
@@ -273,7 +291,7 @@ export function validateManifest(manifest: unknown): Issue[] {
       value.includes("\\") ||
       value.includes("?") ||
       value.includes("#") ||
-      /[\u0000-\u001f]/.test(value)
+      /[\u0000-\u001f\u007f]/.test(value)
     ) {
       return false;
     }
@@ -285,7 +303,7 @@ export function validateManifest(manifest: unknown): Issue[] {
         try {
           const decoded = decodeURIComponent(part);
           if (decoded === "." || decoded === "..") return false;
-          if (/[/\\?#\u0000-\u001f]/.test(decoded)) return false;
+          if (/[/\\?#\u0000-\u001f\u007f]/.test(decoded)) return false;
         } catch {
           return false;
         }

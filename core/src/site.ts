@@ -262,7 +262,13 @@ async function isFreshSkeletonRepo(
       if (current.get(path) !== sha) return false;
     }
     return true;
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof CoreError &&
+      (error.code === "unauthorized" || error.code === "rate_limited" || error.code === "network")
+    ) {
+      throw error;
+    }
     return false;
   }
 }
@@ -563,7 +569,7 @@ export async function applyThemeWithResult(
 
   const state = await getSite(gh, site);
   if (state.broken?.some((item) => item.path === OPTIONS_PATH)) {
-    throw new CoreError("invalid_input", "src/data/site.json 当前不是合法 JSON 对象，请先修复后再换主题或更新主题文件。");
+    throw new CoreError("invalid_input", "站点设置当前不是合法 JSON 对象，请先修复后再换主题或更新主题文件。");
   }
   const allFiles = await getThemeFiles(gh, options.themes.owner, options.themes.repo, theme.dir);
   const files = allFiles.filter((file) => !isThemeRootDoc(file.path));
@@ -623,7 +629,8 @@ export async function applyThemeWithResult(
   if (optionsSource && optionsIndex >= 0) {
     let defaults: Record<string, unknown> = {};
     try {
-      defaults = JSON.parse(fromBase64(optionsSource.content.base64)) as Record<string, unknown>;
+      const parsed = JSON.parse(fromBase64(optionsSource.content.base64)) as unknown;
+      defaults = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
     } catch {
       defaults = {};
     }
@@ -693,7 +700,13 @@ export async function applyThemeWithResult(
   try {
     const snapshotRaw = await readFile(gh, site, THEME_SNAPSHOT_PATH, snapshotSha);
     previousSnapshot = parseThemeSnapshot(snapshotRaw);
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof CoreError &&
+      (error.code === "unauthorized" || error.code === "forbidden" || error.code === "rate_limited" || error.code === "network")
+    ) {
+      throw error;
+    }
     previousSnapshot = [];
   }
   let stalePaths = previousSnapshot;
@@ -704,8 +717,12 @@ export async function applyThemeWithResult(
     if (oldTheme) {
       try {
         stalePaths = await getThemePaths(gh, options.themes.owner, options.themes.repo, oldTheme.dir);
-      } catch {
-        stalePaths = [];
+      } catch (error) {
+        if (error instanceof CoreError && error.code === "not_found") {
+          stalePaths = [];
+        } else {
+          throw error;
+        }
       }
     }
   }
@@ -730,6 +747,7 @@ export async function applyThemeWithResult(
   const guide = agentsGuideChange({ ...site, manifest: target }, existingGuide);
   if (guide) changes.push(guide);
 
+  const effectiveExpectedParentSha = commitOptions?.expectedParentSha ?? state.headSha;
   const sameTheme = site.manifest.id !== undefined && site.manifest.id === theme.id;
   const commit = await commitChangesDetailed(
     gh,
@@ -738,6 +756,7 @@ export async function applyThemeWithResult(
     sameTheme ? `colophon: update theme ${theme.id}` : `colophon: switch theme to ${theme.id}`,
     {
       ...commitOptions,
+      ...(effectiveExpectedParentSha ? { expectedParentSha: effectiveExpectedParentSha } : {}),
       conflictMessage: commitOptions?.conflictMessage ?? "仓库刚才有新提交，主题还没有切换。请刷新后重试。",
     },
   );
@@ -1068,7 +1087,7 @@ export async function readFile(gh: GitHub, site: Site, path: string, ref?: strin
   const result = await readFileDetailed(gh, site, path, ref);
   if (result.status === "missing") return null;
   if (result.status === "unreadable") {
-    throw new CoreError("unknown", `读取 ${path} 失败，已停止保存以免覆盖原内容。`, {
+    throw new CoreError("unknown", "读取站点文件失败，已停止保存以免覆盖原内容。", {
       details: { path, reason: result.reason },
     });
   }
@@ -1130,7 +1149,13 @@ async function hasManifest(gh: GitHub, owner: string, repo: string): Promise<boo
   try {
     await readManifest(gh, owner, repo);
     return true;
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof CoreError &&
+      (error.code === "unauthorized" || error.code === "rate_limited" || error.code === "network")
+    ) {
+      throw error;
+    }
     return false;
   }
 }

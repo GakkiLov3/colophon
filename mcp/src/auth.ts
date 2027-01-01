@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { chmod, lstat, mkdir, open, readFile, rename, rm, unlink } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { chmod, lstat, mkdir, open, rename, rm, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { GitHub } from "@colophon/core";
@@ -37,13 +38,17 @@ export function deviceFlowClientId(env: NodeJS.ProcessEnv = process.env): string
   return env.COLOPHON_CLIENT_ID?.trim() || DEFAULT_CLIENT_ID;
 }
 
-/** 读本地保存的登录 token；文件不存在或损坏时视为未登录，不打印任何内容。 */
+/** 读本地保存的登录 token；文件不存在、权限过宽或损坏时视为未登录，不打印任何内容。 */
 export async function readStoredToken(file = authFilePath()): Promise<AuthFile | null> {
+  let handle: Awaited<ReturnType<typeof open>> | null = null;
   try {
-    const stat = await lstat(file);
-    if (stat.isSymbolicLink() || !stat.isFile()) return null;
+    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    handle = await open(file, flags);
+    const stat = await handle.stat();
+    if (!stat.isFile()) return null;
     if (typeof process.getuid === "function" && stat.uid !== process.getuid()) return null;
-    const raw = await readFile(file, "utf8");
+    if (process.platform !== "win32" && (stat.mode & 0o077) !== 0) return null;
+    const raw = await handle.readFile("utf8");
     const parsed = JSON.parse(raw) as Partial<AuthFile> | null;
     if (!parsed || typeof parsed.token !== "string" || parsed.token.trim() === "") return null;
     return {
@@ -53,6 +58,8 @@ export async function readStoredToken(file = authFilePath()): Promise<AuthFile |
     };
   } catch {
     return null;
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
 }
 
@@ -357,7 +364,11 @@ export function makeGitHub(token: string, fetchImpl: typeof fetch = fetch, sourc
   return gh;
 }
 
-/** 只有 Colophon Device Flow 保存的 token 才上报建站统计；GITHUB_TOKEN 可能是权限更宽的 PAT，不上报。 */
-export function shouldReportSiteCreated(gh: GitHub): boolean {
-  return gitHubAuthSources.get(gh) !== "env";
+/** 只有官方 Colophon Device Flow 保存的 token 才上报建站统计；GITHUB_TOKEN、自托管覆写或显式关闭均不上报。 */
+export function shouldReportSiteCreated(gh: GitHub, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (gitHubAuthSources.get(gh) === "env") return false;
+  if (env.COLOPHON_NO_TELEMETRY === "1" || env.COLOPHON_NO_TELEMETRY === "true") return false;
+  if (deviceFlowClientId(env) !== DEFAULT_CLIENT_ID) return false;
+  if (env.COLOPHON_SKELETON_REPO?.trim() || env.COLOPHON_THEMES_REPO?.trim()) return false;
+  return true;
 }

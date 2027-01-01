@@ -52,9 +52,11 @@ export function splitFrontmatter(raw: string): RawDoc {
     const reason = error instanceof Error ? error.message.split("\n")[0] : "YAML 解析失败";
     throw new CoreError("invalid_input", `frontmatter 不是合法的 YAML：${reason}`);
   }
-  const data = (parsed ?? {}) as Record<string, unknown>;
-  if (data && typeof data === "object") assertNoCycles(data);
-  return { data: data && typeof data === "object" ? data : {}, body: raw.slice(match[0].length).trim() };
+  const data = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
+  if (parsed !== null && typeof parsed === "object") assertNoCycles(parsed);
+  return { data, body: raw.slice(match[0].length).trim() };
 }
 
 /** YAML alias 可以造出循环引用；保留进 extra 会在序列化时死循环或丢数据。 */
@@ -96,11 +98,14 @@ function extraFields(data: Record<string, unknown>, known: Set<string>): Record<
   return Object.keys(extra).length > 0 ? extra : undefined;
 }
 
-function extraYamlLines(extra: Record<string, unknown> | undefined): string[] {
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const safeYamlDate = (value: string): string => (ISO_DATE.test(value) ? value : scalar(value));
+
+function extraYamlLines(extra: Record<string, unknown> | undefined, known?: Set<string>): string[] {
   if (!extra) return [];
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(extra)) {
-    if (EXTRA_BLOCKED.has(key) || value === undefined) continue;
+    if (EXTRA_BLOCKED.has(key) || known?.has(key) || value === undefined) continue;
     clean[key] = value;
   }
   if (Object.keys(clean).length === 0) return [];
@@ -116,12 +121,12 @@ export function serializePost(post: Post): string {
   const lines = [
     "---",
     `title: ${scalar(post.title)}`,
-    `published: ${post.published}`,
+    `published: ${safeYamlDate(post.published)}`,
     `description: ${scalar(post.description)}`,
     `tags: ${inlineList(post.tags)}`,
     `cover: ${scalar(post.cover)}`,
     ...(post.lang ? [`lang: ${scalar(post.lang)}`] : []),
-    ...extraYamlLines(post.extra),
+    ...extraYamlLines(post.extra, POST_KNOWN),
     "---",
     "",
     post.body.trim(),
@@ -144,7 +149,7 @@ export function serializeProject(project: Project): string {
   if (start) lines.push(`start: ${scalar(start)}`);
   if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
   if (project.lang) lines.push(`lang: ${scalar(project.lang)}`);
-  lines.push(...extraYamlLines(project.extra));
+  lines.push(...extraYamlLines(project.extra, PROJECT_KNOWN));
   lines.push("---", "", project.body.trim(), "");
   return lines.join("\n");
 }
@@ -154,13 +159,13 @@ export function serializePostTranslation(post: Post, locale: string, translation
   const lines = [
     "---",
     `title: ${scalar(translation.title)}`,
-    `published: ${post.published}`,
+    `published: ${safeYamlDate(post.published)}`,
     `description: ${scalar(translation.description)}`,
     `tags: ${inlineList(post.tags)}`,
     `cover: ${scalar(post.cover)}`,
     `lang: ${scalar(locale)}`,
     `translationOf: ${scalar(post.slug)}`,
-    ...extraYamlLines(translation.extra),
+    ...extraYamlLines(translation.extra, POST_KNOWN),
     "---",
     "",
     translation.body.trim(),
@@ -183,13 +188,13 @@ export function serializeProjectTranslation(project: Project, locale: string, tr
   if (start) lines.push(`start: ${scalar(start)}`);
   if (end) lines.push(end === "present" ? "end: present" : `end: ${scalar(end)}`);
   lines.push(`lang: ${scalar(locale)}`, `translationOf: ${scalar(project.slug)}`);
-  lines.push(...extraYamlLines(translation.extra));
+  lines.push(...extraYamlLines(translation.extra, PROJECT_KNOWN));
   lines.push("---", "", translation.body.trim(), "");
   return lines.join("\n");
 }
 
 export function serializeNote(note: Note): string {
-  const lines = ["---", `date: ${note.date}`, "---", "", note.body.trim(), ""];
+  const lines = ["---", `date: ${safeYamlDate(note.date)}`, "---", "", note.body.trim(), ""];
   return lines.join("\n");
 }
 
@@ -861,6 +866,8 @@ export function applyPendingChanges(state: SiteState, changes: Change[]): SiteSt
   const posts = [...postsBySlug.values()].sort((a, b) => b.published.localeCompare(a.published));
   const projects = [...projectsBySlug.values()].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   const notes = sortNotes([...notesBySlug.values()]);
+  const touched = new Set(valid.map((change) => change.path));
+  const broken = (state.broken ?? []).filter((item) => !touched.has(item.path));
 
-  return { ...state, profile, posts, projects, notes };
+  return { ...state, profile, posts, projects, notes, broken };
 }

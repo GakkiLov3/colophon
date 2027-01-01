@@ -14,7 +14,9 @@ export function reportSiteCreated(token: string, fetchImpl: typeof fetch = fetch
     body: JSON.stringify({ token, source: "mcp" }),
     signal: controller.signal,
     cache: "no-store",
+    redirect: "error",
   })
+    .then((response) => response?.body?.cancel?.().catch(() => undefined))
     .catch(() => undefined)
     .finally(() => clearTimeout(timer));
 }

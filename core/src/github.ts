@@ -33,6 +33,8 @@ export interface GitHubUser {
   avatar_url: string;
 }
 
+export const CORE_VERSION = "1.0.2";
+
 export class GitHub {
   readonly token: string;
   readonly baseUrl: string;
@@ -45,7 +47,7 @@ export class GitHub {
   constructor(options: GitHubOptions) {
     this.token = options.token;
     this.baseUrl = (options.baseUrl ?? "https://api.github.com").replace(/\/+$/, "");
-    this.userAgent = options.userAgent ?? "Colophon/1.0.0";
+    this.userAgent = options.userAgent ?? `Colophon/${CORE_VERSION}`;
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.maxRetries = Math.max(0, options.maxRetries ?? 2);
     this.retryBaseMs = Math.max(0, options.retryBaseMs ?? 300);
@@ -59,19 +61,42 @@ export class GitHub {
   }
 
   /** GraphQL：一次拿一整棵内容树，替代 N 次 REST 读文件 */
-  async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const data = await this.request<{ data?: T; errors?: { message: string }[] }>("POST", "/graphql", {
+  async graphql<T>(
+    query: string,
+    variables: Record<string, unknown>,
+    requestOptions?: { signal?: AbortSignal },
+  ): Promise<T> {
+    const data = await this.request<{
+      data?: T;
+      errors?: { type?: string; message?: string }[];
+    } | null>("POST", "/graphql", {
       query,
       variables,
-    });
-    if (data.errors?.length) {
+    }, requestOptions);
+    if (!data || typeof data !== "object") {
+      throw new CoreError("unknown", "GraphQL 没有返回合法数据。");
+    }
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      const rateLimited = data.errors.some(
+        (err) =>
+          err?.type === "RATE_LIMITED" ||
+          (typeof err?.message === "string" && /rate limit|secondary rate limit|abuse/i.test(err.message)),
+      );
+      if (rateLimited) throw new CoreError("rate_limited", undefined, { details: data.errors });
+      const forbidden = data.errors.some((err) => err?.type === "FORBIDDEN");
+      if (forbidden) throw new CoreError("forbidden", undefined, { details: data.errors });
       throw new CoreError("unknown", "GraphQL 查询失败，请稍后重试。");
     }
     if (!data.data) throw new CoreError("unknown", "GraphQL 没有返回数据");
     return data.data;
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    requestOptions?: { signal?: AbortSignal },
+  ): Promise<T> {
     let url: string;
     if (path.startsWith("/") && !path.startsWith("//")) {
       url = `${this.baseUrl}${path}`;
@@ -104,9 +129,15 @@ export class GitHub {
     const maxAttempts = idempotent ? this.maxRetries + 1 : 1;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const externalSignal = requestOptions?.signal;
+      if (externalSignal?.aborted) {
+        throw new CoreError("network", "请求已取消。");
+      }
       // no-store：GitHub 的 API 响应会带 cache-control，浏览器会缓存 GET，
       // 导致发布后轮询构建时一直看到发布前的旧列表。
       const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+      externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
       const timer = globalThis.setTimeout(() => controller.abort(), this.timeoutMs);
       const init: RequestInit = { method, headers, cache: "no-store", signal: controller.signal };
       if (body !== undefined) init.body = JSON.stringify(body);
@@ -118,12 +149,12 @@ export class GitHub {
         if (response.status === 204) return undefined as T;
         text = await response.text();
       } catch (error) {
-        throw new CoreError("network", undefined, { details: error });
+        throw new CoreError("network", externalSignal?.aborted ? "请求已取消。" : undefined, { details: error });
       } finally {
         globalThis.clearTimeout(timer);
+        externalSignal?.removeEventListener("abort", onExternalAbort);
       }
 
-      if (response.status === 204) return undefined as T;
       const retryableStatus = response.status === 429 || (response.status >= 500 && response.status <= 599);
       if (idempotent && retryableStatus && attempt < maxAttempts - 1) {
         const delay = retryDelayMs(response.headers, attempt, this.retryBaseMs);

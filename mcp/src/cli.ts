@@ -36,8 +36,9 @@ const USAGE = `Colophon MCP ${SERVER_VERSION}
   COLOPHON_MCP_AUTH_FILE       覆盖本地 token 文件路径
   COLOPHON_SKELETON_REPO       覆盖骨架仓（默认 GakkiLov3/colophon-template）
   COLOPHON_THEMES_REPO         覆盖主题仓（默认 GakkiLov3/colophon-themes）
+  COLOPHON_NO_TELEMETRY        设为 1 时关闭 create_site 匿名建站计数上报
 
-登录后 scopes 只需要 public_repo；token 只用于访问 GitHub API，不会打印。`;
+登录后 scopes 只需要 public_repo；token 用于访问 GitHub API（使用官方默认配置执行 create_site 时会发送到 colophonapp.pages.dev/api/site-created 核验匿名建站计数，不落盘、不打印）。`;
 
 export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number> {
   const env = deps.env ?? process.env;
@@ -91,8 +92,8 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
           out(`代码约 ${Math.round(expiresIn / 60)} 分钟内有效；在 GitHub 页面确认授权后会自动继续。`);
         },
       });
-      const scopeList = result.scope.split(/\s+/).filter(Boolean);
-      if (!scopeList.includes("public_repo")) {
+      const scopeList = result.scope.split(/[\s,]+/).filter(Boolean);
+      if (!scopeList.includes("public_repo") && !scopeList.includes("repo")) {
         throw new AuthError(
           "auth_config",
           `GitHub 返回的 scopes 是「${result.scope || "(空)"}」，缺少 public_repo，无法发布站点；请检查 OAuth App 权限后重新登录。`,

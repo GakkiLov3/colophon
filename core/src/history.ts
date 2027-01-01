@@ -1,7 +1,7 @@
 import { encodeRefPath, fromBase64, GitHub, repoApiPath, toBase64 } from "./github";
 import { CoreError } from "./errors";
 import { commitChangesDetailed, type CommitResult } from "./publish";
-import type { Site } from "./types";
+import type { Site, SiteManifest } from "./types";
 import { normalizeLangOption } from "./options";
 import { parseManifestText } from "./validate";
 
@@ -56,24 +56,32 @@ export function describeCommit(message: string): { kind: PublishKind; files: num
 
 /** 最近的提交历史（包含用户自己或 agent 直接提交的，标成 kind: other） */
 export async function listPublishes(gh: GitHub, site: Site, limit = 20): Promise<PublishEntry[]> {
-  const data = await gh.request<RawCommit[]>(
-    "GET",
-    `/repos/${site.owner}/${site.repo}/commits?per_page=100&sha=${encodeURIComponent(site.branch)}`,
-  );
+  const cappedLimit = Math.max(1, Math.floor(limit));
+  const maxPages = Math.min(10, Math.ceil(cappedLimit / 100));
   const entries: PublishEntry[] = [];
-  for (const commit of data) {
-    const message = commit.commit.message ?? "";
-    const { kind, files } = describeCommit(message);
-    entries.push({
-      sha: commit.sha,
-      short: commit.sha.slice(0, 7),
-      date: commit.commit.author?.date ?? commit.commit.committer?.date ?? "",
-      message: message.split("\n")[0] ?? "",
-      files,
-      kind,
-      url: commit.html_url,
-    });
-    if (entries.length >= limit) break;
+  for (let page = 1; page <= maxPages; page += 1) {
+    const pageQuery = page === 1 ? "" : `&page=${page}`;
+    const data = await gh.request<RawCommit[] | null>(
+      "GET",
+      `${repoApiPath(site.owner, site.repo)}/commits?per_page=100&sha=${encodeURIComponent(site.branch)}${pageQuery}`,
+    );
+    if (!Array.isArray(data) || data.length === 0) break;
+    for (const commit of data) {
+      if (!commit || typeof commit.sha !== "string") continue;
+      const message = commit.commit?.message ?? "";
+      const { kind, files } = describeCommit(message);
+      entries.push({
+        sha: commit.sha,
+        short: commit.sha.slice(0, 7),
+        date: commit.commit?.author?.date ?? commit.commit?.committer?.date ?? "",
+        message: message.split("\n")[0] ?? "",
+        files,
+        kind,
+        url: commit.html_url ?? "",
+      });
+      if (entries.length >= cappedLimit) return entries;
+    }
+    if (data.length < 100) break;
   }
   return entries;
 }
@@ -192,12 +200,13 @@ interface ManifestRootsAt {
   profile: string;
   notes: string;
   roots: string[];
+  manifest: SiteManifest;
 }
 
 /** 读某个提交里的 .site.json，用来判断那一版的内容目录和主题身份 */
 async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<ManifestRootsAt | null> {
   try {
-    const entry = await gh.request<{ content?: string; encoding?: string }>(
+    const entry = await gh.request<{ content?: string; encoding?: string } | null>(
       "GET",
       `${repoApiPath(site.owner, site.repo)}/contents/.site.json?ref=${encodeURIComponent(sha)}`,
     );
@@ -217,6 +226,7 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
       profile,
       notes,
       roots,
+      manifest,
     };
   } catch (error) {
     if (
@@ -235,13 +245,22 @@ async function manifestRootsAt(gh: GitHub, site: Site, sha: string): Promise<Man
 
 /** 算一次回退会改动什么，给确认框用（不写任何东西） */
 export async function planRollback(gh: GitHub, site: Site, targetSha: string): Promise<RollbackPlan> {
+  const detailed = await planRollbackWithManifest(gh, site, targetSha);
+  return detailed.plan;
+}
+
+async function planRollbackWithManifest(
+  gh: GitHub,
+  site: Site,
+  targetSha: string,
+): Promise<{ plan: RollbackPlan; currentManifest: SiteManifest }> {
   // 先锁定分支当前 HEAD 的不可变提交 sha，再按这个提交解析“当前”清单；
   // 不信任调用方传入的 site.manifest（会话中可能已过期，会绕过跨主题保护）。
-  const ref = await gh.request<{ object: { sha: string } }>(
+  const ref = await gh.request<{ object?: { sha?: string } } | null>(
     "GET",
     `${repoApiPath(site.owner, site.repo)}/git/ref/heads/${encodeRefPath(site.branch)}`,
   );
-  const baseSha = ref.object.sha;
+  const baseSha = ref?.object?.sha;
   if (!baseSha) throw new CoreError("unknown", "读不到仓库当前版本，暂时没法回退。");
 
   const currentManifest = await manifestRootsAt(gh, site, baseSha);
@@ -304,7 +323,7 @@ export async function planRollback(gh: GitHub, site: Site, targetSha: string): P
   const removesNotes =
     currentDirs.notes !== "" &&
     diff.remove.some((path) => path === currentDirs.notes || path.startsWith(`${currentDirs.notes}/`));
-  return { ...diff, baseSha, removesNotes };
+  return { plan: { ...diff, baseSha, removesNotes }, currentManifest: currentManifest.manifest };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -333,7 +352,7 @@ export async function rollbackTo(
   targetSha: string,
   options?: RollbackOptions,
 ): Promise<RollbackResult> {
-  const plan = await planRollback(gh, site, targetSha);
+  const { plan, currentManifest } = await planRollbackWithManifest(gh, site, targetSha);
   if (options?.expectedBaseSha && plan.baseSha !== options.expectedBaseSha) {
     throw new CoreError("commit_conflict", "仓库刚才有新提交，回退清单已过期，请关闭后重新比对。", {
       details: { expectedBaseSha: options.expectedBaseSha, baseSha: plan.baseSha },
@@ -344,16 +363,19 @@ export async function rollbackTo(
   }
 
   const blobs = await mapLimit(plan.write, 6, async (item) => {
-    const blob = await gh.request<{ content: string; encoding: string }>(
+    const blob = await gh.request<{ content?: string; encoding?: string } | null>(
       "GET",
       `${repoApiPath(site.owner, site.repo)}/git/blobs/${encodeURIComponent(item.sha)}`,
     );
+    if (!blob || typeof blob.content !== "string") {
+      throw new CoreError("unknown", "读不到目标版本的文件内容，请稍后重试。");
+    }
     if (item.path === "src/data/site.json") {
-      // 回退恢复的站点选项可能来自旧版本：丢掉当前主题不支持的语言。
+      // 回退恢复的站点选项可能来自旧版本：按当前 HEAD 真实 manifest 丢掉不支持的语言。
       try {
         const parsed = JSON.parse(fromBase64(blob.content)) as unknown;
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          const normalized = normalizeLangOption(parsed as Record<string, unknown>, site.manifest);
+          const normalized = normalizeLangOption(parsed as Record<string, unknown>, currentManifest);
           return {
             path: item.path,
             content: { base64: toBase64(`${JSON.stringify(normalized, null, 2)}\n`) },

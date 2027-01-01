@@ -9,12 +9,20 @@ export interface McpConfig {
 }
 
 export const SERVER_NAME = "colophon-mcp";
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.0.2";
+
+const REPO_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+function isSafeRepoSegment(value: string): boolean {
+  return REPO_SEGMENT.test(value) && value !== "." && value !== ".." && !value.endsWith(".git");
+}
 
 function repoRef(raw: string | undefined, fallback: RepoRef): RepoRef {
   if (!raw || !raw.trim()) return fallback;
-  const [owner, repo, extra] = raw.trim().split("/");
+  const trimmed = raw.trim();
+  const [owner, repo, extra] = trimmed.split("/");
   if (!owner || !repo || extra !== undefined) return fallback;
+  if (!isSafeRepoSegment(owner) || !isSafeRepoSegment(repo)) return fallback;
   return { owner, repo };
 }
 

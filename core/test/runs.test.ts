@@ -223,7 +223,7 @@ describe("getRunJobs", () => {
   it("carries each job's steps through, with their conclusions", async () => {
     const { getRunJobs } = await import("../src/runs");
     const { gh } = makeGitHub((call) => {
-      if (call.path === "/repos/o/r/actions/runs/7/jobs") {
+      if (call.path.startsWith("/repos/o/r/actions/runs/7/jobs")) {
         return {
           body: {
             jobs: [

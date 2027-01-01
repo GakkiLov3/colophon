@@ -10,8 +10,8 @@ import { validateManifest, validateNote, validatePost, validateProfile, validate
 
 export const AGENT_OPTIONS_PATH = "src/data/site.json";
 
-/** 受控删除凭证：只有 deleteAgentChange 创建的 Change 才能通过 commitAgentChanges 删除 */
-const authorizedDeletes = new WeakSet<Change>();
+/** 受控删除凭证：只有 deleteAgentChange 创建且路径未被篡改的冻结 Change 才能通过 commitAgentChanges 删除 */
+const authorizedDeletes = new WeakMap<Change, string>();
 
 /** 构造 MCP 受控删除改动：只能删除当前主题启用且合法路径的文章/作品/小笺 */
 function authorizedDelete(manifest: SiteManifest, kind: "post" | "project" | "note", slug: string, locale?: string): Change {
@@ -32,8 +32,8 @@ function authorizedDelete(manifest: SiteManifest, kind: "post" | "project" | "no
   } else {
     throw new CoreError("invalid_input", "只能删除文章、作品或小笺。");
   }
-  const change: Change = { path, content: null, delete: true };
-  authorizedDeletes.add(change);
+  const change: Change = Object.freeze({ path, content: null, delete: true });
+  authorizedDeletes.set(change, path);
   return change;
 }
 
@@ -89,12 +89,13 @@ export function validateSiteState(
     for (const note of state.notes) issues.push(...validateNote(note));
   }
   for (const item of state.broken ?? []) {
+    const isJson = item.path.endsWith(".json");
     issues.push({
       level: "error",
       path: item.path,
       code: "broken_content",
-      message: `这个内容文件解析失败：${item.reason}`,
-      hint: "修正 frontmatter 再保存。",
+      message: isJson ? `配置文件解析失败：${item.reason}` : `这个内容文件解析失败：${item.reason}`,
+      hint: isJson ? "修正 JSON 格式后再保存。" : "修正 frontmatter 再保存。",
     });
   }
   issues.push(...validateOptions(state.options, state.site.manifest));
@@ -166,7 +167,7 @@ export async function commitAgentChanges(
         change.delete !== true ||
         change.content !== null ||
         change.encoding !== undefined ||
-        !authorizedDeletes.has(change)
+        authorizedDeletes.get(change) !== path
       ) {
         throw new CoreError("invalid_input", "删除改动格式不合法。");
       }
@@ -203,11 +204,11 @@ export async function commitAgentChanges(
       const fileName = path.slice("public/uploads/".length);
       if (
         !fileName ||
+        fileName.length > 120 ||
         fileName === "." ||
         fileName === ".." ||
         fileName.startsWith(".") ||
-        fileName.includes("/") ||
-        fileName.includes("\\")
+        /[/\\?#<>:"'\s\u0000-\u001f\u007f]/.test(fileName)
       ) {
         throw new CoreError("invalid_input", "图片文件名不合法。");
       }

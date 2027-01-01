@@ -1,4 +1,5 @@
-import type { GitHub } from "./github";
+import { CoreError } from "./errors";
+import { repoApiPath, type GitHub } from "./github";
 import type { Site } from "./types";
 
 export interface ActivityCommit {
@@ -45,8 +46,15 @@ export async function getSiteActivity(
   const days = options.days ?? 365;
   const maxPages = Math.max(1, Math.floor(options.maxPages ?? 5));
   const nowMs = now.getTime();
+  if (!Number.isFinite(nowMs) || !Number.isFinite(days) || days < 0) {
+    throw new CoreError("invalid_input", "活跃度统计窗口参数不合法。");
+  }
   const sinceMs = nowMs - days * 24 * 60 * 60 * 1000;
-  const sinceIso = new Date(sinceMs).toISOString();
+  const sinceDate = new Date(sinceMs);
+  if (!Number.isFinite(sinceDate.getTime())) {
+    throw new CoreError("invalid_input", "活跃度统计窗口参数不合法。");
+  }
+  const sinceIso = sinceDate.toISOString();
   const untilIso = now.toISOString();
   const owner = site.owner.toLowerCase();
   const bySha = new Map<string, ActivityCommit>();
@@ -62,7 +70,7 @@ export async function getSiteActivity(
   for (let page = 1; page <= maxPages; page += 1) {
     const items = await gh.request<CommitItem[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/commits?${pageQuery(page)}`,
+      `${repoApiPath(site.owner, site.repo)}/commits?${pageQuery(page)}`,
     );
     if (!Array.isArray(items) || items.length === 0) {
       lastPageFull = false;
@@ -95,7 +103,7 @@ export async function getSiteActivity(
     // 多探一页，避免恰好 maxPages × 100 条时误报“只显示最近 N 条”。
     const probe = await gh.request<CommitItem[]>(
       "GET",
-      `/repos/${site.owner}/${site.repo}/commits?${pageQuery(maxPages + 1)}`,
+      `${repoApiPath(site.owner, site.repo)}/commits?${pageQuery(maxPages + 1)}`,
     );
     truncated = Array.isArray(probe) && probe.length > 0;
   }

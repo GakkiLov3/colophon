@@ -115,7 +115,7 @@ export function writeOption(
   let current = root;
   for (const part of parts.slice(0, -1)) {
     const next = current[part];
-    current[part] = next && typeof next === "object" ? { ...(next as Record<string, unknown>) } : {};
+    current[part] = isPlainObject(next) ? { ...next } : {};
     current = current[part] as Record<string, unknown>;
   }
   current[parts[parts.length - 1]!] = value;
@@ -183,7 +183,7 @@ function assertNoForbiddenKeys(value: unknown, depth = 0): void {
   }
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     const segments = key.split(".");
-    if (segments.some((part) => FORBIDDEN_PATH_PARTS.has(part))) {
+    if (key.trim() === "" || segments.some((part) => part === "" || FORBIDDEN_PATH_PARTS.has(part))) {
       throw new CoreError("invalid_input", "站点设置包含不允许的字段名。");
     }
     assertNoForbiddenKeys(item, depth + 1);
@@ -434,9 +434,19 @@ export function validateOptions(options: Record<string, unknown>, manifest: Site
   const issues: Issue[] = [];
   const declaredKeys = new Set<string>(declaredOptions(manifest).map((option) => option.key));
   for (const option of declaredOptions(manifest)) {
-    if (!optionSupported(manifest, option)) continue;
     const stored = readOption(options, option.key);
     if (stored === undefined) continue;
+    if (!optionSupported(manifest, option)) {
+      if (option.type === "image" && typeof stored === "string" && stored.trim() !== "" && !isSafeAssetUrl(stored)) {
+        issues.push({
+          level: "error",
+          path: `site.json#${option.key}`,
+          code: "option_image",
+          message: `「${option.label}」必须是 http(s) 图片地址或以 / 开头的站内路径。`,
+        });
+      }
+      continue;
+    }
     const path = `site.json#${option.key}`;
     if (option.type === "number" && (typeof stored !== "number" || !Number.isFinite(stored))) {
       issues.push({ level: "error", path, code: "option_type", message: `「${option.label}」应该是数字。` });
@@ -619,7 +629,7 @@ export function validateIdentityAndMenu(options: Record<string, unknown>, manife
 
 export function validateLangOption(value: unknown, manifest: SiteManifest): Issue | null {
   const languages = Array.isArray(manifest.languages) ? manifest.languages : [];
-  if (typeof value !== "string" || value.trim() === "") {
+  if (typeof value !== "string" || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(value)) {
     return { level: "error", path: "site.json#lang", code: "option_type", message: "站点默认语言必须是有效的语言代码。" };
   }
   if (languages.length > 0 && !languages.includes(value)) {

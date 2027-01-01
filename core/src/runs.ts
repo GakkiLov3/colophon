@@ -1,4 +1,4 @@
-import { GitHub } from "./github";
+import { GitHub, repoApiPath } from "./github";
 import { CoreError } from "./errors";
 import type { RunInfo } from "./types";
 
@@ -46,23 +46,32 @@ function mapRun(raw: RawRun): RunInfo {
 }
 
 const DEPLOY_WORKFLOW_TTL_MS = 10 * 60 * 1000;
+const MAX_DEPLOY_WORKFLOW_CACHE = 200;
 const deployWorkflowCache = new Map<string, { id: number; at: number }>();
 
+function deployCacheKey(gh: GitHub, owner: string, repo: string): string {
+  return `${gh.baseUrl}|${owner}/${repo}`.toLowerCase();
+}
+
 async function resolveDeployWorkflowId(gh: GitHub, owner: string, repo: string): Promise<number | null> {
-  const key = `${owner}/${repo}`.toLowerCase();
+  const key = deployCacheKey(gh, owner, repo);
   const cached = deployWorkflowCache.get(key);
   if (cached !== undefined && Date.now() - cached.at < DEPLOY_WORKFLOW_TTL_MS) return cached.id;
   if (cached !== undefined) deployWorkflowCache.delete(key);
   try {
-    const data = await gh.request<{ workflows?: { id: number; name?: string; path?: string }[] }>(
+    const data = await gh.request<{ workflows?: { id: number; name?: string; path?: string }[] } | null>(
       "GET",
-      `/repos/${owner}/${repo}/actions/workflows?per_page=100`,
+      `${repoApiPath(owner, repo)}/actions/workflows?per_page=100`,
     );
-    const workflows = Array.isArray(data.workflows) ? data.workflows : [];
+    const workflows = Array.isArray(data?.workflows) ? data.workflows : [];
     const deploy =
       workflows.find((workflow) => /(?:^|\/)deploy\.ya?ml$/i.test(workflow.path ?? "")) ??
       workflows.find((workflow) => /deploy|github pages/i.test(`${workflow.name ?? ""} ${workflow.path ?? ""}`));
     if (deploy && typeof deploy.id === "number") {
+      if (deployWorkflowCache.size >= MAX_DEPLOY_WORKFLOW_CACHE) {
+        const oldest = deployWorkflowCache.keys().next().value;
+        if (oldest !== undefined) deployWorkflowCache.delete(oldest);
+      }
       deployWorkflowCache.set(key, { id: deploy.id, at: Date.now() });
       return deploy.id;
     }
@@ -91,16 +100,16 @@ async function fetchWorkflowRuns(
   repo: string,
   buildQuery: (workflowId: number | null) => URLSearchParams,
 ): Promise<{ workflowId: number | null; data: { workflow_runs: RawRun[] } }> {
-  const key = `${owner}/${repo}`.toLowerCase();
+  const key = deployCacheKey(gh, owner, repo);
   let workflowId = await resolveDeployWorkflowId(gh, owner, repo);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const query = buildQuery(workflowId);
     try {
-      const data = await gh.request<{ workflow_runs: RawRun[] }>(
+      const data = await gh.request<{ workflow_runs?: RawRun[] } | null>(
         "GET",
-        `/repos/${owner}/${repo}/${runsEndpoint(workflowId)}?${query.toString()}`,
+        `${repoApiPath(owner, repo)}/${runsEndpoint(workflowId)}?${query.toString()}`,
       );
-      return { workflowId, data };
+      return { workflowId, data: { workflow_runs: Array.isArray(data?.workflow_runs) ? data.workflow_runs : [] } };
     } catch (error) {
       // 缓存的 workflow id 可能已被删除重建（runs 端点 404）；主动失效并重新解析一次。
       if (attempt === 0 && workflowId !== null && error instanceof CoreError && error.code === "not_found") {
@@ -148,7 +157,8 @@ export async function getLatestRunForHead(
 }
 
 export async function getRun(gh: GitHub, owner: string, repo: string, runId: number): Promise<RunInfo> {
-  const raw = await gh.request<RawRun>("GET", `/repos/${owner}/${repo}/actions/runs/${runId}`);
+  const raw = await gh.request<RawRun | null>("GET", `${repoApiPath(owner, repo)}/actions/runs/${runId}`);
+  if (!raw || typeof raw.id !== "number") throw new CoreError("unknown", "读不到构建运行信息。");
   return mapRun(raw);
 }
 
@@ -161,7 +171,7 @@ export async function rerunFailedJobs(
 ): Promise<void> {
   await gh.request<unknown>(
     "POST",
-    `/repos/${owner}/${repo}/actions/runs/${runId}/rerun-failed-jobs`,
+    `${repoApiPath(owner, repo)}/actions/runs/${runId}/rerun-failed-jobs`,
   );
 }
 
@@ -201,7 +211,7 @@ export async function getRunForCommit(
   const perPage = 50;
   for (let page = 1; page <= 10; page += 1) {
     const { workflowId, data } = await fetchWorkflowRuns(gh, owner, repo, (_wid) =>
-      new URLSearchParams({ per_page: String(perPage), page: String(page) }),
+      new URLSearchParams({ per_page: String(perPage), page: String(page), head_sha: commitSha }),
     );
     const rawRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
     const runs = rawRuns.filter((run) => workflowId !== null || isDeployRun(run));
@@ -352,11 +362,12 @@ export async function getRunJobs(
   repo: string,
   runId: number,
 ): Promise<RunJob[]> {
-  const data = await gh.request<{ jobs: RawJob[] }>(
+  const data = await gh.request<{ jobs?: RawJob[] } | null>(
     "GET",
-    `/repos/${owner}/${repo}/actions/runs/${runId}/jobs`,
+    `${repoApiPath(owner, repo)}/actions/runs/${runId}/jobs?per_page=100`,
   );
-  return data.jobs.map((job) => ({
+  const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+  return jobs.map((job) => ({
     name: job.name,
     status: STATUS[job.status] ?? "unknown",
     conclusion: normalizeConclusion(job.conclusion),
