@@ -1,8 +1,8 @@
 # Atelier 重设计与 UX 审查记录
 
-> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md)、PLAN.md 为准，文档索引见 [docs/README.md](./README.md)。
+> 文档状态：历史记录（对应版本快照）；当前定位与有效规则以 [AGENTS.md](../AGENTS.md) 与 [web/AGENTS.md](../web/AGENTS.md) 为准，文档索引见 [docs/README.md](./README.md)。
 >
-> 后续状态（2026-12-19）：v0.6.10 之后的残留清理已使 `copy-lint` 达到 0 FAIL / 0 WARN、`layout/check.mjs` 达到 exit 0 / no findings，`web/.taste-skill/waivers.json` 清空为 `[]`；当前门禁以 AGENTS §9 为准，记录见 [acceptance-0.6.10-residuals.md](./acceptance-0.6.10-residuals.md)。
+> 后续状态：`copy-lint` 保持 0 FAIL / 0 WARN、`layout/check.mjs` 1440×900 保持 exit 0 / no findings（390×844 仅保留 `web/.taste-skill/waivers.json` 中已登记的 `hero-fold` 豁免）；当前门禁以 [web/AGENTS.md](../web/AGENTS.md) 为准。
 
 ## 选定方向
 
@@ -48,7 +48,7 @@
 
 ## HIG 收口（v0.7.2，2026-12-20）
 
-> 本节记录 0.7.2 的 Apple HIG 导向 UX 大优化；规则以 [web/AGENTS.md](../web/AGENTS.md) 为准，证据见 [acceptance-0.7.2.md](./acceptance-0.7.2.md)。
+> 本节记录 0.7.2 的 Apple HIG 导向 UX 大优化；规则以 [web/AGENTS.md](../web/AGENTS.md) 为准。
 
 - **可读性与对比度**：Landing 浅色 `--muted` 调为 `#565f57`、`.caps-no` 去掉半透明；三份样式（Landing、`styles.css`、`atelier.css`）字号统一为 rem，`html { font-size: 100% }`，元信息 / 图例 / caption 下限 12px；`web/test/design-tokens.test.ts` 解析明暗 token 断言正文 ≥ 7:1、次要文字 ≥ 4.5:1、强调按钮 ≥ 4.5:1，并扫描字号声明禁止 px 与低于 0.75rem。
 - **语义与可访问**：危险确认框默认聚焦取消（`.btn-danger-solid` 作为确认按钮），冲突弹窗默认聚焦「稍后处理」；模态框默认按 `[data-autofocus]` 选首个焦点目标；`prefers-contrast: more` 加深边线并收窄次要文字，`forced-colors: active` 为控件 / 选中态 / 导览高亮提供系统色可见性；hash 路由切换把焦点移到 `main#main-content`，非教程 / 弹窗场景不抢焦点。

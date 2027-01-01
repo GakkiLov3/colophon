@@ -23,7 +23,7 @@ Colophon is a personal website publishing platform for anyone. Sign in with GitH
 - **WYSIWYG + Markdown**: live editing, theme options, publish history and rollback, multi-tab / multi-device conflict protection, bilingual shells (Chinese / English and more).
 - **Bring your own AI agent**: copy a setup prompt in Studio to connect `@colophon/mcp` from your own agent; changes are staged, validated, shown for confirmation, then published as one commit. History rollback stays in the browser.
 - **Installable desktop PWA (Chrome / Edge)**: add the studio to your desktop on macOS / Windows in desktop Chrome or Edge, keep editing local drafts offline, and confirm updates yourself; tokens never enter the offline cache. Firefox and Safari are not verified for 1.0; see [browser support and known limitations](./docs/FAQ.md).
-- **Minimal backend of ours**: a tiny OAuth token-exchange function plus anonymous platform stats (D1) and a read-only GoatCounter supplement for the platform's own pages; no session storage. User sites' GoatCounter still connects directly from your browser to your own account.
+- **Minimal backend of ours**: a tiny OAuth token-exchange function plus anonymous platform stats (D1) and a read-only GoatCounter supplement for the platform's own pages; no user session storage (only an 8-hour `HttpOnly` cookie for the read-only admin dashboard). User sites' GoatCounter still connects directly from your browser to your own account.
 - **Privacy by default, stated plainly**: the public bilingual Privacy Notice documents D1, Cloudflare Web Analytics, GoatCounter and GitHub; D1 daily aggregate rows are deleted after 365 days, and the lifetime created-site count is stored without identifiers. DNT / GPC suppresses Colophon's browser-page D1 events and GoatCounter (MCP `create_site` reporting has no browser signal; Cloudflare Web Analytics is disclosed separately in the notice).
 
 ## Quick start
@@ -62,9 +62,9 @@ Local OAuth setup uses `web/.dev.vars`; `GITHUB_CLIENT_SECRET` lives in the Clou
 - [AGENTS.md](./AGENTS.md) — engineering rules and locked decisions
 - [LESSONS.md](./LESSONS.md) — non-obvious pitfalls we hit
 - [core/README.md](./core/README.md) · [mcp/README.md](./mcp/README.md) — package guides
-- [docs/README.md](./docs/README.md) — design notes, audits and release acceptance records
+- [docs/README.md](./docs/README.md) — design notes, theme contract and operational guides
 
-Maintainer docs (`AGENTS.md`, `LESSONS.md`) are in Chinese. `PLAN.md` is a local-only planning document from v0.8.0 and is not uploaded to GitHub.
+Maintainer docs (`AGENTS.md`, `LESSONS.md`) are in Chinese. Local planning and acceptance notes (`PLAN.md`, `docs/ACCEPTANCE.md`, `docs/acceptance-*`) stay local-only and are not uploaded to GitHub.
 
 ## License
 

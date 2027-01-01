@@ -4,9 +4,9 @@ Colophon is an open-source project maintained by a small team on a best-effort b
 
 ## Ground rules
 
-- Be kind and specific. GitHub Issues and pull requests are public; never paste tokens, `.env` files, private keys, personal data or student submissions.
+- Be kind and specific. GitHub Issues and pull requests are public; never paste tokens, `.env` files, private keys, or personal data.
 - Report security issues privately through [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new), not in a public issue. See [SECURITY.md](./SECURITY.md).
-- Do not add an AI model, API key, chat box, server-side proxy, database or analytics vendor to the product. Colophon stays a local-first browser workspace plus a thin MCP layer; AI comes from the user's own agent.
+- Do not add an AI model, API key, chat box, user-site proxy, or additional database / user-facing analytics vendor to the product. Colophon stays a local-first browser workspace plus a thin MCP layer; AI comes from the user's own agent.
 - Do not rewrite Git history or force-push. A rollback is a new commit.
 - Keep changes small and focused; avoid unrelated formatting churn.
 
@@ -27,7 +27,7 @@ pnpm --filter @colophon/mcp typecheck && pnpm --filter @colophon/mcp test && pnp
 pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnpm --filter @colophon/web build
 ```
 
-`PLAN.md` is intentionally local-only and ignored by Git; do not commit it. Active documentation is under `docs/`. User-facing changes should update tests and the relevant docs; UI copy changes must keep Chinese and English in sync.
+`PLAN.md`, `docs/ACCEPTANCE.md`, and `docs/acceptance-*` are intentionally local-only and ignored by Git; do not commit them. Active documentation is under `docs/`. User-facing changes should update tests and the relevant docs; UI copy changes must keep Chinese and English in sync.
 
 ## Pull requests
 

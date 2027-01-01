@@ -4,7 +4,7 @@
 // Verifies SHA-256, `--version`, and the MCP `tools/list` tool count before reporting success.
 // Never prints or touches GitHub tokens.
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,10 +24,15 @@ const build = spawnSync(process.execPath, [join(root, "mcp/scripts/build-standal
 if (build.status !== 0) fail("standalone build failed");
 
 mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-copyFileSync(built, target + ".tmp");
-chmodSync(target + ".tmp", 0o600);
-// rename atomically
-renameSync(target + ".tmp", target);
+const tmp = `${target}.tmp-${process.pid}-${Date.now()}`;
+try {
+  copyFileSync(built, tmp);
+  chmodSync(tmp, 0o600);
+  // rename atomically
+  renameSync(tmp, target);
+} finally {
+  rmSync(tmp, { force: true });
+}
 
 const builtHash = sha256(built);
 const targetHash = sha256(target);

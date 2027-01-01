@@ -23,7 +23,7 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 - **所见即所得 + Markdown**：实时编辑、主题选项、发布历史与回退、多标签 / 多设备冲突保护、中文 / 英文等多语言外壳。
 - **带上你自己的 AI Agent**：在工作台复制接入提示词，让你自己的 agent 连接 `@colophon/mcp`；改动先暂存、校验、展示预览并确认，再以一次 commit 发布。历史回退仍只在浏览器工作台。
 - **可安装的桌面 PWA（Chrome / Edge）**：在 macOS / Windows 的桌面 Chrome 或 Edge 把工作台安装成独立窗口；断网仍可编辑并保存本地草稿，新版本由你确认后刷新；token 不会进入离线缓存。1.0 不验证 Firefox / Safari，详见[浏览器支持与已知边界](./docs/FAQ.md)。
-- **我们只保留最小后端**：极小的 OAuth token 交换函数，加上平台自身的匿名聚合统计（D1）与生产页 GoatCounter 只读补充统计；没有会话。用户站点统计仍从浏览器直连你自己的 GoatCounter。
+- **我们只保留最小后端**：极小的 OAuth token 交换函数，加上平台自身的匿名聚合统计（D1）与生产页 GoatCounter 只读补充统计；不存普通用户会话（仅只读管理员看板使用 8 小时 `HttpOnly` Cookie）。用户站点统计仍从浏览器直连你自己的 GoatCounter。
 - **隐私默认，口径写清楚**：公开双语隐私政策说明 D1、Cloudflare Web Analytics、GoatCounter 与 GitHub 的数据流；D1 每日聚合行满 365 天删除，累计建站总数用不含标识的累计表保存。DNT / GPC 会抑制浏览器中 Colophon 页面的 D1 事件与 GoatCounter（MCP `create_site` 上报没有浏览器信号；Cloudflare Web Analytics 在隐私政策中单独披露）。
 
 ## 快速开始
@@ -62,9 +62,9 @@ pnpm --filter @colophon/web typecheck && pnpm --filter @colophon/web test && pnp
 - [AGENTS.md](./AGENTS.md)：工程规范与已锁定决定
 - [LESSONS.md](./LESSONS.md)：看起来该对、实际不对的踩坑
 - [core/README.md](./core/README.md) · [mcp/README.md](./mcp/README.md)：各包的构建与用法
-- [docs/README.md](./docs/README.md)：设计记录、审计与各版本验收索引
+- [docs/README.md](./docs/README.md)：主题契约、平台统计、限流与运维文档索引
 
-维护者文档（`AGENTS.md`、`LESSONS.md`）使用中文；`PLAN.md` 从 0.8.0 起仅保留在本地，不再上传到 GitHub。
+维护者文档（`AGENTS.md`、`LESSONS.md`）使用中文；排期与验收记录（`PLAN.md`、`docs/ACCEPTANCE.md`、`docs/acceptance-*`）仅保留在本地，不上传到 GitHub。
 
 ## License
 

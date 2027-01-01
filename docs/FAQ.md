@@ -43,7 +43,7 @@ Everything lives in your own GitHub repository, so leaving is six steps (the sam
 5. **Delete the repository (optional)** — use **Settings → Danger Zone → Delete this repository** if you no longer need the code or content. Free GitHub Pages requires a public repository, so back up first.
 6. **Remove MCP credentials** — delete `~/.config/colophon-mcp/auth.json` on your computer if you signed in through local Colophon MCP Device Flow, or `$XDG_CONFIG_HOME/colophon-mcp/auth.json` when `XDG_CONFIG_HOME` is set (for a custom path check `COLOPHON_MCP_AUTH_FILE`); also check whether `GITHUB_TOKEN` remains in your local environment.
 
-**Deleting content or a repository does not immediately erase every copy.** Deleted files may remain in **Git history**, forks or clones, GitHub Actions logs, GitHub Pages CDN caches (about 10 minutes) and search-engine or third-party archive caches. Never put phone numbers, home addresses, secrets or other sensitive information in a public repository; to scrub Git history you must rewrite it yourself or contact GitHub — Colophon cannot delete copies held by those platforms. See the [Privacy Notice](/privacy/) for what the platform stores locally.
+**Deleting content or a repository does not immediately erase every copy.** Deleted files may remain in **Git history**, forks or clones, GitHub Actions logs, GitHub Pages CDN caches (about 10 minutes) and search-engine or third-party archive caches. Never put phone numbers, home addresses, secrets or other sensitive information in a public repository; to scrub Git history you must rewrite it yourself or contact GitHub — Colophon cannot delete copies held by those platforms. See the [Privacy Notice](https://colophonapp.pages.dev/privacy/) for what the platform stores locally.
 
 ## What about cookies, analytics and privacy?
 
@@ -53,11 +53,11 @@ Colophon's own Landing `/` and Studio `/app/` use:
 - GoatCounter on `colophonapp.goatcounter.com` for page, referrer, browser, system, location and language summaries (read by the admin dashboard with a read-only token);
 - Cloudflare Pages Analytics, which Cloudflare injects into production HTML and which may still load under DNT/GPC; DNT/GPC suppress Colophon's D1 events and GoatCounter, not Cloudflare's beacon.
 
-The public [Privacy Notice](/privacy/) and [Terms](/terms/) describe data categories, storage, retention, third parties and how to clear local data. User-published sites are separate: their analytics (for example a GoatCounter code you add in Site settings) belong to you and are not proxied by Colophon.
+The public [Privacy Notice](https://colophonapp.pages.dev/privacy/) and [Terms](https://colophonapp.pages.dev/terms/) describe data categories, storage, retention, third parties and how to clear local data. User-published sites are separate: their analytics (for example a GoatCounter code you add in Site settings) belong to you and are not proxied by Colophon.
 
 ## Why does the admin dashboard show two sets of numbers?
 
-D1 first-party events count Landing views, Studio opens, normalized Studio routes and created sites. GoatCounter provides a richer read-only supplement (pages, referrers, browsers, systems, locations, languages). The two use different counting rules and are not expected to match exactly. The dashboard is protected by an admin token kept only in the current tab's `sessionStorage`; there is no public link to it.
+D1 first-party events count Landing views, Studio opens, normalized Studio routes and created sites. GoatCounter provides a richer read-only supplement (pages, referrers, browsers, systems, locations, languages). The two use different counting rules and are not expected to match exactly. The read-only dashboard at `/admin/stats/` (linked discreetly via `·` in the Landing footer) signs in through GitHub OAuth (`read:user`, checked against the maintainer's numeric GitHub ID) using an 8-hour `HttpOnly` cookie, with `STATS_ADMIN_TOKEN` kept only as a server-side Bearer fallback.
 
 ## What does MCP do? Do I need an AI API key?
 

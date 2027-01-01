@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. This issue is **publicly visible** and shows your GitHub username. **Do not paste tokens, secrets, `.env` files, passwords, personal email addresses, private data or student work.** For security vulnerabilities, privacy or account concerns, or site-deletion requests, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately; public issues are for non-sensitive bugs only.
+        Thanks for reporting a bug. This issue is **publicly visible** and shows your GitHub username. **Do not paste tokens, secrets, `.env` files, passwords, personal email addresses, or other private data.** For security vulnerabilities, privacy or account concerns, or site-deletion requests, use [GitHub Security Advisories](https://github.com/GakkiLov3/colophon/security/advisories/new) privately; public issues are for non-sensitive bugs only.
   - type: dropdown
     id: area
     attributes:

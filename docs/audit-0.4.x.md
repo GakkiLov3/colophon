@@ -79,7 +79,7 @@
 
 ## 6. 0.4.7 — 非阻断残余总收口
 
-> 用户要求把 0.4.5/0.4.6 交付后列出的剩余非阻断问题打包进一个小版本全部修复；仍要求独立 subagent 对抗式验收与真实生产环境验证。完整验收证据见 [docs/acceptance-0.4.7.md](./acceptance-0.4.7.md)。
+> 用户要求把 0.4.5/0.4.6 交付后列出的剩余非阻断问题打包进一个小版本全部修复；仍要求独立 subagent 对抗式验收与真实生产环境验证。
 
 - App `e299a36`：保存中给 `.app` 背景子元素加 `inert`（排除冲突弹窗）、`.guard-saving` 聚焦；历史前进/后退按 `history.state.__colophonGuardIndex` 追踪、恢复与放行，`replaceState` 保留状态；抽出 `feedback-submit.ts` 单测（一次直接 POST、不去重/不重试）与 `APP_VERSION`/changelog 一致性测试；`.feedback-preview:focus-visible`；删除 37 个未用 i18n key 及 20 余条未用 CSS 规则；落地页旧 `colophon-fuwari` 链接改为 `colophon-demo`。
 - 主题 `1cf56b2` + `dac3b06`：Cactus Webmentions/Pagefind lang、Sphere 日期与阅读时长、共享视频 iframe title 与任务标签本地化；窄屏小笺热力图初始对齐最近日期；KaTeX/Fontsource 只保留 woff2；多语言 `_astro` 归一化去重到站点根；checker 增加对应回归断言。独立模板仓 `a5bf3cc`、`colophon-demo@63f25fd`、`colophon-cactus@8353231`、`colophon-sphere@e0a5444` 同步并通过 Actions。
@@ -87,4 +87,4 @@
 - 0.4.7 独立对抗审计首轮 FAIL：App `9ad3799` 的 F1（旧条目缺 state 时链式 `history.back()` 跳过确认并离开应用，Medium）/F2（保存失败或冲突关闭后焦点落 body，Low）/F3（历史与 inert 测试缺口，Low）；主题 `dac3b06` 的 F1（Fuwari 非默认语言 Vite 运行时 preload helper 仍拼接语言 base，`_astro` 合并后固定 7 个 modulepreload 404，Medium）/F2（根 `_astro` 仍有同内容不同 hash CSS 重复 371KB/549KB/107KB，Medium）/F3（`colophon-sphere` 独立仓 `preview:network` 漂移，Low）/F4（checker ja、全部任务标签与运行时/重复内容覆盖缺口，Low）。
 - 收口提交：App `e96c36f`（Navigation API `currentEntry.index` 优先 + `history.state` 索引、移除 popstate、缺 state 原地降级不连续后退、`focus-field` 走守卫、保存后等冲突关闭再恢复焦点到触发元素/`#main-content`、`history-index`/`saving-lock` 单测）；主题 `92ff9f6`（归一化内容 SHA-256 跨 hash 文件名去重、根 `_astro` 二轮内容合并、改写 Vite 运行时资源 helper base 到站点根而不碰页面链接 helper、相对引用/旧文件名重写、checker 新断言）；独立仓同步 `colophon-demo@fb72182`、`colophon-cactus@ec2f4ed`、`colophon-sphere@075ca6e`（含 `preview:network`）、`colophon-theme-template@4660afa`，Actions 与 Theme CI 全 success；测试站探针误写 footer 已由正常新提交 `429acd9` 恢复。
 - 复审 **PASS**：App（`/tmp/colophon-audit/audit-047-app-review.md`）Core 221 / Web 78 tests、strict/build 通过，生产旧条目缺 state 连续 Back、无 Navigation API 降级、失败/冲突焦点、`focus-field` 均验证且写请求 0；主题（`/tmp/colophon-audit/audit-047-themes-review.md`）四主题 checker/astro check/biome 通过，强制五语言根与子路径 8/8 构建、Chrome 120 页 0 个 `>=400`/语言 `_astro` 请求/加载失败/JS 异常，生产四站资源全部无 `>=400`、CSS 重复组 0、站内链接全 200。非阻断残余（纯 helper 单测无自动 DOM 集成、旧浏览器原地恢复会截断前向条目的降级边界、取消后 pendingFocus 8 秒、checker 默认语言未实跑 ja / 任务标签断言宽松 / arrow helper 由构建脚本覆盖、Fuwari Swup footer 初始语言链接既有行为、Sphere 上游 woff 字体、Pagefind 既有观察）记录在验收文档 §3/§6。
-- 完整验收与生产实测证据见 `docs/acceptance-0.4.7.md` §3–§6；审计报告在 `/tmp/colophon-audit/audit-047-*.md`。
+- 完整历史验收与复审记录留存于旧版本 tag 历史中，不再保留在主分支。

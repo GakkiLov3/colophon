@@ -185,14 +185,20 @@ async function githubRequest({ fetchImpl, apiBase, token, route, method = "GET",
 
 export async function findOpenIncidents({ fetchImpl = fetch, apiBase = DEFAULT_API_BASE, token, repo }) {
   // GitHub 的 labels 过滤依赖搜索索引，演练中紧接着创建的 Issue 可能短暂查不到导致恢复 run 漏关；
-  // 直接列出 open issues 再在本地按标签 + 标题过滤，刚创建的 Issue 立即可见。
-  const { data } = await githubRequest({
-    fetchImpl,
-    apiBase,
-    token,
-    route: `/repos/${repo}/issues?state=open&per_page=100`,
-  });
-  const issues = Array.isArray(data) ? data : [];
+  // 直接列出 open issues（分页）再在本地按标签 + 标题过滤，刚创建的 Issue 立即可见。
+  const issues = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const query = page === 1 ? "state=open&per_page=100" : `state=open&per_page=100&page=${page}`;
+    const { data } = await githubRequest({
+      fetchImpl,
+      apiBase,
+      token,
+      route: `/repos/${repo}/issues?${query}`,
+    });
+    if (!Array.isArray(data) || data.length === 0) break;
+    issues.push(...data);
+    if (data.length < 100) break;
+  }
   return issues.filter((issue) => {
     if (!issue || issue.pull_request) return false;
     if (typeof issue.title !== "string" || !issue.title.startsWith(INCIDENT_PREFIX)) return false;

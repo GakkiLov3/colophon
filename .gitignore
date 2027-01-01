@@ -4,6 +4,9 @@ dist/
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
+!.env.template
 .dev.vars
 .wrangler/
 
@@ -18,5 +21,7 @@ web/public/mcp/
 .agents/hooks.json
 .opencode/
 
-# Local planning document; not published to GitHub from v0.8.0 onward.
+# Local planning & acceptance documents; not published to GitHub.
 PLAN.md
+docs/ACCEPTANCE.md
+docs/acceptance-*

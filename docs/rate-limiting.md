@@ -1,10 +1,10 @@
 # API 限流与配额防线（1.0 RC P0 / RC-10）
 
-本文记录 Colophon Pages Functions 四个 API 端点的限流实现、降级策略、部署前迁移、429 验证方法，以及 Cloudflare 控制台配额 / 告警与 OAuth secret 轮换步骤。统计口径与隐私总览仍以 [platform-stats.md](./platform-stats.md) 为准。
+本文记录 Colophon Pages Functions 五个 API 端点的限流实现、降级策略、部署前迁移、429 验证方法，以及 Cloudflare 控制台配额与告警说明。统计口径与隐私总览以 [platform-stats.md](./platform-stats.md) 为准；OAuth 与全部 secret 轮换步骤统一维护在 [operations-runbook.md](./operations-runbook.md)。
 
 ## 为什么是 isolate + D1 两层
 
-Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 `colophonapp.pages.dev`，无法给 `pages.dev` 挂 zone 级 WAF Rate Limiting 规则。此前四个端点只有每 isolate 内存限流，跨 isolate 不共享。现在改为：
+Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 `colophonapp.pages.dev`，无法给 `pages.dev` 挂 zone 级 WAF Rate Limiting 规则。此前各端点只有每 isolate 内存限流，跨 isolate 不共享。现在改为：
 
 1. **isolate 内存快速路径**（`createRateLimiter`）：先按单 isolate 高频请求拒绝，尽量不写 D1。
 2. **D1 共享限流**（`rate_limit_buckets`）：在现有 `STATS_DB`（`colophon-stats`）中按 endpoint + 客户端标识做 60 秒固定窗口计数，跨 isolate 共享。
@@ -49,7 +49,7 @@ Cloudflare 账号下没有自定义 zone，Pages 项目 `colophonapp` 只使用 
 
 ## 部署前迁移（先迁移，再部署 Functions）
 
-现有 `0001_stats.sql` / `0002_stats_retention.sql` 已通过 `wrangler d1 migrations apply` 记录在 `d1_migrations`（见 `docs/acceptance-0.8.2.md`）。部署新 Functions 前必须应用 `0003_rate_limits.sql`。
+现有 `0001_stats.sql` / `0002_stats_retention.sql` 已通过 `wrangler d1 migrations apply` 记录在 `d1_migrations`。部署新 Functions 前必须应用 `0003_rate_limits.sql`。
 
 ```bash
 cd web
@@ -142,7 +142,7 @@ curl -s -i -X POST "$BASE/api/events" \
 
 Cloudflare Pages 项目 `colophonapp` 只绑定现有 D1 `colophon-stats`，没有新增账单资源。请在 Cloudflare Dashboard 核对并配置：
 
-- **D1 配额预算**：`Storage & Databases → D1 → colophon-stats`，查看当前套餐的行读取 / 行写入配额、存储与近 24h 指标。共享限流会让每次通过 isolate 快速路径的 API 请求多一次 `rate_limit_buckets` upsert（写入 / 冲突更新）。按现有阈值，单个 IP 每分钟四个端点合计最多 290 次请求（20 + 120 + 30 + 120），理论最坏约 41.7 万次行写入/天，超过 D1 免费套餐约 10 万行写入/天的额度；异常流量持续数小时可能耗尽免费写入额度，使统计写入返回 503，并让共享限流降级回 isolate（不会 500）。因此首周巡检必须关注 D1 行写入量与 `rate_limit_buckets` 增长；若记录到异常来源，按下方故障处置下调端点常量或升级套餐。
+- **D1 配额预算**：`Storage & Databases → D1 → colophon-stats`，查看当前套餐的行读取 / 行写入配额、存储与近 24h 指标。共享限流会让每次通过 isolate 快速路径的 API 请求多一次 `rate_limit_buckets` upsert（写入 / 冲突更新）；缺失 `STATS_HASH_SECRET` 时直接退回进程内内存限流，不向持久化 D1 写入弱盐哈希。按现有阈值，单个 IP 每分钟五个端点（`/api/token` 与 `/api/admin/session` 共享 `token` 桶）合计最多 290 次请求（20 + 120 + 30 + 120），理论最坏约 41.7 万次行写入/天，超过 D1 免费套餐约 10 万行写入/天的额度；异常流量持续数小时可能耗尽免费写入额度，使统计写入返回 503，并让共享限流降级回 isolate（不会 500）。因此首周巡检必须关注 D1 行写入量与 `rate_limit_buckets` 增长；若记录到异常来源，按下方故障处置下调端点常量或升级套餐。
 - **Workers & Pages / Functions**：`Workers & Pages → colophonapp` 的请求、错误与调用指标；Pages Functions 请求数与套餐上限以控制台当前显示为准。
 - **告警**：Cloudflare Notifications 已为本账号配置邮件通知策略（见下方“已配置的通知策略”）；请在 Dashboard 的 Notifications → Policies 确认策略启用，并定期检查 D1 `rate_limit_buckets` 行数与表大小，确认过期桶被惰性清理、没有异常增长。Cloudflare 免费套餐不提供硬配额熔断，达到额度后相关写入会失败，因此告警 + 首周巡检是主要防线。
 - **为什么不用 WAF Rate Limiting**：`pages.dev` 不属于自定义 zone，无法挂 zone 级 WAF 规则。未来若启用自定义域名并接入 Cloudflare zone，可在 D1 应用层限流外再叠加 WAF Rate Limiting 规则作为边缘缓解。
@@ -150,32 +150,13 @@ Cloudflare Pages 项目 `colophonapp` 只绑定现有 D1 `colophon-stats`，没�
 
 ### 已配置的通知策略
 
-以下策略已在 Cloudflare 账号通知中心创建并启用，接收人为 Cloudflare 账号管理员邮箱（不写进仓库）；无需代码或 secret：
+以下策略已在 Cloudflare 账号通知中心创建并启用，接收人为 Cloudflare 账号管理员邮箱（策略 ID 与邮箱不写入公开仓库）：
 
-- **Colophon 1.0 billing budget alert**（`billing_budget_alert`，`total_spend_dollars >= 1` USD，策略 ID `33935b58f4da4f69875127af1a737552`）：出现任何非零账单消费时提醒，防止意外开启付费资源；
-- **Colophon Pages production deployment failure alerts**（`pages_event_alert`，项目 `colophonapp`，环境 `ENVIRONMENT_PRODUCTION`，事件 `EVENT_DEPLOYMENT_FAILED`，策略 ID `4755645d2a214f0da19b83bdecd87ca2`）：生产部署失败时提醒。
+- **Colophon 1.0 billing budget alert**（`billing_budget_alert`，`total_spend_dollars >= 1` USD）：出现任何非零账单消费时提醒，防止意外开启付费资源；
+- **Colophon Pages production deployment failure alerts**（`pages_event_alert`，项目 `colophonapp`，环境 `ENVIRONMENT_PRODUCTION`，事件 `EVENT_DEPLOYMENT_FAILED`）：生产部署失败时提醒。
 
-Cloudflare 当前不为 D1 免费套餐提供专门的用量阈值告警；D1 行写入量与 API 健康依赖首周每日人工巡检（`docs/operations-runbook.md` §g）查看 D1 与 `/api/stats` 管理看板。30 分钟一次的 `.github/workflows/healthcheck.yml` 只探测 `/`、`/app/`、`/changelog.json` 三个公开静态路径，不调用带鉴权的 `/api/stats`，也不验证 D1 写路径，不能替代人工巡检。策略可通过 API `GET /accounts/{account_id}/alerting/v3/policies` 或 Dashboard → Notifications → Policies 核对；不要创建 webhook destination 或写入第三方 token。
+Cloudflare 当前不为 D1 免费套餐提供专门的用量阈值告警；D1 行写入量与 API 健康依赖定期人工巡检（`docs/operations-runbook.md` §g）查看 D1 与 `/api/stats` 管理看板。30 分钟一次的 `.github/workflows/healthcheck.yml` 只探测 `/`、`/app/`、`/changelog.json` 三个公开静态路径，不调用带鉴权的 `/api/stats`，也不验证 D1 写路径，不能替代人工巡检。策略可在 Cloudflare Dashboard → Notifications → Policies 核对。
 
-## OAuth secret 轮换
+## Secret 轮换
 
-`GITHUB_CLIENT_SECRET` 只存在 Cloudflare Pages 项目环境变量 / 本地 `web/.dev.vars`，不入库、不进前端 bundle、不打印。`GITHUB_CLIENT_ID` 是公开值（`web/src/lib/session.ts` 的 `CLIENT_ID = "Ov23liRpc1itUcXFLL4M"`）。
-
-1. **低峰窗口操作**：GitHub → Settings → Developer settings → OAuth Apps → Colophon → Client secrets。若 GitHub 允许并存新旧 secret，先新增新 secret，完成第 2–4 步后再删除旧 secret；若只能重置单个 secret，重置后旧 secret 立即失效，需尽快完成第 2–3 步，登录短暂受影响时让用户重新触发登录。
-2. **上传到 Cloudflare Pages**（通过 stdin 输入，绝不出现在命令历史 / 输出 / 文档 / 仓库）：
-
-   ```bash
-   cd web
-   pnpm exec wrangler pages secret put GITHUB_CLIENT_SECRET --project-name colophonapp
-   ```
-
-3. **重新部署让 secret 生效**：Cloudflare Pages 的环境变量 / secret 变更需要新部署应用到新的 Functions 实例；触发一次正式部署（`pnpm exec wrangler pages deploy dist --project-name colophonapp` 或 CI 重新部署）。
-4. **验证**：用真实浏览器访问 `https://colophonapp.pages.dev/app/?signin=1` 完成一次 OAuth 登录，确认 `/api/token` 返回 200（仅同源），旧会话无需保存 token；检查 Cloudflare 日志无 secret。
-5. **清理**：在 GitHub 删除旧 client secret；本地 `web/.dev.vars` 同步为新值（已 gitignore），不要提交。
-6. **若更换 OAuth App（非普通轮换）**：同时更新 `web/src/lib/session.ts` 的公开 `CLIENT_ID`，重新构建并部署；同步修改 Cloudflare 项目环境变量 `GITHUB_CLIENT_ID`。
-
-其他 secret 轮换提示：
-
-- `STATS_HASH_SECRET`：`pnpm exec wrangler pages secret put STATS_HASH_SECRET --project-name colophonapp` + 重新部署。轮换后当日访客 HMAC 与限流桶键都会变化（旧桶不再命中，按 60 秒窗口自然过期并被抽样清理），跨天 / 跨密钥的 UV 不可合并比较；建议低峰轮换。
-- `STATS_ADMIN_TOKEN`：同样用 `wrangler pages secret put` 更新并重新部署；管理员看板 / CLI 需重新输入新 token（仅存当前标签页 `sessionStorage`）。
-- `GOATCOUNTER_API_TOKEN`：在 GoatCounter 重新生成只读 token 后更新 Pages secret 并重新部署；读取失败只会让 `goatcounter.available=false`，不影响 `/api/stats` 的 D1 字段与 HTTP 200。
+OAuth `GITHUB_CLIENT_SECRET`、`STATS_HASH_SECRET`、`STATS_ADMIN_SESSION_SECRET`、`STATS_ADMIN_TOKEN` 与 `GOATCOUNTER_API_TOKEN` 的轮换流程统一维护在 [operations-runbook.md](./operations-runbook.md) §e，避免多处文档口径漂移。

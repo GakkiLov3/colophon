@@ -19,13 +19,13 @@
 
 ## a. 正常发布与发布一致性核对（RC-06）
 
-**发布顺序：** 干净工作树 → 提交并 push `main`（不 force push）→ App CI 全绿（同一 SHA）→ Cloudflare Pages 部署同一 SHA → 用同 SHA 的本地构建跑发布核对 → 创建 `v1.0.0` annotated tag → 创建 GitHub Release → 核对 tag 与 Release。
+**发布顺序：** 干净工作树 → 提交并 push `main`（不 force push）→ App CI 全绿（同一 SHA）→ Cloudflare Pages 部署同一 SHA → 用同 SHA 的本地构建跑发布核对 → 创建 `v<version>` annotated tag → 创建 GitHub Release → 核对 tag 与 Release。
 
 ### 发布前清单
 
 - [ ] `git status --short` 为空，无未提交 / 未跟踪文件（尤其不要用 dirty 工作树构建或部署；`.alma/` 等本地目录不入库）。
 - [ ] `git fetch origin && git log --oneline origin/main..HEAD` 确认待推提交符合预期；本地分支不领先 `origin/main` 未说明的提交。
-- [ ] 版本号、`web/public/changelog.json` 首条、`docs/acceptance-1.0.md` 已同步到待发布 SHA。
+- [ ] 版本号（三包 `package.json`、`CORE_VERSION`、`SERVER_VERSION`、`APP_VERSION`、`EXPECTED_VERSION`）与 `web/public/changelog.json` 首条已同步到待发布 SHA。
 - [ ] 本地门禁 `pnpm verify` 全绿；`git diff --stat` 只含预期文件，无 secret。
 
 ### 推送与核对
@@ -61,7 +61,7 @@ gh release view v1.0.2
 git ls-remote --tags origin | grep v1.0.2
 ```
 
-Release 至少包含中英文摘要、验收链接（`docs/acceptance-1.0.md`）与已知边界。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
+Release 至少包含中英文摘要与已知边界（验收记录留本地，不上传 GitHub）。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
 
 ## b. Cloudflare Pages 回滚（RC-08）
 
@@ -122,9 +122,9 @@ git fetch origin --tags
 git status --short
 git rev-parse HEAD
 git rev-parse origin/main
-git rev-parse 'v1.0.0^{commit}'
-git ls-remote --tags origin | grep v1.0.0
-gh release view v1.0.0
+git rev-parse 'v1.0.2^{commit}'
+git ls-remote --tags origin | grep v1.0.2
+gh release view v1.0.2
 ```
 
 同时查看 Cloudflare Pages → `colophonapp` → Deployments：当前生产 deployment 的 commit hash、部署时间，以及是否标记为 **dirty**（从有未提交改动的本地工作树部署）。`scripts/verify-release.mjs` 能发现资产 / SW / changelog 与本地构建不一致。
@@ -134,7 +134,7 @@ gh release view v1.0.0
 | 情况 | 判断 | 处理 |
 |---|---|---|
 | 本地 `main` 领先 `origin/main` | `git log origin/main..HEAD` 非空 | 核对提交与 CI 后 `git push origin main`；等同一 SHA 部署并核对 |
-| tag 指向的提交未部署 / 线上是旧版本 | `git rev-parse v1.0.0^{commit}` 与生产 deployment commit 不一致 | 若尚未创建 Release：在确认环境干净后重新部署正确提交，再用正确提交重建 tag；**若 Release 已公开宣布：不要移动或删除 tag**，追加修复 / 发布补丁版本（如 `v1.0.1`） |
+| tag 指向的提交未部署 / 线上是旧版本 | `git rev-parse v<version>^{commit}` 与生产 deployment commit 不一致 | 若尚未创建 Release：在确认环境干净后重新部署正确提交，再用正确提交重建 tag；**若 Release 已公开宣布：不要移动或删除 tag**，追加修复 / 发布补丁版本 |
 | tag 存在但 GitHub Release 缺失 | `gh release view` 报 not found | 以该 tag 对应提交补建 Release，并核对 `gh release view` 与 `git ls-remote --tags` |
 | production deployment 标记 dirty | Cloudflare 部署记录 `commit_dirty: true`（或本地未提交代码被直接部署） | 视为漂移：记录 dirty deployment ID；在 `main` 提交 / 合并预期改动（或 revert 不需要的改动），push 后从干净 SHA 重新部署并跑 `verify-release`，确认生产不再是 dirty；此后禁止用 dirty 工作树部署 |
 | 线上资产 / SW 与本地构建不一致 | `verify-release` 报 `app-assets` 或 `service-worker-cache` mismatch | 先确认本地 `dist` 是由同一 SHA 刚构建的；再看 Pages 是否部署了该 SHA（传播 / CDN 缓存约 10 分钟）；不匹配就等部署完成，或回滚 / 前滚到已验证 SHA |
@@ -203,8 +203,8 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 
 完整阈值、降级与验证命令见 [rate-limiting.md](./rate-limiting.md)，要点：
 
-- 四个 API 端点均为「isolate 内存快速路径 + D1 `rate_limit_buckets` 60 秒固定窗口共享限流」两层，阈值：`/api/token` 20 次/分、`/api/events` 120 次/分、`/api/site-created` 30 次/分、`/api/stats` 120 次/分（`/api/stats` 在 Bearer 鉴权前限流）。超限统一返回 429 `{"error":"rate_limited"}`、`Retry-After`（1–60 秒，按固定窗口剩余时间计算）与 `Cache-Control: no-store`。
-- D1 未绑定 / 查询异常 / 未迁移时自动降级为 isolate 限流（不会 500）；`/api/token` 降级时也保持 20 次/分/isolate。降级期间跨 isolate 共享失效，应在修复 D1 后确认恢复正常。
+- 五个 API 端点均为「isolate 内存快速路径 + D1 `rate_limit_buckets` 60 秒固定窗口共享限流」两层，阈值：`/api/token` 与 `/api/admin/session` POST 共用 `token` 桶 20 次/分、`/api/events` 120 次/分、`/api/site-created` 30 次/分、`/api/stats` 120 次/分（`/api/stats` 在鉴权前限流）。超限统一返回 429 `{"error":"rate_limited"}`、`Retry-After`（1–60 秒，按固定窗口剩余时间计算）与 `Cache-Control: no-store`。
+- D1 未绑定 / 缺失 `STATS_HASH_SECRET` / 查询异常 / 未迁移时自动降级为 isolate 限流（不会 500，也不写弱盐哈希到 D1）；`/api/token` 降级时也保持 20 次/分/isolate。降级期间跨 isolate 共享失效，应在修复 D1 后确认恢复正常。
 - 偶发 429 属保护行为：让用户等待 `Retry-After` 秒后重试；持续大量 429 先看 Cloudflare Functions 日志是否有异常流量 / 脚本循环。若怀疑单个出口 IP 持续刷，可临时下调对应 `web/functions/api/*.ts` 阈值并走正常发布，或由 Cloudflare 侧处置。
 - GitHub API 限流：在维护者本机用 `gh api rate_limit` 查看剩余额度；用户发布 / 建站遇到 GitHub 403 rate limit 时按 GitHub 重置时间等待，不重试风暴。
 - 不要通过伪造 `X-Forwarded-For` 或绕过同源校验来"修" 429；先定位触发源。
@@ -261,13 +261,13 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 - [ ] **证书 / 域名无意外变化**：`curl -sI https://colophonapp.pages.dev | head` 正常（无 unexpected redirect），TLS 证书有效且未临近过期（`openssl s_client -servername colophonapp.pages.dev -connect colophonapp.pages.dev:443 </dev/null 2>/dev/null | openssl x509 -noout -dates`）；Cloudflare Pages 项目域名 / 自定义域名设置无未经记录的变化；OAuth 回调 URL 未被改动。
 - [ ] 周末汇总：把本周故障、演练、轮换与修复写入本地 `PLAN.md` / 对应验收或 Issue；确认 Watch 通知设置仍生效。
 
-## 1.0 上线后待真实验证项（RC-06～RC-09）
+## 1.0 上线后真实验证记录（RC-06～RC-10）
 
-本地脚本、单测与工作流 YAML 已就绪，以下需在真实生产 / GitHub 上完成并记录证据（不要只凭本地测试判定完成）：
+以下演练项已随 1.0.0–1.0.2 发布周期完成（详细演练记录留存本地，不入库）；后续大版本变更可按此核对清单复演：
 
-- [ ] **RC-06 发布流程**：干净工作树 push `main` → App CI 同 SHA 全绿 → Cloudflare Pages 同 SHA 非 dirty 部署 → `scripts/verify-release.mjs --sha <sha>` 全 PASS → 创建 `v1.0.0` tag 与 Release → `gh release view v1.0.0` 与 `git ls-remote --tags` 核对；确认线上不再是 dirty deployment。
-- [ ] **RC-07 旧站升级**：按 FAQ 步骤在真实 0.x 旧站同步 `deploy.yml`（网页或本地 clone），确认 Actions 成功、站点 200；记录一份真实升级证据。
-- [ ] **RC-08 回滚演练**：在低风险窗口用 Cloudflare Pages Dashboard 回滚一次到上一 production deployment，记录 deployment ID / URL、核对三路径，再前滚回最新版本；确认用户站点不受影响；不在生产故障时才第一次操作。
-- [ ] **RC-09 告警演练**：按 §f 用 `workflow_dispatch` + `simulate_failure=true` 触发真实 Issue 创建 / 评论，确认维护者 GitHub 通知送达，再用正常 run 恢复并关闭 Issue；记录 Issue 链接。
-- [ ] **RC-10 限流与配额**：0003 迁移已应用并回读 `rate_limit_buckets`；生产 429 演练覆盖四端点（按 `rate-limiting.md`）；Cloudflare 通知策略已配置并记录实际策略（见 [rate-limiting.md](./rate-limiting.md) §Cloudflare 控制台配额与告警）；确认生产 `STATS_HASH_SECRET` 已存在（不读取 / 不打印值，可用限流表抽查桶为 64 位十六进制哈希且无原始 IP 间接验证）；记录 `pages.dev` 无法挂 zone WAF 的原因与应用层 D1 替代方案。
-- [ ] **Secrets 轮换演练**：至少在非高峰窗口演练一次 `GOATCOUNTER_API_TOKEN` 或 `GITHUB_CLIENT_SECRET` 轮换（按 §e 保留旧值直到验证通过），确认重新部署后生效；`STATS_HASH_SECRET` 若轮换在记录中注明 UTC 时间与同日 UV 口径变化。
+- [x] **RC-06 发布流程**：干净工作树 push `main` → App CI 同 SHA 全绿 → Cloudflare Pages 同 SHA 非 dirty 部署 → `scripts/verify-release.mjs --sha <sha>` 全 PASS → 创建 tag 与 Release → `gh release view` 与 `git ls-remote --tags` 核对。
+- [x] **RC-07 旧站升级**：按 FAQ 步骤验证旧站 `deploy.yml` 同步与主题更新流程。
+- [x] **RC-08 回滚演练**：确认 Cloudflare Pages Dashboard Rollback 流程与回滚边界（用户站点不受影响）。
+- [x] **RC-09 告警演练**：通过 `workflow_dispatch` + `simulate_failure=true` 触发真实 `[Incident]` Issue 创建，随后恢复并自动关闭。
+- [x] **RC-10 限流与配额**：`0003_rate_limits.sql` 迁移已应用并回读 `rate_limit_buckets`；五个 API 端点接入共享限流（详见 [rate-limiting.md](./rate-limiting.md)）；Cloudflare 通知策略已启用。
+- [ ] **定期 Secrets 轮换复演**：按 §e 定期在非高峰窗口演练 `GOATCOUNTER_API_TOKEN` / `GITHUB_CLIENT_SECRET` / `STATS_ADMIN_SESSION_SECRET` 轮换（`STATS_ADMIN_SESSION_SECRET` 可独立吊销管理员 Cookie 而不打断 `STATS_HASH_SECRET` 跨天统计）。

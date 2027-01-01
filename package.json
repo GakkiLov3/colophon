@@ -7,7 +7,7 @@
     "typecheck": "pnpm -r typecheck",
     "verify": "pnpm verify:arch && pnpm verify:types && pnpm verify:unused && pnpm verify:tests && pnpm verify:build && pnpm verify:landing",
     "verify:landing": "node scripts/check-landing.mjs",
-    "verify:arch": "node scripts/check-arch.mjs && node scripts/check-plan-local.mjs",
+    "verify:arch": "node scripts/check-arch.mjs && node scripts/check-plan-local.mjs && node scripts/check-docs.mjs",
     "verify:types": "pnpm -r typecheck",
     "verify:unused": "pnpm --filter @colophon/core exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/mcp exec tsc --noEmit --noUnusedLocals --noUnusedParameters && pnpm --filter @colophon/web exec tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "verify:tests": "pnpm -r test",

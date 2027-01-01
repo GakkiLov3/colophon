@@ -115,6 +115,8 @@ for (const file of agentsFiles) {
   else if (bytes > 12 * 1024) {
     if (["AGENTS.md", "web/AGENTS.md", "mcp/AGENTS.md"].includes(rel)) failures.push(`${rel}: ${bytes} bytes exceeds 12 KB limit`);
     else warnings.push(`${rel}: ${bytes} bytes exceeds 12 KB warning line`);
+  } else if (bytes > 10 * 1024 && ["AGENTS.md", "web/AGENTS.md", "mcp/AGENTS.md"].includes(rel)) {
+    warnings.push(`${rel}: ${bytes} bytes exceeds 10 KB early warning threshold`);
   }
 }
 
