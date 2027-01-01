@@ -9,7 +9,7 @@
 |---|---|
 | 改应用 / core / 发布链路 | §1–§7 |
 | 改主题、接新主题 | §8 + [docs/THEME_CONTRACT.md](./docs/THEME_CONTRACT.md) + [docs/theme-history.md](./docs/theme-history.md) |
-| 改落地页、工作台导航、安全、PWA | [web/AGENTS.md](./web/AGENTS.md) |
+| 改落地页、工作台导航、安全、PWA / 桌面壳 | [web/AGENTS.md](./web/AGENTS.md) + [desktop/README.md](./desktop/README.md) |
 | 接 AI / MCP | [mcp/AGENTS.md](./mcp/AGENTS.md) |
 | 平台统计、限流、运维与轮换 | [docs/platform-stats.md](./docs/platform-stats.md) + [docs/rate-limiting.md](./docs/rate-limiting.md) + [docs/operations-runbook.md](./docs/operations-runbook.md) |
 | 排期与本地验收 | 本地 `PLAN.md` 与 `docs/ACCEPTANCE.md`（不上传 GitHub） |
@@ -88,7 +88,7 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 - 环境：macOS，Node 24 / pnpm 11，`gh` 已登录；仓库用 pnpm，不换包管理器。
 - 语言：文档与注释中文；代码标识符与 commit message 英文。
 - 密钥补充：`site.json` 可放 GoatCounter 公开 code，绝不能放只读 API key（其余安全 / 密钥 / 网络回退遵循全局规范）。
-- 验收与发版：本地通过不算完，主题或发布链路改动必须在真站验一遍；自家站点更新与双渠道验收按本地 `docs/ACCEPTANCE.md` 执行（不上传 GitHub）。每次正式发版更新版本号、`changelog.json`，并在最终已验证提交推送后同步创建 annotated tag 与 GitHub Release（含中英文摘要与已知边界），发版后用 `gh release view <tag>` 与 `git ls-remote --tags` 核对；历史版本不补改 tag。
+- 验收与发版：本地通过不算完，主题或发布链路改动必须在真站验一遍；自家站点更新与双渠道验收按本地 `docs/ACCEPTANCE.md` 执行（不上传 GitHub）。正式发版按 [docs/operations-runbook.md](./docs/operations-runbook.md) §a 执行：同步全仓与 `desktop/` 版本号、`changelog.json`、Cloudflare Pages 部署、`verify:release`、本机 `pnpm mcp:sync-local`、三端 `desktop-preview.yml` 产物与 `SHA256SUMS.txt`，推送后打 annotated tag 并核对 `gh release view` / `git ls-remote --tags`；历史版本不补改 tag。
 
 ## 6. 已接受的代价
 
@@ -102,7 +102,7 @@ pnpm verify                    # 架构 / 文档 / 类型 / unused / 全量测�
 (cd core && pnpm smoke)        # 真实 GitHub 冒烟（只读）；--publish 会真实提交
 (cd web && pnpm exec wrangler pages dev dist --compatibility-date 2026-01-01)
 (cd ../colophon-themes && pnpm sync:kit:check && pnpm check:theme all)
-cargo test --manifest-path desktop/src-tauri/Cargo.toml   # Tauri v2 桌面预览版 Rust 单测
+cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml   # 桌面端 Rust 单测（另跑 clippy -D warnings）
 ```
 
 OAuth 的 `GITHUB_CLIENT_SECRET` 配在 Cloudflare Pages 项目里，本地写在 `web/.dev.vars`（已 gitignore）；`GITHUB_CLIENT_ID` 是公开的，写在 `web/src/lib/session.ts`。

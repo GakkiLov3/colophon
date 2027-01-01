@@ -15,31 +15,34 @@
 | OAuth 回调 | GitHub OAuth App 的 Authorization callback URL：`https://colophonapp.pages.dev/`；工作台 scope `public_repo`，管理员登录 scope `read:user`（同一 OAuth App，Landing 按 `state` 前缀 `admin.` 转回 `/admin/stats/`） |
 | 管理看板 | `https://colophonapp.pages.dev/admin/stats/`（只读；Landing 页脚隐藏 `·` 链接；仅 `STATS_ADMIN_GITHUB_ID` 指定的 GitHub 账号可登录，8 小时 HttpOnly Cookie；`STATS_ADMIN_TOKEN` 仅保留为服务端/curl Bearer 回退） |
 | 健康检查工作流 | `.github/workflows/healthcheck.yml` → `scripts/healthcheck.mjs` |
+| 桌面预览构建工作流 | `.github/workflows/desktop-preview.yml`（macOS Universal `.dmg` / Windows x64 `.exe`+`.msi` / Linux x64 `.deb`+`.AppImage`，预编译 `@tauri-apps/cli` + `Swatinem/rust-cache` + Node 24 Actions） |
 | 发布核对脚本 | `scripts/verify-release.mjs`（`pnpm verify:release`） |
 
 ## a. 正常发布与发布一致性核对（RC-06）
 
-**发布顺序：** 干净工作树 → 提交并 push `main`（不 force push）→ App CI 全绿（同一 SHA）→ Cloudflare Pages 部署同一 SHA → 用同 SHA 的本地构建跑发布核对 → 创建 `v<version>` annotated tag → 创建 GitHub Release → 核对 tag 与 Release。
+**发布顺序：** 干净工作树 → 同步版本号与 `changelog.json` → 本地门禁全绿 → 提交并 push `main`（不 force push）→ `App CI` 全绿（同一 SHA）→ 并行：部署 Cloudflare Pages（同一 SHA）+ 触发 `desktop-preview.yml` 构建三端安装包 → 跑 `pnpm verify:release` 与 `pnpm mcp:sync-local` → 下载三端安装包生成 `SHA256SUMS.txt` → 创建 `v<version>` annotated tag → 创建 GitHub Release（附安装包与校验和）→ 核对 tag 与 Release。
 
 ### 发布前清单
 
 - [ ] `git status --short` 为空，无未提交 / 未跟踪文件（尤其不要用 dirty 工作树构建或部署；`.alma/` 等本地目录不入库）。
 - [ ] `git fetch origin && git log --oneline origin/main..HEAD` 确认待推提交符合预期；本地分支不领先 `origin/main` 未说明的提交。
-- [ ] 版本号（三包 `package.json`、`CORE_VERSION`、`SERVER_VERSION`、`APP_VERSION`、`EXPECTED_VERSION`）与 `web/public/changelog.json` 首条已同步到待发布 SHA。
-- [ ] 本地门禁 `pnpm verify` 全绿；`git diff --stat` 只含预期文件，无 secret。
+- [ ] 单源版本号全部同步（由 `web/test/audit-102.test.ts` 强制断言）：`core` / `mcp` / `web` 三包 `package.json`、`desktop/src-tauri/Cargo.toml` + `Cargo.lock` + `tauri.conf.json`、`CORE_VERSION`、`SERVER_VERSION`、`APP_VERSION`、`EXPECTED_VERSION`、`SECURITY.md`、`README.md` / `README.zh.md` 与 `web/public/changelog.json` 首条。
+- [ ] 本地门禁全绿：`pnpm verify`、`cargo test --offline --locked --manifest-path desktop/src-tauri/Cargo.toml`、`cargo clippy --offline --locked --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings`；`git diff --stat` 只含预期文件，无 secret。
 
-### 推送与核对
+### 推送、部署、三端打包与核对
 
 ```bash
 git push origin main
+gh workflow run desktop-preview.yml --ref main -f publish_release=false
 gh run list --workflow ci.yml --limit 5          # 确认该 SHA 的 App CI 为 success
-gh run watch <run-id>                            # 如需等待
+gh run watch <desktop-run-id>                    # 等待三端未签名安装包构建完成（热缓存约 6 分钟）
 
-# 从与线上相同的干净 SHA 构建本地 dist（不要复用旧 dist）
+# 从与线上相同的干净 SHA 构建并部署 Cloudflare Pages（不要复用旧 dist）
 git status --short                               # 必须为空
 pnpm --filter @colophon/web build
-node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
-# 或：pnpm verify:release --sha "$(git rev-parse HEAD)"
+(cd web && pnpm exec wrangler pages deploy dist --project-name colophonapp --branch main)
+pnpm verify:release --sha "$(git rev-parse HEAD)"
+pnpm mcp:sync-local                              # 同步本机 ~/.config/colophon-mcp/server.mjs
 ```
 
 `scripts/verify-release.mjs` 为只读脚本，不会 push / tag / deploy。它接受：
@@ -51,17 +54,24 @@ node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
 
 脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.3`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
 
-确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），然后再做：
+确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），且三端 `Desktop Preview` 产物已从同一 SHA 下载并生成 `SHA256SUMS.txt` 后，再做：
 
 ```bash
+# 下载三端产物并生成校验和（放在本地临时目录，不进工作树）
+gh run download <desktop-run-id> -D <tmp-dir>
+(cd <upload-dir> && shasum -a 256 Colophon_* > SHA256SUMS.txt)
+
 git tag -a v1.0.3 -m "Colophon 1.0.3"
 git push origin v1.0.3
-gh release create v1.0.3 --title "Colophon 1.0.3" --notes-file <release-notes.md>
+gh release create v1.0.3 <upload-dir>/Colophon_* <upload-dir>/SHA256SUMS.txt \
+  --latest --title "Colophon 1.0.3" --notes-file <release-notes.md>
 gh release view v1.0.3
 git ls-remote --tags origin | grep v1.0.3
 ```
 
-Release 至少包含中英文摘要与已知边界（验收记录留本地，不上传 GitHub）。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
+若只需发**仅桌面端**独立预览版，可对 `desktop-preview.yml` 传 `-f publish_release=true` 或推送 `desktop-preview-*` tag（自动发布 `--prerelease`，不覆盖 `Latest`）。
+
+Release 至少包含中英文摘要与已知边界（未签名桌面提示、实测范围；验收记录留本地，不上传 GitHub）。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
 
 ## b. Cloudflare Pages 回滚（RC-08）
 
