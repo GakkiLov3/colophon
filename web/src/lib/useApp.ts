@@ -105,6 +105,7 @@ import {
   desktopPollDeviceLogin,
   desktopStartDeviceLogin,
   isDesktopApp,
+  leaseClaimOptions,
   type DesktopDeviceCode,
 } from "./desktop";
 import { clearToken, getToken, handleCallback, restoreDesktopToken, setToken, startLogin } from "./session";
@@ -2711,7 +2712,7 @@ export function useApp(): AppApi {
       if (cancelled) return;
       if (phaseRef.current !== "ready" || !sameSite(siteRef.current, target)) return;
       setLock({ status: "claiming" });
-      const lease = await claimLease(target.owner, target.repo, tabIdRef.current, { force: false });
+      const lease = await claimLease(target.owner, target.repo, tabIdRef.current, leaseClaimOptions());
       if (cancelled || phaseRef.current !== "ready" || !sameSite(siteRef.current, target)) {
         if (lease) releaseLease(target.owner, target.repo, tabIdRef.current, lease.epoch);
         return;

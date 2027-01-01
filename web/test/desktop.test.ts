@@ -11,8 +11,10 @@ import {
   desktopPollDeviceLogin,
   desktopStartDeviceLogin,
   isDesktopApp,
+  leaseClaimOptions,
   resolveDesktopExternalUrl,
 } from "../src/lib/desktop.ts";
+import { claimLease } from "../src/lib/tabSync.ts";
 import { setLocale, t } from "../src/lib/i18n.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -131,4 +133,20 @@ test("desktop auth error codes map cleanly to active frontend locale without mix
     assert.equal(en.includes(" / "), false, `en message should not mix languages: ${en}`);
     assert.notEqual(zh, en, `locale strings should differ for ${code}`);
   }
+});
+
+test("desktop lease claim immediately reclaims stale Cmd+Q lease while browser stays non-forcing", async () => {
+  assert.deepEqual(leaseClaimOptions(null), { force: false });
+  const fakeDesktop = { __TAURI__: { core: { invoke: async () => null } } };
+  assert.deepEqual(leaseClaimOptions(fakeDesktop), { force: true, settleMs: 0 });
+
+  const now = () => 1_700_000_000_000;
+  const stale = await claimLease("alice", "site", "dead-process-tab", { now, settleMs: 0 });
+  assert.ok(stale);
+  const browserBlocked = await claimLease("alice", "site", "browser-tab-2", { ...leaseClaimOptions(null), now, settleMs: 0 });
+  assert.equal(browserBlocked, null);
+  const desktopReclaimed = await claimLease("alice", "site", "fresh-desktop-tab", { ...leaseClaimOptions(fakeDesktop), now });
+  assert.ok(desktopReclaimed);
+  assert.equal(desktopReclaimed.tabId, "fresh-desktop-tab");
+  assert.ok(desktopReclaimed.epoch > stale.epoch);
 });

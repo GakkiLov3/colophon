@@ -74,6 +74,15 @@ export function isDesktopApp(win?: TauriGlobalLike | null): boolean {
   return resolveInvoke(win) !== null;
 }
 
+/**
+ * 编辑租约申领策略：
+ * - 浏览器 / PWA 存在多标签页，保持非强制申领以防并发覆盖；
+ * - 桌面壳由 Rust 单实例插件保证仅有一个窗口，直接 0 延迟接管 Cmd+Q 退出后可能残留的旧进程租约。
+ */
+export function leaseClaimOptions(win?: TauriGlobalLike | null): { force: boolean; settleMs?: number } {
+  return isDesktopApp(win) ? { force: true, settleMs: 0 } : { force: false };
+}
+
 async function invokeDesktop<T>(
   command: string,
   args?: Record<string, unknown>,
