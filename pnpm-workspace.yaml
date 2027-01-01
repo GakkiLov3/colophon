@@ -9,3 +9,4 @@ minimumReleaseAgeExclude:
   - '@modelcontextprotocol/sdk@1.32.3'
 overrides:
   katex: 0.19.1
+  ws: '>=8.23.4'
