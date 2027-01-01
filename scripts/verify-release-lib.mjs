@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export const DEFAULT_BASE_URL = "https://colophonapp.pages.dev";
-export const EXPECTED_VERSION = "1.0.2";
+export const EXPECTED_VERSION = "1.0.3";
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
 export const REQUIRED_PATHS = [

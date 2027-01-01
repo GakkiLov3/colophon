@@ -1,6 +1,6 @@
 {
   "name": "@colophon/mcp",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Local stdio MCP server for staging, previewing, validating and publishing Colophon sites.",
   "license": "MIT",

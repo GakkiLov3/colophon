@@ -33,7 +33,7 @@ export interface GitHubUser {
   avatar_url: string;
 }
 
-export const CORE_VERSION = "1.0.2";
+export const CORE_VERSION = "1.0.3";
 
 export class GitHub {
   readonly token: string;

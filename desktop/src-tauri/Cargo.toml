@@ -1,6 +1,6 @@
 [package]
 name = "colophon-desktop"
-version = "1.0.2"
+version = "1.0.3"
 description = "Colophon desktop preview client built with Tauri v2."
 authors = ["Colophon Contributors"]
 license = "MIT"

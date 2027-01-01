@@ -155,7 +155,7 @@ test("supply chain and endpoint hardening are pinned and enforced", () => {
   const token = read("../functions/api/token.ts");
   assert.ok(token.includes("request.body.getReader()"));
   assert.ok(token.includes("reader.cancel()"));
-  assert.ok(repo("core/src/github.ts").includes('CORE_VERSION = "1.0.2"'));
+  assert.ok(repo("core/src/github.ts").includes('CORE_VERSION = "1.0.3"'));
   assert.ok(repo("scripts/sync-mcp-local.mjs").includes("const EXPECTED_TOOLS = 18;"));
   const mcpServer = repo("mcp/src/server.ts");
   assert.equal((mcpServer.match(/registerTool\(/g) ?? []).length, 18);

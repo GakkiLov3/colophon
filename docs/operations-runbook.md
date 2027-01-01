@@ -49,16 +49,16 @@ node scripts/verify-release.mjs --sha "$(git rev-parse HEAD)"
 - `--base <url>`：核对地址（默认 `https://colophonapp.pages.dev`；也可指向 `https://<deployment-hash>.colophonapp.pages.dev`）。
 - `--timeout <ms>`：单请求超时（默认 `15000`）。
 
-脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.2`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
+脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.3`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
 
 确认 Cloudflare Pages 部署的 commit hash 与 `git rev-parse HEAD` 相同、不是 dirty 部署（见 §d），然后再做：
 
 ```bash
-git tag -a v1.0.2 -m "Colophon 1.0.2"
-git push origin v1.0.2
-gh release create v1.0.2 --title "Colophon 1.0.2" --notes-file <release-notes.md>
-gh release view v1.0.2
-git ls-remote --tags origin | grep v1.0.2
+git tag -a v1.0.3 -m "Colophon 1.0.3"
+git push origin v1.0.3
+gh release create v1.0.3 --title "Colophon 1.0.3" --notes-file <release-notes.md>
+gh release view v1.0.3
+git ls-remote --tags origin | grep v1.0.3
 ```
 
 Release 至少包含中英文摘要与已知边界（验收记录留本地，不上传 GitHub）。tag 必须指向最终已验证提交；若发布后才发现 tag 与线上不一致，按 §d 处理。
@@ -122,9 +122,9 @@ git fetch origin --tags
 git status --short
 git rev-parse HEAD
 git rev-parse origin/main
-git rev-parse 'v1.0.2^{commit}'
-git ls-remote --tags origin | grep v1.0.2
-gh release view v1.0.2
+git rev-parse 'v1.0.3^{commit}'
+git ls-remote --tags origin | grep v1.0.3
+gh release view v1.0.3
 ```
 
 同时查看 Cloudflare Pages → `colophonapp` → Deployments：当前生产 deployment 的 commit hash、部署时间，以及是否标记为 **dirty**（从有未提交改动的本地工作树部署）。`scripts/verify-release.mjs` 能发现资产 / SW / changelog 与本地构建不一致。
@@ -263,7 +263,7 @@ pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 
 ## 1.0 上线后真实验证记录（RC-06～RC-10）
 
-以下演练项已随 1.0.0–1.0.2 发布周期完成（详细演练记录留存本地，不入库）；后续大版本变更可按此核对清单复演：
+以下演练项已随 1.0.0–1.0.3 发布周期完成（详细演练记录留存本地，不入库）；后续大版本变更可按此核对清单复演：
 
 - [x] **RC-06 发布流程**：干净工作树 push `main` → App CI 同 SHA 全绿 → Cloudflare Pages 同 SHA 非 dirty 部署 → `scripts/verify-release.mjs --sha <sha>` 全 PASS → 创建 tag 与 Release → `gh release view` 与 `git ls-remote --tags` 核对。
 - [x] **RC-07 旧站升级**：按 FAQ 步骤验证旧站 `deploy.yml` 同步与主题更新流程。

@@ -32,14 +32,15 @@ Colophon 是一个给所有人的个人网站发布平台：用 GitHub 账号登
 2. 选一套主题，写下内容，点击发布。
 3. 之后随时回工作台编辑；也可以在工作台概览复制 **AI 提示词** 粘给你自己的 AI Agent，通过 Colophon MCP 维护站点。
 
-当前版本 **1.0.2** —— 更宽敞的 800px 建站卡片（地址并排、确认 2×2 网格、主题三按钮同行、完整 16:10 缩略图），基于 **1.0.1** 更顺手的首次建站体验（新建/连接分面切换、与工作台统一的主题选择与对比弹窗、首次建站后自动打开可跳过的导览）、一次性 GitHub Star 入口与多项首建细节修复。上一个稳定版 **1.0.0** 内容如下（完整历史见 Releases）：新增 MCP `get_site.query`、`rename_tag`、`delete_tag`（18 个工具）、Claude Code / Codex / Cursor 接入教程与 5 个静态工作流提示词；修复 1.0 审计发现的工作台问题（键盘、焦点、加载 / 错误态、安全链接、中英文案、受保护 profile 路径、流式请求大小限制）；主题构建依赖升级到 Astro 7（含 Fuwari 内容层迁移），CI 固定 Vitest / zod / Wrangler；补齐公开[隐私政策](https://colophonapp.pages.dev/privacy/)、[使用条款](https://colophonapp.pages.dev/terms/)、`SECURITY.md`、贡献指南、FAQ、issue 模板与行为准则。验证的桌面浏览器为 Chrome 与 Edge；Firefox / Safari 未验证。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。MCP 通过单文件服务器（`/mcp/colophon-mcp.mjs`，18 个工具）安装；`@colophon/mcp` 不发布到 npm。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
+当前版本 **1.0.3** —— 新增跨平台未签名桌面预览版（Tauri v2，覆盖 macOS Universal、Windows x64 与 Linux x64，支持 GitHub Device Flow、系统钥匙串持久化、系统代理自动读取、多语言报错与单实例唤醒），并完成全链路安全加固（5 个 API 端点接入 D1 共享限流、管理员 Cookie 密钥解耦、WYSIWYG 防 CSS 注入、换主题/回退/5MB 上传与状态锁加固，清零开发与主题依赖审计告警）。承接 **1.0.2**（800px 建站卡片）、**1.0.1**（分面建站、统一主题选择与对比弹窗、首次建站导览与一次性 Star 入口）及 **1.0.0**（18 个 MCP 工具、Astro 7 主题、隐私政策、使用条款与 `SECURITY.md`）。验证的桌面浏览器为 Chrome 与 Edge；Firefox / Safari 未验证。站点页「搜索引擎」与「访问」标题旁保留按中英界面跳转到 `colophon-demo` 教程的「查看教程 ↗」外链；App 仅拼接静态 HTTPS 地址，不请求教程内容或发送站点数据。MCP 通过单文件服务器（`/mcp/colophon-mcp.mjs`，18 个工具）安装；`@colophon/mcp` 不发布到 npm。见 [Releases](https://github.com/GakkiLov3/colophon/releases) 与 [docs/README.md](./docs/README.md)。
 
 ## 仓库结构
 
 ```text
-core/   纯 TS：内容校验、单次提交发布、构建状态、站点选项
-mcp/    @colophon/mcp：stdio MCP 适配层、CLI / Device Flow、单文件服务器
-web/    静态落地页 + 工作台（Vite + React）+ 受保护统计看板；Pages Functions 负责 OAuth 与匿名平台统计
+core/     纯 TS：内容校验、单次提交发布、构建状态、站点选项
+mcp/      @colophon/mcp：stdio MCP 适配层、CLI / Device Flow、单文件服务器
+web/      静态落地页 + 工作台（Vite + React）+ 受保护统计看板；Pages Functions 负责 OAuth 与匿名平台统计
+desktop/  Tauri v2 未签名桌面预览版，复用 web/dist 并提供 GitHub Device Flow 与系统钥匙串持久化
 ```
 
 独立仓库：`colophon-template`（站点骨架与通用 workflow）、`colophon-themes`（主题、契约检查器与模板）。

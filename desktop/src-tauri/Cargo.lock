@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-desktop"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "keyring",
  "reqwest 0.12.28",

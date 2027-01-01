@@ -30,10 +30,13 @@ test("single-source version parity across packages, core, mcp, web, changelog, r
   const corePkg = JSON.parse(readRepo("core/package.json")) as { version: string };
   const mcpPkg = JSON.parse(readRepo("mcp/package.json")) as { version: string };
   const webPkg = JSON.parse(readRepo("web/package.json")) as { version: string };
+  const desktopTauri = JSON.parse(readRepo("desktop/src-tauri/tauri.conf.json")) as { version: string };
   const changelog = JSON.parse(readRepo("web/public/changelog.json")) as { version: string }[];
   const v = corePkg.version;
   assert.equal(mcpPkg.version, v);
   assert.equal(webPkg.version, v);
+  assert.equal(desktopTauri.version, v);
+  assert.ok(readRepo("desktop/src-tauri/Cargo.toml").includes(`version = "${v}"`));
   assert.equal(APP_VERSION, v);
   assert.equal(EXPECTED_VERSION, v);
   assert.equal(changelog[0]?.version, v);

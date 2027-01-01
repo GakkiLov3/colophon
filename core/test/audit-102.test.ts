@@ -46,8 +46,8 @@ function encodeBytes(bytes: Uint8Array): string {
 }
 
 describe("1.0.2 core audit regressions", () => {
-  it("exports CORE_VERSION matching 1.0.2", () => {
-    expect(CORE_VERSION).toBe("1.0.2");
+  it("exports CORE_VERSION matching 1.0.3", () => {
+    expect(CORE_VERSION).toBe("1.0.3");
   });
 
   it("maps GraphQL RATE_LIMITED errors to rate_limited and stops REST storms in getThemeFiles", async () => {

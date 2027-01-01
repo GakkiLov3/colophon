@@ -1,5 +1,24 @@
 [
   {
+    "id": "1.0.3",
+    "version": "1.0.3",
+    "publishedAt": "2027-01-01T16:15:00Z",
+    "title": {
+      "zh": "Colophon 1.0.3：全链路安全加固与桌面端预览版",
+      "en": "Colophon 1.0.3: security hardening and desktop preview"
+    },
+    "highlights": {
+      "zh": [
+        "跨平台桌面端预览版（Tauri v2，未签名）：新增 macOS Universal、Windows x64 与 Linux x64 预览安装包，复用 GitHub Device Flow 登录与系统钥匙串免重登，支持自动读取系统代理、前端多语言报错、单实例窗口唤醒与外链协议白名单；浏览器与 PWA 体验保持不变。",
+        "核心、MCP 与工作台安全加固：五个服务端 API 接入 D1 共享限流并独立管理员 Cookie 密钥；WYSIWYG 颜色与字号序列化严格白名单防 CSS 注入；强化 GitHub API / 换主题 / 回退 / 5MB 上传校验与操作互斥锁，并清零开发及主题依赖安全告警。"
+      ],
+      "en": [
+        "Cross-platform desktop preview (Tauri v2, unsigned): adds macOS Universal, Windows x64, and Linux x64 preview installers using GitHub Device Flow with OS keychain persistence, automatic system proxy support, localized auth errors, single-instance focus, and allowlisted external links, leaving the web studio and PWA untouched.",
+        "Security hardening across core, MCP, and studio: wires shared D1 rate limiting across all five API endpoints with a dedicated admin session cookie secret, hardens WYSIWYG color/font-size serialization against CSS injection, tightens GitHub API, theme-switch, rollback, and 5 MB upload guards, and clears dependency audit advisories."
+      ]
+    }
+  },
+  {
     "id": "1.0.2",
     "version": "1.0.2",
     "publishedAt": "2026-12-31T02:34:00Z",
