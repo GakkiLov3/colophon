@@ -3,7 +3,17 @@
 // and write GNU sha256sum-compatible checksums (SHA256SUMS.txt).
 // Usage: node scripts/stage-release-artifacts.mjs --in <raw-dir> --out <flat-dir>
 import { createHash } from "node:crypto";
-import { createReadStream, mkdirSync, readdirSync, rmSync, copyFileSync, writeFileSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  createReadStream,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,9 +45,29 @@ function walkRegularFiles(rootDir, currentDir = rootDir, out = []) {
   return out;
 }
 
+function resolveRealPath(targetPath) {
+  const abs = path.resolve(targetPath);
+  const trailing = [];
+  let cursor = abs;
+  while (true) {
+    try {
+      const real = realpathSync(cursor);
+      return trailing.length ? path.join(real, ...trailing.reverse()) : real;
+    } catch (err) {
+      if (err && typeof err === "object" && "code" in err && err.code !== "ENOENT") {
+        throw err;
+      }
+      const parent = path.dirname(cursor);
+      if (parent === cursor) return abs;
+      trailing.push(path.basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
 function isSameOrNested(parent, child) {
   const rel = path.relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
 /**
@@ -48,8 +78,19 @@ export async function stageReleaseArtifacts({ inputDir, outputDir, checksumFile 
   if (!inputDir || !outputDir) {
     throw new Error("Both inputDir and outputDir are required");
   }
-  const absIn = path.resolve(inputDir);
-  const absOut = path.resolve(outputDir);
+  const rawOut = path.resolve(outputDir);
+  try {
+    if (lstatSync(rawOut).isSymbolicLink()) {
+      throw new Error(`Refusing to use symlink as outputDir: ${rawOut}`);
+    }
+  } catch (err) {
+    if (!err || typeof err !== "object" || !("code" in err) || err.code !== "ENOENT") {
+      throw err;
+    }
+  }
+
+  const absIn = resolveRealPath(inputDir);
+  const absOut = resolveRealPath(outputDir);
   if (isSameOrNested(absIn, absOut) || isSameOrNested(absOut, absIn)) {
     throw new Error(`inputDir (${absIn}) and outputDir (${absOut}) must be disjoint directories`);
   }

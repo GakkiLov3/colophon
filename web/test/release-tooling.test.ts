@@ -139,6 +139,39 @@ test("stageReleaseArtifacts rejects empty inputs, collisions, reserved names, sy
 
     await assert.rejects(() => stageReleaseArtifacts({ inputDir: emptyDir, outputDir: emptyDir }), /disjoint/);
     await assert.rejects(() => stageReleaseArtifacts({ inputDir: emptyDir, outputDir: path.join(emptyDir, "nested") }), /disjoint/);
+
+    // Child directory starting with ".." (e.g. "..incoming") must still be treated as nested.
+    const dotDotChild = path.join(tmp, "parent", "..incoming");
+    mkdirSync(dotDotChild, { recursive: true });
+    writeFileSync(path.join(dotDotChild, "keep.dmg"), "precious");
+    await assert.rejects(
+      () => stageReleaseArtifacts({ inputDir: dotDotChild, outputDir: path.join(tmp, "parent") }),
+      /disjoint/,
+    );
+    assert.equal(readFileSync(path.join(dotDotChild, "keep.dmg"), "utf8"), "precious");
+
+    // Symlinked ancestor aliasing inputDir must be detected before cleaning outputDir.
+    const workDir = path.join(tmp, "work");
+    const rawInside = path.join(workDir, "raw");
+    mkdirSync(rawInside, { recursive: true });
+    writeFileSync(path.join(rawInside, "real.dmg"), "intact");
+    symlinkSync(workDir, path.join(tmp, "work-alias"));
+    await assert.rejects(
+      () => stageReleaseArtifacts({ inputDir: rawInside, outputDir: path.join(tmp, "work-alias", "raw") }),
+      /disjoint/,
+    );
+    await assert.rejects(
+      () => stageReleaseArtifacts({ inputDir: rawInside, outputDir: path.join(tmp, "work-alias", "raw", "nested-new") }),
+      /disjoint/,
+    );
+    assert.equal(readFileSync(path.join(rawInside, "real.dmg"), "utf8"), "intact");
+
+    // Direct symlink as outputDir must be refused.
+    symlinkSync(path.join(tmp, "out-target"), path.join(tmp, "out-link"));
+    await assert.rejects(
+      () => stageReleaseArtifacts({ inputDir: rawInside, outputDir: path.join(tmp, "out-link") }),
+      /symlink as outputDir/,
+    );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
