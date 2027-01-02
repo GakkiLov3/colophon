@@ -146,8 +146,8 @@ test("supply chain and endpoint hardening are pinned and enforced", () => {
   const corePkg = JSON.parse(repo("core/package.json")) as { devDependencies: Record<string, string> };
   const mcpPkg = JSON.parse(repo("mcp/package.json")) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
   const webPkg = JSON.parse(repo("web/package.json")) as { devDependencies: Record<string, string> };
-  assert.match(corePkg.devDependencies.vitest!, /^\^4\./);
-  assert.match(mcpPkg.devDependencies.vitest!, /^\^4\./);
+  assert.match(corePkg.devDependencies.vitest!, /^\^5\./);
+  assert.match(mcpPkg.devDependencies.vitest!, /^\^5\./);
   assert.match(mcpPkg.dependencies.zod!, /^\^4\./);
   assert.equal(webPkg.devDependencies.wrangler, "4.177.0");
   const statsScript = repo("scripts/stats-report.mjs");
