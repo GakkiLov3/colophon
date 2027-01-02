@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  EXPECTED_VERSION,
   checkAssetConsistency,
   checkChangelog,
   checkSwConsistency,
@@ -23,7 +24,7 @@ const REMOTE_PAGES: Record<string, string> = {
   "/app/": LOCAL_HTML,
   "/privacy/": "<!doctype html><title>Privacy · Colophon</title><h1>Privacy</h1>",
   "/terms/": "<!doctype html><title>Terms · Colophon</title><h1>Terms</h1>",
-  "/changelog.json": JSON.stringify([{ id: "1.0.3", version: "1.0.3" }]),
+  "/changelog.json": JSON.stringify([{ id: EXPECTED_VERSION, version: EXPECTED_VERSION }]),
   "/manifest.webmanifest": JSON.stringify({ name: "Colophon", icons: [{ src: "/icon-192.png" }] }),
   "/mcp/colophon-mcp.mjs": "export const tools = ['get_site', 'rename_tag'];\n",
   "/app/sw.js": LOCAL_SW,
@@ -94,8 +95,8 @@ test("asset and service worker consistency checks fail when production drifts", 
   assert.equal(checkSwConsistency("<html>fallback</html>", LOCAL_SW).ok, false);
 });
 
-test("changelog check requires first version 1.0.3", () => {
-  assert.equal(checkChangelog(JSON.stringify([{ version: "1.0.3" }])).ok, true);
+test("changelog check requires first version matching EXPECTED_VERSION", () => {
+  assert.equal(checkChangelog(JSON.stringify([{ version: EXPECTED_VERSION }])).ok, true);
   assert.equal(checkChangelog(JSON.stringify([{ version: "1.0.2" }])).ok, false);
   assert.equal(checkChangelog(JSON.stringify([{ version: "0.9.9" }])).ok, false);
   assert.equal(checkChangelog("not json").ok, false);

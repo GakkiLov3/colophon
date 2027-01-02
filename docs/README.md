@@ -8,6 +8,7 @@
 |---|---|
 | [README.md](../README.md) / [README.zh.md](../README.zh.md) | 项目介绍、快速开始、仓库结构与当前版本 |
 | [AGENTS.md](../AGENTS.md) | 产品定义、已锁定决定、架构铁律与总约束 |
+| [subsystems/README.md](./subsystems/README.md) | 核心子系统设计契约（发布冲突、主题切换、MCP 暂存、桌面端桥接）与 PR 审查核对清单 |
 | [web/AGENTS.md](../web/AGENTS.md) | 落地页、明暗双语、工作台安全、保存锁、PWA 与发布门禁 |
 | [mcp/AGENTS.md](../mcp/AGENTS.md) | MCP 工具面、写入/发布确认门禁、多语言与本机同步规范 |
 | [THEME_CONTRACT.md](./THEME_CONTRACT.md) | 主题内容目录、必需路由、地板能力与换主题保护契约 |
