@@ -87,8 +87,9 @@ Colophon 让任何人用自己的 GitHub 账号登录、选主题、写内容、
 
 - 环境：macOS，Node 24 / pnpm 11，`gh` 已登录；仓库用 pnpm，不换包管理器。
 - 语言：文档与注释中文；代码标识符与 commit message 英文。
+- 分支与 PR：**禁止直接向 `main` 提交或推送**（含日常开发、依赖升级、文档改动、发版与常规回滚）；所有改动均从 `main` 开短命分支（`feat/*`、`fix/*`、`chore/*`、`docs/*`、`release/*`、`revert/*`）→ 提 PR → 等 `App CI` 全绿 → **Squash Merge**（自动删分支），不 force push、不改写历史。仅 P0 线上紧急回滚可在记录原因后使用管理员 bypass。
 - 密钥补充：`site.json` 可放 GoatCounter 公开 code，绝不能放只读 API key（其余安全 / 密钥 / 网络回退遵循全局规范）。
-- 验收与发版：本地通过不算完，主题或发布链路改动必须在真站验一遍；自家站点更新与双渠道验收按本地 `docs/ACCEPTANCE.md` 执行（不上传 GitHub）。正式发版按 [docs/operations-runbook.md](./docs/operations-runbook.md) §a 执行：同步全仓与 `desktop/` 版本号、`changelog.json`、Cloudflare Pages 部署、`verify:release`、本机 `pnpm mcp:sync-local`、三端 `desktop-preview.yml` 产物与 `SHA256SUMS.txt`，推送后打 annotated tag 并核对 `gh release view` / `git ls-remote --tags`；历史版本不补改 tag。
+- 验收与发版：本地通过不算完，主题或发布链路改动必须在真站验一遍；自家站点更新与双渠道验收按本地 `docs/ACCEPTANCE.md` 执行（不上传 GitHub）。正式发版按 [docs/operations-runbook.md](./docs/operations-runbook.md) §a 执行：`release/<version>` 分支同步版本号与 `changelog.json` → PR 过 `App CI` 后 Squash 合入 `main` → 同 SHA 部署 Pages、`verify:release`、`pnpm mcp:sync-local` 与三端 `desktop-preview.yml` → 打 annotated tag 并核对；历史版本不补改 tag。
 
 ## 6. 已接受的代价
 

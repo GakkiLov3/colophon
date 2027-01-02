@@ -20,29 +20,36 @@
 
 ## a. 正常发布与发布一致性核对（RC-06）
 
-**发布顺序：** 干净工作树 → 同步版本号与 `changelog.json` → 本地门禁全绿 → 提交并 push `main`（不 force push）→ `App CI` 全绿（同一 SHA）→ 并行：部署 Cloudflare Pages（同一 SHA）+ 触发 `desktop-preview.yml` 构建三端安装包 → 跑 `pnpm verify:release` 与 `pnpm mcp:sync-local` → 下载三端安装包生成 `SHA256SUMS.txt` → 创建 `v<version>` annotated tag → 创建 GitHub Release（附安装包与校验和）→ 核对 tag 与 Release。
+**发布顺序：** 干净工作树 → 从 `main` 切出 `release/<version>` 分支同步版本号与 `changelog.json` → 本地门禁全绿 → 推送分支提 PR（不直推 `main`、不 force push）→ `App CI` 全绿 → **Squash Merge** 到 `main` 并本地 `git pull --ff-only origin main` → 并行：以该干净 `main` SHA 部署 Cloudflare Pages + 触发 `desktop-preview.yml` 构建三端安装包 → 跑 `pnpm verify:release` 与 `pnpm mcp:sync-local` → 下载三端安装包生成 `SHA256SUMS.txt` → 创建 `v<version>` annotated tag → 创建 GitHub Release（附安装包与校验和）→ 核对 tag 与 Release。
 
 ### 发布前清单
 
 - [ ] `git status --short` 为空，无未提交 / 未跟踪文件（尤其不要用 dirty 工作树构建或部署；`.alma/` 等本地目录不入库）。
-- [ ] `git fetch origin && git log --oneline origin/main..HEAD` 确认待推提交符合预期；本地分支不领先 `origin/main` 未说明的提交。
-- [ ] 单源版本号全部同步（由 `web/test/audit-102.test.ts` 强制断言）：`core` / `mcp` / `web` 三包 `package.json`、`desktop/src-tauri/Cargo.toml` + `Cargo.lock` + `tauri.conf.json`、`CORE_VERSION`、`SERVER_VERSION`、`APP_VERSION`、`EXPECTED_VERSION`、`SECURITY.md`、`README.md` / `README.zh.md` 与 `web/public/changelog.json` 首条。
+- [ ] 在 `release/<version>` 分支同步单源版本号（由 `web/test/audit-102.test.ts` 强制断言）：`core` / `mcp` / `web` 三包 `package.json`、`desktop/src-tauri/Cargo.toml` + `Cargo.lock` + `tauri.conf.json`、`CORE_VERSION`、`SERVER_VERSION`、`APP_VERSION`、`EXPECTED_VERSION`、`SECURITY.md`、`README.md` / `README.zh.md` 与 `web/public/changelog.json` 首条。
 - [ ] 本地门禁全绿：`pnpm verify`、`cargo test --offline --locked --manifest-path desktop/src-tauri/Cargo.toml`、`cargo clippy --offline --locked --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings`；`git diff --stat` 只含预期文件，无 secret。
+- [ ] 通过 PR 将 `release/<version>` 合入 `main`（`App CI` 全绿后 Squash Merge），并切换回 `main` 执行 `git pull --ff-only origin main`，确认 `git log --oneline origin/main..HEAD` 为空。
 
-### 推送、部署、三端打包与核对
+### PR 合并、部署、三端打包与核对
 
 ```bash
-git push origin main
-gh workflow run desktop-preview.yml --ref main -f publish_release=false
-gh run list --workflow ci.yml --limit 5          # 确认该 SHA 的 App CI 为 success
-gh run watch <desktop-run-id>                    # 等待三端未签名安装包构建完成（热缓存约 6 分钟）
+# 1. 在 release/<version> 分支提 PR，等待 App CI 全绿后 Squash Merge
+git push -u origin release/<version>
+gh pr create --base main --title "release: v<version>"
+gh pr checks --watch
+gh pr merge --squash --delete-branch
 
-# 从与线上相同的干净 SHA 构建并部署 Cloudflare Pages（不要复用旧 dist）
-git status --short                               # 必须为空
+# 2. 切回 main 同步最终合并 SHA，再触发打包与部署
+git switch main && git pull --ff-only origin main
+gh workflow run desktop-preview.yml --ref main -f publish_release=false
+gh run list --workflow ci.yml --branch main --limit 5   # 确认该 SHA 的 App CI 为 success
+gh run watch <desktop-run-id>                          # 等待三端未签名安装包构建完成（热缓存约 6 分钟）
+
+# 3. 从与线上相同的干净 SHA 构建并部署 Cloudflare Pages（不要复用旧 dist）
+git status --short                                     # 必须为空
 pnpm --filter @colophon/web build
 (cd web && pnpm exec wrangler pages deploy dist --project-name colophonapp --branch main)
 pnpm verify:release --sha "$(git rev-parse HEAD)"
-pnpm mcp:sync-local                              # 同步本机 ~/.config/colophon-mcp/server.mjs
+pnpm mcp:sync-local                                    # 同步本机 ~/.config/colophon-mcp/server.mjs
 ```
 
 `scripts/verify-release.mjs` 为只读脚本，不会 push / tag / deploy。它接受：
@@ -110,17 +117,17 @@ Release 至少包含中英文摘要与已知边界（未签名桌面提示、实
 
 ## c. GitHub 提交回滚 / 前滚
 
-规则：**不 `reset --hard`、不 force push、不改写历史**；回退是新增一个 commit。
+规则：**不 `reset --hard`、不 force push、不改写历史**；回退是新增一个 commit，且常规回滚同样走分支 + PR → CI 绿 → Squash Merge（仅 P0 线上故障需秒级止血时，可在记录事故原因后临时走管理员 bypass）。
 
 ```bash
-git switch main
-git pull --ff-only
+git switch main && git pull --ff-only
+git switch -c revert/<short-sha>
 git revert <bad-sha>            # 或 revert 一个 merge：git revert -m 1 <merge-sha>
-# 解决冲突（如有）→ pnpm verify → git push origin main
+# 解决冲突（如有）→ pnpm verify → git push -u origin revert/<short-sha> → 提 PR 过 CI 后 Squash Merge
 ```
 
-- 回滚提交 push 后，等 App CI 在**新 SHA** 上全绿，再确认 Cloudflare Pages 部署同一新 SHA，并用 `scripts/verify-release.mjs` 核对（如可找到该成功版本的 dist，或直接核对关键路径与 changelog）。
-- 如果坏提交包含多个不相关改动，逐个 revert；也可以前滚：在 `main` 上追加修复提交，走同样的 CI → 部署 → 核对流程。
+- 回滚 PR 合并进 `main` 后，等 App CI 在**新 SHA** 上全绿，再确认 Cloudflare Pages 部署同一新 SHA，并用 `scripts/verify-release.mjs` 核对（如可找到该成功版本的 dist，或直接核对关键路径与 changelog）。
+- 如果坏提交包含多个不相关改动，逐个 revert；也可以前滚：开 `fix/*` 分支提 PR 修复，走同样的 CI → Squash Merge → 部署 → 核对流程。
 - 用户站点回退仍按产品规则：通过新增一次只碰内容区的 commit 回退（不 force push、不改写历史）；跨主题回退先切回原主题。
 
 ## d. tag 与线上不一致、dirty deploy 漂移排查
@@ -143,10 +150,10 @@ gh release view v1.0.3
 
 | 情况 | 判断 | 处理 |
 |---|---|---|
-| 本地 `main` 领先 `origin/main` | `git log origin/main..HEAD` 非空 | 核对提交与 CI 后 `git push origin main`；等同一 SHA 部署并核对 |
+| 本地 `main` 领先 `origin/main` | `git log origin/main..HEAD` 非空 | 切新分支把本地提交迁出并提 PR 过 CI 后 Squash Merge（不要直接 push `main` 绕过保护），同步 `main` 后部署并核对 |
 | tag 指向的提交未部署 / 线上是旧版本 | `git rev-parse v<version>^{commit}` 与生产 deployment commit 不一致 | 若尚未创建 Release：在确认环境干净后重新部署正确提交，再用正确提交重建 tag；**若 Release 已公开宣布：不要移动或删除 tag**，追加修复 / 发布补丁版本 |
 | tag 存在但 GitHub Release 缺失 | `gh release view` 报 not found | 以该 tag 对应提交补建 Release，并核对 `gh release view` 与 `git ls-remote --tags` |
-| production deployment 标记 dirty | Cloudflare 部署记录 `commit_dirty: true`（或本地未提交代码被直接部署） | 视为漂移：记录 dirty deployment ID；在 `main` 提交 / 合并预期改动（或 revert 不需要的改动），push 后从干净 SHA 重新部署并跑 `verify-release`，确认生产不再是 dirty；此后禁止用 dirty 工作树部署 |
+| production deployment 标记 dirty | Cloudflare 部署记录 `commit_dirty: true`（或本地未提交代码被直接部署） | 视为漂移：记录 dirty deployment ID；将预期改动经分支 PR 合入 `main`（或通过 `revert/*` PR 回滚），拉取干净 `main` SHA 重新部署并跑 `verify-release`，确认生产不再是 dirty；此后禁止用 dirty 工作树部署 |
 | 线上资产 / SW 与本地构建不一致 | `verify-release` 报 `app-assets` 或 `service-worker-cache` mismatch | 先确认本地 `dist` 是由同一 SHA 刚构建的；再看 Pages 是否部署了该 SHA（传播 / CDN 缓存约 10 分钟）；不匹配就等部署完成，或回滚 / 前滚到已验证 SHA |
 | 本地工作树有未提交改动 | `git status --short` 非空 | 不要直接部署；提交或暂存后再构建核对，避免再次产生 dirty 部署 |
 
@@ -169,7 +176,7 @@ cd web
 pnpm exec wrangler pages secret put <SECRET_NAME> --project-name colophonapp
 ```
 
-设置 secret 后触发一次新的生产部署（push 到 `main` 走正常发布，或从**干净工作树**按发布流程部署），等待部署完成后验证。每次轮换后立刻撤销旧凭据。
+设置 secret 后触发一次新的生产部署（经 PR 合入 `main` 走正常发布，或从当前干净 `main` 工作树按发布流程重新部署），等待部署完成后验证。每次轮换后立刻撤销旧凭据。
 
 ### `GITHUB_CLIENT_SECRET`
 
