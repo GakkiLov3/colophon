@@ -119,15 +119,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
       - name: Download built installers
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: release-artifacts
-          merge-multiple: true
+          path: release-artifacts-raw
 
-      - name: Generate SHA-256 checksums
-        working-directory: release-artifacts
-        run: sha256sum * > SHA256SUMS.txt
+      - name: Flatten installers and generate SHA-256 checksums
+        run: node scripts/stage-release-artifacts.mjs --in release-artifacts-raw --out release-artifacts
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -138,11 +140,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
             TAG="desktop-preview-$(date -u +%Y%m%d-%H%M)"
           fi
           gh release create "${TAG}" release-artifacts/* \
+            --target "${GITHUB_SHA}" \
             --prerelease \
             --title "Colophon Desktop Preview (${TAG})" \
             --notes $'Unsigned cross-platform desktop preview built with Tauri v2 (macOS Universal, Windows x64, Linux x64).\n\n- Sign-in uses GitHub Device Flow (`public_repo`, no client secret) with OS keychain persistence.\n- Because preview builds are unsigned, macOS Gatekeeper and Windows SmartScreen will show a warning on first launch.\n- Verify downloads against `SHA256SUMS.txt`.'
