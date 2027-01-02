@@ -78,6 +78,16 @@ export async function stageReleaseArtifacts({ inputDir, outputDir, checksumFile 
   if (!inputDir || !outputDir) {
     throw new Error("Both inputDir and outputDir are required");
   }
+  if (
+    typeof checksumFile !== "string" ||
+    !checksumFile ||
+    checksumFile === "." ||
+    checksumFile === ".." ||
+    /[\\/\r\n\0]/.test(checksumFile) ||
+    path.basename(checksumFile) !== checksumFile
+  ) {
+    throw new Error(`Invalid checksumFile "${checksumFile}": must be a single filename without path separators`);
+  }
   const rawOut = path.resolve(outputDir);
   try {
     if (lstatSync(rawOut).isSymbolicLink()) {
@@ -156,7 +166,7 @@ async function main() {
   const args = process.argv.slice(2);
   const inputDir = readFlag(args, "--in");
   const outputDir = readFlag(args, "--out");
-  const checksumFile = readFlag(args, "--checksums") || "SHA256SUMS.txt";
+  const checksumFile = args.includes("--checksums") ? readFlag(args, "--checksums") : "SHA256SUMS.txt";
   if (!inputDir || !outputDir) {
     console.error("Usage: node scripts/stage-release-artifacts.mjs --in <raw-dir> --out <flat-dir>");
     process.exit(1);

@@ -172,6 +172,15 @@ test("stageReleaseArtifacts rejects empty inputs, collisions, reserved names, sy
       () => stageReleaseArtifacts({ inputDir: rawInside, outputDir: path.join(tmp, "out-link") }),
       /symlink as outputDir/,
     );
+
+    // Checksum filename must be a single safe filename without path traversal or separators.
+    for (const badChecksum of ["", ".", "..", "../raw/real.dmg", "./real.dmg", "sub/SHA256SUMS.txt", "sub\\SHA256SUMS.txt", "bad\nname"]) {
+      await assert.rejects(
+        () => stageReleaseArtifacts({ inputDir: rawInside, outputDir: path.join(tmp, "out-bad-checksum"), checksumFile: badChecksum }),
+        /Invalid checksumFile/,
+      );
+    }
+    assert.equal(readFileSync(path.join(rawInside, "real.dmg"), "utf8"), "intact");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
