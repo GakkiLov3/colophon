@@ -74,7 +74,7 @@ git ls-remote --tags origin | grep v<version>
 
 脚本先核对 release context（`git-head`、`git-sha`、`git-clean`），再检查 `/`、`/app/`、`/privacy/`、`/terms/`、`/changelog.json`、`/manifest.webmanifest`、`/mcp/colophon-mcp.mjs`、`/app/sw.js` 均返回 200 且含基本标记（MCP 入口含 `get_site` / `rename_tag`）；`/app/` 引用的 `assets/app-*.js` / `assets/app-*.css` 与本地 `dist/app/index.html` 完全一致；`/app/sw.js` 的 `colophon-shell-*` 缓存名与 `dist/app/sw.js` 一致；`/changelog.json` 首条 `version` 等于 `verify-release-lib.mjs` 中的 `EXPECTED_VERSION`（当前 `1.0.3`）。任一项失败输出 `FAIL` 行并以非零退出码结束，同时给出网络错误原因（DNS / 代理 / 超时）。静态资产与 SW 缓存名可证明前端构建同源，但 **不覆盖 `web/functions/**` 与 `web/migrations/**`**；因此还必须人工核对 Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `--sha` 且 `commit_dirty` 为 false。
 
-确认 `release.yml` 已在目标 tag 上全绿、Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `git rev-parse HEAD` 且 `commit_dirty` 为 false（见 §d）后，即完成本次正式发布。若只想演练完整构建与校验而不对外发版，可手动触发 `gh workflow run release.yml --ref main -f dry_run=true`。
+确认 `release.yml` 已在目标 tag 上全绿、Cloudflare Pages 当前 Production deployment 的 `commit_hash` 等于 `git rev-parse HEAD` 且 `commit_dirty` 为 false（见 §d）后，即完成本次正式发布。若只想演练完整构建与校验而不对外发版，可在尚未建 tag 的新版本提交或已有 tag 上触发 `gh workflow run release.yml --ref <branch-or-tag> -f dry_run=true`（若目标 tag 已存在且指向不同 commit，`verify` 会主动拒绝以防误覆写旧 Release）。
 
 若只需发**仅桌面端**独立预览版，可对 `desktop-preview.yml` 传 `-f publish_release=true` 或推送 `desktop-preview-*` tag（自动发布 `--prerelease` 并附带 `SHA256SUMS.txt` 与 Build Attestation，不覆盖 `Latest`）。
 
