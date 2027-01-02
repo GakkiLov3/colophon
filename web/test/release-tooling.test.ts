@@ -306,7 +306,10 @@ test("CI and release workflows enforce concurrency, tag parity, Pages gating, fl
   assert.ok(release.includes("persist-credentials: false"));
   assert.ok(release.includes("actions/attest-build-provenance@"));
   assert.ok(release.includes("node scripts/release-notes.mjs"));
-  assert.ok(release.includes('node scripts/verify-release-tag.mjs --tag "${TAG}" --sha "${GITHUB_SHA}"'));
+  const tagVerifyMatches = release.match(/node scripts\/verify-release-tag\.mjs --tag "\$\{TAG\}" --sha "\$\{GITHUB_SHA\}"/g) ?? [];
+  assert.equal(tagVerifyMatches.length, 2, "release.yml must verify tag SHA both in verify and inside serialized publish-release");
+  assert.ok(release.includes("group: publish-release-${{ needs.verify.outputs.tag }}"));
+  assert.ok(release.includes("group: deploy-pages-production"));
   assert.ok(release.includes("needs: [verify, build-desktop, deploy-pages]"));
   assert.ok(release.includes("node scripts/stage-release-artifacts.mjs --in release-artifacts-raw --out release-artifacts"));
   assert.ok(!release.includes("sha256sum *"), "release.yml must flatten nested installer bundles instead of running sha256sum *");

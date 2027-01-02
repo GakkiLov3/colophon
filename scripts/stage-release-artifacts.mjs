@@ -83,7 +83,7 @@ export async function stageReleaseArtifacts({ inputDir, outputDir, checksumFile 
     !checksumFile ||
     checksumFile === "." ||
     checksumFile === ".." ||
-    /[\\/\r\n\0]/.test(checksumFile) ||
+    /[\\/: \r\n\0]/.test(checksumFile) ||
     path.basename(checksumFile) !== checksumFile
   ) {
     throw new Error(`Invalid checksumFile "${checksumFile}": must be a single filename without path separators`);
@@ -116,7 +116,7 @@ export async function stageReleaseArtifacts({ inputDir, outputDir, checksumFile 
     if (!name || /[\r\n\0]/.test(name)) {
       throw new Error(`Invalid artifact filename: ${JSON.stringify(name)}`);
     }
-    if (name === checksumFile) {
+    if (name.toLowerCase() === checksumFile.toLowerCase()) {
       throw new Error(`Input artifact collides with reserved checksum filename: ${checksumFile}`);
     }
     const existing = seenByName.get(name);
