@@ -8,5 +8,5 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@modelcontextprotocol/sdk@1.32.3'
 overrides:
-  katex: 0.19.1
+  katex: 0.19.4
   ws: '>=8.23.4'

@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  katex: 0.19.1
+  katex: 0.19.4
   ws: '>=8.23.4'
 
 importers:
@@ -89,14 +89,14 @@ importers:
         specifier: ^3.5.2
         version: 3.5.2
       katex:
-        specifier: 0.19.1
-        version: 0.19.1
+        specifier: 0.19.4
+        version: 0.19.4
       marked:
         specifier: ^18.4.5
         version: 18.4.5
       marked-katex-extension:
         specifier: ^5.1.13
-        version: 5.1.13(katex@0.19.1)(marked@18.4.5)
+        version: 5.1.13(katex@0.19.4)(marked@18.4.5)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -1668,8 +1668,8 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  katex@0.19.1:
-    resolution: {integrity: sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==}
+  katex@0.19.4:
+    resolution: {integrity: sha512-A6BFAST8DIJsneMOcyX59AYfUi7CMul1Mr37YVBLGtXNaSvhY0LBLZPffzlrLtWz2eAtV2DYrR6RkK1rvq2aXw==}
     hasBin: true
 
   kleur@4.1.5:
@@ -1694,7 +1694,7 @@ packages:
   marked-katex-extension@5.1.13:
     resolution: {integrity: sha512-+6gVygGg5at9g+YsuIQZk7XcAc6Pg1P0grEJKEWvF7DAwceZ7ZIvU0fhQe6auUqSbnPmSjJxZuICdSCdbGaFRw==}
     peerDependencies:
-      katex: 0.19.1
+      katex: 0.19.4
       marked: '>=4 <19'
 
   marked@18.4.5:
@@ -4068,7 +4068,7 @@ snapshots:
 
   json5@2.2.3: {}
 
-  katex@0.19.1:
+  katex@0.19.4:
     dependencies:
       commander: 15.1.0
 
@@ -4088,9 +4088,9 @@ snapshots:
 
   markdown-table@3.1.0: {}
 
-  marked-katex-extension@5.1.13(katex@0.19.1)(marked@18.4.5):
+  marked-katex-extension@5.1.13(katex@0.19.4)(marked@18.4.5):
     dependencies:
-      katex: 0.19.1
+      katex: 0.19.4
       marked: 18.4.5
 
   marked@18.4.5: {}
@@ -4362,7 +4362,7 @@ snapshots:
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
-      katex: 0.19.1
+      katex: 0.19.4
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
