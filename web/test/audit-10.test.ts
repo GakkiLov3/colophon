@@ -149,7 +149,7 @@ test("supply chain and endpoint hardening are pinned and enforced", () => {
   assert.match(corePkg.devDependencies.vitest!, /^\^4\./);
   assert.match(mcpPkg.devDependencies.vitest!, /^\^4\./);
   assert.match(mcpPkg.dependencies.zod!, /^\^4\./);
-  assert.equal(webPkg.devDependencies.wrangler, "4.176.0");
+  assert.equal(webPkg.devDependencies.wrangler, "4.177.0");
   const statsScript = repo("scripts/stats-report.mjs");
   assert.ok(statsScript.includes('["exec", "wrangler", "d1", "execute", DATABASE, "--remote", "--json", "--command", sql]'));
   const token = read("../functions/api/token.ts");

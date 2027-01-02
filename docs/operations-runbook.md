@@ -105,7 +105,7 @@ Release 至少包含中英文摘要与已知边界（未签名桌面提示、实
 
 - 平台回滚**只影响 `colophonapp.pages.dev`**（Landing、Studio、平台 Functions/统计、MCP 静态文件）。用户发布到 GitHub Pages 的站点、仓库内容、构建工作流完全不受影响。
 - Cloudflare 的 deployment rollback 是重新指向已有构建，不会修改 Git 仓库；`main` 上的问题代码仍在，**必须在 `main` 上 `git revert`**（见 §c）后再按正常流程发布，否则下一次 push 可能重新部署问题版本。
-- 当前固定的 Wrangler CLI（4.176.0）**没有 `wrangler pages rollback` 命令**；回滚通过 Cloudflare 控制台完成，不要依赖 CLI 子命令。
+- 当前固定的 Wrangler CLI（4.177.0）**没有 `wrangler pages rollback` 命令**；回滚通过 Cloudflare 控制台完成，不要依赖 CLI 子命令。
 - 若回滚到旧版本后 D1 schema 不兼容（例如新迁移），优先评估迁移是否向后兼容（`0002_stats_retention.sql` 与 `0003_rate_limits.sql` 均为向后兼容的增量迁移：旧 Functions 不读取新列 / 新表）；不确定时先保留错误日志、勿反复回滚，按故障升级处理。
 
 ## c. GitHub 提交回滚 / 前滚
