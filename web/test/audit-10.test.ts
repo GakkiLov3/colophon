@@ -143,7 +143,7 @@ test("privacy notice matches real local storage and logout behavior", () => {
 test("supply chain and endpoint hardening are pinned and enforced", () => {
   const ci = repo(".github/workflows/ci.yml");
   assert.ok(ci.includes("persist-credentials: false"));
-  const corePkg = JSON.parse(repo("core/package.json")) as { devDependencies: Record<string, string> };
+  const corePkg = JSON.parse(repo("core/package.json")) as { version: string; devDependencies: Record<string, string> };
   const mcpPkg = JSON.parse(repo("mcp/package.json")) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
   const webPkg = JSON.parse(repo("web/package.json")) as { devDependencies: Record<string, string> };
   assert.match(corePkg.devDependencies.vitest!, /^\^5\./);
@@ -155,7 +155,7 @@ test("supply chain and endpoint hardening are pinned and enforced", () => {
   const token = read("../functions/api/token.ts");
   assert.ok(token.includes("request.body.getReader()"));
   assert.ok(token.includes("reader.cancel()"));
-  assert.ok(repo("core/src/github.ts").includes('CORE_VERSION = "1.0.3"'));
+  assert.ok(repo("core/src/github.ts").includes(`CORE_VERSION = "${corePkg.version}"`));
   assert.ok(repo("scripts/sync-mcp-local.mjs").includes("const EXPECTED_TOOLS = 18;"));
   const mcpServer = repo("mcp/src/server.ts");
   assert.equal((mcpServer.match(/registerTool\(/g) ?? []).length, 18);

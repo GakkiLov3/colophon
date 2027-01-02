@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { AuthError } from "../src/auth";
+import { SERVER_VERSION } from "../src/config";
 import { createColophonServer } from "../src/server";
 import { createFakeGitHub } from "./fake-github";
 
@@ -115,7 +116,7 @@ describe("Colophon MCP server over stdio protocol (in-memory transport)", () => 
     expect(client.getInstructions()).toContain("set_theme");
     expect(client.getInstructions()).toContain("只有用户明确确认后");
     expect(client.getInstructions()).toContain("explicitly confirms");
-    expect(client.getServerVersion()?.version).toBe("1.0.3");
+    expect(client.getServerVersion()?.version).toBe(SERVER_VERSION);
     const upsertNoteTool = tools.tools.find((tool) => tool.name === "upsert_note");
     expect(upsertNoteTool?.description).toContain("描述");
     expect(upsertNoteTool?.description).toContain("description");

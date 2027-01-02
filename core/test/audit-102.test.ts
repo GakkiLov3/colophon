@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getSiteActivity } from "../src/activity";
 import { deleteAgentChange } from "../src/agent";
@@ -46,8 +47,9 @@ function encodeBytes(bytes: Uint8Array): string {
 }
 
 describe("1.0.2 core audit regressions", () => {
-  it("exports CORE_VERSION matching 1.0.3", () => {
-    expect(CORE_VERSION).toBe("1.0.3");
+  it("exports CORE_VERSION matching core/package.json", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    expect(CORE_VERSION).toBe(pkg.version);
   });
 
   it("maps GraphQL RATE_LIMITED errors to rate_limited and stops REST storms in getThemeFiles", async () => {
